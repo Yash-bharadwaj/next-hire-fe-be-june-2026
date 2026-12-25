@@ -115,7 +115,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
   /** Reads a file for a mapping, and links what is recognised. */
   const read = async (text: string, into: TemplateInput, list?: string) => {
     if (!into.module) {
-      toast.error(isImport ? "Choose what their data becomes first" : "Choose what it is about first");
+      toast.error(isImport ? "Choose the target first" : "Choose the source first");
       return false;
     }
     setIsReading(true);
@@ -215,7 +215,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
           />
         </Field>
         <Field
-          label={isImport ? "Their data becomes" : "About"}
+          label={isImport ? "Target" : "Source"}
           required
           hint={savedId ? "This can't be changed after the first save." : undefined}
         >
@@ -224,15 +224,15 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
             onChange={handleModule}
             options={toOptions(targets)}
             disabled={!!savedId || isReading}
-            placeholder={isImport ? "Choose what it becomes" : "Choose what it is about"}
+            placeholder={isImport ? "Choose the target" : "Choose the source"}
           />
         </Field>
         {isImport && content.theirs && (
           <Field
-            label="Their number for it"
+            label="Unique ID in the source"
             hint={
               content.key
-                ? "Tells their records apart. A later file updates what is here already."
+                ? "Tells the records apart. A later file updates what is here already."
                 : module === "candidate"
                   ? "Without one, the email address tells who is here already."
                   : "Without one, the same record can be added twice."
@@ -242,7 +242,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
               value={content.key ?? NONE}
               onChange={(key) => change({ content: { ...content, key: key === NONE ? undefined : key } })}
               options={[
-                { value: NONE, label: "They have none" },
+                { value: NONE, label: "There is none" },
                 ...canTellApart.map(({ path }) => ({ value: path, label: path })),
               ]}
             />

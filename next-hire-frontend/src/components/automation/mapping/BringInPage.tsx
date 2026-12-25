@@ -114,7 +114,7 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
   }));
   type Row = NonNullable<typeof gridRows>[number];
   const columns: DataGridColumn<Row>[] = [
-    { field: "row", headerName: "In the file", width: 100, filterable: false },
+    { field: "row", headerName: "Record", width: 100, filterable: false },
     {
       field: "label",
       headerName: moduleLabel(catalogue, module),
@@ -122,9 +122,7 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
       filterable: false,
       link: ({ record_id }) => (record_id && page ? page.one(record_id) : undefined),
     },
-    ...(rows?.some(({ key }) => key)
-      ? [{ field: "key", headerName: "Their number", width: 150, filterable: false }]
-      : []),
+    ...(rows?.some(({ key }) => key) ? [{ field: "key", headerName: "Unique ID", width: 150, filterable: false }] : []),
     {
       field: "state",
       headerName: "Status",
@@ -163,7 +161,7 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
         (isChecking && given ? (
           <TableSkeleton label="Checking the file" />
         ) : (
-          <SectionCard title="Their file" tone="purple">
+          <SectionCard title="Source file" tone="purple">
             <TheirFileInput onText={check} busy={isChecking} buttonText="Check it" />
           </SectionCard>
         ))}

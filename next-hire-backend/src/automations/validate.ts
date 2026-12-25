@@ -408,14 +408,15 @@ const MAX_THEIR_FIELDS = 300;
 const readTheirSide = (value: unknown): Theirs | undefined => {
   if (!isObject(value)) return undefined;
   const { fields, list } = value;
-  if (!Array.isArray(fields) || fields.length > MAX_THEIR_FIELDS) return refuse("Their fields are not valid");
+  if (!Array.isArray(fields) || fields.length > MAX_THEIR_FIELDS)
+    return refuse("The fields of the other system are not valid");
   const isShort = (text: unknown): text is string => typeof text === "string" && text.length <= 300;
   const isValue = (one: unknown) => typeof one === "number" || typeof one === "boolean" || isShort(one);
   return {
     list: isShort(list) ? list : "",
     fields: fields.map((field) => {
       const { path, type, example, required, options } = isObject(field) ? field : {};
-      if (!isShort(path) || !path || /[{}]/.test(path)) return refuse("One of their fields has no name");
+      if (!isShort(path) || !path || /[{}]/.test(path)) return refuse("A field of the other system has no name");
       const hasExample = Array.isArray(example) ? example.length <= 10 && example.every(isValue) : isValue(example);
       return {
         path,
@@ -481,10 +482,10 @@ const readMapping = (module: ModuleKey, value: unknown): MappingContent => {
 
 /** The data of another system as one of our records. */
 const readImport = (module: ModuleKey, value: unknown): MappingContent => {
-  const target = findTarget(module) ?? refuse("Choose what their data becomes");
+  const target = findTarget(module) ?? refuse("Choose the target");
   const { theirs: given, key } = isObject(value) ? value : {};
   const theirs = readTheirSide(given);
-  if (!theirs?.fields.length) return refuse("Add an example of their data, or its schema");
+  if (!theirs?.fields.length) return refuse("Add the source: a JSON example or its schema");
   const paths = new Set(theirs.fields.map(({ path }) => path));
   const names = new Set<string>();
   const fields = readMappedFields(value, (field, name) => {
@@ -497,10 +498,10 @@ const readImport = (module: ModuleKey, value: unknown): MappingContent => {
     if (!text && !rules.otherwise) refuse(`Say what goes into "${label}"`);
     if (text.length > 5000) refuse(`"${label}" can have up to 5000 characters`);
     const unknown = fieldsIn(text).find((path) => !paths.has(path));
-    if (unknown) refuse(`Their data has no field "${unknown}"`);
+    if (unknown) refuse(`The source has no field "${unknown}"`);
     return { name, text, ...rules };
   });
-  if (key && !paths.has(String(key))) refuse(`Their data has no field "${key}"`);
+  if (key && !paths.has(String(key))) refuse(`The source has no field "${key}"`);
   return { fields, theirs, ...(key ? { key: String(key) } : {}) };
 };
 

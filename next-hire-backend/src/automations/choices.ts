@@ -49,12 +49,12 @@ export const CHOICES = {
     {
       key: "import",
       label: "Incoming mapping",
-      description: "The JSON of another organisation or website becomes your jobs or candidates",
+      description: "Source: the JSON of another organisation or website. Target: your jobs or candidates",
     },
     {
       key: "mapping",
       label: "Outgoing mapping",
-      description: "Your details go out under the names that another system expects",
+      description: "Source: your jobs, candidates and more. Target: the fields that another system expects",
     },
   ] satisfies Choices<AutomationTemplateAttributes["kind"]>,
   changes: CHANGES,

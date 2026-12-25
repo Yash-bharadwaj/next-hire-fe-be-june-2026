@@ -80,7 +80,7 @@ export const convert = ({ type, options, longest }: TargetField, given: NonNulla
       return found
         ? { value: found }
         : {
-            problem: `"${text}" isn't one of ours: ${options?.map(inOurWords).join(", ")}. Translate it in the settings`,
+            problem: `"${text}" isn't one of the target's choices: ${options?.map(inOurWords).join(", ")}. Translate it in the settings`,
           };
     }
     case "date":

@@ -119,17 +119,17 @@ export const withFile = (template: TemplateInput, { theirs, fields, key }: Their
 export const mappingGap = (catalogue: Catalogue, template: TemplateInput): string | undefined => {
   const { kind, module, content } = template;
   const isImport = kind === "import";
-  if (!module) return isImport ? "Choose what their data becomes" : "Choose what it is about";
-  if (isImport && !content.theirs) return "Add an example of their data, or its schema";
+  if (!module) return isImport ? "Choose the target" : "Choose the source";
+  if (isImport && !content.theirs) return "Add the source: a JSON example or its schema";
   const fields = (content.fields ?? []).filter(isFilled);
   const empty = targetFields(catalogue, template).find(
     ({ name, isRequired }) => isRequired && !fields.some((field) => field.name === name),
   );
-  if (empty) return isImport ? `Link "${empty.label}". It can't be left empty` : `Link "${empty.label}". They need it`;
+  if (empty) return `Link the target field "${empty.label}". It can't be left empty`;
   if (!fields.length) return "Link a field";
   if (fields.length > MAX_LINKS) return `A mapping can have up to ${MAX_LINKS} fields. This has ${fields.length}`;
   const texts = fields.map(({ text }) => text).join(" ");
-  return unknownDetail(texts, sourceFields(catalogue, template), isImport ? "Their data" : "This");
+  return unknownDetail(texts, sourceFields(catalogue, template), "The source");
 };
 
 /** A value as a person reads it. */

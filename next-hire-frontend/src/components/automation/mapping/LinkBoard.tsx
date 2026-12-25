@@ -107,15 +107,15 @@ export const LinkBoard = ({ template, catalogue, examples, results, isFetching, 
       onKeyDown={({ key }) => key === "Escape" && setPicked(undefined)}
     >
       <SectionCard
-        title={isImport ? "Their fields" : "Your details"}
+        title="Source fields"
         tone="blue"
         className="hidden min-w-0 lg:sticky lg:top-4 lg:block"
         contentClassName="space-y-3"
       >
         <p className="text-sm text-muted-foreground">
           {picked
-            ? "Now choose where it goes on the right."
-            : "Click a field and then where it goes, or drag it there."}
+            ? "Now choose the target field on the right."
+            : "Click a source field and then its target, or drag it there."}
         </p>
         <SourceList
           ref={list}
@@ -128,7 +128,7 @@ export const LinkBoard = ({ template, catalogue, examples, results, isFetching, 
         />
       </SectionCard>
       <SectionCard
-        title={isImport ? "Your fields" : "Their fields"}
+        title="Target fields"
         className="min-w-0"
         action={
           <div className="flex items-center gap-2">

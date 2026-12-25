@@ -87,12 +87,12 @@ export const FieldSettings = ({
   return (
     <div className="space-y-4 rounded-md border bg-surface/60 p-3">
       <DetailText
-        label="What goes here"
+        label="Value"
         value={text}
         onChange={(next) => onChange({ text: next })}
         fields={sources}
         maxLength={isImport ? 5000 : 1000}
-        hint="Details, a text of your own, or both together"
+        hint="Source fields, a text of your own, or both together"
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Change it" hint={changes.find(({ key }) => key === change)?.description}>
@@ -128,18 +128,18 @@ export const FieldSettings = ({
             <div key={index} className="flex items-center gap-2">
               <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
                 <OneOf
-                  aria-label={`Word ${index + 1}`}
+                  aria-label={`Source word ${index + 1}`}
                   value={pair.from}
                   onChange={(from) => changePair({ from })}
                   choices={known}
-                  placeholder={isImport ? "Their word" : "Our word"}
+                  placeholder="Source word"
                 />
                 <OneOf
-                  aria-label={`Becomes ${index + 1}`}
+                  aria-label={`Target word ${index + 1}`}
                   value={pair.to}
                   onChange={(to) => changePair({ to })}
                   choices={choices}
-                  placeholder="Becomes"
+                  placeholder="Target word"
                 />
               </div>
               <IconButton
