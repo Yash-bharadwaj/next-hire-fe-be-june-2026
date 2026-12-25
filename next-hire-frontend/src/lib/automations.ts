@@ -313,7 +313,7 @@ export const automationParts = (
   const time = event?.time && timedText(event.time, timing);
   return {
     // "1 day before an interview" starts the sentence, everything else follows the word "When".
-    event: time ? (isMoment ? capitalize(time) : time) : event?.label,
+    event: time ? (isMoment ? capitalize(time) : time) : (event?.phrase ?? event?.label),
     isMoment,
     conditions: conditions
       .map((condition) => conditionText(catalogue, condition))

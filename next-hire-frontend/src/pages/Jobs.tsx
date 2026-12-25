@@ -79,14 +79,14 @@ const JOB_IMPORT_STEPS = [
 /** The three ways to let AI write a draft job. */
 const JOB_IMPORTS = {
   file: {
-    title: "Create job from a file",
+    title: "Create Job from a File",
     description:
       "Upload a job description. AI picks out the details and creates a draft job for you to review and publish.",
     label: "Job Description File",
     placeholder: undefined,
   },
   email: {
-    title: "Create job from an email",
+    title: "Create Job from an Email",
     description:
       "Paste the email or job request. AI picks out the details and creates a draft job for you to review and publish.",
     label: "Email Content",
@@ -401,7 +401,7 @@ const Jobs = () => {
       renderCell: (row) =>
         row.status === "active" && row.deadlinePassed ? (
           <span title="Active, but candidates, vendors and visitors no longer find it">
-            <ToneBadge tone="orange">Deadline passed</ToneBadge>
+            <ToneBadge tone="orange">Deadline Passed</ToneBadge>
           </span>
         ) : (
           <StatusBadge kind="job" value={row.status} />
@@ -606,9 +606,9 @@ const Jobs = () => {
       <BulkUpdateDialog
         open={bulkEdit !== null}
         onOpenChange={(open) => !open && setBulkEdit(null)}
-        title={bulkEdit === "assigned_to" ? "Assign to recruiter" : "Change status"}
+        title={bulkEdit === "assigned_to" ? "Assign to Recruiter" : "Change Status"}
         description={`Applies to ${plural(selectedJobs.length)}.`}
-        label={bulkEdit === "assigned_to" ? "Recruiter" : "New status"}
+        label={bulkEdit === "assigned_to" ? "Recruiter" : "New Status"}
         options={
           bulkEdit === "assigned_to"
             ? teamMembers.map((member) => ({ value: member.id, label: formatPersonName(member) || member.email }))

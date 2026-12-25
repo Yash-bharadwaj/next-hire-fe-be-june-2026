@@ -40,7 +40,7 @@ export const SecretDialog = ({ secret, onClose }: { secret: string; onClose: () 
         </DialogHeader>
         <Field label="Signing Secret">
           <div className="flex gap-2">
-            <Input readOnly value={secret} aria-label="Signing secret" onFocus={(event) => event.target.select()} />
+            <Input readOnly value={secret} aria-label="Signing Secret" onFocus={(event) => event.target.select()} />
             <IconButton label="Copy" icon={Copy} variant="outline" size="icon" onClick={handleCopy} />
           </div>
         </Field>

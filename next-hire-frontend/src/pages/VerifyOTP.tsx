@@ -84,7 +84,7 @@ const VerifyOTP = () => {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex justify-center">
           <InputOTP
-            aria-label="Verification code"
+            aria-label="Verification Code"
             maxLength={CODE_LENGTH}
             value={code}
             onChange={setCode}

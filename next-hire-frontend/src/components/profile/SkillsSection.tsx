@@ -139,7 +139,7 @@ const SkillDialog = ({ skill, onClose, onSaved }: SkillDialogProps) => {
           </Field>
           <CheckField
             className="sm:col-span-2"
-            label="Mark as primary skill"
+            label="Mark as Primary Skill"
             checked={form.is_primary}
             onChange={(is_primary) => update({ is_primary })}
           />

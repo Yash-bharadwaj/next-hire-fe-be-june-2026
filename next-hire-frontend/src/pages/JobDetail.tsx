@@ -415,7 +415,7 @@ const JobDetail = () => {
       <BulkUpdateDialog
         open={assignDialogOpen}
         onOpenChange={setAssignDialogOpen}
-        title="Change assignment"
+        title="Change Assignment"
         description={`Choose who works on ${currentJob.jobTitle}.`}
         label="Recruiter"
         options={teamOptions.map((member) => ({

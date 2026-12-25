@@ -16,7 +16,7 @@ interface BulkUpdateDialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
-  /** The name of the value being chosen, e.g. "New status". */
+  /** The name of the value being chosen, e.g. "New Status". */
   label: string;
   options: { value: string; label: string }[];
   onApply: (value: string) => Promise<void>;

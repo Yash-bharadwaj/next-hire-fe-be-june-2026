@@ -44,7 +44,7 @@ const ResetPassword = () => {
   return (
     <AuthCardLayout
       icon={KeyRound}
-      title="Reset your password"
+      title="Reset Your Password"
       description="Enter your new password below"
       cardTitle="New Password"
       cardDescription="Choose a strong password for your account"

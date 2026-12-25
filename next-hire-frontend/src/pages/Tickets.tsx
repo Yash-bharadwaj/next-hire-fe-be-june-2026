@@ -435,7 +435,9 @@ const Tickets = () => {
                     <div className="flex items-center gap-3">
                       {getStatusIcon(ticket.status)}
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-sm text-muted-foreground shrink-0">{ticket.ticket_number}</span>
+                        <span className="text-sm tabular-nums text-muted-foreground shrink-0">
+                          {ticket.ticket_number}
+                        </span>
                         <h2 className="font-semibold text-foreground truncate">{ticket.title}</h2>
                       </div>
                     </div>
@@ -519,7 +521,7 @@ const Tickets = () => {
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
-                  <span className="font-mono text-sm text-muted-foreground">{viewingTicket.ticket_number}</span>
+                  <span className="text-sm tabular-nums text-muted-foreground">{viewingTicket.ticket_number}</span>
                   {viewingTicket.title}
                 </DialogTitle>
                 <DialogDescription>{viewingTicket.category}</DialogDescription>

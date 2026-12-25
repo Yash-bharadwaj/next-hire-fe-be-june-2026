@@ -55,7 +55,7 @@ const RoleDialog = ({ role, onClose }: { role: RoleDraft; onClose: () => void })
       }}
       onClose={onClose}
     >
-      <CheckField checked={isDefault} onChange={setIsDefault} label="Set as default role" />
+      <CheckField checked={isDefault} onChange={setIsDefault} label="Set as Default Role" />
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Permissions</legend>
         <div className="max-h-60 space-y-3 overflow-y-auto rounded-lg border p-4">

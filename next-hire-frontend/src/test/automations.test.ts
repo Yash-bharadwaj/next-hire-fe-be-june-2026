@@ -64,7 +64,8 @@ const catalogue: Catalogue = {
     {
       type: "submission.hired",
       module: "submission",
-      label: "Candidate is hired",
+      label: "Candidate Hired",
+      phrase: "a candidate is hired",
       modules: ["submission", "job", "candidate"],
       field: "status",
       to: ["hired"],
@@ -150,7 +151,7 @@ describe("automations", () => {
     expect(conditionText(catalogue, { field: "job.remote", operator: "is", value: false })).toBe("Job: Remote is No");
     expect(conditionText(catalogue, { field: "job.priority", operator: "is" })).toBe("…");
     expect(automationParts(catalogue, names, automation)).toEqual({
-      event: "Candidate is hired",
+      event: "a candidate is hired",
       isMoment: false,
       conditions: "Job: Priority is High and Candidate: Phone is empty",
       actions: "send a webhook to Zapier",

@@ -32,7 +32,7 @@ const StopEmails = () => {
     <AuthCardLayout
       theme="candidate"
       icon={getsEmails ? MailCheck : MailX}
-      title="Automatic emails"
+      title="Automatic Emails"
       description="About your applications, interviews and new job"
     >
       {missing ? (

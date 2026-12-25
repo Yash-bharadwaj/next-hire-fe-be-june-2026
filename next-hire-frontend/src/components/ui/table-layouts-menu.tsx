@@ -151,7 +151,7 @@ export const TableLayoutsMenu = ({ saved, view, standardView, onApply }: TableLa
           </p>
           <div className="flex gap-2">
             <Input
-              aria-label="Layout name"
+              aria-label="Layout Name"
               placeholder="New layout name"
               value={name}
               onChange={(event) => setName(event.target.value)}

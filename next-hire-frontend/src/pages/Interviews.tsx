@@ -251,7 +251,7 @@ const Interviews = () => {
               },
               {
                 label: "When",
-                allLabel: "Any time",
+                allLabel: "Any Time",
                 value: filters.when,
                 onChange: (when) => setFilters({ when }),
                 options: WHEN_OPTIONS,

@@ -537,9 +537,9 @@ const Candidates = () => {
       <BulkUpdateDialog
         open={showStatusDialog}
         onOpenChange={setShowStatusDialog}
-        title="Change status"
+        title="Change Status"
         description={`Applies to ${plural(selectedCandidates.length)}.`}
-        label="New status"
+        label="New Status"
         options={AVAILABILITY_OPTIONS}
         onApply={handleBulkStatus}
       />
@@ -561,9 +561,9 @@ const Candidates = () => {
       {/* Parse Resume Dialog */}
       {showParseDialog && (
         <AiImportDialog
-          title="Create candidate from a resume"
+          title="Create Candidate from a Resume"
           description="Upload a resume. AI picks out the details and creates the candidate for you."
-          label="Resume file"
+          label="Resume File"
           steps={RESUME_IMPORT_STEPS}
           submitLabel="Add Candidate"
           onClose={() => setShowParseDialog(false)}

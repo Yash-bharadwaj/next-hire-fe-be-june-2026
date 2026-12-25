@@ -151,7 +151,7 @@ const AddTaskDialog = ({ scope, teamMembers, onAdded }: AddTaskDialogProps) => {
         <form onSubmit={handleAdd} className="space-y-3">
           <Input
             autoFocus
-            aria-label="Task title"
+            aria-label="Task Title"
             placeholder="Task title"
             value={task.title}
             onChange={(e) => change({ title: e.target.value })}
@@ -181,7 +181,7 @@ const AddTaskDialog = ({ scope, teamMembers, onAdded }: AddTaskDialogProps) => {
             </SelectContent>
           </Select>
           <Select value={task.assigned_to} onValueChange={(value) => change({ assigned_to: value })}>
-            <SelectTrigger aria-label="Assign to">
+            <SelectTrigger aria-label="Assign To">
               <SelectValue placeholder="Assign to (optional)" />
             </SelectTrigger>
             <SelectContent>

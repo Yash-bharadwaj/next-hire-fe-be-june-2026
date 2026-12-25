@@ -61,6 +61,10 @@ const TONES: Record<TemplateKind, StatCardData["tone"]> = {
   agent: "purple",
 };
 
+/** "Email", and "Incoming" for a mapping: the page's title already says what they are. */
+const shortKind = (catalogue: Catalogue, kind: TemplateKind) =>
+  (catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind).replace(/ Mapping$/, "");
+
 const TemplateGrid = ({
   kinds,
   noun,
@@ -71,7 +75,6 @@ const TemplateGrid = ({
   const navigate = useNavigate();
   const { runAndConfirm } = useAction();
   const confirm = useConfirm();
-  const nameOfKind = (kind: TemplateKind) => catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind;
 
   const handleDelete = async (template: Template) => {
     const agreed = await confirm({
@@ -95,7 +98,7 @@ const TemplateGrid = ({
 
   const rows = templates.map((template) => ({
     ...template,
-    kindName: nameOfKind(template.kind),
+    kindName: shortKind(catalogue, template.kind),
     title: toShownText(template.title, recordFields(catalogue, template.module)),
     about: moduleLabel(catalogue, template.module),
     used: template.used_by.length,
@@ -196,7 +199,7 @@ const TemplateOverview = ({ title, description, ...loaded }: OverviewProps) => {
       <StatCardGrid
         cards={[
           ...kinds.map((kind) => ({
-            title: `${catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind}s`,
+            title: isMapping(kind) ? shortKind(catalogue, kind) : `${shortKind(catalogue, kind)}s`,
             value: templates.filter((template) => template.kind === kind).length,
             icon: KIND_ICONS[kind],
             tone: TONES[kind],

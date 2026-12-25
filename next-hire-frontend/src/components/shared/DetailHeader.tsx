@@ -47,7 +47,7 @@ export const DetailHeader = ({
         {...header}
         description={
           <span className="flex flex-wrap items-center gap-x-2">
-            {recordId && <span className="font-mono text-xs text-muted-foreground">{recordId}</span>}
+            {recordId && <span className="text-xs tabular-nums text-muted-foreground">{recordId}</span>}
             {description}
           </span>
         }

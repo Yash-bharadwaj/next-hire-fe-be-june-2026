@@ -41,7 +41,7 @@ export const AddressCard = ({ templateId, address, onChanged }: AddressCardProps
     <SectionCard
       title={
         <span className="flex flex-wrap items-center gap-2">
-          Automatic delivery
+          Automatic Delivery
           <ToneBadge tone={isOpen ? "green" : "gray"}>{isOpen ? "On" : "Off"}</ToneBadge>
         </span>
       }

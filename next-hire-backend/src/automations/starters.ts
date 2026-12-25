@@ -247,7 +247,7 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "email",
-    name: "Application received",
+    name: "Application Received",
     purpose: "Thank a candidate for applying",
     module: "submission",
     title: "We received your application for {{job.title}}",
@@ -264,7 +264,7 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "email",
-    name: "Interview invitation",
+    name: "Interview Invitation",
     purpose: "Tell a candidate when and where the interview is",
     module: "interview",
     title: "Your interview for {{job.title}}",
@@ -287,7 +287,7 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "email",
-    name: "Online interview with link",
+    name: "Online Interview with Link",
     purpose: "Send the link of an online interview, also as a QR code",
     module: "interview",
     title: "Join your interview for {{job.title}}",
@@ -303,7 +303,7 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "email",
-    name: "Interview moved",
+    name: "Interview Moved",
     purpose: "Tell a candidate about the new time",
     module: "interview",
     title: "New time for your interview for {{job.title}}",
@@ -335,7 +335,7 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "email",
-    name: "Placement confirmed",
+    name: "Placement Confirmed",
     purpose: "Welcome a candidate before the first day",
     module: "placement",
     title: "Your start as {{job.title}} at {{job.company_name}}",
@@ -358,7 +358,7 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "document",
-    name: "Offer letter",
+    name: "Offer Letter",
     purpose: "A letter to check, print or attach to an email. Add the pay you agreed",
     module: "submission",
     title: "Offer for {{job.title}}",
@@ -386,7 +386,7 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "document",
-    name: "Placement confirmation",
+    name: "Placement Confirmation",
     purpose: "The agreed terms on paper",
     module: "placement",
     title: "Placement of {{candidate.first_name}} {{candidate.last_name}}",
@@ -409,7 +409,7 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "document",
-    name: "Candidates for a job",
+    name: "Candidates for a Job",
     purpose: "A list for the client of everyone who applied",
     module: "job",
     title: "Candidates for {{job.title}}",
@@ -433,7 +433,7 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "mapping",
-    name: "New employee for payroll",
+    name: "New Employee for Payroll",
     purpose: "The field names many payroll systems expect. Change them to those of yours",
     module: "placement",
     title: "",
@@ -450,7 +450,7 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "import",
-    name: "Job from a website",
+    name: "Job from a Website",
     purpose: "The format in which most job websites describe a job (schema.org JobPosting)",
     module: "job",
     title: "",

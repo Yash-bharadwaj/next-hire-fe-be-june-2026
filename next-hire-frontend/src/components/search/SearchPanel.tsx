@@ -203,7 +203,7 @@ export const SearchPanel = <F extends SearchFilters>({
                   />
                 </Field>
                 <RangeField
-                  label="Experience (years)"
+                  label="Experience (Years)"
                   min={filters.experienceMin}
                   max={filters.experienceMax}
                   wrong={wrong.experience}

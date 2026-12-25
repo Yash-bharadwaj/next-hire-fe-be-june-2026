@@ -236,7 +236,7 @@ const AdvancedSearch = () => {
                 Min. match: <span className="font-semibold">{minScore}%</span>
               </span>
               <Slider
-                aria-label="Minimum match score"
+                aria-label="Minimum Match Score"
                 value={[minScore]}
                 onValueChange={([score]) => setMinScore(score)}
                 max={100}

@@ -25,7 +25,7 @@ const SignupVendor = () => (
   <SignupPage
     theme="vendor"
     pageTitle="Vendor Sign Up"
-    title="Create vendor account"
+    title="Create Vendor Account"
     description="Set up your staffing agency profile"
     pitch={PITCH}
     rows={ROWS}

@@ -24,7 +24,7 @@ const Signup = () => (
   <SignupPage
     theme="company"
     pageTitle="Sign Up"
-    title="Create your account"
+    title="Create Your Account"
     description="Set up your recruiter profile in seconds"
     pitch={PITCH}
     rows={ROWS}

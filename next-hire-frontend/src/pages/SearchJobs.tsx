@@ -133,7 +133,7 @@ const SearchJobs = () => {
           />
         </Field>
         <CheckField
-          label="Remote only"
+          label="Remote Only"
           checked={filters.remoteOnly}
           onChange={(remoteOnly) => setFilters({ ...filters, remoteOnly })}
           className="flex items-end pb-3"

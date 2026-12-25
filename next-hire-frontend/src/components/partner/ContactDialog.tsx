@@ -62,7 +62,7 @@ export const ContactDialog = ({ partnerId, contact, onClose, onSaved }: ContactD
         values={values}
         onChange={(changes) => setValues((known) => ({ ...known, ...changes }))}
       />
-      <CheckField label="Primary contact" checked={isPrimary} onChange={setIsPrimary} />
+      <CheckField label="Primary Contact" checked={isPrimary} onChange={setIsPrimary} />
     </FormDialog>
   );
 };

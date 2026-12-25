@@ -334,14 +334,14 @@ export const JobProfitabilityPanel = ({ state, currency = "USD" }: JobProfitabil
                 <TableRow key={index}>
                   <TableCell>
                     <Input
-                      aria-label="Cost name"
+                      aria-label="Cost Name"
                       value={cost.label}
                       onChange={(event) => setCost(index, { label: event.target.value })}
                     />
                   </TableCell>
                   <TableCell>
                     <NumberInput
-                      label="Cost amount"
+                      label="Cost Amount"
                       value={cost.amount}
                       onChange={(amount) => setCost(index, { amount })}
                     />

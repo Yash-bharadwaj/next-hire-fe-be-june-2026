@@ -52,7 +52,7 @@ export const MySubmissionCard = ({ submission, onShowTimeline, onWithdraw }: MyS
         )}
         <CoverLetter text={submission.cover_letter} />
         {latestInterview && (
-          <Banner title="Interview scheduled">
+          <Banner title="Interview Scheduled">
             <p>{formatDateTime(latestInterview.scheduled_at)}</p>
             {latestInterview.meeting_link && (
               <a

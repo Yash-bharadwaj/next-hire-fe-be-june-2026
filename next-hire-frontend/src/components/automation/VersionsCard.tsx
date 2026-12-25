@@ -23,7 +23,7 @@ const PARTS: Record<string, string> = {
 const WHAT: Record<Version<unknown>["what"], { icon: LucideIcon; text: string }> = {
   created: { icon: Plus, text: "Created" },
   changed: { icon: Pencil, text: "Changed" },
-  turned_on: { icon: Power, text: "Active" },
+  turned_on: { icon: Power, text: "Turned on" },
   turned_off: { icon: PowerOff, text: "Turned off" },
 };
 

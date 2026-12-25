@@ -312,7 +312,7 @@ export default function JobApplication() {
                   </Button>
                 </div>
 
-                <Banner title="Before you apply">
+                <Banner title="Before You Apply">
                   <ul className="list-disc space-y-1 pl-4">
                     <li>Make sure your profile is complete and up to date.</li>
                     <li>Upload your latest resume in your profile.</li>

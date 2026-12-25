@@ -1,32 +1,13 @@
 import { Field } from "@/components/shared/Field";
 import { DatePicker } from "@/components/shared/DatePicker";
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Calendar as CalendarIcon,
-  Clock,
-  Video,
-  Phone,
-  MapPin,
-  User,
-  Loader2,
-} from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar as CalendarIcon, Clock, Video, Phone, MapPin, User, Loader2 } from "lucide-react";
 import { useInterviewManagement } from "@/hooks/useInterviews";
 import { InterviewType } from "@/services/interviewService";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
@@ -50,9 +31,12 @@ interface ScheduleInterviewDialogProps {
   onSuccess?: () => void;
 }
 
-export const ScheduleInterviewDialog: React.FC<
-  ScheduleInterviewDialogProps
-> = ({ isOpen, onClose, submission, onSuccess }) => {
+export const ScheduleInterviewDialog: React.FC<ScheduleInterviewDialogProps> = ({
+  isOpen,
+  onClose,
+  submission,
+  onSuccess,
+}) => {
   const [dateStr, setDateStr] = useState("");
   const [time, setTime] = useState("");
   const [duration, setDuration] = useState("60");
@@ -80,10 +64,7 @@ export const ScheduleInterviewDialog: React.FC<
       scheduled_at: toMoment(dateStr, time).toISOString(),
       duration_minutes: parseInt(duration),
       location: interviewType === "in_person" ? location : undefined,
-      meeting_link:
-        interviewType === "video" && trimmedMeetingLink
-          ? trimmedMeetingLink
-          : undefined,
+      meeting_link: interviewType === "video" && trimmedMeetingLink ? trimmedMeetingLink : undefined,
       interviewer_id: interviewerId || undefined,
       notes,
     };
@@ -128,12 +109,10 @@ export const ScheduleInterviewDialog: React.FC<
           </DialogTitle>
           <div className="text-sm text-muted-foreground mt-2 space-y-1">
             <p>
-              <strong>Candidate:</strong> {submission.candidate?.first_name}{" "}
-              {submission.candidate?.last_name}
+              <strong>Candidate:</strong> {submission.candidate?.first_name} {submission.candidate?.last_name}
             </p>
             <p>
-              <strong>Position:</strong> {submission.job?.title} at{" "}
-              {submission.job?.company_name}
+              <strong>Position:</strong> {submission.job?.title} at {submission.job?.company_name}
             </p>
           </div>
         </DialogHeader>
@@ -141,12 +120,7 @@ export const ScheduleInterviewDialog: React.FC<
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Interview Type */}
           <Field label="Interview Type">
-<Select
-              value={interviewType}
-              onValueChange={(value) =>
-                setInterviewType(value as InterviewType)
-              }
-            >
+            <Select value={interviewType} onValueChange={(value) => setInterviewType(value as InterviewType)}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -183,13 +157,13 @@ export const ScheduleInterviewDialog: React.FC<
                 </SelectItem>
               </SelectContent>
             </Select>
-</Field>
+          </Field>
 
           {/* Date and Time */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Date" htmlFor="date">
-<DatePicker id="date" value={dateStr} min={toDayValue(new Date())} onChange={setDateStr} required />
-</Field>
+              <DatePicker id="date" value={dateStr} min={toDayValue(new Date())} onChange={setDateStr} required />
+            </Field>
 
             <div className="space-y-2">
               <Label htmlFor="time">Time</Label>
@@ -208,8 +182,8 @@ export const ScheduleInterviewDialog: React.FC<
           </div>
 
           {/* Duration */}
-          <Field label="Duration (minutes)">
-<Select value={duration} onValueChange={setDuration}>
+          <Field label="Duration (Minutes)">
+            <Select value={duration} onValueChange={setDuration}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -221,35 +195,35 @@ export const ScheduleInterviewDialog: React.FC<
                 <SelectItem value="120">2 hours</SelectItem>
               </SelectContent>
             </Select>
-</Field>
+          </Field>
 
           {/* Location or Meeting Link */}
           {interviewType === "video" && (
             <Field label="Meeting Link" htmlFor="meeting-link" hint="Leave blank to auto-generate and email the link.">
-<Input
+              <Input
                 id="meeting-link"
                 type="url"
                 placeholder="https://zoom.us/j/... or https://meet.google.com/..."
                 value={meetingLink}
                 onChange={(e) => setMeetingLink(e.target.value)}
               />
-</Field>
+            </Field>
           )}
 
           {interviewType === "in_person" && (
             <Field label="Location" htmlFor="location">
-<Input
+              <Input
                 id="location"
                 placeholder="Office address or meeting room"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 required
               />
-</Field>
+            </Field>
           )}
 
-          <Field label="Interviewer (optional)" htmlFor="interviewer">
-<Select value={interviewerId} onValueChange={setInterviewerId}>
+          <Field label="Interviewer (Optional)" htmlFor="interviewer">
+            <Select value={interviewerId} onValueChange={setInterviewerId}>
               <SelectTrigger id="interviewer">
                 <SelectValue placeholder="You" />
               </SelectTrigger>
@@ -261,18 +235,18 @@ export const ScheduleInterviewDialog: React.FC<
                 ))}
               </SelectContent>
             </Select>
-</Field>
+          </Field>
 
           {/* Notes */}
           <Field label="Notes (Optional)" htmlFor="notes">
-<Textarea
+            <Textarea
               id="notes"
               placeholder="Any additional notes or instructions for the interview..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
             />
-</Field>
+          </Field>
 
           {/* Action Buttons */}
           <div className="flex justify-end gap-3 pt-4 border-t">

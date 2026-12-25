@@ -74,7 +74,7 @@ export const OnboardingCard = ({ placement, canEdit, onSaved }: FollowUpProps & 
         {canEdit && (
           <div className="w-56">
             <OptionSelect
-              aria-label="Onboarding status"
+              aria-label="Onboarding Status"
               value={placement.onboarding_status}
               onChange={handleChange}
               disabled={loading}

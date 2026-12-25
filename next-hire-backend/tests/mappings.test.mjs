@@ -358,10 +358,10 @@ test("our details go out under their names, with their words", async () => {
   );
 });
 
-/** The "Job from a website" example, saved, and how one job reads through it. */
+/** The "Job from a Website" example, saved, and how one job reads through it. */
 const website = async () => {
   const { starters } = await get(recruiter, URL);
-  const { purpose: _purpose, ...starter } = starters.find(({ name }) => name === "Job from a website");
+  const { purpose: _purpose, ...starter } = starters.find(({ name }) => name === "Job from a Website");
   return (await post("", { ...starter, name: `Website ${Date.now()}` })).template;
 };
 const POSTING = {

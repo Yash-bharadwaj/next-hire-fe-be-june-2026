@@ -424,7 +424,7 @@ const BusinessPartners = () => {
                   <Pencil />
                   Manual Entry
                 </DropdownMenuItem>
-                <SoonMenuItem icon={Import} label="Import from file" />
+                <SoonMenuItem icon={Import} label="Import from File" />
                 <SoonMenuItem icon={Bot} label="AI Assistant" />
                 <SoonMenuItem icon={Mail} label="From Business Card" />
               </DropdownMenuContent>
@@ -510,9 +510,9 @@ const BusinessPartners = () => {
       <BulkUpdateDialog
         open={showUpdateStatus}
         onOpenChange={setShowUpdateStatus}
-        title="Update partner status"
+        title="Update Partner Status"
         description={`Applies to ${selectedPartners.length} selected partner${selectedPartners.length === 1 ? "" : "s"}.`}
-        label="New status"
+        label="New Status"
         options={PARTNER_STATUS_OPTIONS}
         onApply={handleBulkStatus}
       />

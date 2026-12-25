@@ -18,7 +18,7 @@ const catalogue = {
       label: "Jobs",
       fields: [
         { name: "title", label: "Title", type: "text", isRequired: true },
-        { name: "job_type", label: "Job type", type: "choice", options: ["full_time"], usual: "full_time" },
+        { name: "job_type", label: "Job Type", type: "choice", options: ["full_time"], usual: "full_time" },
       ],
     },
   ],

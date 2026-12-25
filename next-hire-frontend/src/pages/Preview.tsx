@@ -180,7 +180,7 @@ const Preview = () => {
             <Textarea />
           </Field>
           <div className="space-y-3">
-            <CheckField label="Remote only" />
+            <CheckField label="Remote Only" />
             <CheckField label="Accept the terms" error="You need to accept the terms" />
             <Switch aria-label="Notifications" defaultChecked />
           </div>

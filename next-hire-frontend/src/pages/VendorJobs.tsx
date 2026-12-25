@@ -84,7 +84,7 @@ const VendorJobs = () => {
           },
           {
             label: "Workplace",
-            allLabel: "Any workplace",
+            allLabel: "Any Workplace",
             value: chosen.remote,
             onChange: (remote) => setFilters({ remote }),
             options: REMOTE_OPTIONS,

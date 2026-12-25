@@ -120,7 +120,7 @@ export const TheirDataCard = ({
               <span className="text-muted-foreground">Records:</span>
               <div className="w-56">
                 <OptionSelect
-                  aria-label="Where the records are"
+                  aria-label="Where the Records Are"
                   value={theirs.list || WHOLE}
                   disabled={busy}
                   onChange={(list) => onList(list === WHOLE ? "" : list)}

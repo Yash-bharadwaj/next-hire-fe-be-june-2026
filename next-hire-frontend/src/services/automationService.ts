@@ -61,6 +61,8 @@ export interface CatalogueEvent {
   type: string;
   module: string;
   label: string;
+  /** The same inside a sentence, such as "a job is created". Timed ones have it in `time`. */
+  phrase?: string;
   /** The modules whose fields come along with it. */
   modules: string[];
   action?: "created" | "updated" | "deleted";

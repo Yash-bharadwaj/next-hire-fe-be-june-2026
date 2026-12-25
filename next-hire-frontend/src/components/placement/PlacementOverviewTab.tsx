@@ -30,7 +30,7 @@ const CandidateCard = ({ placement }: { placement: Placement }) => {
         <UserAvatar name={name} />
         <div>
           <p className="font-semibold text-foreground">{name}</p>
-          <p className="font-mono text-xs text-muted-foreground">{candidate?.candidate_id}</p>
+          <p className="text-xs tabular-nums text-muted-foreground">{candidate?.candidate_id}</p>
         </div>
       </div>
       <ContactLines email={candidate?.user?.email} phone={candidate?.phone} />

@@ -70,7 +70,7 @@ export const FetchCard = ({ templateId, fetch, catalogue, onChanged }: FetchCard
     <SectionCard
       title={
         <span className="flex flex-wrap items-center gap-2">
-          Automatic fetch
+          Automatic Fetch
           <ToneBadge tone={isOn ? "green" : "gray"}>{isOn ? "On" : "Off"}</ToneBadge>
         </span>
       }

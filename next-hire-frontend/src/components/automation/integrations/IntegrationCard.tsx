@@ -84,7 +84,7 @@ const AccountRow = ({
         {[
           address,
           last_used ? `Last used ${formatTimeAgo(last_used).toLowerCase()}` : "Not used yet",
-          integration.by === "address" && (used_by.length ? formatCount(used_by.length, "automation") : "Not in use"),
+          integration.by === "address" && (used_by.length ? formatCount(used_by.length, "event") : "Not in use"),
         ]
           .filter(Boolean)
           .join(" · ")}

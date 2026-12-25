@@ -259,6 +259,8 @@ export interface EventDefinition {
   type: string;
   module: ModuleKey;
   label: string;
+  /** The same inside a sentence, after "When". Timed events have theirs in `time`. */
+  phrase?: string;
   action?: AutomationEvent["action"];
   /** The field that changes. With `to`: it becomes one of these, also on a new record unless `from` is given. */
   field?: string;
@@ -303,37 +305,88 @@ const becomes = (field: string, ...to: string[]) => ({ field, to });
 
 /** The name of each event stays as it is: automations and receivers refer to it. */
 export const EVENTS: EventDefinition[] = [
-  { type: "job.created", module: "job", label: "Job Created", action: "created" },
-  { type: "job.published", module: "job", label: "Job Published", ...becomes("status", "active") },
-  { type: "job.paused", module: "job", label: "Job Paused", ...becomes("status", "paused") },
-  { type: "job.closed", module: "job", label: "Job Closed", ...becomes("status", "closed") },
-  { type: "job.changed", module: "job", label: "Job Updated", action: "updated" },
-  { type: "job.deleted", module: "job", label: "Job Deleted", action: "deleted" },
+  { type: "job.created", module: "job", label: "Job Created", phrase: "a job is created", action: "created" },
+  {
+    type: "job.published",
+    module: "job",
+    label: "Job Published",
+    phrase: "a job is published",
+    ...becomes("status", "active"),
+  },
+  { type: "job.paused", module: "job", label: "Job Paused", phrase: "a job is paused", ...becomes("status", "paused") },
+  { type: "job.closed", module: "job", label: "Job Closed", phrase: "a job is closed", ...becomes("status", "closed") },
+  { type: "job.changed", module: "job", label: "Job Updated", phrase: "a job is updated", action: "updated" },
+  { type: "job.deleted", module: "job", label: "Job Deleted", phrase: "a job is deleted", action: "deleted" },
 
-  { type: "candidate.created", module: "candidate", label: "Candidate Added", action: "created" },
-  { type: "candidate.changed", module: "candidate", label: "Candidate Updated", action: "updated" },
+  {
+    type: "candidate.created",
+    module: "candidate",
+    label: "Candidate Added",
+    phrase: "a candidate is added",
+    action: "created",
+  },
+  {
+    type: "candidate.changed",
+    module: "candidate",
+    label: "Candidate Updated",
+    phrase: "a candidate is updated",
+    action: "updated",
+  },
   {
     type: "candidate.availability_changed",
     module: "candidate",
     label: "Candidate Availability Changed",
+    phrase: "the availability of a candidate changes",
     field: "availability_status",
   },
-  { type: "candidate.deleted", module: "candidate", label: "Candidate Deleted", action: "deleted" },
+  {
+    type: "candidate.deleted",
+    module: "candidate",
+    label: "Candidate Deleted",
+    phrase: "a candidate is deleted",
+    action: "deleted",
+  },
 
-  { type: "submission.created", module: "submission", label: "Submission Received", action: "created" },
-  { type: "submission.status_changed", module: "submission", label: "Submission Status Changed", field: "status" },
+  {
+    type: "submission.created",
+    module: "submission",
+    label: "Submission Received",
+    phrase: "a submission is received",
+    action: "created",
+  },
+  {
+    type: "submission.status_changed",
+    module: "submission",
+    label: "Submission Status Changed",
+    phrase: "the status of a submission changes",
+    field: "status",
+  },
   {
     type: "submission.shortlisted",
     module: "submission",
     label: "Submission Shortlisted",
+    phrase: "a submission is shortlisted",
     ...becomes("status", "shortlisted"),
   },
-  { type: "submission.offered", module: "submission", label: "Offer Made", ...becomes("status", "offered") },
-  { type: "submission.hired", module: "submission", label: "Candidate Hired", ...becomes("status", "hired") },
+  {
+    type: "submission.offered",
+    module: "submission",
+    label: "Offer Made",
+    phrase: "an offer is made",
+    ...becomes("status", "offered"),
+  },
+  {
+    type: "submission.hired",
+    module: "submission",
+    label: "Candidate Hired",
+    phrase: "a candidate is hired",
+    ...becomes("status", "hired"),
+  },
   {
     type: "submission.rejected",
     module: "submission",
     label: "Submission Rejected",
+    phrase: "a submission is rejected",
     ...becomes("status", "rejected"),
   },
 
@@ -341,6 +394,7 @@ export const EVENTS: EventDefinition[] = [
     type: "interview.scheduled",
     module: "interview",
     label: "Interview Scheduled",
+    phrase: "an interview is scheduled",
     action: "created",
     alreadyEmailed: "The app already emails the candidate when and where the interview is, as soon as it is scheduled.",
   },
@@ -348,6 +402,7 @@ export const EVENTS: EventDefinition[] = [
     type: "interview.rescheduled",
     module: "interview",
     label: "Interview Rescheduled",
+    phrase: "an interview is rescheduled",
     field: "scheduled_at",
     alreadyEmailed: "The app already emails the candidate the new time and place, as soon as the interview is moved.",
   },
@@ -355,12 +410,14 @@ export const EVENTS: EventDefinition[] = [
     type: "interview.completed",
     module: "interview",
     label: "Interview Completed",
+    phrase: "an interview is completed",
     ...becomes("status", "completed"),
   },
   {
     type: "interview.cancelled",
     module: "interview",
     label: "Interview Cancelled",
+    phrase: "an interview is cancelled",
     alreadyEmailed: "The app already emails the candidate when an interview that is still to come is cancelled.",
     ...becomes("status", "cancelled"),
   },
@@ -368,34 +425,91 @@ export const EVENTS: EventDefinition[] = [
     type: "interview.no_show",
     module: "interview",
     label: "Interview Missed",
+    phrase: "an interview is missed",
     ...becomes("status", "no_show"),
   },
 
-  { type: "placement.created", module: "placement", label: "Placement Created", action: "created" },
-  { type: "placement.started", module: "placement", label: "Placement Started", ...becomes("status", "active") },
+  {
+    type: "placement.created",
+    module: "placement",
+    label: "Placement Created",
+    phrase: "a placement is created",
+    action: "created",
+  },
+  {
+    type: "placement.started",
+    module: "placement",
+    label: "Placement Started",
+    phrase: "a placement starts",
+    ...becomes("status", "active"),
+  },
   {
     type: "placement.ended",
     module: "placement",
     label: "Placement Ended",
+    phrase: "a placement ends",
     ...becomes("status", "completed", "terminated"),
   },
   {
     type: "placement.onboarded",
     module: "placement",
     label: "Onboarding Completed",
+    phrase: "the onboarding of a placement is completed",
     ...becomes("onboarding_status", "completed"),
   },
 
-  { type: "client.created", module: "client", label: "Business Partner Added", action: "created" },
-  { type: "client.changed", module: "client", label: "Business Partner Updated", action: "updated" },
-  { type: "client.status_changed", module: "client", label: "Business Partner Status Changed", field: "status" },
-  { type: "client.deleted", module: "client", label: "Business Partner Deleted", action: "deleted" },
+  {
+    type: "client.created",
+    module: "client",
+    label: "Business Partner Added",
+    phrase: "a business partner is added",
+    action: "created",
+  },
+  {
+    type: "client.changed",
+    module: "client",
+    label: "Business Partner Updated",
+    phrase: "a business partner is updated",
+    action: "updated",
+  },
+  {
+    type: "client.status_changed",
+    module: "client",
+    label: "Business Partner Status Changed",
+    phrase: "the status of a business partner changes",
+    field: "status",
+  },
+  {
+    type: "client.deleted",
+    module: "client",
+    label: "Business Partner Deleted",
+    phrase: "a business partner is deleted",
+    action: "deleted",
+  },
 
-  { type: "task.created", module: "task", label: "Task Created", action: "created" },
-  { type: "task.completed", module: "task", label: "Task Completed", ...becomes("status", "completed") },
+  { type: "task.created", module: "task", label: "Task Created", phrase: "a task is created", action: "created" },
+  {
+    type: "task.completed",
+    module: "task",
+    label: "Task Completed",
+    phrase: "a task is completed",
+    ...becomes("status", "completed"),
+  },
 
-  { type: "ticket.created", module: "ticket", label: "Ticket Created", action: "created" },
-  { type: "ticket.status_changed", module: "ticket", label: "Ticket Status Changed", field: "status" },
+  {
+    type: "ticket.created",
+    module: "ticket",
+    label: "Ticket Created",
+    phrase: "a ticket is created",
+    action: "created",
+  },
+  {
+    type: "ticket.status_changed",
+    module: "ticket",
+    label: "Ticket Status Changed",
+    phrase: "the status of a ticket changes",
+    field: "status",
+  },
 
   {
     type: "interview.time",

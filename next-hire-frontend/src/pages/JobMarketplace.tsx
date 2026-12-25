@@ -37,9 +37,9 @@ const EXPERIENCE_YEARS: Record<string, { experience_min: number; experience_max?
 };
 
 const EXPERIENCE_OPTIONS = [
-  { value: "entry", label: "Entry (0-2 years)" },
-  { value: "mid", label: "Mid (3-6 years)" },
-  { value: "senior", label: "Senior (7+ years)" },
+  { value: "entry", label: "Entry (0-2 Years)" },
+  { value: "mid", label: "Mid (3-6 Years)" },
+  { value: "senior", label: "Senior (7+ Years)" },
 ];
 
 const SALARY_OPTIONS = [50000, 75000, 100000, 125000, 150000, 200000].map((amount) => ({
@@ -125,7 +125,7 @@ export default function JobMarketplace() {
             onChange: (location) => setFilters({ location }),
           },
           {
-            label: "Job type",
+            label: "Job Type",
             allLabel: "All Job Types",
             value: chosen.type,
             onChange: (type) => setFilters({ type }),
@@ -133,21 +133,21 @@ export default function JobMarketplace() {
           },
           {
             label: "Experience",
-            allLabel: "Any experience",
+            allLabel: "Any Experience",
             value: chosen.experience,
             onChange: (experience) => setFilters({ experience }),
             options: EXPERIENCE_OPTIONS,
           },
           {
             label: "Salary",
-            allLabel: "Any salary",
+            allLabel: "Any Salary",
             value: chosen.salary,
             onChange: (salary) => setFilters({ salary }),
             options: SALARY_OPTIONS,
           },
           {
             label: "Workplace",
-            allLabel: "Any workplace",
+            allLabel: "Any Workplace",
             value: chosen.remote,
             onChange: (remote) => setFilters({ remote }),
             options: REMOTE_OPTIONS,
@@ -163,7 +163,7 @@ export default function JobMarketplace() {
             <span>Job Results ({pagination.totalItems})</span>
             <div className="flex items-center space-x-2">
               <Select defaultValue="relevance">
-                <SelectTrigger className="w-40" aria-label="Sort by">
+                <SelectTrigger className="w-40" aria-label="Sort By">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

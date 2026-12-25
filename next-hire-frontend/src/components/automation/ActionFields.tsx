@@ -371,7 +371,7 @@ export const ActionFields = ({
       {action.kind === "document" && <DocumentFields {...shared} action={action} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
         <CheckField
-          label="Wait first"
+          label="Wait First"
           checked={!!action.wait}
           onChange={(isOn) => onChange({ ...action, wait: isOn ? { amount: 1, unit: "days" } : undefined })}
         />
