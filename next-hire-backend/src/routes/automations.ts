@@ -29,11 +29,15 @@ import {
 } from "../controllers/automationOutputController";
 import { getRun, retryAutomationRun } from "../controllers/automationRunController";
 import {
+  checkImport,
   createTemplate,
   deleteTemplate,
+  getSample,
   getTemplate,
+  importFile,
   listTemplates,
   previewTemplate,
+  readTheirFile,
   sendTestTemplate,
   updateTemplate,
 } from "../controllers/automationTemplateController";
@@ -87,10 +91,14 @@ export const templateRoutes = accessRouter();
 templateRoutes.get("/", "automation.use", listTemplates);
 templateRoutes.post("/", "automation.use", createTemplate);
 templateRoutes.post("/preview", "automation.use", previewTemplate);
+templateRoutes.post("/sample", "automation.use", getSample);
+templateRoutes.post("/read-file", "automation.use", readTheirFile);
 templateRoutes.get("/:id", "automation.manageTemplate", byId, getTemplate);
 templateRoutes.put("/:id", "automation.manageTemplate", byId, updateTemplate);
 templateRoutes.delete("/:id", "automation.manageTemplate", byId, deleteTemplate);
 templateRoutes.post("/:id/test", "automation.manageTemplate", byId, sendTestTemplate);
+templateRoutes.post("/:id/import-check", "automation.manageTemplate", byId, checkImport);
+templateRoutes.post("/:id/import", "automation.manageTemplate", byId, importFile);
 
 /** For the link in an email to a candidate, who doesn't have to sign in. */
 export const emailChoiceRoutes = accessRouter();

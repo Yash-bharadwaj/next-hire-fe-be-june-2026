@@ -70,6 +70,20 @@ export interface CatalogueEvent {
   can_email_candidate?: boolean;
 }
 
+export interface ImportTarget {
+  module: string;
+  /** In plural, such as "Jobs". */
+  label: string;
+  fields: ImportTargetField[];
+}
+
+export interface ImportTargetField extends Pick<CatalogueField, "name" | "label" | "type" | "options"> {
+  isRequired?: boolean;
+  /** What a new record gets when there is nothing to put here. */
+  usual?: string;
+  hint?: string;
+}
+
 export interface Catalogue {
   modules: CatalogueModule[];
   events: CatalogueEvent[];
@@ -89,7 +103,11 @@ export interface Catalogue {
     blocks: Choice<Block["type"]>[];
     paper_sizes: Choice<Paper["size"]>[];
     paper_directions: Choice<Paper["direction"]>[];
+    /** What a mapping can do with a value on its way. */
+    changes: Choice[];
   };
+  /** What data from outside can become, with the fields that it can fill. */
+  imports: ImportTarget[];
   /** Lists of records that a template about this module can show. */
   lists: { key: string; module: string; label: string }[];
   /** The events many people start with. */

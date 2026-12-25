@@ -28,8 +28,8 @@ export interface DataGridColumn<Row> {
   filterLabel?: (value: string) => string;
   /** The text to show, when it differs from the value of `field`. */
   format?: (row: Row) => string | number | null | undefined;
-  /** Makes the text a link to the page this gives. */
-  link?: (row: Row) => string;
+  /** Makes the text a link to the page this gives. A row without a page keeps plain text. */
+  link?: (row: Row) => string | undefined;
   /** For anything other than text, such as a chip or buttons. */
   renderCell?: (row: Row) => React.ReactNode;
   // Pins the column to the edge of the table (e.g. "right" for an Actions
@@ -75,12 +75,9 @@ const GridCell = <Row extends GridRow>({ column, row }: { column: DataGridColumn
     className: "block truncate",
     style: { maxWidth: column.width },
   };
-  return column.link ? (
-    <Link
-      {...text}
-      to={column.link(row)}
-      className="block truncate font-medium text-blue-600 hover:text-blue-800 hover:underline"
-    >
+  const page = column.link?.(row);
+  return page ? (
+    <Link {...text} to={page} className="block truncate font-medium text-blue-600 hover:text-blue-800 hover:underline">
       {String(value)}
     </Link>
   ) : (

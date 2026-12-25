@@ -10,7 +10,6 @@ import { getErrorMessage } from "@/lib/errors";
 import { templateGap } from "@/lib/templates";
 import type { Catalogue } from "@/services/automationService";
 import { templateService, type TemplateInput } from "@/services/templateService";
-import { CodeBox } from "./CodeBox";
 import { FilledPlaces } from "./FilledPlaces";
 import { PageActions } from "./PageActions";
 import { PagePreview } from "./PagePreview";
@@ -66,7 +65,6 @@ export const TemplatePreview = ({ template, catalogue }: { template: TemplateInp
                 />
               </>
             )}
-            {data.body && <CodeBox label="What is sent">{JSON.stringify(data.body, null, 2)}</CodeBox>}
           </>
         ) : isFetching ? (
           <Skeleton className="h-60 w-full" />

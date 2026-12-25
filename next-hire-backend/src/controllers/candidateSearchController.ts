@@ -1,8 +1,7 @@
 import { mapLimited } from "../utils/mapLimited";
 import { Response } from "express";
 import { Includeable, Op, QueryTypes, WhereOptions, literal } from "sequelize";
-import bcrypt from "bcrypt";
-import crypto from "crypto";
+import { createCandidateFor, unknownPassword } from "../services/newRecords";
 import fs from "fs/promises";
 import {
   Interview,
@@ -469,55 +468,14 @@ export const getCandidateStats = asyncHandler(async (req: AuthRequest, res: Resp
 
 // Create a new candidate profile (by recruiter)
 export const createCandidate = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { first_name, last_name, email, phone, location, experience_years, expected_salary, availability_status } =
-    req.body;
-
-  const existingUser = await User.findOne({
-    where: { email: email.toLowerCase() },
-  });
-  if (existingUser) {
-    throw createError("A user with this email already exists", 409);
-  }
-
-  // Recruiter-added candidates are activated immediately so they
-  // appear in search results without going through OTP verification.
-  const tempPassword = crypto.randomBytes(9).toString("base64");
-  const hashedPassword = await bcrypt.hash(tempPassword, 12);
-
-  const candidate = await sequelize.transaction(async (transaction) => {
-    const user = await User.create(
-      {
-        email: email.toLowerCase(),
-        password: hashedPassword,
-        role: "candidate",
-        status: "active",
-        email_verified: true,
-        email_verified_at: new Date(),
-      },
-      { transaction },
-    );
-    return Candidate.create(
-      {
-        user_id: user.id,
-        created_by: req.user?.userId,
-        first_name,
-        last_name,
-        phone,
-        location,
-        experience_years,
-        expected_salary,
-        availability_status: availability_status || "available",
-      },
-      { transaction },
-    );
-  });
+  const candidate = await createCandidateFor(req.user!.userId, req.body);
   runInBackground("prepare candidate for AI search", () => embedCandidates({ id: candidate.id }));
 
   const created = await Candidate.findByPk(candidate.id, {
     include: [{ model: User, as: "user", attributes: ["id", "email", "status", "created_at"] }],
   });
 
-  logger.info(`Recruiter ${req.user?.userId} created candidate profile for ${email}`);
+  logger.info(`Recruiter ${req.user?.userId} created candidate profile ${candidate.id}`);
 
   res.status(201).json({
     success: true,
@@ -639,8 +597,7 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
   const last_name = nameParts.slice(1).join(" ") || "Candidate";
 
   // Recruiter-added candidates are activated immediately, same as createCandidate.
-  const tempPassword = crypto.randomBytes(9).toString("base64");
-  const hashedPassword = await bcrypt.hash(tempPassword, 12);
+  const hashedPassword = await unknownPassword();
 
   const experienceYears =
     parsed.total_experience_years !== undefined

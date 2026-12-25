@@ -55,7 +55,11 @@ export const JobOverviewTab = ({ job, view, onChanged }: JobOverviewTabProps) =>
           <CardTitle>Job Description</CardTitle>
         </CardHeader>
         <CardContent>
-          <ExpandableText text={view.jobDescription} maxLength={400} className="text-foreground/80 leading-relaxed" />
+          <ExpandableText
+            text={view.jobDescription}
+            maxLength={400}
+            className="whitespace-pre-line leading-relaxed text-foreground/80"
+          />
           {!publicDescription(job) && (
             <Banner title="Candidates and vendors can't see a description yet" className="mt-4">
               <p>

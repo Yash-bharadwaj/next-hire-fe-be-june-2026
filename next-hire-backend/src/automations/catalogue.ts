@@ -55,7 +55,7 @@ export type ModuleKey = "job" | "candidate" | "submission" | "interview" | "plac
 
 const LISTS = new Set(["required_skills", "preferred_skills", "skills"]);
 
-const typeOf = (model: ModelStatic<Model>, name: string): Pick<ModuleField, "type" | "options"> => {
+export const typeOf = (model: ModelStatic<Model>, name: string): Pick<ModuleField, "type" | "options"> => {
   const { type } = model.getAttributes()[name as never] as { type: unknown };
   if (LISTS.has(name)) return { type: "list" };
   if (type instanceof DataTypes.ENUM) {

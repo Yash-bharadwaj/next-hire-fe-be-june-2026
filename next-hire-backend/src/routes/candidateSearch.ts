@@ -1,6 +1,7 @@
 import { accessRouter } from "../access/accessRouter";
 import { aiLimiter } from "../middleware/rateLimits";
 import { query, param, body } from "express-validator";
+import { newCandidateRules } from "../validation/newRecords";
 import { validate } from "../middleware/validate";
 import { documentUpload } from "../middleware/upload";
 import {
@@ -31,36 +32,6 @@ const searchValidation = [
 ];
 
 const candidateIdValidation = [param("id").isUUID().withMessage("Valid candidate ID is required")];
-
-const createCandidateValidation = [
-  body("first_name")
-    .trim()
-    .notEmpty()
-    .withMessage("First name is required")
-    .isLength({ max: 100 })
-    .withMessage("First name must be less than 100 characters"),
-  body("last_name")
-    .trim()
-    .notEmpty()
-    .withMessage("Last name is required")
-    .isLength({ max: 100 })
-    .withMessage("Last name must be less than 100 characters"),
-  body("email").isEmail().withMessage("Valid email is required"),
-  body("phone").optional({ values: "falsy" }).isString(),
-  body("location").optional({ values: "falsy" }).isString(),
-  body("experience_years")
-    .optional({ values: "falsy" })
-    .isInt({ min: 0, max: 50 })
-    .withMessage("Experience years must be between 0 and 50"),
-  body("expected_salary")
-    .optional({ values: "falsy" })
-    .isFloat({ min: 0 })
-    .withMessage("Expected salary must be positive"),
-  body("availability_status")
-    .optional({ values: "falsy" })
-    .isIn(["available", "not_available", "interviewing"])
-    .withMessage("Invalid availability status"),
-];
 
 // Search candidates (recruiters only)
 router.get("/search", "candidate.view", searchValidation, validate, searchCandidates);
@@ -98,7 +69,7 @@ router.post(
 );
 
 // Create a new candidate profile (recruiters only)
-router.post("/", "candidate.add", createCandidateValidation, validate, createCandidate);
+router.post("/", "candidate.add", newCandidateRules, validate, createCandidate);
 
 // Get candidate details (recruiters only)
 router.get("/:id", "candidate.view", candidateIdValidation, validate, getCandidateDetails);

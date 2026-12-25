@@ -24,10 +24,10 @@ export const Banner = ({ tone = "info", title, children, action, className }: Ba
   return (
     <div
       role={tone === "error" ? "alert" : undefined}
-      className={cn("flex items-start gap-3 rounded-lg border p-3 text-sm", box, className)}
+      className={cn("flex flex-wrap items-start gap-3 rounded-lg border p-3 text-sm sm:flex-nowrap", box, className)}
     >
       <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", iconColor)} />
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-[70%] flex-1 space-y-1 sm:min-w-0">
         {title && <p className="font-medium">{title}</p>}
         {children}
       </div>

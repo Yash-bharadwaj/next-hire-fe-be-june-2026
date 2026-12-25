@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { CalendarClock, Play, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AllowedRowsButton } from "@/components/shared/AllowedRowsButton";
@@ -23,15 +24,25 @@ const reasonOf = ({ problem, next_attempt_at, action }: OutputRow): string => {
 
 const outputName = ({ number }: OutputRow) => `Output ${number}`;
 
+/** How long the list keeps looking whether what was started is done, and how often. */
+const WATCHED_MS = 15_000;
+const WATCH_EVERY_MS = 1500;
+
 /** What still waits for its time, the next first. */
 export const QueueView = ({ refreshEvery }: { refreshEvery: number | false }) => {
   const navigate = useNavigate();
   const confirm = useConfirm();
+  const [isWatching, setIsWatching] = useState(false);
+  useEffect(() => {
+    if (!isWatching) return;
+    const timer = setTimeout(() => setIsWatching(false), WATCHED_MS);
+    return () => clearTimeout(timer);
+  }, [isWatching]);
   const table = useServerTable<OutputRow>({
     endpoint: "/automation-outputs",
     rowsKey: "outputs",
     params: { queue: 1 },
-    refreshEvery,
+    refreshEvery: isWatching ? WATCH_EVERY_MS : refreshEvery,
   });
 
   const handleRunNow = async (outputs: OutputRow[]) => {
@@ -40,6 +51,7 @@ export const QueueView = ({ refreshEvery }: { refreshEvery: number | false }) =>
       verb: "started",
       nameOf: outputName,
     });
+    setIsWatching(true);
     table.refresh();
   };
 

@@ -136,7 +136,9 @@ const EXPECTED = [
      POST /automation-simulator
      GET /automation-templates
      POST /automation-templates
-     POST /automation-templates/preview`,
+     POST /automation-templates/preview
+     POST /automation-templates/read-file
+     POST /automation-templates/sample`,
   ],
   [
     TEAM,
@@ -242,7 +244,9 @@ const EXPECTED = [
      GET /automation-templates/:id
      PUT /automation-templates/:id
      DELETE /automation-templates/:id
-     POST /automation-templates/:id/test`,
+     POST /automation-templates/:id/test
+     POST /automation-templates/:id/import-check
+     POST /automation-templates/:id/import`,
   ],
   [
     "admin owner",

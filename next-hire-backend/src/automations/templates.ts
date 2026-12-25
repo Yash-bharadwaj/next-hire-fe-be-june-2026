@@ -1,6 +1,7 @@
 import { AutomationTemplate } from "../models";
 import { buildContext } from "./context";
 import { findList, MODULES, plainFields, type ModuleKey } from "./catalogue";
+import { applyRules } from "./mappings/changes";
 import { createFiller, nameOf, type Filler } from "./texts";
 import type {
   AutomationContext,
@@ -9,6 +10,7 @@ import type {
   FilledPlace,
   MappingContent,
   TemplateContent,
+  TheirValue,
 } from "./types";
 
 /** More would make a document that nobody reads, or an email that nobody receives. */
@@ -112,15 +114,17 @@ export const fillMapping = (
   { fill, valueOf }: Pick<Filler, "fill" | "valueOf">,
 ): { data: Record<string, unknown>; places: FilledPlace[] } => {
   const data: Record<string, unknown> = {};
-  const places = fields.map(({ name, text }): FilledPlace => {
+  const places = fields.map(({ name, text, ...rules }): FilledPlace => {
     const words = fill(text);
-    const value = valueOf(text) ?? (words || null);
+    const value = applyRules((valueOf(text) as TheirValue | undefined) ?? (words || null), rules);
     const path = name.split(".");
     const last = path.pop()!;
     let inside = data;
     for (const part of path) inside = (inside[part] ??= {}) as Record<string, unknown>;
     inside[last] = value;
-    return { name, value: words || null };
+    // As a person reads it, unless the rules made something else of it.
+    const isChanged = !!(rules.change || rules.values?.length || !words);
+    return { name, value: (isChanged ? value?.toString() : words) || null };
   });
   return { data, places };
 };

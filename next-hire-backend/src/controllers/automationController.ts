@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Response } from "express";
 import { Op } from "sequelize";
 import { canEmailCandidate } from "../automations/actions";
+import { IMPORTS } from "../automations/mappings/targets";
 import { EVENTS, RECORD_LISTS, MODULES, modulesOf, toDefinition, type ModuleKey } from "../automations/catalogue";
 import { runTest } from "../automations/engine";
 import { CHOICES, FIRST_IDEAS } from "../automations/choices";
@@ -41,6 +42,8 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
       first_ideas: FIRST_IDEAS,
       /** Lists that a template about this module can show. */
       lists: Object.entries(RECORD_LISTS).map(([key, { module, label }]) => ({ key, module, label })),
+      /** What data from outside can become. */
+      imports: IMPORTS,
       operators: Object.entries(OPERATORS).map(([key, operator]) => ({ key, ...operator })),
     },
   });

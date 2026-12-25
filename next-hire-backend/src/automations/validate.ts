@@ -17,6 +17,8 @@ import {
 import { findTeamMember } from "./people";
 import { urlProblem } from "./sendWebhook";
 import { findTemplate, isMappingName } from "./templates";
+import { CHANGES } from "./mappings/changes";
+import { findTarget } from "./mappings/targets";
 import { fieldsIn, isTimeZone } from "./texts";
 import {
   OPERATORS,
@@ -24,11 +26,14 @@ import {
   type Block,
   type Condition,
   type KeptDetail,
+  type MappedField,
   type MappingContent,
   type Operator,
   type Paper,
   type Person,
   type TemplateContent,
+  type TheirValue,
+  type Theirs,
   type Timing,
 } from "./types";
 
@@ -396,26 +401,107 @@ const readContent = (kind: "email" | "document", module: ModuleKey, value: unkno
   };
 };
 
-const readMapping = (module: ModuleKey, value: unknown): MappingContent => {
+const THEIR_TYPES = ["text", "number", "yes_no", "date", "list"] as const;
+const MAX_THEIR_FIELDS = 300;
+
+/** Their side of a mapping, as mappings/theirs.ts read it from a file. */
+const readTheirSide = (value: unknown): Theirs | undefined => {
+  if (!isObject(value)) return undefined;
+  const { fields, list } = value;
+  if (!Array.isArray(fields) || fields.length > MAX_THEIR_FIELDS) return refuse("Their fields are not valid");
+  const isShort = (text: unknown): text is string => typeof text === "string" && text.length <= 300;
+  const isValue = (one: unknown) => typeof one === "number" || typeof one === "boolean" || isShort(one);
+  return {
+    list: isShort(list) ? list : "",
+    fields: fields.map((field) => {
+      const { path, type, example, required, options } = isObject(field) ? field : {};
+      if (!isShort(path) || !path || /[{}]/.test(path)) return refuse("One of their fields has no name");
+      const hasExample = Array.isArray(example) ? example.length <= 10 && example.every(isValue) : isValue(example);
+      return {
+        path,
+        type: THEIR_TYPES.find((known) => known === type) ?? "text",
+        ...(hasExample && { example: example as TheirValue }),
+        ...(required === true && { required: true }),
+        ...(Array.isArray(options) && { options: options.filter(isShort).slice(0, 100) }),
+      };
+    }),
+  };
+};
+
+/** What happens to a value on its way, as far as it is said. */
+const readRules = (name: string, { change, values, otherwise }: Record<string, unknown>) => {
+  const words = (value: unknown, longest: number) => {
+    const text = String(value ?? "").trim();
+    return text.length > longest ? refuse(`"${name}" has a text that is too long`) : text;
+  };
+  const known = change
+    ? (CHANGES.find(({ key }) => key === change)?.key ?? refuse("Choose how to change it"))
+    : undefined;
+  if (values !== undefined && (!Array.isArray(values) || values.length > 100)) {
+    refuse(`"${name}" can have up to 100 words to translate`);
+  }
+  const translated = ((values ?? []) as unknown[]).map((pair) => {
+    const { from, to } = isObject(pair) ? pair : {};
+    return { from: words(from, 300) || refuse(`Say which word to translate for "${name}"`), to: words(to, 300) };
+  });
+  const instead = words(otherwise, 1000);
+  return {
+    ...(known && { change: known }),
+    ...(translated.length > 0 && { values: translated }),
+    ...(instead && { otherwise: instead }),
+  };
+};
+
+const readMappedFields = (value: unknown, readField: (field: Record<string, unknown>, name: string) => MappedField) => {
   const { fields } = isObject(value) ? value : {};
   if (!Array.isArray(fields) || fields.length === 0 || fields.length > MAX_ROWS) {
     return refuse(`A mapping needs 1 to ${MAX_ROWS} fields`);
   }
+  return fields.map((field) =>
+    isObject(field) ? readField(field, String(field.name ?? "").trim()) : refuse("A field is not valid"),
+  );
+};
+
+/** Our details under the names of a receiver. */
+const readMapping = (module: ModuleKey, value: unknown): MappingContent => {
   const names: string[] = [];
-  return {
-    fields: fields.map((field) => {
-      if (!isObject(field)) return refuse("A field is not valid");
-      const name = String(field.name ?? "").trim();
-      if (!isMappingName(name)) {
-        refuse(`"${name}" can't be a field name. Use letters, digits, - and _, with a dot for a field inside another`);
-      }
-      // "employee" can't be a text and hold "employee.name" at the same time.
-      const clash = names.find((known) => `${known}.`.startsWith(`${name}.`) || `${name}.`.startsWith(`${known}.`));
-      if (clash) refuse(clash === name ? `"${name}" is there twice` : `"${clash}" and "${name}" can't both be sent`);
-      names.push(name);
-      return { name, text: readText({ module }, field.text, `"${name}"`, 1000) };
-    }),
-  };
+  const fields = readMappedFields(value, (field, name) => {
+    if (!isMappingName(name)) {
+      refuse(`"${name}" can't be a field name. Use letters, digits, - and _, with a dot for a field inside another`);
+    }
+    // "employee" can't be a text and hold "employee.name" at the same time.
+    const clash = names.find((known) => `${known}.`.startsWith(`${name}.`) || `${name}.`.startsWith(`${known}.`));
+    if (clash) refuse(clash === name ? `"${name}" is there twice` : `"${clash}" and "${name}" can't both be sent`);
+    names.push(name);
+    return { name, text: readText({ module }, field.text, `"${name}"`, 1000), ...readRules(name, field) };
+  });
+  const theirs = readTheirSide((value as Record<string, unknown>).theirs);
+  return { fields, ...(theirs && { theirs }) };
+};
+
+/** The data of another system as one of our records. */
+const readImport = (module: ModuleKey, value: unknown): MappingContent => {
+  const target = findTarget(module) ?? refuse("Choose what their data becomes");
+  const { theirs: given, key } = isObject(value) ? value : {};
+  const theirs = readTheirSide(given);
+  if (!theirs?.fields.length) return refuse("Add an example of their data, or its schema");
+  const paths = new Set(theirs.fields.map(({ path }) => path));
+  const names = new Set<string>();
+  const fields = readMappedFields(value, (field, name) => {
+    const label =
+      target.fields.find((known) => known.name === name)?.label ?? refuse(`There is no field "${name}" here`);
+    if (names.has(name)) refuse(`"${label}" is there twice`);
+    names.add(name);
+    const text = typeof field.text === "string" ? field.text.trim() : "";
+    const rules = readRules(label, field);
+    if (!text && !rules.otherwise) refuse(`Say what goes into "${label}"`);
+    if (text.length > 5000) refuse(`"${label}" can have up to 5000 characters`);
+    const unknown = fieldsIn(text).find((path) => !paths.has(path));
+    if (unknown) refuse(`Their data has no field "${unknown}"`);
+    return { name, text, ...rules };
+  });
+  if (key && !paths.has(String(key))) refuse(`Their data has no field "${key}"`);
+  return { fields, theirs, ...(key ? { key: String(key) } : {}) };
 };
 
 /** Checks the content of a template, also of one that isn't saved yet. */
@@ -424,6 +510,7 @@ export const readTemplate = (body: Record<string, unknown>) => {
   const module = String(body.module);
   if (!isModule(module)) return refuse("Choose what the template is about");
   if (kind === "mapping") return { kind, module, title: "", content: readMapping(module, body.content) };
+  if (kind === "import") return { kind, module, title: "", content: readImport(module, body.content) };
   return {
     kind,
     module,
