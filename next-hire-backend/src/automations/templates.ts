@@ -1,4 +1,5 @@
 import { AutomationTemplate } from "../models";
+import { putAt } from "../utils/putAt";
 import { buildContext } from "./context";
 import { findList, MODULES, plainFields, type ModuleKey } from "./catalogue";
 import { applyRules } from "./mappings/changes";
@@ -118,11 +119,7 @@ export const fillMapping = (
   const places = fields.map(({ name, text, ...rules }): FilledPlace => {
     const words = fill(text);
     const value = applyRules((valueOf(text) as TheirValue | undefined) ?? (words || null), rules);
-    const path = name.split(".");
-    const last = path.pop()!;
-    let inside = data;
-    for (const part of path) inside = (inside[part] ??= {}) as Record<string, unknown>;
-    inside[last] = value;
+    putAt(data, name, value);
     // As a person reads it, unless the rules made something else of it.
     const isChanged = !!(rules.change || rules.values?.length || !words);
     return { name, value: (isChanged ? value?.toString() : words) || null };

@@ -100,20 +100,25 @@ export const fieldsOfBody = (body: unknown): OperationField[] => {
   return fields;
 };
 
+/** Only steps into what the body holds itself, never into what all objects share, such as "__proto__". */
+const putAt = (inside: Record<string, unknown>, [part, ...rest]: string[], value: unknown) => {
+  if (part === "__proto__" || (Array.isArray(inside) && !/^\d{1,2}$/.test(part))) return;
+  if (!rest.length) {
+    inside[part] = value;
+    return;
+  }
+  const own = Object.prototype.hasOwnProperty.call(inside, part) ? inside[part] : undefined;
+  const next = typeof own === "object" && own !== null ? own : /^\d+$/.test(rest[0]) ? [] : {};
+  inside[part] = next;
+  putAt(next as Record<string, unknown>, rest, value);
+};
+
 /** The body that the fields make, with an example or the name of each that is filled in. */
 export const exampleBody = (fields: OperationField[]): string => {
   const body: Record<string, unknown> = {};
   for (const { in: place, name, value, label } of fields) {
     if (place !== "body" || !name) continue;
-    const path = name.split(".");
-    const last = path.pop()!;
-    let inside: Record<string, unknown> = body;
-    path.forEach((part, index) => {
-      const next = path[index + 1] ?? last;
-      if (typeof inside[part] !== "object" || !inside[part]) inside[part] = /^\d+$/.test(next) ? [] : {};
-      inside = inside[part] as Record<string, unknown>;
-    });
-    inside[last] = value === undefined ? `{${label || name}}` : value;
+    putAt(body, name.split("."), value === undefined ? `{${label || name}}` : value);
   }
   return JSON.stringify(body, null, 2);
 };

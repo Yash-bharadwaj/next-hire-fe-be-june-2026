@@ -87,6 +87,7 @@ const readField = (value: unknown, isForm: boolean): OperationField => {
   if (!isObject(value)) return refuse("A field is not valid");
   const place = PLACES.find((known) => known === value.in) ?? refuse("Choose where the field goes");
   const name = place === "header" ? readHeaderName(value.name) : readText(value.name, "The name of a field", 200);
+  if (name.split(".").includes("__proto__")) refuse(`"${name}" can't be a field name`);
   if (place === "body" && !isForm && !isBodyName(name)) {
     refuse(`"${name}" can't be a field name. Use letters, digits, - and _, with a dot for a field inside another`);
   }

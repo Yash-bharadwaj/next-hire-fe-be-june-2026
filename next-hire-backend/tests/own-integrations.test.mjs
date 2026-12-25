@@ -102,6 +102,40 @@ test("a call is built from its description, and the answer is learned", async ()
   assert.equal(received.length, count, "nothing was sent");
 });
 
+test("a field name never reaches what the whole server shares", async () => {
+  const NAMES = ["__proto__.hacked", "constructor.prototype.hacked", "toString.hacked", "hasOwnProperty.call"];
+  const fields = NAMES.map((name) => ({ in: "body", name, value: "hacked" }));
+  for (const [format, name] of ["form", undefined].flatMap((format) => NAMES.map((name) => [format, name]))) {
+    const made = await call(recruiter, "/automation-connections", {
+      json: {
+        integration: "own",
+        name: "Names",
+        url: `${origin}/v1`,
+        sign_in: { type: "none" },
+        operations: [{ ...HIRE, path: "", format, fields: fields.filter((field) => field.name === name) }],
+      },
+    });
+    const { status, body } = made;
+    const isRefused = name.startsWith("__proto__") || (!format && name.startsWith("constructor"));
+    assert.equal(status, isRefused ? 400 : 201, `${format} ${name}`);
+    if (isRefused) continue;
+    assert.equal((await tryIt(body.data.connection, {})).problem, null, `${format} ${name}`);
+    const sent = received.at(-1).body;
+    const [first, last] = name.split(".");
+    assert.equal(sent, format ? `${name}=hacked` : JSON.stringify({ [first]: { [last]: "hacked" } }));
+  }
+  // The names above would show in what the server makes next.
+  assert.equal((await tryIt(await connect({ sign_in: { type: "none" } }), TYPED)).problem, null);
+  assert(!received.at(-1).body.includes("hacked"));
+
+  const list = [
+    { in: "body", name: "lines.0", value: "a" },
+    { in: "body", name: "lines.length", value: 99_999_999 },
+  ];
+  const odd = await connect({ sign_in: { type: "none" }, operations: [{ ...HIRE, path: "", fields: list }] });
+  assert.equal((await tryIt(odd, {})).problem.code, "value_missing");
+});
+
 test("every way to sign in", async () => {
   const at = async (sign_in, secret = "right") => {
     await tryIt(await connect({ sign_in, secret }), TYPED);

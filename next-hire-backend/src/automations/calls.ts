@@ -1,4 +1,5 @@
 import type { AutomationConnection } from "../models";
+import { putAt } from "../utils/putAt";
 import { applyRules } from "./mappings/changes";
 import { findIntegration } from "./integrations";
 import { sendRequest, type SendResult } from "./sendWebhook";
@@ -54,18 +55,6 @@ const readValue = (field: OperationField, text: string, { fill, valueOf }: Pick<
   }
 };
 
-/** Puts a value where its name says: "lines.0.text" is the text of the first of the lines. */
-const putIn = (body: Record<string, unknown>, name: string, value: unknown) => {
-  const path = name.split(".");
-  const last = path.pop()!;
-  let inside: Record<string, unknown> = body;
-  path.forEach((part, index) => {
-    const next = path[index + 1] ?? last;
-    inside = (inside[part] ??= /^\d+$/.test(next) ? [] : {}) as Record<string, unknown>;
-  });
-  inside[last] = value;
-};
-
 export interface Call {
   method: Operation["method"];
   url: string;
@@ -74,9 +63,10 @@ export interface Call {
   places: FilledPlace[];
 }
 
-const asForm = (body: Record<string, unknown>) =>
+/** A form has names and values only, so a name with dots in it stays as it is. */
+const asForm = (fields: [string, unknown][]) =>
   new URLSearchParams(
-    Object.entries(body).flatMap(([name, value]) =>
+    fields.flatMap(([name, value]) =>
       (Array.isArray(value) ? value : [value]).map((one): [string, string] => [name, String(one)]),
     ),
   ).toString();
@@ -89,7 +79,9 @@ export const prepareCall = (
   filler: Pick<Filler, "fill" | "valueOf">,
 ): Call | { problem: RunProblem } => {
   const { method, path, fields, format } = operation;
+  const isForm = format === "form";
   const [body, headers]: [Record<string, unknown>, Record<string, string>] = [{}, {}];
+  const form: [string, unknown][] = [];
   const query: [string, string][] = [];
   const inPath = new Map<string, string>();
   const places: FilledPlace[] = [];
@@ -102,7 +94,10 @@ export const prepareCall = (
         if (field.required || field.in === "path") throw new ValueProblem(nameOfField(field));
         continue;
       }
-      if (field.in === "body") putIn(body, field.name, value);
+      if (field.in === "body" && isForm) form.push([field.name, value]);
+      if (field.in === "body" && !isForm && !putAt(body, field.name, value)) {
+        throw new ValueProblem(`"${field.name}" doesn't fit with the other names`);
+      }
       if (field.in === "header") headers[field.name] = String(value);
       if (field.in === "query") query.push([field.name, String(value)]);
       if (field.in === "path") {
@@ -123,11 +118,10 @@ export const prepareCall = (
   query.forEach(([name, value]) => url.searchParams.append(name, value));
 
   const hasBody = method !== "GET" && fields.some((field) => field.in === "body");
-  const isForm = format === "form";
   return {
     method,
     url: url.toString(),
-    body: hasBody ? (isForm ? asForm(body) : JSON.stringify(body)) : "",
+    body: hasBody ? (isForm ? asForm(form) : JSON.stringify(body)) : "",
     headers: {
       accept: "application/json",
       ...headers,

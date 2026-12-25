@@ -52,6 +52,15 @@ describe("examples from documentation", () => {
     });
   });
 
+  it("never changes what all objects share", () => {
+    const { operation } = readExample(
+      `curl https://x.example/a -d '{"__proto__": {"hacked": "a"}, "toString": {"hacked": "b"}, "ok": 1}'`,
+    );
+    expect(exampleBody(operation.fields)).not.toContain('"a"');
+    expect(JSON.parse(exampleBody(operation.fields))).toHaveProperty("ok");
+    expect("hacked" in {} || "hacked" in Object.prototype.toString).toBe(false);
+  });
+
   it("says what it can't read", () => {
     expect(() => readExample("hello")).toThrow("starts with curl");
     expect(() => readExample("curl -X POST")).toThrow("no address");
