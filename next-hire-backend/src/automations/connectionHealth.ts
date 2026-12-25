@@ -1,7 +1,7 @@
 import { Op } from "sequelize";
 import { AutomationConnection, Notification, sequelize } from "../models";
 import { canPass } from "./problems";
-import type { ProblemCode, RunProblem } from "./types";
+import type { ProblemCode, RunProblem, StepAttempt } from "./types";
 
 /*
  * A receiver that is gone or refuses our key would otherwise be called for
@@ -23,6 +23,10 @@ const isBroken = ({ failures, failing_since }: AutomationConnection, problem: Ru
 };
 
 export const IN_ORDER = { failures: 0, failing_since: null, paused_at: null, paused_by: null };
+
+/** Remembers how the newest test went, for the state on the card. */
+export const noteTest = (connection: AutomationConnection, { answer: _answer, ...attempt }: StepAttempt) =>
+  connection.update({ last_test: attempt });
 
 /** Remembers how a message went, and pauses the connection when it is broken. */
 export const noteResult = async (connection: AutomationConnection, problem?: RunProblem) => {

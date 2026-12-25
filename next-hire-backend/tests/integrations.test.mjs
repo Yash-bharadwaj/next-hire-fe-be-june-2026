@@ -52,6 +52,10 @@ test("a connection is untested, then connected or in need of attention, and only
   assert.equal(after.state, "attention");
   assert.equal(after.problem.code, "refused_key");
   assert.equal(after.worked + after.failed, 0, "tests are not in the numbers");
+  await get(recruiter, `/automation-connections/${connection.id}`, { method: "PUT", json: { name: "Our flows" } });
+  assert.equal((await state()).state, "attention", "a new name repairs nothing");
+  await get(recruiter, `/automation-connections/${connection.id}`, { method: "PUT", json: { url: at(200) } });
+  assert.equal((await state()).state, "untested", "the old test says nothing about the new address");
 
   const stranger = await newAccount("recruiter");
   assert.equal((await find("n8n", stranger.token ?? stranger)).accounts.length, 0);

@@ -131,14 +131,31 @@ const plainPath = (path: string) =>
     .replace(/\/:([A-Za-z_]\w*)/g, "/{$1}")
     .replace(/%3C([^/]+?)%3E/gi, (_whole, name: string) => `{${decodeURIComponent(name).replace(/\W+/g, "_")}}`);
 
+const IS_ID = /^(\d+|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+
+/** "/people/42" is about one person of many, so the number becomes a part that changes. */
+const withIds = (path: string) => {
+  const examples: Record<string, string> = {};
+  const parts = path.split("/").map((part) => {
+    if (!IS_ID.test(part)) return part;
+    const count = Object.keys(examples).length;
+    const name = count ? `id_${count + 1}` : "id";
+    examples[name] = part;
+    return `{${name}}`;
+  });
+  return { path: parts.join("/"), examples };
+};
+
 /** The names in braces, in their order. */
 export const namesInPath = (path: string) => [...path.matchAll(/\{([^{}]+)\}/g)].map(([, name]) => name);
 
 /** The path with a field for every name in it. What was said about one that stays is kept. */
-export const withPath = (operation: Operation, path: string): Operation => {
+export const withPath = (operation: Operation, path: string, examples: Record<string, string> = {}): Operation => {
   const others = operation.fields.filter((field) => field.in !== "path");
   const own = [...new Set(namesInPath(path))].map(
-    (name) => operation.fields.find((field) => field.in === "path" && field.name === name) ?? inputField("path", name),
+    (name) =>
+      operation.fields.find((field) => field.in === "path" && field.name === name) ??
+      inputField("path", name, examples[name]),
   );
   return { ...operation, path, fields: [...own, ...others] };
 };
@@ -244,10 +261,11 @@ export const readExample = (text: string, address = ""): Example => {
 
   const known = address.trim().replace(/\/$/, "");
   const isKnown = !!known && href.startsWith(`${known}/`);
-  const path = plainPath(isKnown ? href.slice(known.length).split(/[?#]/)[0] : pathname);
+  const { path, examples } = withIds(plainPath(isKnown ? href.slice(known.length).split(/[?#]/)[0] : pathname));
   const operation = withPath(
     { key: "", name: nameFor(wanted, path), method: wanted, path: "", fields, ...(isForm && { format: "form" }) },
     path === "/" ? "" : path,
+    examples,
   );
   return { address: isKnown ? known : origin, signIn, secret, operation };
 };

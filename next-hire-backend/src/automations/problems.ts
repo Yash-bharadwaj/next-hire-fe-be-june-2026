@@ -51,7 +51,7 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
   },
   not_found: {
     title: "The receiver has nothing at this address",
-    advice: "Copy the webhook address from the receiving system again, update the connection, then retry.",
+    advice: "Check the address of the connection, and the path of the action if it has one, then retry.",
   },
   gone: {
     title: "The receiver no longer accepts messages here",

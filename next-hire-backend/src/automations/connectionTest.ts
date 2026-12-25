@@ -3,7 +3,7 @@ import type { AutomationConnection } from "../models";
 import { AIParsingError, askForJson } from "../services/aiParsingService";
 import { deliverEmail } from "../utils/email";
 import { AS_TYPED, prepareCall, sendCall } from "./calls";
-import { noteResult } from "./connectionHealth";
+import { noteResult, noteTest } from "./connectionHealth";
 import { withoutPrivate } from "./context";
 import { findTeamMember } from "./people";
 import { explain } from "./problems";
@@ -79,8 +79,7 @@ export const pathsIn = (answer: string): string[] => {
 
 /** Remembers how a test went, and tells it in steps. */
 const conclude = async (connection: AutomationConnection, { attempt }: SendResult) => {
-  const { answer: _answer, ...result } = attempt;
-  await connection.update({ last_test: result });
+  await noteTest(connection, attempt);
   // One that is paused stays so until its owner turns it on, because messages may wait for it.
   if (!attempt.problem && !connection.paused_at) await noteResult(connection);
   return describeTest(attempt);

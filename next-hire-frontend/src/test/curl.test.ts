@@ -67,6 +67,12 @@ describe("examples from documentation", () => {
     expect(() => readExample("curl https://x.example -d '{bad'")).toThrow("valid JSON");
   });
 
+  it("turns a number in the path into a part that changes", () => {
+    const { operation } = readExample('curl -X PATCH https://x.example/v2/people/42/notes/7 -d \'{"a":"b"}\'');
+    expect([operation.path, operation.name]).toEqual(["/v2/people/{id}/notes/{id_2}", "Change notes"]);
+    expect(operation.fields[0]).toMatchObject({ name: "id", hint: "Such as 42", required: true });
+  });
+
   it("keeps what was said about a name that stays in the path", () => {
     const { operation } = readExample("curl https://x.example/a/:id");
     const named = { ...operation, fields: [{ ...operation.fields[0], label: "Number" }] };

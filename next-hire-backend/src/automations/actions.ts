@@ -13,7 +13,7 @@ import { mayDo } from "./access";
 import { answersInWords, askAgent, mayRun, readFor } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
 import { findChangeable } from "./changeable";
-import { noteResult } from "./connectionHealth";
+import { noteResult, noteTest } from "./connectionHealth";
 import { findOperation, prepareCall, sendCall } from "./calls";
 import { headersFor, webhookPass } from "./connectionTest";
 import { withoutPrivate } from "./context";
@@ -271,7 +271,7 @@ const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | Pu
     { ...headersFor(connection, step.id, body, run.is_test), ...pass.headers },
     { needsAnswer: !!action.keep?.length },
   );
-  if (!run.is_test) await noteResult(connection, result.attempt.problem);
+  await (run.is_test ? noteTest(connection, result.attempt) : noteResult(connection, result.attempt.problem));
   return {
     ...result,
     request,
@@ -304,7 +304,7 @@ const callSystem = async (action: CallAction, work: Work): Promise<Done | PutOff
     { ...call, ...request },
     { id: step.id, needsAnswer: !!action.keep?.length },
   );
-  if (!run.is_test) await noteResult(connection, cause);
+  await (run.is_test ? noteTest(connection, result.attempt) : noteResult(connection, cause));
   return {
     ...result,
     request,

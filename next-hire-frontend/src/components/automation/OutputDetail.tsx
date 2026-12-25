@@ -50,11 +50,19 @@ const Problem = ({ output, problem }: { output: Detail; problem: RunProblem }) =
 );
 
 /** What was sent or made, the way its receiver has it. */
-const Finished = ({ output: { id, request }, catalogue }: { output: RunStep; catalogue: Catalogue }) => {
+const Finished = ({ output: { id, request, attempts }, catalogue }: { output: RunStep; catalogue: Catalogue }) => {
   if (!request) {
     return <EmptyState compact title="Nothing was made yet" description="It is made when its time comes." />;
   }
-  if ("body" in request) return <CodeBox label={`The data for ${request.url}`}>{prettyJson(request.body)}</CodeBox>;
+  if ("body" in request) {
+    const answer = attempts.at(-1)?.answer;
+    return (
+      <div className="space-y-4">
+        <CodeBox label={`The data for ${request.url}`}>{prettyJson(request.body)}</CodeBox>
+        {answer && <CodeBox label="The answer">{prettyJson(answer)}</CodeBox>}
+      </div>
+    );
+  }
   if ("agent" in request) return <AgentAnswers {...request.agent} />;
   if ("change" in request) return <ChangedValue {...request.change} catalogue={catalogue} />;
   const parts = (["document", "attachment"] as const satisfies PagePart[]).flatMap((part) => {

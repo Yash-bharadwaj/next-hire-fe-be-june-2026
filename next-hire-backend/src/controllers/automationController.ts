@@ -251,7 +251,12 @@ export const updateConnection = asyncHandler(async (req: AuthRequest, res: Respo
     }
   }
   const isChanged = values.url !== connection.url || values.secret !== connection.secret;
-  await connection.update(values);
+  const isAnother =
+    isChanged ||
+    !isDeepStrictEqual(values.sign_in, connection.sign_in ?? { type: "none" }) ||
+    !isDeepStrictEqual(operations, connection.operations ?? null);
+  // The last test says nothing about what is new.
+  await connection.update({ ...values, ...(isAnother && { last_test: null }) });
   // Whatever was wrong with it has probably been put right.
   const isRepaired = connection.failures > 0 && isChanged;
   const sent = isRepaired ? await resumeConnection(connection) : 0;
