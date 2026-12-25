@@ -22,6 +22,8 @@ export interface ImportedField {
   problem?: string;
   /** It can't be left empty, and it is. */
   is_missing?: true;
+  /** The source had nothing here, so the mapping's own text is used. */
+  is_instead?: true;
 }
 
 /** What becomes of one of their records. */
@@ -56,19 +58,24 @@ const checkRules = async ({ rules }: Target, values: Record<string, unknown>) =>
 
 /** One of their records as one of ours, with what is wrong with it. Nothing is saved. */
 export const readRecord = async (target: Target, { fields }: MappingContent, record: FlatRecord): Promise<Outcome> => {
-  const values: Record<string, unknown> = {};
+  const read: Record<string, unknown> = {};
   const problems = new Map<string, string>();
+  const instead = new Set<string>();
   for (const mapped of fields) {
     const field = target.fields.find(({ name }) => name === mapped.name);
     const theirs = field && theirValueFor(mapped, record);
     if (!field || theirs === null || theirs === undefined) continue;
     const converted = convert(field, theirs);
     if ("problem" in converted) problems.set(field.name, converted.problem);
-    else values[field.name] = converted.value;
+    else read[field.name] = converted.value;
+    if (mapped.text && mapped.otherwise && theirValueFor({ ...mapped, otherwise: undefined }, record) === null) {
+      instead.add(field.name);
+    }
   }
+  const values = target.finish?.(read) ?? read;
   const missing = new Set<string>();
   for (const { name, label, isRequired } of target.fields) {
-    if (!isRequired || values[name] !== undefined || problems.has(name)) continue;
+    if (!isRequired || read[name] !== undefined || problems.has(name)) continue;
     problems.set(name, `${label} is needed`);
     missing.add(name);
   }
@@ -84,9 +91,10 @@ export const readRecord = async (target: Target, { fields }: MappingContent, rec
       .map((field) => ({
         name: field.name,
         label: field.label,
-        value: values[field.name] === undefined ? null : inWords(field, values[field.name]),
+        value: read[field.name] === undefined ? null : inWords(field, read[field.name]),
         ...(problems.has(field.name) && { problem: problems.get(field.name) }),
         ...(missing.has(field.name) && { is_missing: true as const }),
+        ...(instead.has(field.name) && { is_instead: true as const }),
       })),
     isComplete: problems.size === 0,
   };
@@ -104,10 +112,20 @@ interface Row {
   problems: { label: string; text: string }[];
   /** Our fields that get another value. */
   changes: string[];
+  /** Our fields that somebody changed here since, so the file leaves them alone. */
+  kept: string[];
+  /** Fields that the source had nothing for, with what is used, such as "Location: Remote". */
+  filled_in: string[];
   record_id?: string;
 }
 
-type PlannedRow = Row & { values: Record<string, unknown>; known?: ImportedRecord; record?: Model };
+type PlannedRow = Row & {
+  /** What will be saved, and all that the file says. */
+  taken: Record<string, unknown>;
+  values: Record<string, unknown>;
+  known?: ImportedRecord;
+  record?: Model;
+};
 
 const isSame = (one: unknown, other: unknown, { type }: TargetField) => {
   const plain = (value: unknown) => {
@@ -122,7 +140,7 @@ const labelFor = ({ module }: Target, values: Record<string, unknown>) =>
   (module === "candidate" ? [values.first_name, values.last_name].filter(Boolean).join(" ") : values.title) as string;
 
 /** Works out for every record in a file what would happen to it. */
-const planRows = async (template: AutomationTemplate, text: unknown) => {
+const planRows = async (template: AutomationTemplate, text: unknown, replacesEdits: boolean) => {
   const target = findTarget(template.module);
   if (!target) throw createError("This mapping can't bring data in", 409);
   const content = template.content as MappingContent;
@@ -145,7 +163,10 @@ const planRows = async (template: AutomationTemplate, text: unknown) => {
       status: "new",
       problems,
       changes: [],
+      kept: [],
+      filled_in: fields.flatMap(({ label, value, is_instead }) => (is_instead ? [`${label}: ${value}`] : [])),
       values,
+      taken: values,
     };
     rows.push(row);
 
@@ -163,13 +184,27 @@ const planRows = async (template: AutomationTemplate, text: unknown) => {
     }
     if (row.record) {
       row.record_id = row.record.get("id") as string;
-      row.changes = target.fields
-        .filter(
-          (field) =>
-            values[field.name] !== undefined && !isSame(row.record!.get(field.name), values[field.name], field),
-        )
-        .map(({ label }) => label);
-      row.status = target.update && row.changes.length ? "changed" : "same";
+      const current = row.record;
+      const before = row.known?.brought_in;
+      const different = target.update
+        ? target.fields.filter(
+            ({ name, ...field }) =>
+              values[name] !== undefined && !isSame(current.get(name), values[name], { name, ...field }),
+          )
+        : [];
+      // It isn't what the last file said, so somebody changed it here.
+      const isEdited = (field: TargetField) =>
+        !replacesEdits &&
+        !!before &&
+        field.name in before &&
+        !isSame(current.get(field.name), before[field.name], field);
+      const kept = different.filter(isEdited);
+      row.kept = kept.map(({ label }) => label);
+      row.changes = different.filter((field) => !kept.includes(field)).map(({ label }) => label);
+      row.taken = Object.fromEntries(
+        Object.entries(values).filter(([name]) => !kept.some((field) => field.name === name)),
+      );
+      row.status = row.changes.length ? "changed" : "same";
     } else if (target.findSame && values.email) {
       const same = await target.findSame(values);
       if (same) Object.assign(row, { record_id: same, status: "same" });
@@ -181,16 +216,16 @@ const planRows = async (template: AutomationTemplate, text: unknown) => {
   return { target, rows };
 };
 
-const shown = ({ values: _values, known: _known, record: _record, ...row }: PlannedRow): Row => row;
+const shown = ({ values: _values, taken: _taken, known: _known, record: _record, ...row }: PlannedRow): Row => row;
 
 /** What a file would add and change. Nothing is saved. */
-export const checkFile = async (template: AutomationTemplate, text: unknown): Promise<Row[]> =>
-  (await planRows(template, text)).rows.map(shown);
+export const checkFile = async (template: AutomationTemplate, text: unknown, replacesEdits = false): Promise<Row[]> =>
+  (await planRows(template, text, replacesEdits)).rows.map(shown);
 
 /** Adds and changes the records of a file that have no problem, each on its own: one that fails holds up no other. */
-export const bringIn = async (template: AutomationTemplate, text: unknown): Promise<Row[]> => {
+export const bringIn = async (template: AutomationTemplate, text: unknown, replacesEdits = false): Promise<Row[]> => {
   const userId = template.created_by;
-  const { target, rows } = await planRows(template, text);
+  const { target, rows } = await planRows(template, text, replacesEdits);
   // Nobody ever learns it. Making one for each would take minutes.
   const password = target.module === "candidate" ? await unknownPassword() : undefined;
 
@@ -202,7 +237,8 @@ export const bringIn = async (template: AutomationTemplate, text: unknown): Prom
       }
       await sequelize.transaction(async (transaction) => {
         if (row.record) {
-          await target.update!(row.record, row.values, transaction);
+          await target.update!(row.record, row.taken, transaction);
+          await row.known!.update({ brought_in: { ...row.known!.brought_in, ...row.values } }, { transaction });
         } else {
           const record = await target.create(userId, row.values, { password, transaction });
           row.record_id = record.get("id") as string;
@@ -211,7 +247,12 @@ export const bringIn = async (template: AutomationTemplate, text: unknown): Prom
         // One that was deleted here and comes again is a new record under the same number.
         await row.known?.destroy({ transaction });
         await ImportedRecord.create(
-          { template_id: template.id, their_key: row.key.toLowerCase().slice(0, 250), record_id: row.record_id! },
+          {
+            template_id: template.id,
+            their_key: row.key.toLowerCase().slice(0, 250),
+            record_id: row.record_id!,
+            brought_in: row.values,
+          },
           { transaction },
         );
       });

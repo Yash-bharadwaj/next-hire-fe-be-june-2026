@@ -131,6 +131,21 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "This one needed its answer, so nothing was done.",
     isSkip: true,
   },
+  no_record: {
+    title: "There was nothing to change",
+    advice: "The record is not there any more, or the event came without it.",
+    isSkip: true,
+  },
+  already_so: {
+    title: "It already had this value",
+    advice: "Nothing had to be changed.",
+    isSkip: true,
+  },
+  not_possible: {
+    title: "This was already closed",
+    advice: "Nothing was changed. A submission stays as it is once somebody is hired or rejected.",
+    isSkip: true,
+  },
   internal: {
     title: "Something went wrong on our side",
     advice: "Nothing to do yet. If it keeps happening, open a ticket.",

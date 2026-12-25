@@ -74,6 +74,7 @@ const ALIASES: Partial<Record<ModuleKey, Record<string, string[]>>> = {
     salary_min: ["min salary", "salary from", "minimum salary", "pay min", "compensation min", "min value", "ctc min"],
     salary_max: ["max salary", "salary to", "maximum salary", "pay max", "compensation max", "max value", "ctc max"],
     salary_currency: ["currency", "pay currency", "currency code"],
+    salary_period: ["unit text", "pay period", "pay frequency", "salary unit", "pay unit", "rate type", "salary type"],
     positions_available: [
       "openings",
       "number of openings",
@@ -119,6 +120,8 @@ const RANGES: Record<string, string[]> = {
   salary: ["salary", "salary range", "pay", "pay range", "compensation", "ctc", "budget", "package"],
   experience: ["experience", "experience range", "years of experience", "experience required"],
 };
+
+const FULL_NAMES = ["full name", "candidate name", "applicant name", "display name", "name"];
 
 /** Names that say nothing without what they are inside of: a "name" can be anyone's. */
 const VAGUE = new Set([
@@ -233,6 +236,14 @@ export const suggestImport = (target: Target, { fields: theirs }: Theirs): Mappe
     if (!range || !target.fields.some(({ name }) => name === `${ours}_min`)) continue;
     found.set(`${ours}_min`, { name: `${ours}_min`, text: place(range.path), change: "first_number" });
     found.set(`${ours}_max`, { name: `${ours}_max`, text: place(range.path), change: "last_number" });
+  }
+  // A person's name in one piece.
+  if (target.module === "candidate" && !found.has("first_name") && !found.has("last_name")) {
+    const whole = best(FULL_NAMES.map(plain), theirs);
+    if (whole) {
+      found.set("first_name", { name: "first_name", text: place(whole.path), change: "first_word" });
+      found.set("last_name", { name: "last_name", text: place(whole.path), change: "other_words" });
+    }
   }
   // No place in one piece, but in parts.
   if (target.fields.some(({ name }) => name === "location") && !found.has("location")) {

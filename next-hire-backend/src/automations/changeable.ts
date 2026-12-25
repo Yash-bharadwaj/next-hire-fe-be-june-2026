@@ -1,0 +1,58 @@
+import type { Submission, Task, Placement } from "../models";
+import type { RuleName } from "../access/rules";
+import type { Model } from "sequelize";
+import { withOnboardingStatus, withSubmissionStatus, withTaskStatus } from "../services/statusChanges";
+import { findField, type ModuleKey } from "./catalogue";
+
+/** A field that an automation may change, by the same rules as a person who does it on a page. */
+interface Changeable {
+  /** "submission.status" */
+  field: string;
+  /** What the owner of the automation must be allowed to do with the record. */
+  rule: RuleName;
+  /** Only these values. Left out: all of the field. */
+  options?: string[];
+  /** Values that nobody can take back. The editor turns on "Ask me before it is done" for them. */
+  final?: string[];
+  /** Whether a record with this value can still be changed. */
+  isOpen?: (current: string) => boolean;
+  /** What is saved along with the new value. */
+  valuesOf?: (value: string, userId: string, record: Model) => object;
+}
+
+/** An offer and a hire start a placement, and an interview needs a time, so a person does those. */
+export const CHANGEABLE: Changeable[] = [
+  {
+    field: "submission.status",
+    rule: "submission.manage",
+    options: ["initial_scanning", "first_round", "technical_round", "interviewed", "final_round", "rejected"],
+    final: ["rejected"],
+    isOpen: (current) => !["hired", "rejected"].includes(current),
+    valuesOf: (value, userId, record) =>
+      withSubmissionStatus(record as Submission, value as Submission["status"], userId),
+  },
+  { field: "job.status", rule: "job.manage" },
+  { field: "job.priority", rule: "job.manage" },
+  { field: "candidate.availability_status", rule: "candidate.edit" },
+  {
+    field: "placement.onboarding_status",
+    rule: "placement.manage",
+    valuesOf: (value) => withOnboardingStatus(value as Placement["onboarding_status"]),
+  },
+  { field: "client.status", rule: "client.manage" },
+  { field: "client.priority", rule: "client.manage" },
+  {
+    field: "task.status",
+    rule: "task.manage",
+    valuesOf: (value) => withTaskStatus(value as Task["status"]),
+  },
+  { field: "task.priority", rule: "task.manage" },
+  { field: "ticket.status", rule: "ticket.manage" },
+  { field: "ticket.priority", rule: "ticket.manage" },
+];
+
+/** The value can be one of these. */
+export const optionsOf = ({ field, options }: Changeable): readonly string[] =>
+  options ?? findField(field.split(".")[0] as ModuleKey, field)?.options ?? [];
+
+export const findChangeable = (path: string) => CHANGEABLE.find(({ field }) => field === path);

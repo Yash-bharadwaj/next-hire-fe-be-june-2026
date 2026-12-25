@@ -24,7 +24,7 @@ const expectedAnswer = (actions: Action[]) =>
 
 /** What a request would look like, with its pages laid out. */
 const layOut = async (kind: Action["kind"], request?: ActionRequest) => {
-  if (!request || "body" in request) return {};
+  if (!request || !("title" in request)) return {};
   const { document, attachment } = request;
   return {
     ...(document && { document: await (kind === "email" ? toHtmlEmail : toHtmlDocument)(document) }),

@@ -179,7 +179,7 @@ export const decideOnOutput = asyncHandler(async (req: AuthRequest, res: Respons
 /** The finished email or document of an output, or the document attached to it. */
 export const getOutputDocument = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { request, kind } = (await findOutput(req.params.id)).step;
-  const { document, attachment } = request && !("body" in request) ? request : {};
+  const { document, attachment } = request && "title" in request ? request : {};
   const isAttachment = req.query.part === "attachment";
   const wanted = isAttachment ? attachment : document;
   if (!wanted) throw createError("This action made no document", 404);

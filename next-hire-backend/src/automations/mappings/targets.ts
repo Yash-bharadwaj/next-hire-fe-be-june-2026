@@ -31,16 +31,19 @@ export interface Target {
   ) => Promise<Model>;
   /** Changes one that came from the same place before. Left out: it stays as it is. */
   update?: (record: Model, values: Record<string, unknown>, transaction: Transaction) => Promise<unknown>;
+  /** Works out the values that depend on each other, before they are checked. */
+  finish?: (values: Record<string, unknown>) => Record<string, unknown>;
   /** One of ours that has nothing to do with this mapping, but is the same person. */
   findSame?: (values: Record<string, unknown>) => Promise<string | undefined>;
 }
 
-type About = Partial<Omit<TargetField, "name" | "type" | "options">>;
+type About = Partial<Omit<TargetField, "name">>;
 
 const fieldsFor = (module: ModuleKey, about: Record<string, About>): TargetField[] =>
   Object.entries(about).map(([name, more]) => {
     const known = findField(module, `${module}.${name}`);
-    const type = known ?? typeOf(MODULES[module].model, name);
+    // One with a type of its own is no column, but says how to read another.
+    const type = known ?? (more.type ? { type: more.type } : typeOf(MODULES[module].model, name));
     return {
       name,
       label: known?.label ?? name,
@@ -50,6 +53,15 @@ const fieldsFor = (module: ModuleKey, about: Record<string, About>): TargetField
     };
   });
 
+/** The app keeps salaries per year. */
+const IN_A_YEAR: Record<string, number> = { year: 1, month: 12, week: 52, day: 260, hour: 2080 };
+
+const perYear = ({ salary_period, ...values }: Record<string, unknown>) => {
+  const times = IN_A_YEAR[String(salary_period)] ?? 1;
+  const salaries = ["salary_min", "salary_max"].filter((name) => typeof values[name] === "number");
+  return { ...values, ...Object.fromEntries(salaries.map((name) => [name, Number(values[name]) * times])) };
+};
+
 /** What data from outside can become. A further kind of record is added here. */
 export const TARGETS: Partial<Record<ModuleKey, Target>> = {
   job: {
@@ -57,6 +69,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
     label: "Jobs",
     rules: newJobRules,
     addRule: "job.create",
+    finish: perYear,
     fields: fieldsFor("job", {
       title: { isRequired: true, longest: 200 },
       description: { isRequired: true, label: "Description", hint: "Only your team sees this one." },
@@ -80,6 +93,13 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       salary_min: {},
       salary_max: {},
       salary_currency: { usual: "USD", longest: 3, hint: "Three letters, such as INR." },
+      salary_period: {
+        label: "Salary is per",
+        type: "choice",
+        options: Object.keys(IN_A_YEAR),
+        usual: "year",
+        hint: "Salaries here are per year. Others are worked out, with 2,080 hours or 260 days in a year.",
+      },
       positions_available: { usual: "1" },
       priority: { usual: "medium" },
       work_schedule: { label: "Work schedule" },

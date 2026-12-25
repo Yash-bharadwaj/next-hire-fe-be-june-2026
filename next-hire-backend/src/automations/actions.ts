@@ -1,4 +1,3 @@
-import QRCode from "qrcode";
 import { Op, type Transaction } from "sequelize";
 import {
   Automation,
@@ -10,10 +9,13 @@ import {
   Task,
 } from "../models";
 import { canSendEmail, type EmailAttachment, sendEmail } from "../utils/email";
+import { mayDo } from "./access";
 import { MODULES, type ModuleKey } from "./catalogue";
+import { findChangeable } from "./changeable";
 import { withoutPrivate } from "./context";
 import { toHtmlEmail, type StopLink } from "./documents/html";
 import { fileName, toPdf } from "./documents/pdf";
+import type { PictureSource } from "./documents/pictures";
 import { toPlainText } from "./documents/text";
 import { findRecruiter, findTeamMember, type KnownPerson } from "./people";
 import { decrypt, signatureHeaders } from "./secrets";
@@ -24,6 +26,7 @@ import { createFiller, dayFromNow, endOfNight } from "./texts";
 import type {
   Action,
   ActionRequest,
+  ChangeAction,
   DocumentAction,
   EmailAction,
   FilledDocument,
@@ -67,7 +70,7 @@ export interface Work {
   isRehearsal?: boolean;
 }
 
-type MessageRequest = Exclude<ActionRequest, { body: string }>;
+type MessageRequest = Extract<ActionRequest, { title: string }>;
 
 export const notDone = (code: ProblemCode, detail?: string): Done => ({
   attempt: { at: new Date().toISOString(), ms: 0, problem: { code, detail } },
@@ -118,7 +121,7 @@ export const namesOf = async (action: Action, work: Pick<Work, "run" | "automati
   const nameOf = async (model: typeof AutomationConnection | typeof AutomationTemplate, id?: string) =>
     (id && (await (model as typeof AutomationTemplate).findByPk(id, { attributes: ["name"] }))?.name) || null;
   const receiver = async () => {
-    if (action.kind === "document") return null;
+    if (action.kind === "document" || action.kind === "change") return null;
     if (action.kind === "webhook") return nameOf(AutomationConnection, action.connection_id);
     if (action.to === "candidate" && !work.run.is_test) return candidateOf(work.run).name;
     return (await findPerson(action.to, work))?.name ?? null;
@@ -180,7 +183,10 @@ const readAnswer = (answer: string | undefined, keep: KeptDetail[]) => {
 const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | PutOff> => {
   const { step, run, automation, module } = work;
   const owner = automation.created_by;
-  const connection = await AutomationConnection.findOne({ where: { id: action.connection_id, created_by: owner } });
+  // Empty in a copy of a colleague's automation, until its new owner chooses one.
+  const connection =
+    action.connection_id &&
+    (await AutomationConnection.findOne({ where: { id: action.connection_id, created_by: owner } }));
   if (!connection) return notDone("no_connection");
 
   const prepare = async (): Promise<{ body: string; places?: FilledPlace[] } | undefined> => {
@@ -286,6 +292,25 @@ const makeDocument = async (action: DocumentAction, work: Work): Promise<Done> =
   return done({ request: { title: document.title, document, places } });
 };
 
+const changeRecord = async ({ field: path, value }: ChangeAction, work: Work): Promise<Done | PutOff> => {
+  const { run, automation } = work;
+  const owner = automation.created_by;
+  const changeable = findChangeable(path);
+  const [module, name] = path.split(".") as [ModuleKey, string];
+  const id = String(run.context[module]?.id ?? "");
+  const record = changeable && id ? await MODULES[module].model.findByPk(id) : null;
+  if (!changeable || !record) return notDone("no_record");
+  if (!(await mayDo(owner, changeable.rule, id))) return notDone("no_access");
+  const from = String(record.get(name) ?? "");
+  const request = { change: { field: path, from, to: value } };
+  if (from === value) return { ...notDone("already_so"), request };
+  if (changeable.isOpen && !changeable.isOpen(from)) return { ...notDone("not_possible"), request };
+  if (needsYes(work)) return { hold: "to_approve", request };
+  const values = changeable.valuesOf?.(value, owner, record) ?? { [name]: value };
+  // A test shows what would change, and leaves the record as it is.
+  return done({ request, ...(!run.is_test && { store: (transaction) => record.update(values, { transaction }) }) });
+};
+
 const emailsToday = (owner: string) =>
   AutomationStep.count({
     where: { kind: "email", status: "done", finished_at: { [Op.gt]: new Date(Date.now() - DAY) } },
@@ -305,7 +330,7 @@ const emailsToday = (owner: string) =>
 /** What the email will say. Once a person said yes to it, or it was tried before, it stays the same. */
 const prepareEmail = async (action: EmailAction, receiver: string, work: Work): Promise<MessageRequest | undefined> => {
   const { step, automation } = work;
-  if (step.request && !("body" in step.request)) return { ...step.request, to: receiver };
+  if (step.request && "title" in step.request) return { ...step.request, to: receiver };
 
   const owner = automation.created_by;
   const template = action.template_id ? await findTemplate(action.template_id, owner, "email") : undefined;
@@ -330,13 +355,12 @@ const prepareEmail = async (action: EmailAction, receiver: string, work: Work): 
 const layOut = async (document: FilledDocument, stop?: StopLink) => {
   const pictures: EmailAttachment[] = [];
   // Mail programs don't show pictures that are written inside the page.
-  const codeSource = async (text: string) => {
-    const content = await QRCode.toBuffer(text, { margin: 1, width: 300 });
-    const cid = `code-${pictures.length + 1}`;
-    pictures.push({ filename: `${cid}.png`, content, contentType: "image/png", cid });
+  const sourceOf: PictureSource = ({ type, content }) => {
+    const cid = `picture-${pictures.length + 1}`;
+    pictures.push({ filename: `${cid}.${type.split("/")[1]}`, content, contentType: type, cid });
     return `cid:${cid}`;
   };
-  return { html: await toHtmlEmail(document, { codeSource, stop }), pictures };
+  return { html: await toHtmlEmail(document, { sourceOf, stop }), pictures };
 };
 
 const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> => {
@@ -402,6 +426,8 @@ export const perform = (work: Work): Promise<Done | PutOff> => {
       return makeDocument(action, work);
     case "email":
       return email(action, work);
+    case "change":
+      return changeRecord(action, work);
   }
 };
 

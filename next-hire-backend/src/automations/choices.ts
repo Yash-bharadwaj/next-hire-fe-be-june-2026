@@ -13,18 +13,21 @@ export const CHOICES = {
     { key: "all", label: "All of these are true" },
     { key: "any", label: "At least one of these is true" },
   ] satisfies Choices<AutomationAttributes["match"]>,
+  /** `minutes`: about how long a person takes to do it by hand, for the work that automations save. */
   actions: [
-    { key: "email", label: "Send an email" },
-    { key: "task", label: "Create a task" },
-    { key: "notice", label: "Notify a person" },
-    { key: "document", label: "Make a document" },
-    { key: "webhook", label: "Send a webhook" },
-  ] satisfies Choices<Action["kind"]>,
+    { key: "email", label: "Send an email", minutes: 5 },
+    { key: "task", label: "Create a task", minutes: 2 },
+    { key: "notice", label: "Notify a person", minutes: 1 },
+    { key: "change", label: "Change a record", minutes: 1 },
+    { key: "document", label: "Make a document", minutes: 10 },
+    { key: "webhook", label: "Send a webhook", minutes: 5 },
+  ] satisfies (Choices<Action["kind"]>[number] & { minutes: number })[],
   /** What an action makes, for the lists of outputs. */
   formats: [
     { key: "email", label: "Email" },
     { key: "task", label: "Task" },
     { key: "notice", label: "Message" },
+    { key: "change", label: "Change" },
     { key: "document", label: "PDF" },
     { key: "webhook", label: "JSON" },
   ] satisfies Choices<Action["kind"]>,
@@ -75,15 +78,6 @@ export const CHOICES = {
     { key: "landscape", label: "Sideways" },
   ] satisfies Choices<Paper["direction"]>,
 };
-
-/** Events that many people start with, offered to someone without automations. */
-export const FIRST_IDEAS = [
-  "interview.time",
-  "submission.waiting",
-  "submission.created",
-  "submission.hired",
-  "job.quiet",
-];
 
 /** The labels of a menu by their key, for the filter of a column. */
 export const labelsOf = (choices: Choices<string>) => new Map(choices.map(({ key, label }) => [key, label]));

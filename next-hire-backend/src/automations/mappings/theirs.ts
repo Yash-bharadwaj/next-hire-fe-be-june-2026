@@ -133,8 +133,23 @@ const inside = (json: Json, path: string): Json => {
   return undefined;
 };
 
-/** What a record has under a path, or null. */
-export const valueAt = (record: FlatRecord, path: string): TheirValue => (hasOwn(record, path) ? record[path] : null);
+const withoutLists = (path: string) => path.replace(/\[\]/g, "");
+
+/**
+ * What a record has under a path, or null. The same system can send one place
+ * or a list of them, and "Acme" or `{ name: "Acme" }`, so those count as well.
+ */
+export const valueAt = (record: FlatRecord, path: string): TheirValue => {
+  if (hasOwn(record, path)) return record[path];
+  const plain = withoutLists(path);
+  const other = Object.keys(record).find((known) => withoutLists(known) === plain);
+  if (other !== undefined) {
+    const value = record[other];
+    return Array.isArray(value) ? [...new Set(value)] : value;
+  }
+  const holder = /^(.+)\.(name|value)$/.exec(plain)?.[1];
+  return holder && hasOwn(record, holder) ? record[holder] : null;
+};
 
 /** The records of a file, each by the paths of its fields. */
 export const recordsOf = (json: Json, list: string): FlatRecord[] => {

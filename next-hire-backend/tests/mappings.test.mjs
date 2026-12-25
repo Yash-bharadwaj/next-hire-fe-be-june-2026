@@ -350,3 +350,128 @@ test("our details go out under their names, with their words", async () => {
     ["FT", "OUT", "Unknown"],
   );
 });
+
+/** The "Job from a website" example, saved, and how one job reads through it. */
+const website = async () => {
+  const { starters } = await get(recruiter, URL);
+  const { purpose: _purpose, ...starter } = starters.find(({ name }) => name === "Job from a website");
+  return (await post("", { ...starter, name: `Website ${Date.now()}` })).template;
+};
+const POSTING = {
+  title: "Nurse",
+  description: "Care",
+  identifier: { value: "W-1" },
+  hiringOrganization: { name: "Clinic" },
+  employmentType: "FULL_TIME",
+  jobLocation: { address: { addressLocality: "Pune", addressCountry: "IN" } },
+  baseSalary: { currency: "INR", value: { minValue: 25, maxValue: 40, unitText: "HOUR" } },
+  validThrough: "2027-01-31T00:00",
+};
+
+test("one impossible date holds back one job, and a written day stays that day", async () => {
+  const { id } = await website();
+  const dates = {
+    "2026-13-45": null,
+    "2027-06-31": null,
+    "2027-01-31T00:00": "2027-01-31",
+    "2027-01-31 00:00:00": "2027-01-31",
+    "2027-01-31T00:00:00+05:30": "2027-01-31",
+    "2027-01-31T23:59:59-08:00": "2027-01-31",
+    "Sun, 31 Jan 2027 00:00:00 +0530": "2027-01-31",
+    "31 January 2027 00:30 IST": "2027-01-31",
+    "31 January 2027": "2027-01-31",
+  };
+  const jobs = Object.keys(dates).map((validThrough, index) => ({
+    ...POSTING,
+    validThrough,
+    identifier: { value: `D-${index}` },
+  }));
+  // A list of jobs, though the mapping was made from one.
+  const { rows } = await post(`/${id}/import`, { text: JSON.stringify(jobs) });
+  assert.match(rows[0].problems[0].text, /"2026-13-45" isn't a date/);
+  for (const [index, day] of Object.values(dates).entries()) {
+    assert.equal(rows[index].status, day ? "new" : "problem", jobs[index].validThrough);
+    if (!day) continue;
+    const { job } = await get(recruiter, `/jobs/${rows[index].record_id}`);
+    assert.equal(job.application_deadline.slice(0, 10), day, jobs[index].validThrough);
+  }
+});
+
+test("other forms of the same format are understood, and nothing is filled in silently", async () => {
+  const { id } = await website();
+  const place = (addressLocality) => ({ "@type": "Place", address: { addressLocality, addressCountry: "IN" } });
+  const jobs = [
+    { ...POSTING, jobLocation: [place("Pune"), place("Mumbai")], identifier: "P-1", hiringOrganization: "Clinic" },
+    { ...POSTING, jobLocation: undefined, jobLocationType: "TELECOMMUTE", identifier: "P-2" },
+    {
+      ...POSTING,
+      employmentType: ["FULL_TIME"],
+      identifier: "P-3",
+      baseSalary: { value: { minValue: 9, maxValue: 5 } },
+    },
+  ];
+  const { rows } = await post(`/${id}/import`, { text: JSON.stringify(jobs) });
+  assert.deepEqual(
+    rows.map(({ status }) => status),
+    ["new", "new", "problem"],
+    JSON.stringify(rows),
+  );
+  assert.deepEqual([rows[0].filled_in, rows[1].filled_in], [[], ["Location: Remote"]]);
+  assert.match(rows[2].problems[0].text, /maximum salary is below the minimum/);
+  const { job } = await get(recruiter, `/jobs/${rows[0].record_id}`);
+  assert.equal(job.location, "Pune, Mumbai, IN");
+  assert.equal(job.company_name, "Clinic");
+  // 25 to 40 an hour, for 2,080 hours a year.
+  assert.deepEqual([job.salary_min, job.salary_max].map(Number), [52000, 83200]);
+});
+
+test("what somebody changed here stays, unless they say otherwise", async () => {
+  const { id } = await saveMapping({}, "Kept");
+  const file = (name, about) => ({
+    text: JSON.stringify({ jobs: [{ ...THEIR_JOB, position: { name }, about }] }),
+  });
+  const [added] = (await post(`/${id}/import`, file("First", "One"))).rows;
+  await get(recruiter, `/recruiter/jobs/${added.record_id}`, { method: "PUT", json: { title: "Mine" } });
+  const current = async () => {
+    const { job } = await get(recruiter, `/jobs/${added.record_id}`);
+    return [job.title, job.description];
+  };
+
+  const [same] = (await post(`/${id}/import`, file("First", "One"))).rows;
+  assert.deepEqual([same.status, same.changes, same.kept], ["same", [], ["Title"]]);
+  const [later] = (await post(`/${id}/import`, file("Second", "Two"))).rows;
+  assert.deepEqual([later.status, later.changes, later.kept], ["changed", ["Description"], ["Title"]]);
+  assert.deepEqual(await current(), ["Mine", "Two"]);
+
+  const [replaced] = (await post(`/${id}/import`, { ...file("Second", "Two"), replace_edits: true })).rows;
+  assert.deepEqual([replaced.changes, replaced.kept], [["Title"], []]);
+  assert.deepEqual(await current(), ["Second", "Two"]);
+});
+
+test("a full name becomes a first and a last name", async () => {
+  const people = [
+    { full_name: "Asha Devi Menon", email: "asha.menon@example.com" },
+    { full_name: "Cher", email: "cher@example.com" },
+  ];
+  const { theirs, fields } = await readFile(people, { module: "candidate" });
+  const { template } = await post("", {
+    kind: "import",
+    module: "candidate",
+    name: "Names",
+    content: { theirs, fields },
+  });
+  const { rows } = await post(`/${template.id}/import`, { text: JSON.stringify(people) });
+  assert.deepEqual(
+    rows.map(({ label, status }) => [label, status]),
+    [
+      ["Asha Devi Menon", "new"],
+      ["Cher", "problem"],
+    ],
+  );
+  const { candidates } = await get(recruiter, "/candidate-search/search?search=Menon");
+  assert.deepEqual([candidates[0].first_name, candidates[0].last_name], ["Asha", "Devi Menon"]);
+  // Capitals in an address are no change.
+  const again = [{ full_name: "Asha Devi Menon", email: "ASHA.Menon@example.com" }];
+  const [row] = (await post(`/${template.id}/import-check`, { text: JSON.stringify(again) })).rows;
+  assert.deepEqual([row.status, row.changes], ["same", []]);
+});

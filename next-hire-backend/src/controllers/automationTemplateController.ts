@@ -8,6 +8,7 @@ import { exampleRecord, readTheirs, type FlatRecord } from "../automations/mappi
 import { RULES } from "../access/rules";
 import { sendDocument } from "../automations/documents/send";
 import { toHtmlDocument, toHtmlEmail } from "../automations/documents/html";
+import { keepLogo } from "../automations/documents/pictures";
 import { toPlainText } from "../automations/documents/text";
 import { findTeamMember } from "../automations/people";
 import { sampleSource } from "../automations/sample";
@@ -15,9 +16,10 @@ import { STARTERS } from "../automations/starters";
 import { fillMapping, fillTemplate, isMappingName } from "../automations/templates";
 import type { Action, MappingContent, TemplateContent } from "../automations/types";
 import { readName, readTemplate } from "../automations/validate";
+import { createWithVersion, deleteWithVersions, updateWithVersion } from "../automations/versions";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
-import { Automation, AutomationTemplate } from "../models";
+import { Automation, AutomationPicture, AutomationTemplate } from "../models";
 import { canSendEmail, sendEmail } from "../utils/email";
 import { searchAny } from "../utils/listQuery";
 
@@ -29,7 +31,7 @@ const usersOf = (automations: Automation[], id: string) =>
   automations.filter(({ actions }) => actions.some((action) => usesTemplate(action, id))).map(({ name }) => name);
 
 const automationsOf = (userId: string) =>
-  Automation.findAll({ where: { created_by: userId }, attributes: ["name", "actions"] });
+  Automation.findAll({ where: { created_by: userId }, attributes: ["name", "actions", "is_active"] });
 
 const withUsers = async (userId: string, templates: AutomationTemplate[]) => {
   const automations = await automationsOf(userId);
@@ -55,28 +57,63 @@ export const getTemplate = asyncHandler(async (req: AuthRequest, res: Response) 
 });
 
 export const createTemplate = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const template = await AutomationTemplate.create({
-    ...readTemplate(req.body),
+  const values = {
+    ...(await readTemplate(req.body)),
     name: readName(req.body.name),
     created_by: req.user!.userId,
-  });
+  };
+  const template = await createWithVersion((transaction) => AutomationTemplate.create(values, { transaction }));
   res.status(201).json({ success: true, message: "Template created", data: { template } });
 });
 
-/** What it is and what it is about stay the same, because automations rely on both. */
+const refuseIfUsed = (automations: Automation[], id: string) => {
+  const using = usersOf(automations, id);
+  if (using.length > 0) throw createError(`Still used by: ${using.join(", ")}. Change those first.`, 409);
+};
+
+/**
+ * Changes a template, or with `{ is_active }` alone turns it on or off. What it
+ * is and what it is about stay the same, because automations rely on both.
+ */
 export const updateTemplate = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const userId = req.user!.userId;
   const template = (await AutomationTemplate.findByPk(req.params.id))!;
+  const { is_active, ...content } = req.body;
+  if (is_active === false) {
+    refuseIfUsed(
+      (await automationsOf(userId)).filter((automation) => automation.is_active),
+      template.id,
+    );
+  }
   const { kind, module } = template;
-  await template.update({ ...readTemplate({ ...req.body, kind, module }), name: readName(req.body.name) });
+  const values = Object.keys(content).length
+    ? { ...(await readTemplate({ ...content, kind, module })), name: readName(content.name) }
+    : {};
+  await updateWithVersion(template, { ...values, ...(typeof is_active === "boolean" && { is_active }) }, userId);
   res.json({ success: true, message: "Template saved", data: { template } });
 });
 
 export const deleteTemplate = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-  const using = usersOf(await automationsOf(req.user!.userId), id);
-  if (using.length > 0) throw createError(`Still used by: ${using.join(", ")}. Change those first.`, 409);
-  await AutomationTemplate.destroy({ where: { id } });
+  refuseIfUsed(await automationsOf(req.user!.userId), req.params.id);
+  await deleteWithVersions((await AutomationTemplate.findByPk(req.params.id))!);
   res.json({ success: true, message: "Template deleted" });
+});
+
+const showLogo = ({ id, data }: AutomationPicture) => ({ id, url: `data:image/jpeg;base64,${data}` });
+
+/** The logos this person has used, the newest first. */
+export const listLogos = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const logos = await AutomationPicture.findAll({
+    where: { created_by: req.user!.userId },
+    order: [["created_at", "DESC"]],
+    limit: 6,
+  });
+  res.json({ success: true, data: { logos: logos.map(showLogo) } });
+});
+
+export const addLogo = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const logo = await keepLogo(req.body.data, req.user!.userId);
+  res.status(201).json({ success: true, message: "Logo added", data: { logo: showLogo(logo) } });
 });
 
 const zoneOf = ({ body }: AuthRequest) => (isTimeZone(body.time_zone) ? body.time_zone : undefined);
@@ -141,7 +178,10 @@ const readFlatRecord = (value: unknown): FlatRecord | undefined => {
 /** A file through a mapping: what it would add and change. Nothing is saved. */
 export const checkImport = asyncHandler(async (req: AuthRequest, res: Response) => {
   const template = (await AutomationTemplate.findByPk(req.params.id))!;
-  res.json({ success: true, data: { rows: await checkFile(template, req.body.text) } });
+  res.json({
+    success: true,
+    data: { rows: await checkFile(template, req.body.text, req.body.replace_edits === true) },
+  });
 });
 
 /** The same, and saves what has no problem. */
@@ -152,7 +192,7 @@ export const importFile = asyncHandler(async (req: AuthRequest, res: Response) =
   if (!Array.isArray(audience) || !audience.includes(req.user!.role)) {
     throw createError("You can't add these records", 403);
   }
-  res.json({ success: true, data: { rows: await bringIn(template, req.body.text) } });
+  res.json({ success: true, data: { rows: await bringIn(template, req.body.text, req.body.replace_edits === true) } });
 });
 
 /**
@@ -160,7 +200,7 @@ export const importFile = asyncHandler(async (req: AuthRequest, res: Response) =
  * sent. With `?format=` the finished file, otherwise what the editor shows.
  */
 export const previewTemplate = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const template = readTemplate(req.body);
+  const template = await readTemplate(req.body);
   if (template.kind === "import") {
     const content = template.content as MappingContent;
     const record = readFlatRecord(req.body.record) ?? exampleRecord(content.theirs!);

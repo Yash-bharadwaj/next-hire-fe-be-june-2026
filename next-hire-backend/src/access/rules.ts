@@ -172,6 +172,7 @@ export const RULES = {
   // Automations. What one may react to and send follows the rules above, for its owner.
   "automation.use": RECRUITER,
   "automation.manage": on(automation, { recruiter: (record, me) => record.created_by === me }),
+  "automation.copy": on(automation, { recruiter: (record, me) => record.created_by === me || record.is_shared }),
   "automation.manageConnection": on(automationConnection, { recruiter: (record, me) => record.created_by === me }),
   "automation.manageEventType": on(automationEventType, { recruiter: (record, me) => record.created_by === me }),
   "automation.manageTemplate": on(automationTemplate, { recruiter: (record, me) => record.created_by === me }),

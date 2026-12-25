@@ -12,6 +12,7 @@ import {
   sequelize,
 } from "../models";
 import { findVendorId } from "../services/hiringService";
+import { withOnboardingStatus } from "../services/statusChanges";
 import { AuthenticatedRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachments";
@@ -616,12 +617,7 @@ export const updateOnboardingStatus = asyncHandler(async (req: AuthenticatedRequ
     throw createError("Placement not found", 404);
   }
 
-  const updateData: Partial<Placement> = { onboarding_status };
-  if (onboarding_status === "completed") {
-    updateData.onboarding_completed_at = new Date();
-  }
-
-  await placement.update(updateData);
+  await placement.update(withOnboardingStatus(onboarding_status));
 
   res.status(200).json({
     success: true,

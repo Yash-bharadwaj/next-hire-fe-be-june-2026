@@ -5,15 +5,22 @@ import { canEmailCandidate } from "../automations/actions";
 import { IMPORTS } from "../automations/mappings/targets";
 import { EVENTS, RECORD_LISTS, MODULES, modulesOf, toDefinition, type ModuleKey } from "../automations/catalogue";
 import { runTest } from "../automations/engine";
-import { CHOICES, FIRST_IDEAS } from "../automations/choices";
+import { CHANGEABLE, optionsOf } from "../automations/changeable";
+import { CHOICES } from "../automations/choices";
+import { IDEAS } from "../automations/ideas";
+import { resultsOf } from "../automations/results";
 import { sampleEvent } from "../automations/sample";
 import { encrypt, newSigningSecret } from "../automations/secrets";
+import { copyAutomation, listShared } from "../automations/sharing";
+import { isTimeZone } from "../automations/texts";
 import { OPERATORS } from "../automations/types";
 import { readAuthHeader, readAutomation, readEventType, readName, readSample, readUrl } from "../automations/validate";
+import { createWithVersion, deleteWithVersions, updateWithVersion, versionsOf } from "../automations/versions";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { Automation, AutomationConnection, AutomationEventType, AutomationRun } from "../models";
 import { canSendEmail } from "../utils/email";
+import { userNames } from "../utils/userNames";
 import { loadRun } from "./automationRunController";
 
 /** All that the editor offers: events, the fields conditions can use, and how to compare them. */
@@ -39,7 +46,9 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
       })),
       can_send_email: canSendEmail(),
       choices: CHOICES,
-      first_ideas: FIRST_IDEAS,
+      /** What an action can change on a record. */
+      changeable: CHANGEABLE.map((one) => ({ field: one.field, options: optionsOf(one), final: one.final ?? [] })),
+      ideas: IDEAS,
       /** Lists that a template about this module can show. */
       lists: Object.entries(RECORD_LISTS).map(([key, { module, label }]) => ({ key, module, label })),
       /** What data from outside can become. */
@@ -63,22 +72,21 @@ export const deleteEventType = asyncHandler(async (req: AuthRequest, res: Respon
   res.json({ success: true, message: "Event deleted" });
 });
 
-/** The newest run of each automation that wasn't a test, and how many need attention. */
-const withResults = async (automations: Automation[]) =>
-  Promise.all(
-    automations.map(async (automation) => {
-      const ofThis = { automation_id: automation.id, is_test: false };
-      const [last, failed] = await Promise.all([
-        AutomationRun.findOne({
-          where: { ...ofThis, status: { [Op.ne]: "not_met" } },
-          attributes: ["id", "status", "created_at"],
-          order: [["created_at", "DESC"]],
-        }),
-        AutomationRun.count({ where: { ...ofThis, status: "failed" } }),
-      ]);
-      return { ...automation.toJSON(), last_run: last, failed_runs: failed };
-    }),
+/** With how each went: the newest run that wasn't a test, and what it did in the last 30 days. */
+const withResults = async (automations: Automation[]) => {
+  const results = await resultsOf(automations.map(({ id }) => id));
+  return Promise.all(
+    automations.map(async (automation) => ({
+      ...automation.toJSON(),
+      results: results(automation.id),
+      last_run: await AutomationRun.findOne({
+        where: { automation_id: automation.id, is_test: false, status: { [Op.ne]: "not_met" } },
+        attributes: ["id", "status", "created_at"],
+        order: [["created_at", "DESC"]],
+      }),
+    })),
   );
+};
 
 export const listAutomations = asyncHandler(async (req: AuthRequest, res: Response) => {
   const automations = await Automation.findAll({
@@ -96,35 +104,78 @@ export const getAutomation = asyncHandler(async (req: AuthRequest, res: Response
 export const createAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user!.userId;
   const isActive = req.body.is_active === true;
-  const automation = await Automation.create({
-    ...(await readAutomation(req.body, userId)),
-    created_by: userId,
-    is_active: isActive,
-    active_since: isActive ? new Date() : null,
-  });
+  const values = await readAutomation(req.body, userId);
+  const automation = await createWithVersion((transaction) =>
+    Automation.create(
+      { ...values, created_by: userId, is_active: isActive, active_since: isActive ? new Date() : null },
+      { transaction },
+    ),
+  );
   res.status(201).json({ success: true, message: "Automation created", data: { automation } });
 });
 
+const SWITCHES = ["is_active", "is_shared"];
+
 /** Changes the parts that are sent along. Switching on and off is `{ is_active }` alone. */
 export const updateAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const userId = req.user!.userId;
   const automation = (await Automation.findByPk(req.params.id))!;
-  const { is_active } = req.body;
-  const values = await readAutomation({ ...automation.toJSON(), ...req.body }, req.user!.userId);
+  const { is_active, is_shared } = req.body;
+  // Turning it off has to work also when something it needs is gone.
+  const isOnlySwitched = is_active !== true && Object.keys(req.body).every((key) => SWITCHES.includes(key));
+  const values = isOnlySwitched ? undefined : await readAutomation({ ...automation.toJSON(), ...req.body }, userId);
   const isActive = typeof is_active === "boolean" ? is_active : automation.is_active;
   // Another event or time starts from now as well, not with what came up before.
   const isAnotherStart =
-    values.event_type !== automation.event_type || !isDeepStrictEqual(values.timing, automation.timing);
-  await automation.update({
-    ...values,
-    is_active: isActive,
-    active_since: isActive && (!automation.is_active || isAnotherStart) ? new Date() : automation.active_since,
-  });
+    !!values && (values.event_type !== automation.event_type || !isDeepStrictEqual(values.timing, automation.timing));
+  await updateWithVersion(
+    automation,
+    {
+      ...values,
+      is_active: isActive,
+      ...(typeof is_shared === "boolean" && { is_shared }),
+      active_since: isActive && (!automation.is_active || isAnotherStart) ? new Date() : automation.active_since,
+    },
+    userId,
+  );
   res.json({ success: true, message: "Automation saved", data: { automation } });
 });
 
 export const deleteAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
-  await Automation.destroy({ where: { id: req.params.id } });
+  await deleteWithVersions((await Automation.findByPk(req.params.id))!);
   res.json({ success: true, message: "Automation deleted" });
+});
+
+export const listSharedAutomations = asyncHandler(async (req: AuthRequest, res: Response) => {
+  res.json({ success: true, data: { shared: await listShared(req.user!.userId) } });
+});
+
+/** Takes a colleague's shared automation, or makes a second one of an own. */
+export const copyOneAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const original = (await Automation.findByPk(req.params.id))!;
+  const timeZone = isTimeZone(req.body?.time_zone) ? req.body.time_zone : undefined;
+  const automation = await copyAutomation(original, req.user!.userId, timeZone);
+  res.status(201).json({ success: true, message: "Copy made. It is turned off.", data: { automation } });
+});
+
+/** Who changed an automation or template, when, and how it was afterwards. */
+export const listVersions = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const versions = await versionsOf(req.params.id);
+  const names = await userNames([...new Set(versions.flatMap(({ changed_by }) => changed_by ?? []))]);
+  res.json({
+    success: true,
+    data: {
+      versions: versions.map(({ id, number, what, parts, content, changed_by, created_at }) => ({
+        id,
+        number,
+        what,
+        parts,
+        content,
+        changed_by: (changed_by && names.get(changed_by)) ?? null,
+        created_at,
+      })),
+    },
+  });
 });
 
 export const testAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {

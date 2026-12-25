@@ -261,6 +261,7 @@ export const STARTERS: Starter[] = [
         {
           name: "location",
           text: "{{jobLocation.address.addressLocality}}, {{jobLocation.address.addressCountry}}",
+          // Most jobs without a place are done from home. The list says so before the file comes in.
           otherwise: "Remote",
         },
         { name: "job_type", text: "{{employmentType}}" },
@@ -270,6 +271,7 @@ export const STARTERS: Starter[] = [
         { name: "remote_work_allowed", text: "{{jobLocationType}}", values: [{ from: "TELECOMMUTE", to: "Yes" }] },
         { name: "salary_min", text: "{{baseSalary.value.minValue}}" },
         { name: "salary_max", text: "{{baseSalary.value.maxValue}}" },
+        { name: "salary_period", text: "{{baseSalary.value.unitText}}" },
         { name: "salary_currency", text: "{{baseSalary.currency}}" },
         { name: "application_deadline", text: "{{validThrough}}" },
       ],

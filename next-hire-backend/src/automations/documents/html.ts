@@ -1,5 +1,5 @@
-import QRCode from "qrcode";
 import type { FilledBlock, FilledDocument, Paper } from "../types";
+import { drawCode, findLogo, inPage, type PictureSource } from "./pictures";
 
 const SIGNS: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (text: string) => text.replace(/[&<>"']/g, (sign) => SIGNS[sign]);
@@ -25,13 +25,13 @@ const toHtmlText = (text: string) =>
 const LINE = "1px solid #d9e2de";
 const CELL = `padding:8px 12px 8px 0;border-bottom:${LINE};text-align:left;vertical-align:top`;
 
-/** Where the picture of a QR code is: in the page itself, or attached to the email. */
-export type CodeSource = (text: string) => Promise<string>;
+const toHtmlLogo = async (id: string | undefined, sourceOf: PictureSource) => {
+  const logo = await findLogo(id);
+  if (!logo) return "";
+  return `<div style="margin:0 0 20px"><img src="${sourceOf(logo)}" width="${logo.width}" height="${logo.height}" alt="Logo" style="display:block"></div>`;
+};
 
-/** Fits in the page, so the file works anywhere. */
-const inPage: CodeSource = (text) => QRCode.toDataURL(text, { margin: 1, width: 300 });
-
-const toHtmlBlock = async (block: FilledBlock, codeSource: CodeSource): Promise<string> => {
+const toHtmlBlock = async (block: FilledBlock, sourceOf: PictureSource): Promise<string> => {
   switch (block.type) {
     case "heading":
       return `<h2 style="font-size:18px;line-height:1.35;margin:24px 0 8px">${toHtmlText(block.text)}</h2>`;
@@ -60,7 +60,7 @@ const toHtmlBlock = async (block: FilledBlock, codeSource: CodeSource): Promise<
     case "code": {
       if (!block.text) return "";
       const label = block.label ? `<div style="font-size:13px;color:#5b6b65">${escape(block.label)}</div>` : "";
-      const image = `<img src="${await codeSource(block.text)}" width="150" height="150" alt="${escape(block.label || block.text)}">`;
+      const image = `<img src="${sourceOf(await drawCode(block.text))}" width="150" height="150" alt="${escape(block.label || block.text)}">`;
       return `<div style="margin:0 0 16px">${image}${label}</div>`;
     }
   }
@@ -75,8 +75,8 @@ const page = (title: string, style: string, body: string) =>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title>${style}</head>
 <body style="margin:0;background:#fff;${FONT}">${body}</body></html>`;
 
-const blocksOf = async (blocks: FilledBlock[], codeSource: CodeSource) =>
-  (await Promise.all(blocks.map((block) => toHtmlBlock(block, codeSource)))).join("\n");
+const blocksOf = async (blocks: FilledBlock[], sourceOf: PictureSource) =>
+  (await Promise.all(blocks.map((block) => toHtmlBlock(block, sourceOf)))).join("\n");
 
 /**
  * Browsers print the date and the web address in the margins of a sheet, unless
@@ -100,12 +100,13 @@ const EDGE = `<div class="edge"></div>`;
  * A document as a page of its own, which prints on the paper it was made for.
  * It sits in a table because browsers repeat the foot of a table on every sheet.
  */
-export const toHtmlDocument = async ({ title, header, footer, blocks, paper = PLAIN_PAPER }: FilledDocument) =>
+export const toHtmlDocument = async ({ title, header, footer, blocks, logo, paper = PLAIN_PAPER }: FilledDocument) =>
   page(
     title,
     PRINT(paper),
     `<main style="max-width:${paper.direction === "portrait" ? 720 : 1000}px;margin:0 auto;padding:40px 32px;box-sizing:border-box">
 <table role="presentation" class="sheet"><thead><tr><td>${EDGE}</td></tr></thead><tbody><tr><td>
+${await toHtmlLogo(logo, inPage)}
 ${header ? `<header style="color:#5b6b65;font-size:13px;border-bottom:${LINE};padding-bottom:16px;margin-bottom:24px">${toHtmlText(header)}</header>` : ""}
 <h1 style="font-size:24px;line-height:1.3;margin:0 0 20px">${toHtmlText(title)}</h1>
 ${await blocksOf(blocks, inPage)}
@@ -122,14 +123,15 @@ export interface StopLink {
 
 /** An email's text with its layout. Its subject is not repeated inside. */
 export const toHtmlEmail = async (
-  { title, blocks }: FilledDocument,
-  { codeSource = inPage, stop }: { codeSource?: CodeSource; stop?: StopLink } = {},
+  { title, blocks, logo }: FilledDocument,
+  { sourceOf = inPage, stop }: { sourceOf?: PictureSource; stop?: StopLink } = {},
 ) =>
   page(
     title,
     "",
     `<div style="max-width:600px;margin:0 auto;padding:24px;box-sizing:border-box">
-${await blocksOf(blocks, codeSource)}
+${await toHtmlLogo(logo, sourceOf)}
+${await blocksOf(blocks, sourceOf)}
 ${stop ? `<p style="font-size:12px;color:#5b6b65;border-top:${LINE};padding-top:16px;margin-top:32px">${escape(stop.text)} <a href="${escape(stop.url)}" style="color:#5b6b65">Stop these emails</a></p>` : ""}
 </div>`,
   );

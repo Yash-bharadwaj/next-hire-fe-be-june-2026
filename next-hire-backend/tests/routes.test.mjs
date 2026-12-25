@@ -125,6 +125,7 @@ const EXPECTED = [
      GET /submissions
      GET /automations/catalogue
      GET /automations
+     GET /automations/shared
      POST /automations
      GET /automation-connections
      POST /automation-connections
@@ -138,7 +139,9 @@ const EXPECTED = [
      POST /automation-templates
      POST /automation-templates/preview
      POST /automation-templates/read-file
-     POST /automation-templates/sample`,
+     POST /automation-templates/sample
+     GET /automation-templates/logos
+     POST /automation-templates/logos`,
   ],
   [
     TEAM,
@@ -228,6 +231,8 @@ const EXPECTED = [
      PUT /automations/:id
      DELETE /automations/:id
      POST /automations/:id/test
+     GET /automations/:id/versions
+     POST /automations/:id/copy
      PUT /automation-connections/:id
      DELETE /automation-connections/:id
      POST /automation-connections/:id/signing-secret
@@ -245,6 +250,7 @@ const EXPECTED = [
      PUT /automation-templates/:id
      DELETE /automation-templates/:id
      POST /automation-templates/:id/test
+     GET /automation-templates/:id/versions
      POST /automation-templates/:id/import-check
      POST /automation-templates/:id/import`,
   ],

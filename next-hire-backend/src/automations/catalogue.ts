@@ -264,6 +264,8 @@ export interface EventDefinition {
   field?: string;
   from?: string;
   to?: readonly string[];
+  /** What the candidate already gets from the app when this happens, so that nobody writes to them twice. */
+  alreadyEmailed?: string;
   /** For an event that time brings about. What was recorded never starts it: timers.ts looks for it. */
   time?: TimedEvent;
 }
@@ -335,8 +337,20 @@ export const EVENTS: EventDefinition[] = [
     ...becomes("status", "rejected"),
   },
 
-  { type: "interview.scheduled", module: "interview", label: "Interview is scheduled", action: "created" },
-  { type: "interview.rescheduled", module: "interview", label: "Interview is moved", field: "scheduled_at" },
+  {
+    type: "interview.scheduled",
+    module: "interview",
+    label: "Interview is scheduled",
+    action: "created",
+    alreadyEmailed: "The app already emails the candidate when and where the interview is, as soon as it is scheduled.",
+  },
+  {
+    type: "interview.rescheduled",
+    module: "interview",
+    label: "Interview is moved",
+    field: "scheduled_at",
+    alreadyEmailed: "The app already emails the candidate the new time and place, as soon as the interview is moved.",
+  },
   {
     type: "interview.completed",
     module: "interview",

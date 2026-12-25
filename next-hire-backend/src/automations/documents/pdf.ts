@@ -2,6 +2,7 @@ import path from "node:path";
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import type { FilledBlock, FilledDocument, Paper } from "../types";
+import { findLogo } from "./pictures";
 
 /**
  * Noto Sans, because the fonts that every PDF reader has lack the rupee sign and
@@ -249,6 +250,12 @@ export const toPdf = async (document: FilledDocument): Promise<Buffer> => {
     const bottom = MARGIN + Math.min(height, pdf.page.height / 4) + 14;
     pdf.page.margins.bottom = bottom;
     pdf.on("pageAdded", () => (pdf.page.margins.bottom = bottom));
+  }
+  const logo = await findLogo(document.logo);
+  if (logo) {
+    pdf.image(logo.content, MARGIN, pdf.y, { width: logo.width, height: logo.height });
+    pdf.x = MARGIN;
+    pdf.y = MARGIN + logo.height + 16;
   }
   if (document.header) {
     write(pdf, document.header, SMALL);
