@@ -82,22 +82,24 @@ test("emails go out through Amazon, and all to one inbox while trying things out
   });
   await applyAndWait(automation, "done");
   assert.equal(sent.length, 1);
-  const [{ Destination, Content, FromEmailAddress, ReplyToAddresses }] = sent;
+  const [{ Destination, Content, FromEmailAddress }] = sent;
   assert.deepEqual(Destination.ToAddresses, [INBOX]);
-  assert.equal(Content.Simple.Subject.Data, "[To candidate_demo@next-hire.com] Thanks for Baker");
   assert.match(FromEmailAddress, /<app@example\.com>$/);
-  assert.deepEqual(ReplyToAddresses, ["recruiter_demo@next-hire.com"]);
-  assert.equal(Content.Simple.Headers[0].Name, "List-Unsubscribe");
-  const [{ FileName, RawContent }] = Content.Simple.Attachments;
-  assert.equal(FileName, "Details.pdf");
-  assert.match(Buffer.from(RawContent, "base64").toString("latin1"), /^%PDF/);
+  // Long lines are broken up in an email.
+  const email = Buffer.from(Content.Raw.Data, "base64").toString().replaceAll("=\r\n", "").replaceAll("\r\n ", " ");
+  assert(email.includes("Subject: [To candidate_demo@next-hire.com] Thanks for Baker"));
+  assert(email.includes("Reply-To: recruiter_demo@next-hire.com"));
+  assert(email.includes("List-Unsubscribe: <"));
+  assert(email.includes("filename=Details.pdf"));
+  assert(email.includes(Buffer.from("%PDF-1").toString("base64")));
+  assert(email.includes(">Stop these emails</a>"), "a text of its own has the look of a template too");
 
   refusal =
     "Email address is not verified. The following identities failed the check in region US-EAST-1: x@example.com";
   const run = await applyAndWait(automation, "failed");
   assert.equal(run.steps[0].problem.code, "email_unverified");
 
-  const email = await get(recruiter, "/automation-templates", {
+  const hello = await get(recruiter, "/automation-templates", {
     json: {
       kind: "email",
       module: "job",
@@ -106,6 +108,6 @@ test("emails go out through Amazon, and all to one inbox while trying things out
       content: { blocks: [{ type: "text", text: "Hello" }] },
     },
   });
-  const { status, body } = await call(recruiter, `/automation-templates/${email.template.id}/test`, { method: "POST" });
+  const { status, body } = await call(recruiter, `/automation-templates/${hello.template.id}/test`, { method: "POST" });
   assert.equal(`${status} ${body.message}`, "502 The email service may not send to this address yet");
 });
