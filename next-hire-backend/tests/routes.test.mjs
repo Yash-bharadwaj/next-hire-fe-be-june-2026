@@ -125,7 +125,9 @@ const EXPECTED = [
      POST /automations
      GET /automation-connections
      POST /automation-connections
-     GET /automation-runs`,
+     POST /automation-event-types
+     GET /automation-runs
+     GET /automation-runs/stats`,
   ],
   [
     TEAM,
@@ -218,6 +220,7 @@ const EXPECTED = [
      PUT /automation-connections/:id
      DELETE /automation-connections/:id
      POST /automation-connections/:id/signing-secret
+     DELETE /automation-event-types/:id
      GET /automation-runs/:id
      POST /automation-runs/:id/retry`,
   ],
@@ -359,6 +362,9 @@ const newRecords = async () => {
       actions: [{ kind: "webhook", connection_id: connection.id }],
     },
   });
+  const { eventType } = await get(recruiter, "/automation-event-types", {
+    json: { name: FOR_THE_OWNER, module: "job", field: "priority", to_value: "high" },
+  });
   const { run } = await get(recruiter, `/automations/${automation.id}/test`, { method: "POST" });
 
   const resume = new FormData();
@@ -376,6 +382,7 @@ const newRecords = async () => {
   /** By how the address starts: the record in it, and a note on that record. */
   const inAddress = {
     "/automation-connections": { id: () => connection.id },
+    "/automation-event-types": { id: () => eventType.id },
     "/automation-runs": { id: () => run.id },
     "/automations": { id: () => automation.id },
     "/business-partners": { id: () => client.id, note: await note(`/business-partners/${client.id}`) },

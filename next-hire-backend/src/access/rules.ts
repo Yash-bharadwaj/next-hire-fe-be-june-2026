@@ -3,6 +3,7 @@ import { isJobOwner, isJobStaff } from "../utils/jobPermissions";
 import {
   automation,
   automationConnection,
+  automationEventType,
   automationRun,
   calendarEvent,
   candidate,
@@ -168,6 +169,7 @@ export const RULES = {
   "automation.use": RECRUITER,
   "automation.manage": on(automation, { recruiter: (record, me) => record.created_by === me }),
   "automation.manageConnection": on(automationConnection, { recruiter: (record, me) => record.created_by === me }),
+  "automation.manageEventType": on(automationEventType, { recruiter: (record, me) => record.created_by === me }),
   "automation.manageRun": on(automationRun, { recruiter: (record, me) => record.automation?.created_by === me }),
 } as const satisfies Record<string, Audience>;
 

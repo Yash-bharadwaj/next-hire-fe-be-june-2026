@@ -255,6 +255,45 @@ test("one that is off does nothing, and turning it on doesn't bring back the pas
   );
 });
 
+test("people can define an event of their own", async () => {
+  const own = (json, token = recruiter) => get(token, "/automation-event-types", { json });
+  const urgent = await own({
+    name: "Job gets urgent",
+    module: "job",
+    field: "priority",
+    from_value: "low",
+    to_value: "high",
+  });
+  const theirs = await own({ name: "Theirs", module: "job", field: "priority" }, stranger.token);
+  const { events } = await get(recruiter, "/automations/catalogue");
+  assert(events.some(({ label }) => label === "Job gets urgent") && !events.some(({ label }) => label === "Theirs"));
+
+  const automation = await automate(`custom:${urgent.eventType.id}`);
+  const [slow, fast] = [await newJob({ priority: "medium" }), await newJob({ priority: "low" })];
+  await changeJob(slow.id, { priority: "high" });
+  await changeJob(fast.id, { priority: "high" });
+  const run = await automation.run("done");
+  await settle();
+  assert.deepEqual([run.record_id, run.event_label, automation.sent().length], [fast.id, "Job gets urgent", 1]);
+
+  const { connection } = automation;
+  const foreign = {
+    name: "A",
+    event_type: `custom:${theirs.eventType.id}`,
+    actions: [{ kind: "webhook", connection_id: connection.id }],
+  };
+  assert.equal((await call(recruiter, "/automations", { json: foreign })).status, 400);
+  const remove = { method: "DELETE" };
+  assert.equal((await call(recruiter, `/automation-event-types/${urgent.eventType.id}`, remove)).status, 409);
+  for (const json of [
+    { name: "A", module: "job", field: "bill_rate_max" },
+    { name: "A", module: "user", field: "status" },
+    { name: "A", module: "job", field: "priority", to_value: "purple" },
+  ]) {
+    assert.equal((await call(recruiter, "/automation-event-types", { json })).status, 400);
+  }
+});
+
 test("a test sends a real record at once and says that it is a test", async () => {
   const offers = await automate("job.closed", { is_active: false });
   const { run } = await get(recruiter, `/automations/${offers.automation.id}/test`, post);
@@ -321,5 +360,7 @@ test("the activity list searches, filters and offers its filters", async () => {
   assert(runs.length > 0 && runs.every(({ status }) => status === "failed"));
   const { options } = await get(recruiter, "/automation-runs?facet=status");
   assert(options.map(({ value }) => value).includes("done"));
+  const { stats } = await get(recruiter, "/automation-runs/stats");
+  assert(stats.done > 0 && stats.failed > 0 && stats.not_met > 0);
   assert.deepEqual((await get(recruiter, "/automation-runs?search=nothinglikethis")).runs, []);
 });

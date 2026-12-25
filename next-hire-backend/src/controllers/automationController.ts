@@ -1,27 +1,54 @@
 import { Response } from "express";
-import { Op } from "sequelize";
+import { col, fn, Op } from "sequelize";
 import { maySee } from "../automations/access";
-import { EVENTS, findEvent, MODULES, modulesOf, plainFields } from "../automations/catalogue";
+import { EVENTS, findEvent, MODULES, modulesOf, plainFields, toDefinition } from "../automations/catalogue";
 import { retryRun, runTest } from "../automations/engine";
 import { explain } from "../automations/problems";
 import { encrypt, newSigningSecret } from "../automations/secrets";
 import { OPERATORS, type RecordedChanges } from "../automations/types";
-import { readAuthHeader, readAutomation, readName, readUrl } from "../automations/validate";
+import { readAuthHeader, readAutomation, readEventType, readName, readUrl } from "../automations/validate";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
-import { Automation, AutomationConnection, AutomationEvent, AutomationRun, AutomationStep } from "../models";
+import {
+  Automation,
+  AutomationConnection,
+  AutomationEvent,
+  AutomationEventType,
+  AutomationRun,
+  AutomationStep,
+} from "../models";
+import { RUN_STATUSES } from "../models/Automation";
+import type { CountRow } from "../types/records";
 import { buildPagination, getFacetOptions, type ListFields, parseListQuery, searchAny } from "../utils/listQuery";
 
 /** All that the editor offers: events, the fields conditions can use, and how to compare them. */
-export const getCatalogue = asyncHandler(async (_req: AuthRequest, res: Response) => {
+export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const own = await AutomationEventType.findAll({
+    where: { created_by: req.user!.userId },
+    order: [["created_at", "ASC"]],
+  });
   res.json({
     success: true,
     data: {
       modules: Object.values(MODULES).map(({ key, label, fields }) => ({ key, label, fields })),
-      events: EVENTS.map(({ type, module, label }) => ({ type, module, label, modules: modulesOf(module) })),
+      events: [...EVENTS, ...own.map(toDefinition)].map((event) => ({ ...event, modules: modulesOf(event.module) })),
       operators: Object.entries(OPERATORS).map(([key, operator]) => ({ key, ...operator })),
     },
   });
+});
+
+export const createEventType = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const eventType = await AutomationEventType.create({ ...readEventType(req.body), created_by: req.user!.userId });
+  res.status(201).json({ success: true, message: "Event created", data: { eventType } });
+});
+
+export const deleteEventType = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const using = await Automation.findAll({ where: { event_type: `custom:${req.params.id}` }, attributes: ["name"] });
+  if (using.length > 0) {
+    throw createError(`Still used by: ${using.map(({ name }) => name).join(", ")}. Change those first.`, 409);
+  }
+  await AutomationEventType.destroy({ where: { id: req.params.id } });
+  res.json({ success: true, message: "Event deleted" });
 });
 
 /** The newest run of each automation that wasn't a test, and how many need attention. */
@@ -89,7 +116,7 @@ const NEWEST = 25;
 
 /** The newest record this person may see, as if the event had just happened to it. */
 const sampleEvent = async (userId: string, eventType: string) => {
-  const event = findEvent(eventType);
+  const event = await findEvent(eventType);
   if (!event) throw createError("This event no longer exists. Choose another one.", 400);
   const { model, label } = MODULES[event.module];
   const newest = await model.findAll({ order: [["created_at", "DESC"]], limit: NEWEST });
@@ -101,7 +128,8 @@ const sampleEvent = async (userId: string, eventType: string) => {
     if (event.field) {
       const now = snapshot[event.field];
       snapshot[event.field] = event.to?.[0] ?? now;
-      changes[event.field] = { from: event.to?.includes(String(now)) ? null : now, to: snapshot[event.field] };
+      const from = event.from ?? (event.to?.includes(String(now)) ? null : now);
+      changes[event.field] = { from, to: snapshot[event.field] };
     }
     return { module: event.module, record_id: id, snapshot, changes };
   }
@@ -198,8 +226,6 @@ const runFields: ListFields = {
   finished_at: { path: "finished_at", filterable: false },
 };
 
-const eventLabel = (type: string) => findEvent(type)?.label ?? type;
-
 const ofOwner = (userId: string, attributes = ["id", "name"]) => ({
   model: Automation,
   as: "automation",
@@ -208,7 +234,24 @@ const ofOwner = (userId: string, attributes = ["id", "name"]) => ({
   required: true,
 });
 
-const withEvent = (run: AutomationRun) => ({ ...run.toJSON(), event_label: eventLabel(run.event_type) });
+const withEvent = async (run: AutomationRun) => {
+  const event = await findEvent(run.event_type);
+  return { ...run.toJSON(), event_label: event?.label ?? "Deleted event" };
+};
+
+/** How many runs there are of each status, for the cards above the list. Tests don't count. */
+export const getRunStats = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const rows = (await AutomationRun.findAll({
+    where: { is_test: false },
+    include: [ofOwner(req.user!.userId, [])],
+    attributes: ["status", [fn("COUNT", col("AutomationRun.id")), "count"]],
+    group: ["AutomationRun.status"],
+    raw: true,
+  })) as unknown as CountRow<"status">[];
+  const counts = Object.fromEntries(RUN_STATUSES.map((status) => [status, 0]));
+  rows.forEach(({ status, count }) => (counts[status] = Number(count)));
+  res.json({ success: true, data: { stats: counts } });
+});
 
 export const listRuns = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { search, facet, automation_id } = req.query;
@@ -238,7 +281,7 @@ export const listRuns = asyncHandler(async (req: AuthRequest, res: Response) => 
   });
   res.json({
     success: true,
-    data: { runs: rows.map(withEvent), pagination: buildPagination(count, page, limit) },
+    data: { runs: await Promise.all(rows.map(withEvent)), pagination: buildPagination(count, page, limit) },
   });
 });
 
@@ -253,7 +296,7 @@ const loadRun = async (id: string) => {
     order: [[{ model: AutomationStep, as: "steps" }, "position", "ASC"]],
   });
   if (!run) throw createError("Run not found", 404);
-  const { steps = [], ...rest } = withEvent(run) as ReturnType<AutomationRun["toJSON"]> & {
+  const { steps = [], ...rest } = (await withEvent(run)) as ReturnType<AutomationRun["toJSON"]> & {
     steps?: AutomationStep[];
   };
   const names = await AutomationConnection.findAll({

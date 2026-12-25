@@ -3,11 +3,14 @@ import { accessRouter } from "../access/accessRouter";
 import {
   createAutomation,
   createConnection,
+  createEventType,
   deleteAutomation,
   deleteConnection,
+  deleteEventType,
   getAutomation,
   getCatalogue,
   getRun,
+  getRunStats,
   listAutomations,
   listConnections,
   listRuns,
@@ -39,5 +42,10 @@ connectionRoutes.post("/:id/signing-secret", "automation.manageConnection", byId
 
 export const runRoutes = accessRouter();
 runRoutes.get("/", "automation.use", listRuns);
+runRoutes.get("/stats", "automation.use", getRunStats);
 runRoutes.get("/:id", "automation.manageRun", byId, getRun);
 runRoutes.post("/:id/retry", "automation.manageRun", byId, retryAutomationRun);
+
+export const eventTypeRoutes = accessRouter();
+eventTypeRoutes.post("/", "automation.use", createEventType);
+eventTypeRoutes.delete("/:id", "automation.manageEventType", byId, deleteEventType);

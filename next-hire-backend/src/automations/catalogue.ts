@@ -1,5 +1,7 @@
 import { DataTypes, type Model, type ModelStatic } from "sequelize";
+import { isUuid } from "../utils/uuid";
 import {
+  AutomationEventType,
   BusinessPartner,
   Candidate,
   Interview,
@@ -213,13 +215,14 @@ export const MODULES: Record<ModuleKey, Module> = {
 export const isModule = (key: string): key is ModuleKey => Object.prototype.hasOwnProperty.call(MODULES, key);
 
 /** Which recorded changes count as an event. */
-interface EventDefinition {
+export interface EventDefinition {
   type: string;
   module: ModuleKey;
   label: string;
   action?: AutomationEvent["action"];
-  /** The field that changes. With `to`: it becomes one of these, also on a new record. */
+  /** The field that changes. With `to`: it becomes one of these, also on a new record unless `from` is given. */
   field?: string;
+  from?: string;
   to?: readonly string[];
 }
 
@@ -309,20 +312,49 @@ export const EVENTS: EventDefinition[] = [
   { type: "ticket.status_changed", module: "ticket", label: "Ticket changes status", field: "status" },
 ];
 
-export const findEvent = (type: string) => EVENTS.find((event) => event.type === type);
+const CUSTOM = "custom:";
+
+/** What people defined themselves, in the same form as the list above. */
+export const toDefinition = (own: AutomationEventType): EventDefinition => ({
+  type: `${CUSTOM}${own.id}`,
+  module: own.module as ModuleKey,
+  label: own.name,
+  field: own.field,
+  from: own.from_value ?? undefined,
+  to: own.to_value === null ? undefined : [own.to_value],
+});
+
+/** The event with this name, from the list above or defined by someone. */
+export const findEvent = async (type: string): Promise<EventDefinition | undefined> => {
+  if (!type.startsWith(CUSTOM)) return EVENTS.find((event) => event.type === type);
+  const id = type.slice(CUSTOM.length);
+  const own = isUuid(id) ? await AutomationEventType.findByPk(id) : null;
+  return own ? toDefinition(own) : undefined;
+};
 
 type Recorded = Pick<AutomationEvent, "module" | "action" | "changes" | "snapshot">;
 
+const isValue = (one: unknown, other: string) => String(one).trim().toLowerCase() === other.trim().toLowerCase();
+
+const matches = (event: EventDefinition, { module, action, changes, snapshot }: Recorded): boolean => {
+  if (event.module !== module) return false;
+  if (!event.field) return event.action === action;
+  if (action === "deleted") return false;
+  const change = changes[event.field];
+  if (action === "created") {
+    return !!event.to && event.from === undefined && event.to.some((value) => isValue(snapshot[event.field!], value));
+  }
+  if (!change || (event.from !== undefined && !isValue(change.from, event.from))) return false;
+  return !event.to || event.to.some((value) => isValue(change.to, value));
+};
+
 /** The events that one recorded change amounts to: hiring someone is also a change of status. */
-export const eventsIn = ({ module, action, changes, snapshot }: Recorded) =>
-  EVENTS.filter((event) => {
-    if (event.module !== module) return false;
-    if (!event.field) return event.action === action;
-    if (action === "deleted") return false;
-    if (!event.to) return event.field in changes;
-    const value = action === "created" ? snapshot[event.field] : changes[event.field]?.to;
-    return event.to.includes(String(value));
+export const eventsIn = async (recorded: Recorded): Promise<EventDefinition[]> => {
+  const own = await AutomationEventType.findAll({
+    where: { module: recorded.module, field: Object.keys({ ...recorded.changes, ...recorded.snapshot }) },
   });
+  return [...EVENTS, ...own.map(toDefinition)].filter((event) => matches(event, recorded));
+};
 
 /** The module a condition may look at: the event's own, and all it belongs to. */
 export const modulesOf = (key: ModuleKey): ModuleKey[] => [

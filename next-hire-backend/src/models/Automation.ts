@@ -11,7 +11,7 @@ import type {
 import { User } from "./User";
 
 /*
- * The five tables of event automation. How they work together is described in
+ * The tables of event automation. How they work together is described in
  * automations/engine.ts.
  *
  * Statuses are plain text here, checked in the code: adding one to a Postgres
@@ -80,6 +80,51 @@ AutomationEvent.init(
     tableName: "automation_events",
     updatedAt: false,
     indexes: [{ fields: ["status", "created_at"] }, { fields: ["record_id"] }],
+  },
+);
+
+/** An event someone defined themselves: a field that changes, optionally from or to one value. */
+export interface AutomationEventTypeAttributes {
+  id: string;
+  created_by: string;
+  name: string;
+  module: string;
+  field: string;
+  from_value?: string | null;
+  to_value?: string | null;
+  created_at?: Date;
+}
+
+export class AutomationEventType extends Model<
+  AutomationEventTypeAttributes,
+  Optional<AutomationEventTypeAttributes, "id">
+> {
+  declare id: string;
+  declare created_by: string;
+  declare name: string;
+  declare module: string;
+  declare field: string;
+  declare from_value: string | null;
+  declare to_value: string | null;
+  declare readonly created_at: Date;
+}
+
+AutomationEventType.init(
+  {
+    id,
+    created_by: owner,
+    name: { type: DataTypes.STRING(120), allowNull: false },
+    module: { type: DataTypes.STRING(40), allowNull: false },
+    field: { type: DataTypes.STRING(80), allowNull: false },
+    from_value: { type: DataTypes.STRING(500), allowNull: true },
+    to_value: { type: DataTypes.STRING(500), allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: "AutomationEventType",
+    tableName: "automation_event_types",
+    updatedAt: false,
+    indexes: [{ fields: ["created_by"] }, { fields: ["module"] }],
   },
 );
 

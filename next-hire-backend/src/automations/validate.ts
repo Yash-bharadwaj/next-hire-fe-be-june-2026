@@ -1,6 +1,6 @@
 import { createError } from "../middleware/errorHandler";
-import { AutomationConnection } from "../models";
-import { findEvent, findField, type ModuleKey } from "./catalogue";
+import { AutomationConnection, AutomationEventType } from "../models";
+import { findEvent, findField, isModule, MODULES, type ModuleKey } from "./catalogue";
 import { urlProblem } from "./sendWebhook";
 import { OPERATORS, type Action, type Condition, type Operator } from "./types";
 
@@ -55,9 +55,39 @@ const readAction = async (module: ModuleKey, value: unknown, owner: string): Pro
   return { kind: "webhook", connection_id: connection.id, include: [...new Set(include)] };
 };
 
+/** An event this person may use: one from the list, or one they defined. */
+const findOwnEvent = async (type: string, owner: string) => {
+  const event = await findEvent(type);
+  if (!event || !type.startsWith("custom:")) return event;
+  const isTheirs = await AutomationEventType.count({ where: { id: type.slice("custom:".length), created_by: owner } });
+  return isTheirs ? event : undefined;
+};
+
+/** Checks what someone sends as an event of their own. */
+export const readEventType = (body: Record<string, unknown>) => {
+  const module = String(body.module);
+  if (!isModule(module)) return refuse("Choose what the event is about");
+  const field =
+    MODULES[module].fields.find(({ name }) => name === body.field) ?? refuse("Choose the field that changes");
+  if (field.type === "list") refuse(`${field.label} can't start an event`);
+  const readValue = (value: unknown) => {
+    const text = String(value ?? "").trim();
+    if (!text) return null;
+    if (text.length > 500) refuse("The value is too long");
+    if (field.type === "date") refuse("An event can't wait for one date. Use a condition instead.");
+    if (field.type === "number" && !Number.isFinite(Number(text))) refuse(`${field.label} needs a number`);
+    if (field.options && !field.options.includes(text)) refuse(`${field.label} can't be "${text}"`);
+    return field.type === "number" ? String(Number(text)) : text;
+  };
+  const [from_value, to_value] = [readValue(body.from_value), readValue(body.to_value)];
+  if (from_value !== null && from_value === to_value) refuse("The value before and after are the same");
+  return { name: readName(body.name), module, field: field.name, from_value, to_value };
+};
+
 /** Checks what someone sends as an automation, and gives back only what belongs in one. */
 export const readAutomation = async (body: Record<string, unknown>, owner: string) => {
-  const event = findEvent(String(body.event_type)) ?? refuse("Choose the event that starts the automation");
+  const event =
+    (await findOwnEvent(String(body.event_type), owner)) ?? refuse("Choose the event that starts the automation");
   const { conditions = [], actions } = body;
   if (!Array.isArray(conditions) || conditions.length > MAX_CONDITIONS) {
     return refuse(`An automation can have up to ${MAX_CONDITIONS} conditions`);

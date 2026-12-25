@@ -60,7 +60,7 @@ const claim = async (
 
 const startRuns = async (event: AutomationEvent) => {
   const { module, record_id, visible_to } = event;
-  const types = isModule(module) ? eventsIn(event).map(({ type }) => type) : [];
+  const types = isModule(module) ? (await eventsIn(event)).map(({ type }) => type) : [];
   const automations = await Automation.findAll({
     where: { event_type: types, is_active: true, active_since: { [Op.lte]: event.created_at } },
   });
@@ -134,7 +134,7 @@ const notSent = (code: ProblemCode, detail?: string): SendResult => ({
 
 const deliver = async (step: AutomationStep, run: AutomationRun): Promise<SendResult> => {
   const automation = run.automation!;
-  const { module } = findEvent(run.event_type) ?? {};
+  const { module } = (await findEvent(run.event_type)) ?? {};
   if (!module) return notSent("internal", `Unknown event ${run.event_type}`);
   if (!automation.is_active && !run.is_test) return notSent("turned_off");
   // Checked again on every attempt: a retry can be a day later.

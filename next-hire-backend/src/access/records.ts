@@ -2,6 +2,7 @@ import { Op, type WhereOptions } from "sequelize";
 import {
   Automation,
   AutomationConnection,
+  AutomationEventType,
   AutomationRun,
   BusinessPartner,
   CalendarEvent,
@@ -19,6 +20,7 @@ import {
 import { createError } from "../middleware/errorHandler";
 import { JOB_STAFF_FIELDS } from "../utils/jobPermissions";
 import type { JWTPayload } from "../utils/jwt";
+import { isUuid } from "../utils/uuid";
 
 export type Role = JWTPayload["role"];
 export type Viewer = Pick<JWTPayload, "userId" | "role">;
@@ -52,9 +54,6 @@ export interface RecordRule {
   /** Throws 404 when there is no such record and 403 when it isn't theirs. */
   assertAllowed: (viewer: Viewer, id: string) => Promise<void>;
 }
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-export const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
 
 const JOB_FIELDS = ["id", ...JOB_STAFF_FIELDS];
 // Made anew each time: Sequelize mixes up two includes that are the same object.
@@ -178,6 +177,13 @@ export const automationConnection: RecordKind<AutomationConnection> = {
   param: "connection",
   sentAs: ["connection", "connections"],
   load: (where) => AutomationConnection.findAll({ where, attributes: ["id", "created_by"] }),
+};
+
+export const automationEventType: RecordKind<AutomationEventType> = {
+  label: "event",
+  param: "eventType",
+  sentAs: ["eventType", "eventTypes"],
+  load: (where) => AutomationEventType.findAll({ where, attributes: ["id", "created_by"] }),
 };
 
 export const automationRun: RecordKind<AutomationRun> = {

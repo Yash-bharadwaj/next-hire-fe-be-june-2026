@@ -22,7 +22,14 @@ import { JobProfitability } from "./JobProfitability";
 import { AppSetting } from "./AppSetting";
 import { CalendarEvent } from "./CalendarEvent";
 import { Ticket } from "./Ticket";
-import { Automation, AutomationConnection, AutomationEvent, AutomationRun, AutomationStep } from "./Automation";
+import {
+  Automation,
+  AutomationConnection,
+  AutomationEvent,
+  AutomationEventType,
+  AutomationRun,
+  AutomationStep,
+} from "./Automation";
 
 let associationsApplied = false;
 
@@ -203,6 +210,7 @@ export {
   Automation,
   AutomationConnection,
   AutomationEvent,
+  AutomationEventType,
   AutomationRun,
   AutomationStep,
   sequelize,
