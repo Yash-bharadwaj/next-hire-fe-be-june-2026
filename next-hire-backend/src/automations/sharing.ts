@@ -51,7 +51,7 @@ export const listShared = async (userId: string) => {
   );
 };
 
-const TEMPLATE_KEYS = ["template_id", "attachment_id", "mapping_id"] as const;
+const TEMPLATE_KEYS = ["template_id", "attachment_id", "mapping_id", "agent_id"] as const;
 
 /** The same template among this person's own: one they have already, or a new copy. */
 const takeTemplate = async (id: string, from: string, userId: string, transaction: Transaction) => {

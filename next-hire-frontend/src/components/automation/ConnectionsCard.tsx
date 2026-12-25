@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { KeyRound, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/shared/IconButton";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { SimpleTable } from "@/components/shared/SimpleTable";
 import { ErrorState } from "@/components/shared/States";
+import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
+import { Banner } from "@/components/shared/Banner";
 import { RowsSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/hooks/use-confirm";
@@ -38,6 +40,11 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
     if (await runAndConfirm(() => automationService.removeConnection(connection.id), messages)) refresh();
   };
 
+  const handleResume = async ({ id }: Connection) => {
+    const messages = { success: (text: string) => text, failure: "Couldn't turn the connection on" };
+    if (await run(() => automationService.resumeConnection(id), messages)) refresh();
+  };
+
   const handleNewSecret = async (connection: Connection) => {
     const agreed = await confirm({
       title: "Make a new signing secret?",
@@ -66,47 +73,74 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
       ) : !connections ? (
         <ErrorState compact message={error} onRetry={refresh} />
       ) : (
-        <SimpleTable
-          rows={connections}
-          rowKey={({ id }) => id}
-          emptyText="No connections yet. Add the system that has to receive your webhooks."
-          columns={[
-            { header: "Name", className: "font-medium", cell: ({ name }) => name },
-            {
-              header: "Address",
-              cell: ({ url }) => <span className="block max-w-xs truncate text-muted-foreground">{url}</span>,
-            },
-            { header: "Key", cell: ({ auth_header_name }) => auth_header_name ?? "None" },
-            {
-              header: "Used by",
-              cell: (connection) => {
-                const count = usedBy(connection);
-                return count ? `${count} automation${count === 1 ? "" : "s"}` : "Nothing yet";
+        <div className="space-y-3">
+          {connections
+            .filter(({ paused_at }) => paused_at)
+            .map((connection) => (
+              <Banner
+                key={connection.id}
+                tone="warning"
+                title={`${connection.name} is paused: ${connection.paused_by?.title}`}
+                action={
+                  <Button variant="outline" size="sm" onClick={() => handleResume(connection)}>
+                    <Play />
+                    Turn on again
+                  </Button>
+                }
+              >
+                <p>
+                  New messages wait, and go out when you turn it on again or change the address or key. Failed ones can
+                  be sent again from the Event Manager.
+                </p>
+              </Banner>
+            ))}
+          <SimpleTable
+            rows={connections}
+            rowKey={({ id }) => id}
+            emptyText="No connections yet. Add the system that has to receive your webhooks."
+            columns={[
+              { header: "Name", className: "font-medium", cell: ({ name }) => name },
+              {
+                header: "Address",
+                cell: ({ url }) => <span className="block max-w-xs truncate text-muted-foreground">{url}</span>,
               },
-            },
-            {
-              header: "Actions",
-              align: "right",
-              cell: (connection) =>
-                isAllowed(connection, "automation.manageConnection") && (
-                  <div className="flex justify-end gap-1">
-                    <IconButton label="Edit connection" icon={Pencil} onClick={() => setEditing(connection)} />
-                    <IconButton
-                      label="Make a new signing secret"
-                      icon={KeyRound}
-                      onClick={() => handleNewSecret(connection)}
-                    />
-                    <IconButton
-                      label="Delete connection"
-                      icon={Trash2}
-                      danger
-                      onClick={() => handleDelete(connection)}
-                    />
-                  </div>
-                ),
-            },
-          ]}
-        />
+              { header: "Key", cell: ({ auth_header_name }) => auth_header_name ?? "None" },
+              {
+                header: "Used by",
+                cell: (connection) => {
+                  const count = usedBy(connection);
+                  return count ? `${count} automation${count === 1 ? "" : "s"}` : "Nothing yet";
+                },
+              },
+              {
+                header: "Status",
+                cell: ({ paused_at }) =>
+                  paused_at ? <ToneBadge tone="yellow">Paused</ToneBadge> : <StatusBadge kind="setup" value="active" />,
+              },
+              {
+                header: "Actions",
+                align: "right",
+                cell: (connection) =>
+                  isAllowed(connection, "automation.manageConnection") && (
+                    <div className="flex justify-end gap-1">
+                      <IconButton label="Edit connection" icon={Pencil} onClick={() => setEditing(connection)} />
+                      <IconButton
+                        label="Make a new signing secret"
+                        icon={KeyRound}
+                        onClick={() => handleNewSecret(connection)}
+                      />
+                      <IconButton
+                        label="Delete connection"
+                        icon={Trash2}
+                        danger
+                        onClick={() => handleDelete(connection)}
+                      />
+                    </div>
+                  ),
+              },
+            ]}
+          />
+        </div>
       )}
       {editing && (
         <ConnectionDialog

@@ -28,10 +28,13 @@ const store = async (
   event: Pick<AutomationEvent, "module" | "action" | "record_id" | "changes" | "snapshot"> & { visible_to?: string[] },
 ) => {
   const actor = currentActor();
-  await AutomationEvent.create({ ...event, actor_id: actor?.userId, chain: actor?.chain }, { transaction });
+  await AutomationEvent.create(
+    { ...event, actor_id: actor?.userId, chain: actor?.chain, source: actor?.source },
+    { transaction },
+  );
   // Outside the transaction the event only exists once it is committed.
   const outermost = (transaction as Transaction & { parent?: Transaction }).parent ?? transaction;
-  outermost.afterCommit(() => wakeEngine());
+  outermost.afterCommit(() => void wakeEngine());
 };
 
 const recordModule = (key: ModuleKey) => {

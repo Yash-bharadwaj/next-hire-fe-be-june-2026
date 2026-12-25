@@ -60,12 +60,17 @@ test("every ready-made automation can be saved as it is", async () => {
   const { connection } = await get(recruiter, "/automation-connections", {
     json: { name: "Payroll", url: "https://example.com/hook" },
   });
+  const { starters } = await get(recruiter, "/automation-templates");
+  const screening = starters.find(({ kind, module }) => kind === "agent" && module === "submission");
+  const { template: agent } = await get(recruiter, "/automation-templates", { json: screening });
   assert(ideas.length >= 10);
   for (const { key, problem, ...idea } of ideas) {
     assert(key && problem && events.some(({ type }) => type === idea.event_type), key);
-    const actions = idea.actions.map((action) =>
-      action.kind === "webhook" ? { ...action, connection_id: connection.id } : action,
-    );
+    const actions = idea.actions.map((action) => ({
+      ...action,
+      ...(action.kind === "webhook" && { connection_id: connection.id }),
+      ...(action.kind === "agent" && { agent_id: agent.id }),
+    }));
     const reply = await call(recruiter, "/automations", { json: { ...idea, actions } });
     assert.equal(reply.status, 201, `${key}: ${reply.text}`);
   }

@@ -482,3 +482,64 @@ test("a full name becomes a first and a last name", async () => {
   const [row] = (await post(`/${template.id}/import-check`, { text: JSON.stringify(again) })).rows;
   assert.deepEqual([row.status, row.changes], ["same", []]);
 });
+
+test("the country and its money follow from the location, and nothing is made up", async () => {
+  const jobIn = (location, more = {}) => ({
+    id: location,
+    title: "Baker",
+    text: "Bread",
+    place: location,
+    pay: 900,
+    ...more,
+  });
+  const file = [
+    jobIn("Pune, India"),
+    jobIn("Pune"),
+    jobIn("Austin, TX"),
+    jobIn("Bonn, X", { land: "DE", money: "CHF" }),
+  ];
+  const { theirs } = await readFile(file);
+  const fields = {
+    title: "{{title}}",
+    description: "{{text}}",
+    location: "{{place}}",
+    salary_min: "{{pay}}",
+    country: "{{land}}",
+    salary_currency: "{{money}}",
+  };
+  const content = {
+    theirs,
+    key: "id",
+    fields: [
+      ...Object.entries(fields).map(([name, text]) => ({ name, text })),
+      { name: "company_name", text: "", otherwise: "Acme" },
+      { name: "job_type", text: "", otherwise: "full_time" },
+    ],
+  };
+  const { template } = await post("", { kind: "import", module: "job", name: "Places", content });
+  const { rows } = await post(`/${template.id}/import`, { text: JSON.stringify(file) });
+  assert(rows[0].filled_in.includes("Country: India"), String(rows[0].filled_in));
+  const jobs = await Promise.all(rows.map(({ record_id }) => get(recruiter, `/jobs/${record_id}`)));
+  assert.deepEqual(
+    jobs.map((job) => [(job.job ?? job).country, (job.job ?? job).salary_currency]),
+    [
+      ["India", "INR"],
+      [null, "USD"],
+      [null, "USD"],
+      ["Germany", "CHF"],
+    ],
+  );
+  assert(rows[1].filled_in.some((one) => one.endsWith(": USD")));
+});
+
+test("one amount is the smallest and the largest salary", async () => {
+  const { id } = await website();
+  const baseSalary = { currency: "INR", value: { value: 900000, unitText: "YEAR" } };
+  const { rows } = await post(`/${id}/import`, { text: JSON.stringify({ ...POSTING, baseSalary }) });
+  const reply = await get(recruiter, `/jobs/${rows[0].record_id}`);
+  const { salary_min, salary_max } = reply.job ?? reply;
+  assert.deepEqual([Number(salary_min), Number(salary_max)], [900000, 900000]);
+
+  const links = linksOf(await readFile({ ...POSTING, baseSalary }));
+  assert.deepEqual([links.salary_min, links.salary_max], ["{{baseSalary.value.value}}", "{{baseSalary.value.value}}"]);
+});

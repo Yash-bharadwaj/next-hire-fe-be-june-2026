@@ -1,7 +1,7 @@
 import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
 import { apiClient, type ApiResponse } from "@/lib/api";
-import type { Block, FilledPlace, Paper, TemplateKind } from "@/services/templateService";
+import type { AgentAnswer, Block, FilledPlace, Paper, TemplateKind } from "@/services/templateService";
 
 export type FieldType = "text" | "choice" | "number" | "date" | "yes_no" | "list";
 
@@ -53,7 +53,7 @@ export interface TimedEvent {
   usual: Timing;
 }
 
-export type EventSource = "app" | "time" | "test";
+export type EventSource = "app" | "time" | "incoming" | "test";
 
 export interface CatalogueEvent {
   /** "job.created", or "custom:…" for one the person made. */
@@ -108,6 +108,8 @@ export interface Catalogue {
   operators: { key: string; label: string; types: FieldType[] }[];
   /** Whether the app's email account is set up. */
   can_send_email?: boolean;
+  /** Whether the app has an AI account. */
+  can_use_ai?: boolean;
   /** What the menus offer besides events and details. */
   choices: {
     matches: Choice<AutomationInput["match"]>[];
@@ -123,7 +125,11 @@ export interface Catalogue {
     paper_directions: Choice<Paper["direction"]>[];
     /** What a mapping can do with a value on its way. */
     changes: Choice[];
+    /** What an AI agent can answer with. */
+    answers: Choice<AgentAnswer["type"]>[];
   };
+  /** Longer texts that an AI agent can be allowed to read. */
+  readings: { key: string; module: string; label: string }[];
   /** What data from outside can become, with the fields that it can fill. */
   imports: ImportTarget[];
   /** Lists of records that a template about this module can show. */
@@ -214,7 +220,16 @@ export interface ChangeAction extends AnyAction {
   value: string;
 }
 
-export type Action = WebhookAction | EmailAction | TaskAction | NoticeAction | DocumentAction | ChangeAction;
+/** Lets an AI agent read the record. The actions after it wait for its answers. */
+export interface AgentAction extends AnyAction {
+  kind: "agent";
+  agent_id: string;
+  /** Its answers, which later texts can use. The server has the last word on them. */
+  keep: KeptDetail[];
+}
+
+export type Action =
+  WebhookAction | EmailAction | TaskAction | NoticeAction | DocumentAction | ChangeAction | AgentAction;
 export type ActionKind = Action["kind"];
 
 export interface AutomationInput {
@@ -284,6 +299,9 @@ export interface Connection extends WithAccess {
   auth_header_name: string | null;
   has_auth_header: boolean;
   created_at: string;
+  /** Since when it is paused, because too much went wrong, and what that was. */
+  paused_at: string | null;
+  paused_by: RunProblem | null;
 }
 
 export interface ConnectionInput {
@@ -334,6 +352,11 @@ interface ChangedRecord {
   change: { field: string; from: string; to: string };
 }
 
+interface AgentWork {
+  /** What it was told, what it read, and what it said once it did. */
+  agent: { instructions: string; data: string; answers?: FilledPlace[] };
+}
+
 interface SentWebhook {
   url: string;
   body: string;
@@ -378,7 +401,7 @@ export interface Output extends WithAccess {
 /** An output with all that was sent and answered. */
 export interface RunStep extends Output {
   /** What was sent or made, or will be after a yes. */
-  request: ({ places?: FilledPlace[] } & (SentWebhook | SentMessage | ChangedRecord)) | null;
+  request: ({ places?: FilledPlace[] } & (SentWebhook | SentMessage | ChangedRecord | AgentWork)) | null;
   attempts: { at: string; ms: number; status?: number; answer?: string; problem?: RunProblem }[];
   /** Only in a simulation: its finished pages, and what would hold it back. */
   pages?: Partial<Record<PagePart, string>>;
@@ -438,6 +461,9 @@ export const automationService = {
     read(apiClient.post<ConnectionWithSecret>("/automation-connections", input)),
   updateConnection: async (id: string, input: ConnectionInput) =>
     (await read(apiClient.put<{ connection: Connection }>(`/automation-connections/${id}`, input))).connection,
+  /** Goes on with one that paused itself, and gives back what the server says about it. */
+  resumeConnection: async (id: string) =>
+    (await apiClient.post(`/automation-connections/${id}/resume`)).data.message ?? "Turned on again",
   removeConnection: (id: string) => apiClient.delete(`/automation-connections/${id}`),
   replaceSecret: (id: string) =>
     read(apiClient.post<ConnectionWithSecret>(`/automation-connections/${id}/signing-secret`)),

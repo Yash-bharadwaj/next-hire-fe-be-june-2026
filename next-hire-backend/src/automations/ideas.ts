@@ -4,7 +4,8 @@ import type { Condition, Timing } from "./types";
 /**
  * Ready-made automations. Each opens in the editor filled in, and is the
  * person's own once they save it. One that sends a webhook still needs the
- * connection, because only the person knows where their data has to go.
+ * connection, because only the person knows where their data has to go, and one
+ * that starts an AI agent needs one of the person's agents.
  */
 export interface Idea extends Pick<AutomationAttributes, "name" | "event_type" | "actions"> {
   key: string;
@@ -33,6 +34,16 @@ export const IDEAS: Idea[] = [
         priority: "high",
         due_in_days: 1,
       },
+    ],
+  },
+  {
+    key: "screen-applicants",
+    problem: "Applications pile up unread",
+    name: "Screen every applicant",
+    event_type: "submission.created",
+    actions: [
+      { kind: "agent", agent_id: "", keep: [] },
+      { kind: "notice", to: "me", title: `Screened: ${FOR_JOB}` },
     ],
   },
   {

@@ -54,7 +54,8 @@ export const createJobFor = async (
       ...details,
       business_partner_id: given.business_partner_id || undefined,
       client_contact_id: given.client_contact_id || undefined,
-      country: given.country || DEFAULT_COUNTRY,
+      // Null: it isn't known, and the usual one could be wrong.
+      country: input.country === null ? null : given.country || DEFAULT_COUNTRY,
       salary_currency: given.salary_currency || "USD",
       required_skills: given.required_skills || [],
       preferred_skills: given.preferred_skills || [],

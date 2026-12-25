@@ -118,7 +118,7 @@ export const TargetRow = ({
             aria-label={`What goes into ${label}`}
             options={sources.map(({ path, fullLabel }) => ({ value: path, label: fullLabel }))}
             value={only?.path ?? (filled ? "own" : undefined)}
-            selectedLabel={toShownText(text, sources).replace(/[{}]/g, "") || `Always ${always}`}
+            selectedLabel={toShownText(text, sources).replace(/}{/g, " + ").replace(/[{}]/g, "") || `Always ${always}`}
             onChange={(path) => onChange({ text: placeFor(path) })}
             placeholder="Not linked"
             searchPlaceholder="Search fields..."

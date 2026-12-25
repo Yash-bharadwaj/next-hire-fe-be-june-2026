@@ -5,6 +5,7 @@ type CityRow = [name: string, countryCode: string, stateCode: string, ...rest: u
 interface CountryRow {
   name: string;
   isoCode: string;
+  currency: string;
 }
 interface StateRow {
   name: string;
@@ -65,6 +66,29 @@ const getIndex = () => {
     throw error;
   });
   return indexPromise;
+};
+
+/** Short names that are no official code. */
+const ALSO_CALLED: Record<string, string> = { usa: "us", uk: "gb", uae: "ae", "united states of america": "us" };
+
+let countriesPromise: Promise<Map<string, CountryRow>> | null = null;
+
+const readCountries = async () =>
+  new Map(
+    (await readAsset<CountryRow[]>("country.json")).flatMap((row) => [
+      [row.name.toLowerCase(), row],
+      [row.isoCode.toLowerCase(), row],
+    ]),
+  );
+
+/** A country by its name or code, however it is written. */
+export const findCountry = async (text: string): Promise<CountryRow | undefined> => {
+  countriesPromise ??= readCountries().catch((error) => {
+    countriesPromise = null;
+    throw error;
+  });
+  const word = text.trim().toLowerCase();
+  return (await countriesPromise).get(ALSO_CALLED[word] ?? word);
 };
 
 const sortedUnique = (names: string[]) => [...new Set(names)].sort((a, b) => a.localeCompare(b));

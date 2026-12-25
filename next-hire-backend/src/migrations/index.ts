@@ -14,6 +14,7 @@ import { automationTemplates } from "./0010-automation-templates";
 import { automationNumbers } from "./0011-automation-numbers";
 import { importedRecords } from "./0012-imported-records";
 import { automationVersions } from "./0013-automation-versions";
+import { incomingData } from "./0014-incoming-data";
 
 /**
  * Database changes, each applied once per database and in this order.
@@ -49,6 +50,7 @@ const migrations: Migration[] = [
   automationNumbers,
   importedRecords,
   automationVersions,
+  incomingData,
 ];
 
 const TABLE = "schema_migrations";

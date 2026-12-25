@@ -342,10 +342,16 @@ test("previews show the newest record, and every example works", async () => {
 
 test("a test of an email goes to the person who wrote it", async () => {
   mails.length = 0;
-  const { id } = await template("email", "job", "About {{job.title}}", { blocks: [{ type: "text", text: "Hi" }] });
+  const blocks = [
+    { type: "text", text: "Hi" },
+    { type: "code", text: "https://example.com" },
+  ];
+  const { id } = await template("email", "job", "About {{job.title}}", { blocks });
   await get(recruiter, `/automation-templates/${id}/test`, { json: { time_zone: NOON } });
   assert.equal(mails.length, 1);
   assert.match(plain(mails[0]), /Subject: Test: About \w/);
+  // Mail programs don't show pictures inside the page.
+  assert.match(plain(mails[0]), /src="cid:picture-1"/);
 });
 
 test("a template that can't work is refused with a reason", async () => {

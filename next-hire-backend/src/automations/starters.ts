@@ -16,8 +16,97 @@ const letter = (content: TemplateContent): TemplateContent => ({
   paper: { size: "A4", direction: "portrait" },
 });
 
+const JOB_AND_CAREER = ["job.description", "candidate.career"];
+
 /** Templates to start from. Each is a copy once someone saves it. */
 export const STARTERS: Starter[] = [
+  {
+    kind: "agent",
+    name: "Screen an applicant",
+    purpose: "Compare a candidate with the job, and say what to ask",
+    module: "submission",
+    title: "",
+    content: {
+      instructions:
+        "Compare the candidate with the job. Look at the required skills first, then at the years of experience and what they did. Give examples from their experience. Say clearly what is missing or not known.",
+      readings: JOB_AND_CAREER,
+      answers: [
+        { key: "fit", label: "Fit", type: "choice", options: ["Strong", "Possible", "Weak"] },
+        {
+          key: "score",
+          label: "Score",
+          type: "number",
+          hint: "0 to 100, where 70 means all required skills are there",
+        },
+        { key: "reasons", label: "Reasons", type: "text", hint: "Three short sentences" },
+        { key: "missing", label: "What is missing", type: "text", hint: "Empty when nothing is" },
+        { key: "questions", label: "Questions to ask", type: "text", hint: "Three questions, each on its own line" },
+      ],
+    },
+  },
+  {
+    kind: "agent",
+    name: "Friendly update for a candidate",
+    purpose: "Write a personal message about where their application stands",
+    module: "submission",
+    title: "",
+    content: {
+      instructions:
+        "Write a short and friendly message to the candidate about the status of their application, in two to four sentences. Mention the job by name. Promise nothing, and don't name a reason if there is none in the record. Leave out the greeting and the closing.",
+      readings: [],
+      answers: [{ key: "message", label: "Message", type: "text" }],
+    },
+  },
+  {
+    kind: "agent",
+    name: "Candidate summary for a client",
+    purpose: "Introduce a candidate in a few sentences, without contact details",
+    module: "submission",
+    title: "",
+    content: {
+      instructions:
+        "Introduce the candidate to the client who has this job. Be factual and positive, without exaggeration. Leave out contact details, salary and anything private.",
+      readings: JOB_AND_CAREER,
+      answers: [
+        { key: "headline", label: "Headline", type: "text", hint: "One line, up to 12 words" },
+        { key: "introduction", label: "Introduction", type: "text", hint: "Four to six sentences" },
+        { key: "strengths", label: "Strengths", type: "text", hint: "Three, each on its own line" },
+      ],
+    },
+  },
+  {
+    kind: "agent",
+    name: "Prepare an interview",
+    purpose: "Questions that fit the candidate and the job",
+    module: "interview",
+    title: "",
+    content: {
+      instructions:
+        "Help the interviewer to prepare. Suggest questions that show whether the candidate has the skills for the job, based on what they did before. Ask nothing about private life.",
+      readings: JOB_AND_CAREER,
+      answers: [
+        { key: "interview_questions", label: "Questions", type: "text", hint: "Five to seven, each on its own line" },
+        { key: "look_at", label: "What to look at", type: "text", hint: "Gaps or claims to check, in two sentences" },
+      ],
+    },
+  },
+  {
+    kind: "agent",
+    name: "Check a job text",
+    purpose: "Find what is missing or puts people off, before candidates do",
+    module: "job",
+    title: "",
+    content: {
+      instructions:
+        "Read this job as a candidate would. Say what they would still want to know, and which words could put people off or leave groups out. Suggest a better wording.",
+      readings: ["job.description"],
+      answers: [
+        { key: "is_ready", label: "Ready to publish", type: "yes_no" },
+        { key: "not_told", label: "What is missing", type: "text", hint: "Up to five points, each on its own line" },
+        { key: "better_wording", label: "Better wording", type: "text" },
+      ],
+    },
+  },
   {
     kind: "email",
     name: "Application received",
@@ -249,6 +338,7 @@ export const STARTERS: Starter[] = [
           { path: "baseSalary.currency", type: "text", example: "INR" },
           { path: "baseSalary.value.minValue", type: "number", example: 2400000 },
           { path: "baseSalary.value.maxValue", type: "number", example: 3200000 },
+          { path: "baseSalary.value.value", type: "number" },
           { path: "baseSalary.value.unitText", type: "text", example: "YEAR" },
           { path: "datePosted", type: "date", example: "2026-12-01" },
           { path: "validThrough", type: "date", example: "2027-01-31" },
@@ -269,8 +359,9 @@ export const STARTERS: Starter[] = [
         { name: "state", text: "{{jobLocation.address.addressRegion}}" },
         { name: "country", text: "{{jobLocation.address.addressCountry}}" },
         { name: "remote_work_allowed", text: "{{jobLocationType}}", values: [{ from: "TELECOMMUTE", to: "Yes" }] },
-        { name: "salary_min", text: "{{baseSalary.value.minValue}}" },
-        { name: "salary_max", text: "{{baseSalary.value.maxValue}}" },
+        // A job has either a range or one amount, never both.
+        { name: "salary_min", text: "{{baseSalary.value.minValue}}{{baseSalary.value.value}}" },
+        { name: "salary_max", text: "{{baseSalary.value.maxValue}}{{baseSalary.value.value}}" },
         { name: "salary_period", text: "{{baseSalary.value.unitText}}" },
         { name: "salary_currency", text: "{{baseSalary.currency}}" },
         { name: "application_deadline", text: "{{validThrough}}" },

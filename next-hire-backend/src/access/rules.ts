@@ -56,6 +56,8 @@ export const RULES = {
   "account.own": EVERYONE_SIGNED_IN,
   "location.view": "visitor",
   "candidate.stopEmails": "visitor", // from the link in an email, which holds its own proof
+  "automation.sendData": "visitor", // another system, whose address holds its own proof
+  "automation.tick": "visitor", // the clock of AWS, which brings a key
   "dashboard.view": ["candidate", "recruiter", "vendor"],
   "file.open": EVERYONE_SIGNED_IN,
 

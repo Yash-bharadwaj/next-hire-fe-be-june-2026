@@ -2,13 +2,23 @@ import { Banner } from "@/components/shared/Banner";
 import { CheckField } from "@/components/shared/CheckField";
 import { Field } from "@/components/shared/Field";
 import { OptionSelect } from "@/components/shared/OptionSelect";
+import { ToneBadge } from "@/components/shared/StatusBadge";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { useAutomations } from "@/hooks/useAutomations";
-import { changeableBy, choiceLabel, fieldLabel, peopleOptions, toOptions, type FieldInfo } from "@/lib/automations";
+import {
+  changeableBy,
+  choiceLabel,
+  fieldLabel,
+  peopleOptions,
+  toOptions,
+  withAgent,
+  type FieldInfo,
+} from "@/lib/automations";
 import type {
   Action,
+  AgentAction,
   Catalogue,
   CatalogueEvent,
   ChangeAction,
@@ -19,6 +29,7 @@ import type {
   TaskAction,
 } from "@/services/automationService";
 import type { Template } from "@/services/templateService";
+import { AiIsOff } from "./AiIsOff";
 import { AmountInput } from "./AmountInput";
 import { DetailText } from "./DetailText";
 import { TemplateSelect } from "./TemplateSelect";
@@ -194,6 +205,53 @@ const DocumentFields = ({ action, event, templates, onChange }: PartProps<Docume
   />
 );
 
+const AgentFields = ({
+  action,
+  event,
+  catalogue,
+  templates,
+  takenKeys,
+  onChange,
+}: PartProps<AgentAction> & { takenKeys: string[] }) => {
+  const own = action.keep.map(({ key }) => key);
+  const others = takenKeys.filter((key) => !own.includes(key));
+  const choose = (id?: string) =>
+    onChange(
+      withAgent(
+        action,
+        templates.find((one) => one.id === id),
+        others,
+      ),
+    );
+  return (
+    <>
+      {!catalogue.can_use_ai && <AiIsOff />}
+      <TemplateSelect
+        label="Agent"
+        kind="agent"
+        value={action.agent_id}
+        onChange={choose}
+        templates={templates}
+        event={event}
+      />
+      {action.keep.length > 0 && (
+        <div className="space-y-1 text-sm">
+          <p className="text-muted-foreground">
+            The actions below wait for its answers, and can use them under "Insert a detail":
+          </p>
+          <div className="flex flex-wrap gap-1">
+            {action.keep.map(({ key, label }) => (
+              <ToneBadge key={key} tone="purple">
+                {label}
+              </ToneBadge>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
 const ChangeFields = ({ action, event, catalogue, onChange }: PartProps<ChangeAction>) => {
   const choices = changeableBy(catalogue, event);
   const chosen = choices.find(({ field }) => field === action.field);
@@ -253,6 +311,8 @@ interface ActionFieldsProps extends PartProps<Action> {
   /** The details of answers that the automation already keeps. */
   takenKeys: string[];
   onConnectionAdded: () => void;
+  /** It tells a candidate what an AI wrote, so it can't go out unread. */
+  asksFirst: boolean;
   /** The automation it belongs to, once that is saved. */
   automationId?: string;
 }
@@ -264,6 +324,7 @@ export const ActionFields = ({
   takenKeys,
   onConnectionAdded,
   automationId,
+  asksFirst,
   ...shared
 }: ActionFieldsProps) => {
   const { catalogue, event, templates, fields, onChange } = shared;
@@ -288,6 +349,7 @@ export const ActionFields = ({
       {action.kind === "email" && <EmailFields {...shared} action={action} />}
       {action.kind === "task" && <TaskFields {...shared} action={action} />}
       {action.kind === "notice" && <NoticeFields {...shared} action={action} />}
+      {action.kind === "agent" && <AgentFields {...shared} action={action} takenKeys={takenKeys} />}
       {action.kind === "document" && <DocumentFields {...shared} action={action} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
         <CheckField
@@ -306,8 +368,9 @@ export const ActionFields = ({
         )}
         {action.kind !== "document" && (
           <CheckField
-            label="Ask me before it is done"
-            checked={!!action.approve}
+            label={asksFirst ? "You read it before it goes out, because an AI wrote it" : "Ask me before it is done"}
+            checked={asksFirst || !!action.approve}
+            disabled={asksFirst}
             onChange={(isOn) => onChange({ ...action, approve: isOn || undefined })}
           />
         )}

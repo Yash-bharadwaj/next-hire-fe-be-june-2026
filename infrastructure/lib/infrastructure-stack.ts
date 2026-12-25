@@ -7,6 +7,9 @@ import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as apprunner from 'aws-cdk-lib/aws-apprunner';
 import * as amplify from 'aws-cdk-lib/aws-amplify';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
 
 const GITHUB_REPO_URL = 'https://github.com/Yash-bharadwaj/next-hire-fe-be-june-2026';
 const GITHUB_BRANCH = 'main';
@@ -162,6 +165,12 @@ export class InfrastructureStack extends cdk.Stack {
       'nexthire/gemini-api-key'
     );
 
+    // Lets the clock below, and nobody else, wake the automations.
+    const clockKeySecret = new secretsmanager.Secret(this, 'ClockKeySecret', {
+      secretName: 'nexthire/automation-clock-key',
+      generateSecretString: { excludePunctuation: true, passwordLength: 48 },
+    });
+
     // ------------------------------------------------------------------
     // App Runner instance role - lets the running container read secrets
     // ------------------------------------------------------------------
@@ -173,6 +182,7 @@ export class InfrastructureStack extends cdk.Stack {
     jwtRefreshSecret.grantRead(appRunnerInstanceRole);
     resendApiKeySecret.grantRead(appRunnerInstanceRole);
     geminiApiKeySecret.grantRead(appRunnerInstanceRole);
+    clockKeySecret.grantRead(appRunnerInstanceRole);
 
     // Allow the backend to send OTP / password-reset emails via SES using
     // its instance role - no SMTP credentials to manage.
@@ -255,6 +265,7 @@ export class InfrastructureStack extends cdk.Stack {
                   { name: 'JWT_REFRESH_SECRET', value: `${jwtRefreshSecret.secretArn}:value::` },
                   { name: 'RESEND_API_KEY', value: resendApiKeySecret.secretArn },
                   { name: 'GEMINI_API_KEY', value: geminiApiKeySecret.secretArn },
+                  { name: 'AUTOMATION_CLOCK_KEY', value: clockKeySecret.secretArn },
                 ],
               },
             },
@@ -285,6 +296,42 @@ export class InfrastructureStack extends cdk.Stack {
       new cdk.CfnOutput(this, 'BackendServiceUrl', {
         value: backendServiceUrl,
         description: 'App Runner backend base URL',
+      });
+
+      // ----------------------------------------------------------------
+      // Clock: App Runner only gives the server computing time while it
+      // answers a request. This calls it every minute, so that automations
+      // about time, waits and retries also run when nobody uses the app.
+      // The answer comes once all that was due is done.
+      // ----------------------------------------------------------------
+      const clock = new lambda.Function(this, 'AutomationClock', {
+        runtime: lambda.Runtime.NODEJS_22_X,
+        architecture: lambda.Architecture.ARM_64,
+        handler: 'index.handler',
+        timeout: cdk.Duration.seconds(58),
+        memorySize: 128,
+        environment: {
+          CLOCK_URL: `${backendServiceUrl}/api/v1/automation-clock`,
+          CLOCK_KEY_ARN: clockKeySecret.secretArn,
+        },
+        code: lambda.Code.fromInline(`
+const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
+let key;
+exports.handler = async () => {
+  key ??= (await new SecretsManagerClient({}).send(new GetSecretValueCommand({ SecretId: process.env.CLOCK_KEY_ARN }))).SecretString;
+  const reply = await fetch(process.env.CLOCK_URL, { method: 'POST', headers: { 'x-clock-key': key } });
+  if (!reply.ok) {
+    key = undefined;
+    throw new Error('The backend answered ' + reply.status);
+  }
+};`),
+      });
+      clockKeySecret.grantRead(clock);
+      new events.Rule(this, 'EveryMinute', {
+        description: 'Runs the automations that are due',
+        schedule: events.Schedule.rate(cdk.Duration.minutes(1)),
+        // The next minute comes anyway.
+        targets: [new targets.LambdaFunction(clock, { retryAttempts: 0 })],
       });
     }
 

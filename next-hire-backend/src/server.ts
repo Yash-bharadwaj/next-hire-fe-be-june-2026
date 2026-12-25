@@ -82,6 +82,8 @@ app.use(
   }),
 );
 app.use(compression() as unknown as RequestHandler);
+// The end of such an address is a secret, which doesn't belong in a log.
+morgan.token("url", (req) => (req as express.Request).originalUrl.replace(/(\/incoming\/)[^/?]+/, "$1…"));
 app.use(
   morgan("combined", {
     stream: { write: (message) => logger.info(message.trim()) },

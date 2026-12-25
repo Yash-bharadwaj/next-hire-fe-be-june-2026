@@ -1,5 +1,5 @@
 import { col, fn } from "sequelize";
-import { AutomationRun, AutomationStep } from "../models";
+import { Automation, AutomationRun, AutomationStep, type AutomationTemplate } from "../models";
 import type { RunStatus } from "../models/Automation";
 import { CHOICES } from "./choices";
 import type { ActionKind } from "./types";
@@ -19,6 +19,28 @@ export interface Results {
 }
 
 const MINUTES = new Map(CHOICES.actions.map(({ key, minutes }) => [key, minutes]));
+
+/** How often an agent answered in the days that runs are kept, and how often it couldn't. */
+export const agentResultsOf = async ({ id, created_by }: AutomationTemplate) => {
+  const rows = (await AutomationStep.findAll({
+    where: { kind: "agent", status: ["done", "failed"], action: { agent_id: id } },
+    attributes: ["status", [fn("COUNT", col("AutomationStep.id")), "count"]],
+    include: [
+      {
+        model: AutomationRun,
+        as: "run",
+        attributes: [],
+        required: true,
+        where: { is_test: false },
+        include: [{ model: Automation, as: "automation", attributes: [], required: true, where: { created_by } }],
+      },
+    ],
+    group: ["AutomationStep.status"],
+    raw: true,
+  })) as unknown as { status: "done" | "failed"; count: number | string }[];
+  const countOf = (wanted: string) => Number(rows.find(({ status }) => status === wanted)?.count ?? 0);
+  return { done: countOf("done"), failed: countOf("failed") };
+};
 
 /** Counts for all of these automations at once, and gives back how to read one. */
 export const resultsOf = async (ids: string[]): Promise<(id: string) => Results> => {

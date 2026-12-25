@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { FileInput, FileOutput, FileText, Mail } from "lucide-react";
+import { Bot, FileInput, FileOutput, FileText, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { templateUrls } from "@/lib/automations";
@@ -11,6 +11,7 @@ export const KIND_ICONS: Record<TemplateKind, LucideIcon> = {
   document: FileText,
   import: FileInput,
   mapping: FileOutput,
+  agent: Bot,
 };
 
 const StartLink = ({ kind, to, title, text }: { kind: TemplateKind; to: string; title: string; text?: string }) => {
@@ -45,7 +46,7 @@ export const StartLinks = ({ kinds, starters, catalogue }: StartLinksProps) => (
           key={key}
           kind={key}
           to={templateUrls.create(key)}
-          title={`Empty ${label.toLowerCase()}`}
+          title={key === "agent" ? "Your own agent" : `Empty ${label.toLowerCase()}`}
           text={description}
         />
       ))}

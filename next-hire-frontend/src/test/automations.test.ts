@@ -6,16 +6,27 @@ import {
   eventText,
   fieldsOf,
   findGap,
+  isAiEmail,
   newAutomation,
   savedText,
   toShownText,
   toStoredText,
+  unknownDetail,
   unusedIdeas,
+  withAgent,
   withEvent,
 } from "@/lib/automations";
-import { emptyTemplate, listOptions, templateGap } from "@/lib/templates";
-import type { Automation, AutomationInput, Catalogue, Connection, Timing } from "@/services/automationService";
-import type { Template, TemplateInput } from "@/services/templateService";
+import { emptyTemplate, listOptions, templateGap, withKeys } from "@/lib/templates";
+import type {
+  Action,
+  AgentAction,
+  Automation,
+  AutomationInput,
+  Catalogue,
+  Connection,
+  Timing,
+} from "@/services/automationService";
+import type { AgentAnswer, Template, TemplateInput } from "@/services/templateService";
 
 const catalogue: Catalogue = {
   modules: [
@@ -92,7 +103,12 @@ const catalogue: Catalogue = {
     paper_sizes: [{ key: "A4", label: "A4" }],
     paper_directions: [{ key: "portrait", label: "Upright" }],
     changes: [],
+    answers: [],
   },
+  readings: [
+    { key: "job.description", module: "job", label: "Job description" },
+    { key: "candidate.career", module: "candidate", label: "Career" },
+  ],
   imports: [],
   lists: [{ key: "job.submissions", module: "job", label: "Submissions of the job" }],
   changeable: [{ field: "submission.status", options: ["hired"], final: [] }],
@@ -248,4 +264,56 @@ describe("templates", () => {
     expect(listOptions(catalogue, "job").map(({ label }) => label)).toEqual(["Submissions of the job"]);
     expect(listOptions(catalogue, "submission").map(({ value }) => value)).toEqual(["submission.skills"]);
   });
+});
+
+describe("AI agents", () => {
+  const answers: AgentAnswer[] = [
+    { key: "fit", label: "Fit", type: "choice", options: ["Strong", "Weak"] },
+    { key: "summary", label: "Summary", type: "text" },
+  ];
+  const agent = { id: "a1", kind: "agent", module: "job", content: { instructions: "Read it", answers } } as Template;
+  const empty: AgentAction = { kind: "agent", agent_id: "", keep: [] };
+
+  it("names the answers of a second agent apart from those of the first", () => {
+    const first = withAgent(empty, agent, []);
+    expect(first.keep.map(({ key }) => key)).toEqual(["fit", "summary"]);
+    expect(withAgent(empty, agent, ["fit"]).keep).toEqual([
+      { key: "fit_2", label: "Fit (2)", path: "fit" },
+      { key: "summary", label: "Summary", path: "summary" },
+    ]);
+  });
+
+  it("knows which emails tell a candidate what an AI wrote", () => {
+    const before = [withAgent(empty, agent, [])];
+    const email: Action = { kind: "email", to: "candidate", title: "Hello", text: "{{answer.summary}}" };
+    expect(isAiEmail(email, before)).toBe(true);
+    expect(isAiEmail({ ...email, text: "Hello" }, before)).toBe(false);
+    expect(isAiEmail(email, [])).toBe(false);
+    expect(isAiEmail({ ...email, to: "me" }, before)).toBe(false);
+  });
+
+  it("gives new answers a key and leaves the known ones alone", () => {
+    const named = (label: string, key = ""): AgentAnswer => ({ key, label, type: "text" });
+    expect(
+      withKeys([named("Renamed", "fit"), named("What is missing?"), named("Fit"), named("कौशल")]).map(({ key }) => key),
+    ).toEqual(["fit", "what_is_missing", "fit_2", "answer"]);
+  });
+
+  it("says what an agent still needs", () => {
+    const gap = (content: object) =>
+      templateGap(catalogue, { kind: "agent", module: "job", name: "", title: "", content });
+    expect(gap({ instructions: " ", answers })).toBe("Tell the agent what to do");
+    expect(gap({ instructions: "Read", answers: [] })).toBe("Add an answer");
+    expect(gap({ instructions: "Read", answers: [...answers, answers[1]] })).toBe("Two answers have the same name");
+    expect(gap({ instructions: "Read", answers: [{ ...answers[0], options: ["Yes", " "] }] })).toBe(
+      'Give "Fit" at least two choices',
+    );
+    expect(gap({ instructions: "Read", answers })).toBeUndefined();
+  });
+});
+
+it("notices details that were typed with a wrong name", () => {
+  const fields = [{ name: "title", label: "Title", type: "text" as const, path: "job.title", fullLabel: "Job: Title" }];
+  expect(unknownDetail("Hi {{job.title}}", fields)).toBeUndefined();
+  expect(unknownDetail("Hi {Title}", fields)).toContain("There is no detail {Title}");
 });
