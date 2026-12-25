@@ -1,6 +1,9 @@
 /** The rules this app asks about. What they mean is decided by the server, in src/access/rules.ts. */
 export const RULE_NAMES = [
   "account.own",
+  "automation.manage",
+  "automation.manageConnection",
+  "automation.manageRun",
   "candidate.delete",
   "candidate.manageOwnPool",
   "candidate.ownProfile",

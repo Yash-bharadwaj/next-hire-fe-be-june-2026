@@ -361,6 +361,8 @@ test("the activity list searches, filters and offers its filters", async () => {
   const { options } = await get(recruiter, "/automation-runs?facet=status");
   assert(options.map(({ value }) => value).includes("done"));
   const { stats } = await get(recruiter, "/automation-runs/stats");
+  const { pagination } = await get(recruiter, "/automation-runs?status=failed");
+  assert.equal(pagination.totalItems, stats.failed);
   assert(stats.done > 0 && stats.failed > 0 && stats.not_met > 0);
   assert.deepEqual((await get(recruiter, "/automation-runs?search=nothinglikethis")).runs, []);
 });

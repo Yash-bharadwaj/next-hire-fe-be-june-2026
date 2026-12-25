@@ -254,11 +254,13 @@ export const getRunStats = asyncHandler(async (req: AuthRequest, res: Response) 
 });
 
 export const listRuns = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { search, facet, automation_id } = req.query;
+  const { search, facet, automation_id, status } = req.query;
   const { page, limit, offset, order, filterConditions } = parseListQuery(req.query, { fields: runFields });
   const where = {
     [Op.and]: [
       ...(automation_id ? [{ automation_id: String(automation_id) }] : []),
+      // From the cards above the list, which don't count tests.
+      ...(status ? [{ status: String(status), is_test: false }] : []),
       ...(search ? [searchAny(search, ["record_label", "automation.name"])] : []),
       ...filterConditions,
     ],
@@ -289,7 +291,7 @@ export const listRuns = asyncHandler(async (req: AuthRequest, res: Response) => 
 const loadRun = async (id: string) => {
   const run = await AutomationRun.findByPk(id, {
     include: [
-      { model: Automation, as: "automation", attributes: ["id", "name", "is_active"] },
+      { model: Automation, as: "automation", attributes: ["id", "name", "match"] },
       { model: AutomationEvent, as: "event", attributes: ["id", "created_at", "action"] },
       { model: AutomationStep, as: "steps" },
     ],

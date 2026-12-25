@@ -27,10 +27,11 @@ const NOTHING_SAVED: StoredLayouts = { layouts: [], defaultId: null, lastId: nul
 export const PAGE_SIZES = [10, 25, 50, 100];
 export const DEFAULT_PAGE_SIZE = 25;
 
-/** Settings shows a different table under each tab, so the tab is part of the key. */
+/** Settings shows a different table under each tab and view, so those are part of the key. */
 export const layoutsKey = (userId: string | undefined, pathname: string, search: string) => {
-  const tab = new URLSearchParams(search).get("tab");
-  return `next-hire:table-layouts:${userId ?? "guest"}:${pathname}${tab ? `?tab=${tab}` : ""}`;
+  const params = new URLSearchParams(search);
+  const [tab, view] = [params.get("tab"), params.get("view")];
+  return `next-hire:table-layouts:${userId ?? "guest"}:${pathname}${tab ? `?tab=${tab}` : ""}${view ? `&view=${view}` : ""}`;
 };
 
 export const readLayouts = (key: string): StoredLayouts => {

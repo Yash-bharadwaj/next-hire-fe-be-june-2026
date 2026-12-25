@@ -169,14 +169,7 @@ const routes = createRoutesFromElements(
             </SamplePage>
           }
         />
-        <Route
-          path="settings"
-          element={
-            <SamplePage>
-              <Settings />
-            </SamplePage>
-          }
-        />
+        <Route path="settings" element={<Settings />} />
         <Route
           path="org-hierarchy"
           element={

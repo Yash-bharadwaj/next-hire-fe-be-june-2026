@@ -1,0 +1,91 @@
+import { RotateCw } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { SectionCard } from "@/components/shared/SectionCard";
+import { RecordError } from "@/components/shared/States";
+import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
+import { DetailSkeleton } from "@/components/Skeletons";
+import { Button } from "@/components/ui/button";
+import { useAction } from "@/hooks/useAction";
+import { useApiQuery } from "@/hooks/useApiQuery";
+import { useCatalogue } from "@/hooks/useAutomations";
+import { isAllowed } from "@/lib/access";
+import { automationUrls } from "@/lib/automations";
+import { automationService, type RunStatus } from "@/services/automationService";
+import { RunOutcome } from "./RunOutcome";
+import { RunPath } from "./RunPath";
+
+/** A run that isn't finished changes by itself, so its page looks again after this many milliseconds. */
+const LOOK_AGAIN: Partial<Record<RunStatus, number>> = { waiting: 2_000, retrying: 15_000 };
+
+/** The page of one run: how it went, why, and what to do about it. */
+export const RunDetail = ({ id }: { id: string }) => {
+  const navigate = useNavigate();
+  const { busy, run: act } = useAction();
+  const catalogue = useCatalogue();
+  const query = useApiQuery({
+    key: ["automations", "run", id],
+    load: () => automationService.getRun(id),
+    refreshEvery: (known) => (known && LOOK_AGAIN[known.status]) ?? false,
+    failureMessage: "Couldn't load this activity",
+    missingShownByPage: true,
+  });
+  const run = query.data;
+
+  const failed = [query, catalogue].find(({ missing }) => missing);
+  if (failed) {
+    return (
+      <RecordError
+        what="activity"
+        error={failed.error}
+        errorStatus={failed.errorStatus}
+        onRetry={() => [query, catalogue].forEach(({ refresh }) => refresh())}
+        action={<Button onClick={() => navigate(automationUrls.activity())}>Back to activity</Button>}
+      />
+    );
+  }
+  if (!run || !catalogue.data) return <DetailSkeleton label="Loading activity" />;
+
+  const handleRetry = async () => {
+    const messages = { success: "Sending again", failure: "Couldn't send again" };
+    if (await act(() => automationService.retry(id), messages)) query.refresh();
+  };
+
+  const mayRetry = !run.is_test && isAllowed(run, "automation.manageRun");
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={run.event_label}
+        description={run.record_label}
+        badges={
+          <>
+            <StatusBadge kind="automationRun" value={run.status} />
+            {run.is_test && <ToneBadge tone="purple">Test</ToneBadge>}
+          </>
+        }
+        onBack={() => navigate(automationUrls.activity())}
+        actions={
+          run.automation && (
+            <Button asChild variant="outline">
+              <Link to={automationUrls.edit(run.automation.id)}>Open automation</Link>
+            </Button>
+          )
+        }
+      />
+      <RunOutcome
+        run={run}
+        action={
+          mayRetry && (
+            <Button size="sm" variant="outline" loading={busy} onClick={handleRetry}>
+              {!busy && <RotateCw />}
+              Retry now
+            </Button>
+          )
+        }
+      />
+      <SectionCard title="What happened" tone="blue">
+        <RunPath run={run} catalogue={catalogue.data} />
+      </SectionCard>
+    </div>
+  );
+};
