@@ -112,6 +112,11 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "Nothing was sent.",
     isSkip: true,
   },
+  cancelled: {
+    title: "You cancelled this",
+    advice: "Nothing was done.",
+    isSkip: true,
+  },
   opted_out: {
     title: "The candidate doesn't want automatic emails",
     advice: "Nothing was sent. Contact them yourself if it is about their application.",

@@ -378,18 +378,34 @@ export const recordUrl = (module: string, id: string) => RECORD_PAGES[module]?.(
 
 const SETTINGS = "/dashboard/settings";
 
+const MANAGER = `${SETTINGS}?tab=event-manager`;
+
+/** With what was given, and nothing for the rest. */
+const withParams = (url: string, params: Record<string, string | undefined>) => {
+  const known = Object.entries(params).filter((entry): entry is [string, string] => !!entry[1]);
+  return known.length ? `${url}&${new URLSearchParams(known)}` : url;
+};
+
 /** The addresses of the automation screens. */
 export const automationUrls = {
   list: `${SETTINGS}?tab=event-binding`,
   edit: (id: string) => `${SETTINGS}?tab=event-binding&automation=${id}`,
   /** Without an event, the person still has to choose one. */
-  create: (event?: string) =>
-    `${SETTINGS}?tab=event-binding&automation=new${event ? `&event=${encodeURIComponent(event)}` : ""}`,
-  events: `${SETTINGS}?tab=event-manager`,
-  activity: (automation?: string, status?: string) =>
-    `${SETTINGS}?tab=event-manager&view=activity${automation ? `&automation=${automation}` : ""}${status ? `&status=${status}` : ""}`,
-  run: (id: string) => `${SETTINGS}?tab=event-manager&run=${id}`,
+  create: (event?: string) => withParams(`${SETTINGS}?tab=event-binding&automation=new`, { event }),
+  /** One of the tabs of the Event Manager. */
+  view: (view: ManagerView) => (view === "events" ? MANAGER : withParams(MANAGER, { view })),
+  events: (automation?: string) => withParams(MANAGER, { automation }),
+  outputs: (filter: { automation?: string; status?: string } = {}) =>
+    withParams(MANAGER, { view: "outputs", ...filter }),
+  simulator: (event?: string) => withParams(MANAGER, { view: "simulator", type: event }),
+  event: (id: string) => `${MANAGER}&event=${id}`,
+  output: (id: string) => `${MANAGER}&output=${id}`,
+  /** One event going through one automation. */
+  run: (id: string) => `${MANAGER}&run=${id}`,
 };
+
+export const MANAGER_VIEWS = ["events", "outputs", "queue", "simulator", "types"] as const;
+export type ManagerView = (typeof MANAGER_VIEWS)[number];
 
 /** The addresses of the templates: mappings have a page of their own. */
 export const templateUrls = {

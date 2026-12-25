@@ -9,7 +9,7 @@ import { StatCardGrid } from "@/components/shared/StatCard";
 import { EmptyState, ErrorState } from "@/components/shared/States";
 import { RowsSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
-import { useAutomations, useCatalogue, useConnections, useRunStats } from "@/hooks/useAutomations";
+import { useAutomations, useCatalogue, useConnections, useOutputStats } from "@/hooks/useAutomations";
 import { automationUrls, findEvent } from "@/lib/automations";
 import type { Automation, Catalogue } from "@/services/automationService";
 
@@ -34,7 +34,7 @@ const Bindings = () => {
   const automations = useAutomations();
   const catalogue = useCatalogue();
   const connections = useConnections();
-  const { data: stats, loading: statsLoading, missing: noStats } = useRunStats();
+  const { data: stats, loading: statsLoading, missing: noStats } = useOutputStats();
   const parts = [automations, catalogue, connections];
   const failed = parts.find(({ missing }) => missing);
   const list = automations.data ?? NONE;
@@ -64,14 +64,14 @@ const Bindings = () => {
             value: stats?.done,
             icon: CheckCircle,
             tone: "emerald",
-            to: automationUrls.activity(undefined, "done"),
+            to: automationUrls.outputs({ status: "done" }),
           },
           {
             title: "Failed",
             value: stats?.failed,
             icon: TriangleAlert,
             tone: "red",
-            to: automationUrls.activity(undefined, "failed"),
+            to: automationUrls.outputs({ status: "failed" }),
           },
         ]}
       />

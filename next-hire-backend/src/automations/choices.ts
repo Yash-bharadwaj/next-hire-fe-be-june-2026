@@ -1,4 +1,4 @@
-import type { AutomationAttributes, AutomationTemplateAttributes } from "../models/Automation";
+import type { AutomationAttributes, AutomationTemplateAttributes, EventSource } from "../models/Automation";
 import type { Action, Block, Paper, TaskAction, Timing } from "./types";
 
 type Choices<Key extends string> = { key: Key; label: string; description?: string }[];
@@ -19,6 +19,19 @@ export const CHOICES = {
     { key: "document", label: "Make a document" },
     { key: "webhook", label: "Send a webhook" },
   ] satisfies Choices<Action["kind"]>,
+  /** What an action makes, for the lists of outputs. */
+  formats: [
+    { key: "email", label: "Email" },
+    { key: "task", label: "Task" },
+    { key: "notice", label: "Message" },
+    { key: "document", label: "PDF" },
+    { key: "webhook", label: "JSON" },
+  ] satisfies Choices<Action["kind"]>,
+  sources: [
+    { key: "app", label: "In the app" },
+    { key: "time", label: "Time" },
+    { key: "test", label: "Test" },
+  ] satisfies Choices<EventSource>,
   units: [
     { key: "minutes", label: "minutes" },
     { key: "hours", label: "hours" },
@@ -60,3 +73,6 @@ export const FIRST_IDEAS = [
   "submission.hired",
   "job.quiet",
 ];
+
+/** The labels of a menu by their key, for the filter of a column. */
+export const labelsOf = (choices: Choices<string>) => new Map(choices.map(({ key, label }) => [key, label]));

@@ -162,7 +162,14 @@ export const startServer = async (settings = {}) => {
   const [recruiter, candidate, vendor] = await Promise.all(
     ["recruiter", "candidate", "vendor"].map((role) => login(`${role}_demo@next-hire.com`)),
   );
-  return { origin, call, get, login, newAccount, runSql, recruiter, candidate, vendor };
+  /** What this automation did, the newest first, as the list of events tells it. */
+  const runsOf = async (token, automationId) => {
+    const { automationEvents } = await get(token, `/automation-events?limit=100&automation_id=${automationId}`);
+    return automationEvents.flatMap(({ runs, ...event }) =>
+      runs.filter(({ automation }) => automation.id === automationId).map((run) => ({ ...run, event })),
+    );
+  };
+  return { origin, call, get, login, newAccount, runSql, runsOf, recruiter, candidate, vendor };
 };
 
 /** A mail server that keeps what it gets, and the settings with which the app uses it. */

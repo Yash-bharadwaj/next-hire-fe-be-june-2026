@@ -163,6 +163,8 @@ export const STATUS = {
     failed: ["Failed", "red"],
     skipped: ["Not done", "gray"],
     not_met: ["Conditions not met", "gray"],
+    // An event that no automation was waiting for.
+    unused: ["No automation", "gray"],
   }),
   /** Integrations, templates, events and other things that are simply on or off. */
   setup: define({

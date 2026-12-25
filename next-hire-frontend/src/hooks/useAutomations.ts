@@ -1,4 +1,5 @@
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { outputService } from "@/services/automationActivityService";
 import { automationService } from "@/services/automationService";
 import { templateService } from "@/services/templateService";
 
@@ -27,11 +28,12 @@ export const useConnections = () =>
     missingShownByPage: true,
   });
 
-/** How many times automations worked, failed and so on. */
-export const useRunStats = () =>
+/** How many outputs worked, failed and so on. */
+export const useOutputStats = (refreshEvery: number | false = false) =>
   useApiQuery({
-    key: ["automations", "run-stats"],
-    load: automationService.getRunStats,
+    key: ["automations", "output-stats"],
+    load: outputService.getStats,
+    refreshEvery: () => refreshEvery,
     failureMessage: "Couldn't load the numbers",
     missingShownByPage: true,
   });

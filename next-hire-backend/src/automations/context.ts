@@ -32,8 +32,12 @@ export const buildContext = async (
     );
   };
   await addParents(module, recordId);
-  return { ...parts, ...(timing && { timing }), changes } as AutomationContext;
+  return withTiming({ ...parts, changes } as AutomationContext, timing);
 };
+
+/** With the time that was chosen for an event such as "1 day before an interview". */
+export const withTiming = (context: AutomationContext, timing?: Timing | null) =>
+  ({ ...context, ...(timing && { timing }) }) as AutomationContext;
 
 /** Leaves out the private fields that weren't asked for, also among the changes. */
 export const withoutPrivate = (module: ModuleKey, context: AutomationContext, include: string[] = []) => {

@@ -1,91 +1,98 @@
-import { Trash2, Zap } from "lucide-react";
-import { Link } from "react-router-dom";
-import { IconButton } from "@/components/shared/IconButton";
-import { ToneBadge } from "@/components/shared/StatusBadge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { DataGrid, type DataGridColumn } from "@/components/ui/data-grid";
-import { useConfirm } from "@/hooks/use-confirm";
-import { useAction } from "@/hooks/useAction";
-import { useAutomations } from "@/hooks/useAutomations";
-import { automationUrls, eventText, moduleLabel } from "@/lib/automations";
-import { automationService, type Catalogue } from "@/services/automationService";
+import { Zap } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { EmptyState } from "@/components/shared/States";
+import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
+import type { DataGridColumn } from "@/components/ui/data-grid";
+import { useServerTable } from "@/hooks/useServerTable";
+import { automationUrls } from "@/lib/automations";
+import { formatDateTime, formatElapsed } from "@/lib/format";
+import { getStatusLabel } from "@/lib/status";
+import type { HappenedEvent } from "@/services/automationActivityService";
+import type { Catalogue } from "@/services/automationService";
+import { AutomationChip } from "./AutomationChip";
+import { ServerGrid } from "./ServerGrid";
 
-const OWN = "Made by you";
+/** Everything that happened, with what it led to. */
+export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; refreshEvery: number | false }) => {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const automationId = params.get("automation") ?? undefined;
+  const table = useServerTable<HappenedEvent>({
+    endpoint: "/automation-events",
+    rowsKey: "automationEvents",
+    params: { automation_id: automationId },
+    refreshEvery,
+  });
 
-interface EventsViewProps {
-  catalogue: Catalogue;
-  onChanged: () => void;
-}
-
-/** Everything an automation can react to, and which automations do. */
-export const EventsView = ({ catalogue, onChanged }: EventsViewProps) => {
-  const { data: automations } = useAutomations();
-  const { runAndConfirm } = useAction();
-  const confirm = useConfirm();
-
-  const rows = catalogue.events.map((event) => ({
-    id: event.type,
-    label: event.label,
-    module: moduleLabel(catalogue, event.module),
-    when: eventText(catalogue, event),
-    origin: event.type.startsWith("custom:") ? OWN : "Built in",
-    used: automations?.filter(({ event_type }) => event_type === event.type).length,
-  }));
-  type EventRow = (typeof rows)[number];
-
-  const handleDelete = async ({ id, label }: EventRow) => {
-    const agreed = await confirm({
-      title: `Delete ${label}?`,
-      description: "This action cannot be undone.",
-      confirmText: "Delete",
-      variant: "destructive",
-    });
-    if (!agreed) return;
-    const messages = { success: "Event deleted", failure: "Couldn't delete the event" };
-    if (await runAndConfirm(() => automationService.removeEventType(id), messages)) onChanged();
-  };
-
-  const columns: DataGridColumn<EventRow>[] = [
-    { field: "label", headerName: "Event", width: 230, filterable: false },
-    { field: "module", headerName: "About", width: 140 },
-    { field: "when", headerName: "Happens when", width: 280, filterable: false },
+  const columns: DataGridColumn<HappenedEvent>[] = [
+    { field: "number", headerName: "No.", width: 80, filterable: false, link: ({ id }) => automationUrls.event(id) },
+    { field: "event_label", serverField: "event_type", headerName: "What happened", width: 200 },
+    { field: "record_label", headerName: "Record", width: 220, filterable: false },
     {
-      field: "origin",
-      headerName: "Origin",
-      width: 120,
-      renderCell: ({ origin }) => <ToneBadge tone={origin === OWN ? "purple" : "gray"}>{origin}</ToneBadge>,
-    },
-    { field: "used", headerName: "Automations", width: 110, filterable: false },
-    { field: "id", headerName: "Name in the webhook", width: 220, filterable: false, hidden: true },
-    {
-      field: "actions",
-      headerName: "Actions",
+      field: "status",
+      headerName: "Status",
       width: 150,
       sortable: false,
+      filterLabel: (value) => getStatusLabel("automationRun", value),
+      renderCell: ({ status }) => <StatusBadge kind="automationRun" value={status} />,
+    },
+    { field: "outputs", headerName: "Outputs", width: 90, sortable: false, filterable: false },
+    {
+      field: "runs",
+      headerName: "Automations",
+      width: 200,
+      sortable: false,
       filterable: false,
-      sticky: "right",
-      renderCell: (row) => (
-        <div className="flex items-center gap-1">
-          <Button asChild variant="ghost" size="sm">
-            <Link to={automationUrls.create(row.id)}>
-              <Zap />
-              Automate
-            </Link>
-          </Button>
-          {row.origin === OWN && (
-            <IconButton label="Delete event" icon={Trash2} danger onClick={() => handleDelete(row)} />
-          )}
-        </div>
+      format: ({ runs }) => runs.map(({ automation }) => automation.name).join(", "),
+    },
+    { field: "cause", headerName: "Caused by", width: 170, sortable: false, filterable: false },
+    {
+      field: "source",
+      headerName: "Source",
+      width: 110,
+      renderCell: ({ source }) => (
+        <ToneBadge tone={source === "test" ? "purple" : "gray"}>
+          {catalogue.choices.sources.find(({ key }) => key === source)?.label ?? source}
+        </ToneBadge>
       ),
+    },
+    {
+      field: "created_at",
+      headerName: "Time",
+      width: 170,
+      filterable: false,
+      format: ({ created_at }) => formatDateTime(created_at),
+    },
+    {
+      field: "ms",
+      headerName: "Took",
+      width: 90,
+      sortable: false,
+      filterable: false,
+      format: ({ ms }) => formatElapsed(ms),
     },
   ];
 
   return (
-    <Card>
-      <CardContent className="p-0">
-        <DataGrid rows={rows} columns={columns} />
-      </CardContent>
-    </Card>
+    <div className="space-y-4">
+      {automationId && <AutomationChip id={automationId} onRemove={() => navigate(automationUrls.events())} />}
+      <ServerGrid
+        table={table}
+        columns={columns}
+        label="Loading events"
+        onRowClick={({ id }) => navigate(automationUrls.event(id))}
+        empty={
+          <EmptyState
+            icon={Zap}
+            title={automationId ? "It has not started yet" : "Nothing has happened yet"}
+            description={
+              automationId
+                ? "Each event that this automation was waiting for shows up here."
+                : "Changes you make in the app, and everything that reaches your automations, show up here."
+            }
+          />
+        }
+      />
+    </div>
   );
 };

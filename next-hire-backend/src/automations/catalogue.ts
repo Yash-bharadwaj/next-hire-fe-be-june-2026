@@ -571,6 +571,14 @@ export const eventsIn = async (recorded: Recorded): Promise<EventDefinition[]> =
   return [...EVENTS, ...own.map(toDefinition)].filter((event) => matches(event, recorded));
 };
 
+/** Of these, the one that says best what happened: "is hired" rather than "changes status". */
+export const mainEvent = (events: EventDefinition[]): EventDefinition | undefined => {
+  const precision = ({ action, to, field }: EventDefinition) => (action === "created" ? 3 : to ? 2 : field ? 1 : 0);
+  // One that somebody defined is theirs alone.
+  const builtIn = events.filter(({ type }) => !type.startsWith(CUSTOM));
+  return builtIn.sort((one, other) => precision(other) - precision(one))[0];
+};
+
 /** The module a condition may look at: the event's own, and all it belongs to. */
 export const modulesOf = (key: ModuleKey): ModuleKey[] => [
   key,

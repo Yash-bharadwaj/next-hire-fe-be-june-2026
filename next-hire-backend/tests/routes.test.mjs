@@ -129,8 +129,11 @@ const EXPECTED = [
      GET /automation-connections
      POST /automation-connections
      POST /automation-event-types
-     GET /automation-runs
-     GET /automation-runs/stats
+     GET /automation-events
+     GET /automation-outputs
+     GET /automation-outputs/stats
+     GET /automation-simulator/records
+     POST /automation-simulator
      GET /automation-templates
      POST /automation-templates
      POST /automation-templates/preview`,
@@ -229,8 +232,13 @@ const EXPECTED = [
      DELETE /automation-event-types/:id
      GET /automation-runs/:id
      POST /automation-runs/:id/retry
-     POST /automation-runs/:id/steps/:stepId/decision
-     GET /automation-runs/:id/steps/:stepId/document
+     GET /automation-events/:id
+     GET /automation-outputs/:id
+     GET /automation-outputs/:id/document
+     POST /automation-outputs/:id/retry
+     POST /automation-outputs/:id/run-now
+     POST /automation-outputs/:id/cancel
+     POST /automation-outputs/:id/decision
      GET /automation-templates/:id
      PUT /automation-templates/:id
      DELETE /automation-templates/:id
@@ -404,6 +412,8 @@ const newRecords = async () => {
   const inAddress = {
     "/automation-connections": { id: () => connection.id },
     "/automation-event-types": { id: () => eventType.id },
+    "/automation-events": { id: () => run.event.id },
+    "/automation-outputs": { id: () => run.steps[0].id },
     "/automation-runs": { id: () => run.id },
     "/automation-templates": { id: () => template.id },
     "/automations": { id: () => automation.id },
@@ -430,7 +440,6 @@ const newRecords = async () => {
     ticketId: () => ticket.id,
     attachmentId: () => nobodysId,
     resumeId: () => nobodysId,
-    stepId: () => run.steps[0].id,
     token: () => stopLinkOf(pooled.candidate_id),
   };
   return {

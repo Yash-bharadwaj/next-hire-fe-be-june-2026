@@ -16,6 +16,8 @@ import {
 import { navigationFor } from "@/config/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiClient } from "@/lib/api";
+import { automationUrls, capitalize, templateUrls } from "@/lib/automations";
+import type { TemplateKind } from "@/services/templateService";
 
 interface SearchResult {
   id: string;
@@ -35,6 +37,12 @@ interface FoundRow {
   email: string;
   current_title?: string;
   domain?: string;
+  number: number | null;
+  event_label: string;
+  record_label: string | null;
+  format: string;
+  receiver: string | null;
+  kind: TemplateKind;
 }
 
 interface SearchSource {
@@ -85,6 +93,39 @@ const SOURCES: Record<string, SearchSource[]> = {
         title: partner.name,
         detail: partner.domain,
         url: `/dashboard/business-partners/${partner.id}`,
+      }),
+    },
+    {
+      heading: "Events",
+      endpoint: "/automation-events",
+      rowsKey: "automationEvents",
+      toResult: ({ id, number, event_label, record_label }) => ({
+        id,
+        title: `${number ? `Event ${number}: ` : ""}${event_label}`,
+        detail: record_label ?? undefined,
+        url: automationUrls.event(id),
+      }),
+    },
+    {
+      heading: "Outputs",
+      endpoint: "/automation-outputs",
+      rowsKey: "outputs",
+      toResult: ({ id, number, format, receiver }) => ({
+        id,
+        title: `Output ${number}: ${format}`,
+        detail: receiver ?? undefined,
+        url: automationUrls.output(id),
+      }),
+    },
+    {
+      heading: "Templates",
+      endpoint: "/automation-templates",
+      rowsKey: "templates",
+      toResult: ({ id, name, kind }) => ({
+        id,
+        title: name,
+        detail: capitalize(kind),
+        url: templateUrls.edit(kind, id),
       }),
     },
   ],
@@ -184,7 +225,7 @@ export function GlobalSearch() {
       replies.forEach((reply, index) => {
         if (reply.status !== "fulfilled") return;
         const { heading, rowsKey, toResult } = sources[index];
-        found[heading] = (reply.value.data.data[rowsKey] ?? []).map(toResult);
+        found[heading] = (reply.value.data.data[rowsKey] ?? []).slice(0, RESULTS_PER_GROUP).map(toResult);
       });
       setResults(found);
       setFailed(replies.some((reply) => reply.status === "rejected"));

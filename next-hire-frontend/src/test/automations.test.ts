@@ -80,6 +80,8 @@ const catalogue: Catalogue = {
   choices: {
     matches: [],
     actions: [],
+    formats: [],
+    sources: [],
     units: [],
     priorities: [],
     templates: [],

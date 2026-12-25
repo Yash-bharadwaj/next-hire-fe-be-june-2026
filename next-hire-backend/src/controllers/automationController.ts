@@ -1,39 +1,19 @@
 import { isDeepStrictEqual } from "node:util";
 import { Response } from "express";
-import { col, fn, Op } from "sequelize";
+import { Op } from "sequelize";
 import { canEmailCandidate } from "../automations/actions";
-import {
-  EVENTS,
-  findEvent,
-  RECORD_LISTS,
-  MODULES,
-  modulesOf,
-  toDefinition,
-  type ModuleKey,
-} from "../automations/catalogue";
-import { decideStep, retryRun, runTest } from "../automations/engine";
+import { EVENTS, RECORD_LISTS, MODULES, modulesOf, toDefinition, type ModuleKey } from "../automations/catalogue";
+import { runTest } from "../automations/engine";
 import { CHOICES, FIRST_IDEAS } from "../automations/choices";
-import { explain } from "../automations/problems";
-import { sendDocument } from "../automations/documents/send";
 import { sampleEvent } from "../automations/sample";
 import { encrypt, newSigningSecret } from "../automations/secrets";
 import { OPERATORS } from "../automations/types";
-import { readAuthHeader, readAutomation, readEventType, readName, readUrl } from "../automations/validate";
+import { readAuthHeader, readAutomation, readEventType, readName, readSample, readUrl } from "../automations/validate";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
-import {
-  Automation,
-  AutomationConnection,
-  AutomationEvent,
-  AutomationEventType,
-  AutomationRun,
-  AutomationStep,
-  AutomationTemplate,
-} from "../models";
-import { RUN_STATUSES } from "../models/Automation";
-import type { CountRow } from "../types/records";
+import { Automation, AutomationConnection, AutomationEventType, AutomationRun } from "../models";
 import { canSendEmail } from "../utils/email";
-import { buildPagination, getFacetOptions, type ListFields, parseListQuery, searchAny } from "../utils/listQuery";
+import { loadRun } from "./automationRunController";
 
 /** All that the editor offers: events, the fields conditions can use, and how to compare them. */
 export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -146,8 +126,9 @@ export const deleteAutomation = asyncHandler(async (req: AuthRequest, res: Respo
 
 export const testAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
   const automation = (await Automation.findByPk(req.params.id))!;
-  const id = await runTest(automation, await sampleEvent(req.user!.userId, automation.event_type));
-  res.json({ success: true, data: { run: await loadRun(id) } });
+  const { event_type } = automation;
+  const event = await sampleEvent(req.user!.userId, event_type, await readSample(event_type, req.body ?? {}));
+  res.json({ success: true, data: { run: await loadRun(await runTest(automation, event)) } });
 });
 
 // Connections
@@ -222,163 +203,4 @@ export const replaceSigningSecret = asyncHandler(async (req: AuthRequest, res: R
   const secret = newSigningSecret();
   await connection.update({ signing_secret: encrypt(secret) });
   res.json({ success: true, message: "New signing secret made", data: { connection, signing_secret: secret } });
-});
-
-// Runs
-
-const runFields: ListFields = {
-  automation: { path: "automation.name" },
-  event_type: { path: "event_type" },
-  record_label: { path: "record_label", filterable: false },
-  status: { path: "status" },
-  is_test: { path: "is_test", filterable: false },
-  created_at: { path: "created_at", filterable: false },
-  finished_at: { path: "finished_at", filterable: false },
-};
-
-const ofOwner = (userId: string, attributes = ["id", "name"]) => ({
-  model: Automation,
-  as: "automation",
-  attributes,
-  where: { created_by: userId },
-  required: true,
-});
-
-const withEvent = async (run: AutomationRun) => {
-  const event = await findEvent(run.event_type);
-  return { ...run.toJSON(), event_label: event?.label ?? "Deleted event" };
-};
-
-/** How many runs there are of each status, for the cards above the list. Tests don't count. */
-export const getRunStats = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const rows = (await AutomationRun.findAll({
-    where: { is_test: false },
-    include: [ofOwner(req.user!.userId, [])],
-    attributes: ["status", [fn("COUNT", col("AutomationRun.id")), "count"]],
-    group: ["AutomationRun.status"],
-    raw: true,
-  })) as unknown as CountRow<"status">[];
-  const counts = Object.fromEntries(RUN_STATUSES.map((status) => [status, 0]));
-  rows.forEach(({ status, count }) => (counts[status] = Number(count)));
-  res.json({ success: true, data: { stats: counts } });
-});
-
-export const listRuns = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { search, facet, automation_id, status } = req.query;
-  const { page, limit, offset, order, filterConditions } = parseListQuery(req.query, { fields: runFields });
-  const where = {
-    [Op.and]: [
-      ...(automation_id ? [{ automation_id: String(automation_id) }] : []),
-      // From the cards above the list, which don't count tests.
-      ...(status ? [{ status: String(status), is_test: false }] : []),
-      ...(search ? [searchAny(search, ["record_label", "automation.name"])] : []),
-      ...filterConditions,
-    ],
-  };
-  if (facet) {
-    const options = await getFacetOptions(AutomationRun, runFields, String(facet), where, [
-      ofOwner(req.user!.userId, []),
-    ]);
-    res.json({ success: true, data: { options } });
-    return;
-  }
-  const { rows, count } = await AutomationRun.findAndCountAll({
-    where,
-    include: [ofOwner(req.user!.userId)],
-    // What was sent and read belongs on the run's own page.
-    attributes: { exclude: ["context", "checks"] },
-    order,
-    limit,
-    offset,
-  });
-  res.json({
-    success: true,
-    data: { runs: await Promise.all(rows.map(withEvent)), pagination: buildPagination(count, page, limit) },
-  });
-});
-
-/** A run with its whole path: what happened, which conditions were met, and every attempt to send. */
-const loadRun = async (id: string) => {
-  const run = await AutomationRun.findByPk(id, {
-    include: [
-      { model: Automation, as: "automation", attributes: ["id", "name", "match"] },
-      { model: AutomationEvent, as: "event", attributes: ["id", "created_at", "action"] },
-      { model: AutomationStep, as: "steps" },
-    ],
-    order: [[{ model: AutomationStep, as: "steps" }, "position", "ASC"]],
-  });
-  if (!run) throw createError("Run not found", 404);
-  const { steps = [], ...rest } = (await withEvent(run)) as ReturnType<AutomationRun["toJSON"]> & {
-    steps?: AutomationStep[];
-  };
-  const named = async (model: typeof AutomationConnection | typeof AutomationTemplate, ids: (string | undefined)[]) => {
-    const rows = await (model as typeof AutomationTemplate).findAll({
-      where: { id: ids.filter((one) => one !== undefined) },
-      attributes: ["id", "name"],
-    });
-    return new Map(rows.map(({ id: key, name }) => [key, name]));
-  };
-  const connectionOf = ({ action }: AutomationStep) => (action.kind === "webhook" ? action.connection_id : undefined);
-  const templateOf = ({ action }: AutomationStep) => {
-    if (action.kind === "webhook") return action.mapping_id;
-    return action.kind === "email" || action.kind === "document" ? action.template_id : undefined;
-  };
-  const [connections, templates] = await Promise.all([
-    named(AutomationConnection, steps.map(connectionOf)),
-    named(AutomationTemplate, steps.map(templateOf)),
-  ]);
-  return {
-    ...rest,
-    steps: steps.map((step) => ({
-      ...(step instanceof AutomationStep ? step.toJSON() : step),
-      connection_name: connections.get(connectionOf(step) ?? ""),
-      template_name: templates.get(templateOf(step) ?? ""),
-      problem: explain(step.problem),
-      attempts: step.attempts.map((attempt) => ({ ...attempt, problem: explain(attempt.problem) })),
-    })),
-  };
-};
-
-export const getRun = asyncHandler(async (req: AuthRequest, res: Response) => {
-  res.json({ success: true, data: { run: await loadRun(req.params.id) } });
-});
-
-export const retryAutomationRun = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const run = (await AutomationRun.findByPk(req.params.id, { include: [{ model: Automation, as: "automation" }] }))!;
-  if (run.is_test) throw createError("Send a new test instead", 409);
-  if (!run.automation!.is_active) throw createError("Turn the automation on first", 409);
-  if (!(await retryRun(run))) throw createError("There is nothing to send again", 409);
-  res.json({ success: true, message: "Sending again", data: { run: await loadRun(run.id) } });
-});
-
-/** The step in the address, which has to belong to the run in it. */
-const findStep = async (req: AuthRequest) => {
-  const { id, stepId } = req.params;
-  const step = await AutomationStep.findOne({ where: { id: stepId, run_id: id } });
-  if (!step) throw createError("Action not found", 404);
-  return step;
-};
-
-/** Says yes or no to an action that was prepared and waits. */
-export const decideOnStep = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const step = await findStep(req);
-  const isYes = req.body.approve === true;
-  const run = (await AutomationRun.findByPk(step.run_id, { include: [{ model: Automation, as: "automation" }] }))!;
-  if (isYes && !run.automation!.is_active) throw createError("Turn the automation on first", 409);
-  if (!(await decideStep(step, run, isYes))) throw createError("This was already decided", 409);
-  res.json({
-    success: true,
-    message: isYes ? "Approved" : "Nothing will be sent",
-    data: { run: await loadRun(run.id) },
-  });
-});
-
-/** The finished email or document of a step, or the document attached to it. */
-export const getStepDocument = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { request, kind } = await findStep(req);
-  const { document, attachment } = request && !("body" in request) ? request : {};
-  const isAttachment = req.query.part === "attachment";
-  const wanted = isAttachment ? attachment : document;
-  if (!wanted) throw createError("This action made no document", 404);
-  await sendDocument(res, wanted, { isEmail: kind === "email" && !isAttachment, ...req.query });
 });

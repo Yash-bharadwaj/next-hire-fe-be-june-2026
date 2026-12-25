@@ -10,6 +10,7 @@ import {
   isModule,
   modulesOf,
   ownFields,
+  type ModuleField,
   type ModuleKey,
   type TimedEvent,
 } from "./catalogue";
@@ -50,6 +51,47 @@ export const readName = (value: unknown): string => {
   return name;
 };
 
+const assertFits = ({ type, label, options }: ModuleField, given: unknown) => {
+  if (type === "number" && !Number.isFinite(Number(given))) refuse(`${label} needs a number`);
+  if (type === "date" && Number.isNaN(Date.parse(String(given)))) refuse(`${label} needs a date`);
+  if (options && !options.includes(String(given))) refuse(`${label} can't be "${given}"`);
+  if (String(given).length > 500) refuse(`The value for ${label} is too long`);
+};
+
+/** Values to try instead of those of a record, as the record would have them. Empty text is no value. */
+const readOtherValues = (module: ModuleKey, value: unknown): Record<string, unknown> => {
+  if (!isObject(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).map(([path, given]) => {
+      const field = findField(module, path) ?? refuse(`This event has no field "${path}"`);
+      if (given === null || given === "") return [path, null];
+      if (typeof given === "object" && !Array.isArray(given)) refuse(`The value for ${field.label} is not valid`);
+      assertFits(field, given);
+      switch (field.type) {
+        case "number":
+          return [path, Number(given)];
+        case "date":
+          return [path, new Date(String(given)).toISOString()];
+        case "yes_no":
+          return [path, given === true || given === "true"];
+        case "list": {
+          const entries = Array.isArray(given) ? given : String(given).split(",");
+          return [path, entries.map((entry) => String(entry).trim()).filter(Boolean)];
+        }
+        default:
+          return [path, String(given)];
+      }
+    }),
+  );
+};
+
+/** The record and the other values that someone wants to try an event with. */
+export const readSample = async (type: string, { record_id, values }: Record<string, unknown>) => {
+  const event = (await findEvent(type)) ?? refuse("Choose an event");
+  if (record_id !== undefined && !isUuid(record_id)) refuse("Choose a record");
+  return { recordId: record_id as string | undefined, values: readOtherValues(event.module, values) };
+};
+
 const readCondition = (module: ModuleKey, value: unknown): Condition => {
   if (!isObject(value)) return refuse("A condition is not valid");
   const path = String(value.field);
@@ -61,14 +103,11 @@ const readCondition = (module: ModuleKey, value: unknown): Condition => {
   }
   if (operator === "is_empty" || operator === "is_not_empty") return { field: path, operator };
 
-  const given = value.value;
+  const { value: given } = value;
   if (given === undefined || given === null || given === "" || typeof given === "object") {
     return refuse(`Enter a value for ${field.label}`);
   }
-  if (field.type === "number" && !Number.isFinite(Number(given))) refuse(`${field.label} needs a number`);
-  if (field.type === "date" && Number.isNaN(Date.parse(String(given)))) refuse(`${field.label} needs a date`);
-  if (field.options && !field.options.includes(String(given))) refuse(`${field.label} can't be "${given}"`);
-  if (String(given).length > 500) refuse(`The value for ${field.label} is too long`);
+  assertFits(field, given);
   return { field: path, operator, value: given as string | number | boolean };
 };
 
@@ -238,7 +277,7 @@ const readTiming = ({ kind, units }: TimedEvent, value: unknown): Timing => {
 };
 
 /** An event this person may use: one from the list, or one they defined. */
-const findOwnEvent = async (type: string, owner: string) => {
+export const findOwnEvent = async (type: string, owner: string) => {
   const event = await findEvent(type);
   if (!event || !type.startsWith("custom:")) return event;
   const isTheirs = await AutomationEventType.count({ where: { id: type.slice("custom:".length), created_by: owner } });

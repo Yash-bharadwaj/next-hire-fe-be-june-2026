@@ -185,6 +185,7 @@ export type ProblemCode =
   | "to_approve"
   | "details_missing"
   | "declined"
+  | "cancelled"
   | "opted_out"
   | "night"
   | "not_reached"

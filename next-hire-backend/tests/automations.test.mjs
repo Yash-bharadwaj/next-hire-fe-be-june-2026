@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { after, test } from "node:test";
 import { startServer } from "./helpers.mjs";
 
-const { call, get, newAccount, runSql, recruiter, candidate } = await startServer({
+const { call, get, newAccount, runSql, runsOf, recruiter, candidate } = await startServer({
   AUTOMATION_ALLOW_PRIVATE_ADDRESSES: "true",
   AUTOMATION_RETRY_MS: "50,50",
 });
@@ -55,7 +55,7 @@ const automate = async (event_type, { path = `/hook${++count}`, token = recruite
       ...more,
     },
   });
-  const runs = async () => (await get(token, `/automation-runs?automation_id=${automation.id}`)).runs;
+  const runs = () => runsOf(token, automation.id);
   return {
     automation,
     connection,
@@ -359,14 +359,18 @@ test("deleting a candidate removes what automations kept about them", async () =
   assert.deepEqual(await added.runs(), []);
 });
 
-test("the activity list searches, filters and offers its filters", async () => {
-  const { runs } = await get(recruiter, `/automation-runs?filters=${encodeURIComponent('{"status":["failed"]}')}`);
-  assert(runs.length > 0 && runs.every(({ status }) => status === "failed"));
-  const { options } = await get(recruiter, "/automation-runs?facet=status");
-  assert(options.map(({ value }) => value).includes("done"));
-  const { stats } = await get(recruiter, "/automation-runs/stats");
-  const { pagination } = await get(recruiter, "/automation-runs?status=failed");
-  assert.equal(pagination.totalItems, stats.failed);
-  assert(stats.done > 0 && stats.failed > 0 && stats.not_met > 0);
-  assert.deepEqual((await get(recruiter, "/automation-runs?search=nothinglikethis")).runs, []);
+test("the list of events searches, filters and offers its filters", async () => {
+  const list = (query) => get(recruiter, `/automation-events?${query}`);
+  const filtered = (filters) => `filters=${encodeURIComponent(JSON.stringify(filters))}`;
+  const { automationEvents: failed } = await list(filtered({ status: ["failed"] }));
+  assert(failed.length > 0 && failed.every(({ status }) => status === "failed"));
+  const { automationEvents: unused } = await list(filtered({ status: ["unused"] }));
+  assert(unused.length > 0 && unused.every(({ runs }) => runs.length === 0));
+  const { options } = await list("facet=status");
+  assert(options.map(({ value }) => value).includes("unused"));
+  const { options: types } = await list("facet=event_type");
+  assert(types.some(({ value, label }) => value === "job.created" && label === "Job is created"));
+  assert.deepEqual((await list("search=nothinglikethis")).automationEvents, []);
+  const [{ number }] = failed;
+  assert((await list(`search=%23${number}`)).automationEvents.some((event) => event.number === number));
 });

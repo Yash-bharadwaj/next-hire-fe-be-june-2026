@@ -1,7 +1,7 @@
 import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
 import { apiClient, type ApiResponse } from "@/lib/api";
-import type { Block, FileFormat, FilledPlace, Paper, TemplateKind } from "@/services/templateService";
+import type { Block, FilledPlace, Paper, TemplateKind } from "@/services/templateService";
 
 export type FieldType = "text" | "choice" | "number" | "date" | "yes_no" | "list";
 
@@ -53,6 +53,8 @@ export interface TimedEvent {
   usual: Timing;
 }
 
+export type EventSource = "app" | "time" | "test";
+
 export interface CatalogueEvent {
   /** "job.created", or "custom:…" for one the person made. */
   type: string;
@@ -78,6 +80,9 @@ export interface Catalogue {
   choices: {
     matches: Choice<AutomationInput["match"]>[];
     actions: Choice<ActionKind>[];
+    /** What an action makes, and where an event came from. */
+    formats: Choice<ActionKind>[];
+    sources: Choice<EventSource>[];
     units: Choice<TimeUnit>[];
     priorities: Choice<TaskAction["priority"]>[];
     templates: Choice<TemplateKind>[];
@@ -252,42 +257,68 @@ interface SentMessage {
   to?: string;
   title: string;
   text?: string;
-  /** A finished page, and one that came along as a PDF. `getStepFile` loads them. */
+  /** A finished page, and one that came along as a PDF. `outputService.getFile` loads them. */
   document?: { title: string; paper?: Paper };
   attachment?: { title: string; paper?: Paper };
 }
 
-/** Which finished page of a step: its own, or the one attached to it. */
-export type StepPart = "document" | "attachment";
+/** Which finished page of an output: its own, or the one attached to it. */
+export type PagePart = "document" | "attachment";
 
-export interface RunStep {
+/** What one action of a run made or will make. */
+export interface Output extends WithAccess {
   id: string;
-  status: Exclude<RunStatus, "not_met">;
+  /** Its name for people. */
+  number: number | null;
+  kind: ActionKind;
+  /** "Email with PDF" */
+  format: string;
   action: Action;
-  connection_name?: string;
-  template_name?: string;
-  /** What was sent or made, or will be after a yes. */
-  request: ({ places?: FilledPlace[] } & (SentWebhook | SentMessage)) | null;
-  attempts: { at: string; ms: number; status?: number; answer?: string; problem?: RunProblem }[];
+  /** The names of the person or connection it goes to and of its template, as they were at the time. */
+  receiver: string | null;
+  template: string | null;
+  /** "planned": only in a simulation, where nothing is done. */
+  status: Exclude<RunStatus, "not_met"> | "planned";
   problem?: RunProblem | null;
+  /** Attempts after the first. */
+  retries: number;
+  /** How long the work itself took. */
+  ms: number | null;
+  created_at: string;
   next_attempt_at: string | null;
   finished_at: string | null;
 }
 
+/** An output with all that was sent and answered. */
+export interface RunStep extends Output {
+  /** What was sent or made, or will be after a yes. */
+  request: ({ places?: FilledPlace[] } & (SentWebhook | SentMessage)) | null;
+  attempts: { at: string; ms: number; status?: number; answer?: string; problem?: RunProblem }[];
+  /** Only in a simulation: its finished pages, and what would hold it back. */
+  pages?: Partial<Record<PagePart, string>>;
+  waits_for?: "to_approve" | "details_missing" | "night";
+}
+
 export interface AutomationRunDetail extends AutomationRun {
-  /** When the event happened. Empty for a test. */
-  event: { created_at: string } | null;
-  context: { changes: Record<string, { from: unknown; to: unknown }>; timing?: Timing };
+  /** The event that started it. Empty for runs from before every start had one. */
+  event: { id: string; number: number | null; created_at: string } | null;
+  context: { changes: RecordedChanges; timing?: Timing };
   checks: { condition: Condition; actual: unknown; met: boolean }[];
   steps: RunStep[];
 }
 
-export type RunStats = Record<RunStatus, number>;
+export type RecordedChanges = Record<string, { from: unknown; to: unknown }>;
+
+/** A record and other values than it has, to try an event with. */
+export interface Sample {
+  record_id?: string;
+  values?: Record<string, string>;
+}
 
 /** A test waits for the receiver, who may take up to 15 seconds for each action. */
 const TEST_TIMEOUT_MS = 80_000;
 
-const read = async <T>(request: Promise<AxiosResponse<ApiResponse<T>>>): Promise<T> => (await request).data.data;
+export const read = async <T>(request: Promise<AxiosResponse<ApiResponse<T>>>): Promise<T> => (await request).data.data;
 
 export const automationService = {
   getCatalogue: () => read(apiClient.get<Catalogue>("/automations/catalogue")),
@@ -299,8 +330,9 @@ export const automationService = {
   update: async (id: string, changes: Partial<AutomationInput>) =>
     (await read(apiClient.put<{ automation: Automation }>(`/automations/${id}`, changes))).automation,
   remove: (id: string) => apiClient.delete(`/automations/${id}`),
-  test: async (id: string) =>
-    (await read(apiClient.post<{ run: AutomationRunDetail }>(`/automations/${id}/test`, {}, TEST_TIMEOUT_MS))).run,
+  /** Without a sample it uses the person's newest record. */
+  test: async (id: string, sample: Sample = {}) =>
+    (await read(apiClient.post<{ run: AutomationRunDetail }>(`/automations/${id}/test`, sample, TEST_TIMEOUT_MS))).run,
 
   listConnections: async () =>
     (await read(apiClient.get<{ connections: Connection[] }>("/automation-connections"))).connections,
@@ -319,17 +351,6 @@ export const automationService = {
   removeEventType: (type: string) => apiClient.delete(`/automation-event-types/${type.replace("custom:", "")}`),
 
   getRun: async (id: string) => (await read(apiClient.get<{ run: AutomationRunDetail }>(`/automation-runs/${id}`))).run,
-  getRunStats: async () => (await read(apiClient.get<{ stats: RunStats }>("/automation-runs/stats"))).stats,
-  /** Says yes or no to an action that was prepared. */
-  decide: async (runId: string, stepId: string, approve: boolean) =>
-    (
-      await read(
-        apiClient.post<{ run: AutomationRunDetail }>(`/automation-runs/${runId}/steps/${stepId}/decision`, { approve }),
-      )
-    ).run,
-  /** A finished email or document, exactly as it was sent. */
-  getStepFile: (runId: string, stepId: string, part: StepPart, format: FileFormat, paper?: Paper) =>
-    apiClient.file({ url: `/automation-runs/${runId}/steps/${stepId}/document`, params: { part, format, ...paper } }),
   retry: async (id: string) =>
     (await read(apiClient.post<{ run: AutomationRunDetail }>(`/automation-runs/${id}/retry`))).run,
 };

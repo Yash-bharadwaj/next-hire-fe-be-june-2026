@@ -22,6 +22,10 @@ interface ComboboxProps {
   emptyText?: string;
   disabled?: boolean;
   loading?: boolean;
+  /** For a list that the server searches: it is told what is typed, and gives back other `options`. */
+  onSearch?: (text: string) => void;
+  /** The name of `value` when it is not among the `options` right now. */
+  selectedLabel?: string;
   className?: string;
   id?: string;
   maxResults?: number;
@@ -45,6 +49,8 @@ export function Combobox({
   emptyText = "No results found.",
   disabled,
   loading,
+  onSearch,
+  selectedLabel,
   className,
   id,
   maxResults = 150,
@@ -56,10 +62,18 @@ export function Combobox({
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
 
-  const selected = React.useMemo(() => options.find((o) => o.value === value), [options, value]);
+  const selected = React.useMemo(
+    () =>
+      options.find((o) => o.value === value) ?? (value && selectedLabel ? { value, label: selectedLabel } : undefined),
+    [options, value, selectedLabel],
+  );
+  const changeSearch = (text: string) => {
+    setSearch(text);
+    onSearch?.(text);
+  };
 
   const filtered = React.useMemo(() => {
-    if (!search.trim()) return options.slice(0, maxResults);
+    if (!search.trim() || onSearch) return options.slice(0, maxResults);
     const q = search.trim().toLowerCase();
     const results: ComboboxOption[] = [];
     for (const option of options) {
@@ -69,7 +83,7 @@ export function Combobox({
       }
     }
     return results;
-  }, [options, search, maxResults]);
+  }, [options, search, onSearch, maxResults]);
 
   return (
     <Popover
@@ -77,7 +91,7 @@ export function Combobox({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setSearch("");
+        if (!next) changeSearch("");
       }}
     >
       <PopoverTrigger asChild>
@@ -106,7 +120,7 @@ export function Combobox({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <Command shouldFilter={false}>
-          <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={setSearch} />
+          <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={changeSearch} />
           <CommandList>
             {loading ? (
               <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
@@ -123,7 +137,7 @@ export function Combobox({
                       value={option.value}
                       onSelect={() => {
                         onChange(option.value);
-                        setSearch("");
+                        changeSearch("");
                         setOpen(false);
                       }}
                     >

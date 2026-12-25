@@ -11,6 +11,7 @@ import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,7 @@ import { EmptyState, ErrorState } from "@/components/shared/States";
 import { useAccess } from "@/hooks/useAccess";
 import { useConfirm } from "@/hooks/use-confirm";
 import { formatDate } from "@/lib/format";
+import type { TicketState } from "@/lib/ticketDraft";
 import { ticketService, Ticket, TicketStatus, TicketPriority, TICKET_CATEGORIES } from "@/services/ticketService";
 import { CardListSkeleton } from "@/components/Skeletons";
 
@@ -97,8 +99,12 @@ const Tickets = () => {
 
   const { filters, setFilters, clearFilters } = useUrlFilters(DEFAULT_FILTERS);
 
-  const [isNewTicketOpen, setIsNewTicketOpen] = useState(false);
-  const [newTicket, setNewTicket] = useState<TicketFormState>(EMPTY_FORM);
+  // Another page may have sent the person here with a ticket to finish.
+  const navigate = useNavigate();
+  const { state, pathname } = useLocation();
+  const draft = (state as Partial<TicketState> | null)?.ticket;
+  const [isNewTicketOpen, setIsNewTicketOpen] = useState(!!draft);
+  const [newTicket, setNewTicket] = useState<TicketFormState>({ ...EMPTY_FORM, ...draft });
   const [creating, setCreating] = useState(false);
 
   const [viewingTicket, setViewingTicket] = useState<Ticket | null>(null);
@@ -110,7 +116,10 @@ const Tickets = () => {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const resetNewTicketForm = () => setNewTicket(EMPTY_FORM);
+  const resetNewTicketForm = () => {
+    setNewTicket(EMPTY_FORM);
+    if (draft) navigate(pathname, { replace: true });
+  };
 
   const handleCreateTicket = async () => {
     if (!newTicket.title.trim() || !newTicket.description.trim() || !newTicket.category) {
@@ -340,7 +349,14 @@ const Tickets = () => {
                 <div className="space-y-4">
                   {renderTicketFormFields(newTicket, setNewTicket)}
                   <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsNewTicketOpen(false)} disabled={creating}>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setIsNewTicketOpen(false);
+                        resetNewTicketForm();
+                      }}
+                      disabled={creating}
+                    >
                       Cancel
                     </Button>
                     <Button onClick={handleCreateTicket} loading={creating}>

@@ -4,24 +4,30 @@ import {
   createAutomation,
   createConnection,
   createEventType,
-  decideOnStep,
   deleteAutomation,
   deleteConnection,
   deleteEventType,
   getAutomation,
   getCatalogue,
-  getRun,
-  getRunStats,
-  getStepDocument,
   listAutomations,
   listConnections,
-  listRuns,
   replaceSigningSecret,
-  retryAutomationRun,
   testAutomation,
   updateAutomation,
   updateConnection,
 } from "../controllers/automationController";
+import { getEvent, listEvents, listSampleRecords, simulateEvent } from "../controllers/automationEventController";
+import {
+  cancelOutput,
+  decideOnOutput,
+  getOutput,
+  getOutputDocument,
+  getOutputStats,
+  listOutputs,
+  retryOutput,
+  runOutputNow,
+} from "../controllers/automationOutputController";
+import { getRun, retryAutomationRun } from "../controllers/automationRunController";
 import {
   createTemplate,
   deleteTemplate,
@@ -35,7 +41,6 @@ import { getEmailChoice, saveEmailChoice } from "../controllers/emailChoiceContr
 import { validate } from "../middleware/validate";
 
 const byId = [param("id").isUUID().withMessage("Valid id is required"), validate];
-const stepId = [param("stepId").isUUID().withMessage("Valid step id is required"), validate];
 
 export const automationRoutes = accessRouter();
 automationRoutes.get("/catalogue", "automation.use", getCatalogue);
@@ -53,13 +58,30 @@ connectionRoutes.put("/:id", "automation.manageConnection", byId, updateConnecti
 connectionRoutes.delete("/:id", "automation.manageConnection", byId, deleteConnection);
 connectionRoutes.post("/:id/signing-secret", "automation.manageConnection", byId, replaceSigningSecret);
 
+export const eventRoutes = accessRouter();
+eventRoutes.get("/", "automation.use", listEvents);
+eventRoutes.get("/:id", "automationEvent.view", byId, getEvent);
+
+/** Tries an event without sending or saving anything. */
+export const simulatorRoutes = accessRouter();
+simulatorRoutes.get("/records", "automation.use", listSampleRecords);
+simulatorRoutes.post("/", "automation.use", simulateEvent);
+
+/** One event going through one automation. */
 export const runRoutes = accessRouter();
-runRoutes.get("/", "automation.use", listRuns);
-runRoutes.get("/stats", "automation.use", getRunStats);
 runRoutes.get("/:id", "automation.manageRun", byId, getRun);
 runRoutes.post("/:id/retry", "automation.manageRun", byId, retryAutomationRun);
-runRoutes.post("/:id/steps/:stepId/decision", "automation.manageRun", byId, stepId, decideOnStep);
-runRoutes.get("/:id/steps/:stepId/document", "automation.manageRun", byId, stepId, getStepDocument);
+
+/** What the actions of automations made or will make. */
+export const outputRoutes = accessRouter();
+outputRoutes.get("/", "automation.use", listOutputs);
+outputRoutes.get("/stats", "automation.use", getOutputStats);
+outputRoutes.get("/:id", "automation.manageOutput", byId, getOutput);
+outputRoutes.get("/:id/document", "automation.manageOutput", byId, getOutputDocument);
+outputRoutes.post("/:id/retry", "automation.manageOutput", byId, retryOutput);
+outputRoutes.post("/:id/run-now", "automation.manageOutput", byId, runOutputNow);
+outputRoutes.post("/:id/cancel", "automation.manageOutput", byId, cancelOutput);
+outputRoutes.post("/:id/decision", "automation.manageOutput", byId, decideOnOutput);
 
 export const templateRoutes = accessRouter();
 templateRoutes.get("/", "automation.use", listTemplates);

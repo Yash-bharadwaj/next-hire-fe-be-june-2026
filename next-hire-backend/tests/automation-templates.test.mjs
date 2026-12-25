@@ -22,7 +22,7 @@ after(() => receiver.close());
 const at = (path) => `http://127.0.0.1:${receiver.address().port}${path}`;
 
 const { mails, settings } = await startMailServer();
-const { origin, call, get, newAccount, runSql, recruiter, candidate } = await startServer({
+const { origin, call, get, newAccount, runSql, runsOf, recruiter, candidate } = await startServer({
   ...settings,
   AUTOMATION_ALLOW_PRIVATE_ADDRESSES: "true",
   AUTOMATION_RETRY_MS: "50,50",
@@ -57,8 +57,7 @@ const automate = async (event_type, actions, more = {}) => {
     ...automation,
     run: (status) =>
       until(`${event_type} ${status}`, async () => {
-        const { runs } = await get(recruiter, `/automation-runs?automation_id=${automation.id}`);
-        const run = runs.find((one) => one.status === status && !one.is_test);
+        const run = (await runsOf(recruiter, automation.id)).find((one) => one.status === status && !one.is_test);
         return run && (await get(recruiter, `/automation-runs/${run.id}`)).run;
       }),
     off: () => get(recruiter, `/automations/${automation.id}`, { method: "PUT", json: { is_active: false } }),
@@ -78,7 +77,7 @@ const newJob = (more = {}) =>
   });
 const apply = async (job) => (await get(candidate, `/candidate/jobs/${job.id}/apply`, { json: {} })).submission_id;
 const decide = (run, approve, step = 0) =>
-  call(recruiter, `/automation-runs/${run.id}/steps/${run.steps[step].id}/decision`, { json: { approve } });
+  call(recruiter, `/automation-outputs/${run.steps[step].id}/decision`, { json: { approve } });
 const text = (value) => ({ type: "text", text: value });
 const plain = (mail) => mail.replace(/=\r\n/g, "").replace(/=3D/g, "=");
 /** The finished file, as someone downloads it. */
@@ -89,12 +88,15 @@ const download = async (path) => {
   return { type: reply.headers.get("content-type"), name: reply.headers.get("content-disposition"), content };
 };
 
+/** Longer than a line of a letter, with nowhere to break. */
+const LONG_ADDRESS = `https://example.com/${"a".repeat(150)}`;
 const letter = await template("document", "submission", "Offer for {{job.title}}", {
   header: "{{job.company_name}}\nMain street 1",
   footer: "Made by us, प्रिया शर्मा",
   paper: { size: "Letter", direction: "portrait" },
   blocks: [
     text("Dear {{candidate.first_name}}, pay in ₹ for <b>Zoë</b>."),
+    text(LONG_ADDRESS),
     { type: "details", rows: [{ label: "Place", text: "{{job.location}}" }] },
     { type: "list", list: "job.required_skills" },
     { type: "list", list: "submission.interviews" },
@@ -109,14 +111,14 @@ test("a document is filled in, and comes as a page and as a PDF on the paper ask
   await apply(job);
   const run = await automation.run("done");
   const [step] = run.steps;
-  assert.equal(step.template_name, letter.name);
+  assert.equal(step.template, letter.name);
   assert.equal(step.request.title, "Offer for Paper job");
   const places = Object.fromEntries(step.request.places.map(({ name, value }) => [name, value]));
   assert.equal(places["Job: Title"], "Paper job");
   assert.equal(places["Job: Required skills"], "2 entries");
   assert.equal(places["Interviews of the submission"], null);
 
-  const path = `/automation-runs/${run.id}/steps/${step.id}/document`;
+  const path = `/automation-outputs/${step.id}/document`;
   const page = await download(path);
   assert.match(page.type, /text\/html/);
   assert.match(page.name, /attachment; filename="Offer for Paper job\.html"/);
@@ -124,6 +126,14 @@ test("a document is filled in, and comes as a page and as a PDF on the paper ask
   assert.match(html, /size:Letter portrait/);
   assert.match(html, /&lt;b&gt;Zoë&lt;\/b&gt;/);
   assert.match(html, /<li>R &amp; D<\/li>/);
+  assert.match(html, new RegExp(`href="${LONG_ADDRESS}"`));
+  const longest = Math.max(
+    ...html
+      .replace(/<[^>]*>/g, " ")
+      .match(/a+/g)
+      .map((word) => word.length),
+  );
+  assert(longest <= 24, "a long address can break, so that it stays on the paper");
   assert.match(html, /<img src="data:image\/png;base64,/);
   assert.doesNotMatch(html, /\{\{|undefined|null/);
 
@@ -322,6 +332,11 @@ test("previews show the newest record, and every example works", async () => {
     const created = await call(recruiter, "/automation-templates", { json: { ...starter, name } });
     assert.equal(created.status, 201, name);
   }
+  // The search at the top of the app finds them.
+  const [{ name }] = starters;
+  const found = await get(recruiter, `/automation-templates?search=${encodeURIComponent(name.toUpperCase())}`);
+  assert.ok(found.templates.some((template) => template.name === name));
+  assert.deepEqual((await get(recruiter, "/automation-templates?search=nothing-like-it")).templates, []);
 });
 
 test("a test of an email goes to the person who wrote it", async () => {

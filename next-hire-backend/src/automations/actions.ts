@@ -5,7 +5,7 @@ import {
   AutomationConnection,
   AutomationRun,
   AutomationStep,
-  type AutomationTemplate,
+  AutomationTemplate,
   Notification,
   Task,
 } from "../models";
@@ -22,6 +22,7 @@ import { stopUrl, wantsNoEmails } from "./stopEmails";
 import { fillMapping, fillTemplate, findTemplate } from "./templates";
 import { createFiller, dayFromNow, endOfNight } from "./texts";
 import type {
+  Action,
   ActionRequest,
   DocumentAction,
   EmailAction,
@@ -62,6 +63,8 @@ export interface Work {
   run: AutomationRun;
   automation: Automation;
   module: ModuleKey;
+  /** Only finds out what would be done. Everything that could be sent is held back. */
+  isRehearsal?: boolean;
 }
 
 type MessageRequest = Exclude<ActionRequest, { body: string }>;
@@ -85,14 +88,42 @@ const inShort = (text: string, length: number) => (text.length > length ? `${tex
 const timeZoneOf = (automation: Automation) => automation.time_zone ?? undefined;
 
 /** Whether the owner still has to say yes. A test asks nobody, because it only goes to them. */
-const needsYes = ({ step, run }: Work) => !!step.action.approve && !step.approved_at && !run.is_test;
+const needsYes = ({ step, run, isRehearsal }: Work) =>
+  isRehearsal || (!!step.action.approve && !step.approved_at && !run.is_test);
 
 /** Who this is for. A test only ever goes to the person who does the testing. */
-const findPerson = async (to: Person, { run, automation }: Work): Promise<KnownPerson | undefined> => {
+const findPerson = async (
+  to: Person,
+  { run, automation }: Pick<Work, "run" | "automation">,
+): Promise<KnownPerson | undefined> => {
   if (run.is_test || to === "me") return findTeamMember(automation.created_by);
   if (to !== "recruiter") return findTeamMember(to);
   const jobId = run.context.job?.id;
   return jobId ? findRecruiter(String(jobId)) : undefined;
+};
+
+const candidateOf = ({ context: { candidate } }: AutomationRun): Pick<KnownPerson, "name" | "email"> => ({
+  email: String(candidate?.email ?? ""),
+  name: [candidate?.first_name, candidate?.last_name].filter(Boolean).join(" ") || "the candidate",
+});
+
+/** The template an action fills, if it has one. */
+const templateIdOf = (action: Action) => {
+  if (action.kind === "webhook") return action.mapping_id;
+  return action.kind === "email" || action.kind === "document" ? action.template_id : undefined;
+};
+
+/** Who or what an action goes to, and the template it fills, by name. For the lists of outputs. */
+export const namesOf = async (action: Action, work: Pick<Work, "run" | "automation">) => {
+  const nameOf = async (model: typeof AutomationConnection | typeof AutomationTemplate, id?: string) =>
+    (id && (await (model as typeof AutomationTemplate).findByPk(id, { attributes: ["name"] }))?.name) || null;
+  const receiver = async () => {
+    if (action.kind === "document") return null;
+    if (action.kind === "webhook") return nameOf(AutomationConnection, action.connection_id);
+    if (action.to === "candidate" && !work.run.is_test) return candidateOf(work.run).name;
+    return (await findPerson(action.to, work))?.name ?? null;
+  };
+  return { receiver: await receiver(), template: await nameOf(AutomationTemplate, templateIdOf(action)) };
 };
 
 const asTest = (title: string, { run }: Work) => (run.is_test ? `Test: ${title}` : title);
@@ -310,16 +341,10 @@ const layOut = async (document: FilledDocument, stop?: StopLink) => {
 
 const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> => {
   const { step, run, automation } = work;
-  if (!canSendEmail()) return notDone("email_off");
-  const { candidate } = run.context;
+  if (!canSendEmail() && !work.isRehearsal) return notDone("email_off");
   const isToCandidate = action.to === "candidate" && !run.is_test;
-  const candidateId = String(candidate?.id ?? "");
-  const person: Pick<KnownPerson, "name" | "email"> | undefined = isToCandidate
-    ? {
-        email: String(candidate?.email ?? ""),
-        name: [candidate?.first_name, candidate?.last_name].filter(Boolean).join(" ") || "the candidate",
-      }
-    : await findPerson(action.to, work);
+  const candidateId = String(run.context.candidate?.id ?? "");
+  const person = isToCandidate ? candidateOf(run) : await findPerson(action.to, work);
   if (!person?.email) return notDone("no_person");
   if (isToCandidate && (await wantsNoEmails(candidateId))) return notDone("opted_out");
 
