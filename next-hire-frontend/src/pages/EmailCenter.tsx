@@ -325,7 +325,7 @@ const EmailCenter = () => {
             <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search emails..." className="w-64" />
             <FilterSelect
               label="Label"
-              allLabel="All labels"
+              allLabel="All Labels"
               value={filterLabel}
               onChange={setFilterLabel}
               options={EMAIL_LABELS}
@@ -440,7 +440,7 @@ const EmailCenter = () => {
                     checked={selectedEmails.length === filteredEmails.length && filteredEmails.length > 0}
                     onCheckedChange={handleSelectAll}
                   />
-                  <h2 className="text-lg font-semibold capitalize font-roboto-slab">{activeTab}</h2>
+                  <h2 className="text-base font-semibold capitalize">{activeTab}</h2>
                   <Badge className="bg-muted text-muted-foreground border-border">{filteredEmails.length}</Badge>
                 </div>
 
@@ -493,7 +493,7 @@ const EmailCenter = () => {
                       />
 
                       <IconButton
-                        label={email.isStarred ? "Remove star" : "Add star"}
+                        label={email.isStarred ? "Remove Star" : "Add Star"}
                         icon={Star}
                         iconClassName={email.isStarred ? "fill-amber-400 text-amber-500" : undefined}
                         size="icon-xs"
@@ -559,7 +559,7 @@ const EmailCenter = () => {
               <CardHeader className="pb-4">
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <h3 className="font-semibold text-foreground mb-2 font-roboto-slab">{selectedEmail.subject}</h3>
+                    <h3 className="font-semibold text-foreground mb-2">{selectedEmail.subject}</h3>
                     <div className="space-y-1 text-sm text-muted-foreground">
                       <p>
                         <strong>From:</strong> {selectedEmail.from}
@@ -648,7 +648,7 @@ const EmailCenter = () => {
       <Dialog open={isComposeOpen} onOpenChange={setIsComposeOpen}>
         <DialogContent size="xl">
           <DialogHeader>
-            <DialogTitle className="font-roboto-slab">Compose Email</DialogTitle>
+            <DialogTitle>Compose Email</DialogTitle>
             <DialogDescription>Send a new email to candidates, clients, or team members</DialogDescription>
           </DialogHeader>
 
@@ -744,7 +744,7 @@ const EmailCenter = () => {
       <Dialog open={isTemplateDialogOpen} onOpenChange={setIsTemplateDialogOpen}>
         <DialogContent size="xl">
           <DialogHeader>
-            <DialogTitle className="font-roboto-slab">Email Templates</DialogTitle>
+            <DialogTitle>Email Templates</DialogTitle>
             <DialogDescription>Choose from pre-made templates to speed up your email composition</DialogDescription>
           </DialogHeader>
 

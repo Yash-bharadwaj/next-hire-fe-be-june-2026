@@ -32,7 +32,7 @@ export const MySubmissionCard = ({ submission, onShowTimeline, onWithdraw }: MyS
     <div className="flex items-start justify-between rounded-lg border p-4 transition-shadow hover:shadow-md">
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h3 className="text-lg font-semibold text-foreground">{job?.title}</h3>
+          <h3 className="text-base font-semibold text-foreground">{job?.title}</h3>
           <StatusBadge kind="submission" value={submission.status} />
         </div>
         {candidate && <p className="text-sm font-medium text-foreground">{formatFullName(candidate)}</p>}

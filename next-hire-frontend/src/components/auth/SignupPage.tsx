@@ -199,7 +199,7 @@ export const SignupPage = ({
           />
         )}
         <Button type="submit" className={cn("group w-full font-semibold text-white", button)} loading={busy}>
-          Create account
+          Create Account
           <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
         </Button>
       </form>

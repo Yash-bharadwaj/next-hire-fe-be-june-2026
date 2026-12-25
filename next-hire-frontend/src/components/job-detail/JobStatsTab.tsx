@@ -110,7 +110,7 @@ export const JobStatsTab = ({ job, submissions }: { job: StatsJob; submissions: 
             { header: "Status", cell: (period) => <ToneBadge tone={period.tone}>{period.title}</ToneBadge> },
             { header: "Start", cell: (period) => formatDateTime(period.start) },
             { header: "End", cell: (period) => (period.end ? formatDateTime(period.end) : "Current") },
-            { header: "Time elapsed (Hrs)", className: "font-medium", cell: (period) => period.hours.toFixed(1) },
+            { header: "Time Elapsed (Hrs)", className: "font-medium", cell: (period) => period.hours.toFixed(1) },
           ]}
         />
       </SectionCard>

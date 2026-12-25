@@ -60,7 +60,7 @@ const SimulatedCard = ({ run, sample, catalogue }: { run: SimulatedRun; sample: 
   const handleTest = async () => {
     const tested = await act(() => automationService.test(id, sample), {
       success: ({ status }) => (status === "done" ? "Run completed" : "Run started"),
-      failure: "Couldn't run the event binding",
+      failure: "Couldn't run the event",
     });
     if (tested) navigate(automationUrls.run(tested.id));
   };
@@ -80,7 +80,7 @@ const SimulatedCard = ({ run, sample, catalogue }: { run: SimulatedRun; sample: 
       <RunPath run={run} catalogue={catalogue} />
       <Button variant="outline" size="sm" loading={busy} onClick={handleTest}>
         {!busy && <Send />}
-        Run now
+        Run Now
       </Button>
     </SectionCard>
   );
@@ -147,7 +147,7 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-      <SectionCard title="Choose an event" tone="purple" contentClassName="space-y-4">
+      <SectionCard title="Trigger" tone="purple" contentClassName="space-y-4">
         <Field label="About" required>
           <OptionSelect
             value={module}
@@ -156,7 +156,7 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
             placeholder="Choose what it is about"
           />
         </Field>
-        <Field label="Event" required hint={event && eventText(catalogue, event)}>
+        <Field label="Starts When" required hint={event && eventText(catalogue, event)}>
           <OptionSelect
             value={type}
             onChange={setType}
@@ -164,7 +164,7 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
               .filter((known) => known.module === module)
               .map((known) => ({ value: known.type, label: known.label }))}
             disabled={!module}
-            placeholder="Choose an event"
+            placeholder="Choose a trigger"
           />
         </Field>
         <Field
@@ -217,7 +217,7 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
                     )}
                   </div>
                   <IconButton
-                    label="Remove value"
+                    label="Remove Value"
                     icon={Trash2}
                     size="icon"
                     danger
@@ -241,7 +241,7 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
               ))}
               <Button variant="outline" size="sm" onClick={() => addValue()}>
                 <Plus />
-                Another detail
+                Add Value
               </Button>
             </div>
           </div>
@@ -250,34 +250,34 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
 
       <div className="min-w-0 space-y-4" aria-busy={simulation.isFetching}>
         {!type ? (
-          <SectionCard title="What would happen">
+          <SectionCard title="Preview">
             <EmptyState
               icon={FlaskConical}
               title="See it before it happens"
-              description="Choose an event. You see what each of your event bindings would do, and nothing is sent or saved."
+              description="Choose a trigger. You see what each of your events would do, and nothing is sent or saved."
             />
           </SectionCard>
         ) : simulation.error ? (
-          <SectionCard title="What would happen">
+          <SectionCard title="Preview">
             <ErrorState
               compact
-              message={getErrorMessage(simulation.error, "Couldn't show the event")}
+              message={getErrorMessage(simulation.error, "Couldn't show the preview")}
               onRetry={() => simulation.refetch()}
             />
           </SectionCard>
         ) : !result ? (
-          <SectionCard title="What would happen">
-            <RowsSkeleton label="Loading the event" />
+          <SectionCard title="Preview">
+            <RowsSkeleton label="Loading the preview" />
           </SectionCard>
         ) : result.simulated.length === 0 ? (
-          <SectionCard title="What would happen">
+          <SectionCard title="Preview">
             <EmptyState
               icon={Workflow}
               title="Nothing would happen"
-              description="None of your event bindings waits for this event."
+              description="None of your events uses this trigger."
               action={
                 <Button asChild variant="outline" size="sm">
-                  <Link to={automationUrls.create({ event: type })}>Automate it</Link>
+                  <Link to={automationUrls.create({ event: type })}>Create Event</Link>
                 </Button>
               }
             />

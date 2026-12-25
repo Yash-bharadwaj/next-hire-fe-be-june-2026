@@ -35,7 +35,7 @@ const Bindings = () => {
           <Button asChild>
             <Link to={automationUrls.create()}>
               <Plus />
-              New event binding
+              Create Event
             </Link>
           </Button>
         }
@@ -45,21 +45,21 @@ const Bindings = () => {
         missing={automations.missing}
         cards={[
           {
-            title: "Turned on",
+            title: "Active",
             value: list.filter((one) => one.is_active).length,
             hint: `of ${list.length}`,
             icon: Power,
             tone: "green",
           },
           {
-            title: "Ran in the last 30 days",
+            title: "Runs, 30 Days",
             value: sumOf("ran"),
             icon: Workflow,
             tone: "blue",
             to: automationUrls.view("events"),
           },
           {
-            title: "Work saved in the last 30 days",
+            title: "Time Saved, 30 Days",
             value: savedText(sumOf("saved_minutes")),
             hint: "our estimate",
             icon: Clock,
@@ -77,8 +77,8 @@ const Bindings = () => {
       {failed ? (
         <ErrorState message={failed.error} onRetry={() => parts.forEach(({ refresh }) => refresh())} />
       ) : !automations.data || !catalogue.data || !connections.data ? (
-        <SectionCard title="Event bindings">
-          <RowsSkeleton label="Loading event bindings" />
+        <SectionCard title="All Events">
+          <RowsSkeleton label="Loading events" />
         </SectionCard>
       ) : list.length ? (
         <AutomationList
@@ -88,12 +88,12 @@ const Bindings = () => {
           onChanged={automations.refresh}
         />
       ) : (
-        <SectionCard title="Event bindings">
+        <SectionCard title="All Events">
           <EmptyState
             compact
             icon={Workflow}
             title="Let the app do something by itself"
-            description="Start with a ready-made one below, or make your own."
+            description="Start with a suggestion below, or create your own."
           />
         </SectionCard>
       )}

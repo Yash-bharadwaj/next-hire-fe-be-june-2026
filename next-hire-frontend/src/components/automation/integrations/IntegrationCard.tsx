@@ -84,8 +84,7 @@ const AccountRow = ({
         {[
           address,
           last_used ? `Last used ${formatTimeAgo(last_used).toLowerCase()}` : "Not used yet",
-          integration.by === "address" &&
-            (used_by.length ? formatCount(used_by.length, "automation") : "No event binding"),
+          integration.by === "address" && (used_by.length ? formatCount(used_by.length, "automation") : "Not in use"),
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -97,10 +96,10 @@ const AccountRow = ({
       )}
       {integration.by === "address" && id && (
         <div className="flex justify-end gap-1">
-          <IconButton label="Check connection" icon={Send} onClick={act("test")} />
+          <IconButton label="Check Connection" icon={Send} onClick={act("test")} />
           <IconButton label="Edit" icon={Pencil} onClick={act("edit")} />
           <IconButton
-            label={is_paused ? "Turn on" : "Pause"}
+            label={is_paused ? "Turn On" : "Pause"}
             icon={is_paused ? Play : Pause}
             disabled={busy}
             onClick={act("switch")}
@@ -156,9 +155,9 @@ export const IntegrationCard = ({ integration, busy, onConnect, onAction }: Inte
 
         {total > 0 && (
           <div className="grid grid-cols-3 gap-2">
-            <Fact label="Last 30 days">{total.toLocaleString()}</Fact>
+            <Fact label="Last 30 Days">{total.toLocaleString()}</Fact>
             <Fact label="Worked">{Math.floor((worked / total) * 100)}%</Fact>
-            <Fact label="Time saved">{saved_minutes ? formatDuration(saved_minutes) : undefined}</Fact>
+            <Fact label="Time Saved">{saved_minutes ? formatDuration(saved_minutes) : undefined}</Fact>
           </div>
         )}
 
@@ -166,21 +165,21 @@ export const IntegrationCard = ({ integration, busy, onConnect, onAction }: Inte
           {by === "address" && onConnect && (
             <Button size="sm" variant={accounts.length ? "outline" : "default"} onClick={onConnect}>
               {accounts.length ? <Plus /> : <Plug />}
-              {accounts.length ? "Add another" : "Connect"}
+              {accounts.length ? "Add Another" : "Connect"}
             </Button>
           )}
           {by === "mapping" && (
             <Button size="sm" variant={accounts.length ? "outline" : "default"} asChild>
               <Link to={MAPPINGS}>
                 {accounts.length ? <Pencil /> : <Plug />}
-                {accounts.length ? "Open the mappings" : "Connect"}
+                {accounts.length ? "View Mappings" : "Connect"}
               </Link>
             </Button>
           )}
           {by === "server" && service.state !== "off" && (
             <Button size="sm" variant="outline" onClick={() => onAction("test", service)}>
               <Send />
-              Check connection
+              Check Connection
             </Button>
           )}
         </div>

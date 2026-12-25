@@ -34,12 +34,12 @@ const CARDS: (Omit<StatCardData, "value" | "title"> & { id: keyof OutputStats })
 
 const EXPORTED: CsvColumn<OutputRow>[] = [
   { header: "Output", accessor: ({ number }) => number },
-  { header: "Event", accessor: ({ run }) => run.event?.number },
+  { header: "Activity", accessor: ({ run }) => run.event?.number },
   { header: "Format", accessor: ({ format }) => format },
   { header: "Template", accessor: ({ template }) => template },
   { header: "Receiver", accessor: ({ receiver }) => receiver },
   { header: "Record", accessor: ({ run }) => run.record_label },
-  { header: "Event binding", accessor: ({ run }) => run.automation.name },
+  { header: "Event", accessor: ({ run }) => run.automation.name },
   { header: "Status", accessor: ({ status }) => getStatusLabel("automationRun", status) },
   { header: "Problem", accessor: ({ problem }) => problem?.title },
   { header: "Manual", accessor: ({ run }) => (run.is_test ? "Yes" : "No") },
@@ -101,8 +101,8 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
     {
       field: "event",
       serverField: "event_number",
-      headerName: "Event",
-      width: 80,
+      headerName: "Activity",
+      width: 90,
       filterable: false,
       format: ({ run }) => run.event?.number,
       link: ({ run }) => (run.event ? automationUrls.event(run.event.id) : automationUrls.run(run.id)),
@@ -129,7 +129,7 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
       filterable: false,
       format: ({ run }) => run.record_label,
     },
-    { field: "automation", headerName: "Event binding", width: 180, format: ({ run }) => run.automation.name },
+    { field: "automation", headerName: "Event", width: 180, format: ({ run }) => run.automation.name },
     { field: "retries", headerName: "Retries", width: 80, sortable: false, filterable: false },
     {
       field: "ms",
@@ -194,11 +194,11 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
         empty={
           <EmptyState
             icon={FileOutput}
-            title={status || automation ? "Nothing here" : "No event binding has done anything yet"}
+            title={status || automation ? "Nothing here" : "No outputs yet"}
             description={
               status || automation
                 ? "No output matches what you chose."
-                : "Turn one on under Event Binding. What it sends or makes then shows up here."
+                : "Turn one on under Event Binding. What it sends or creates then shows up here."
             }
           />
         }

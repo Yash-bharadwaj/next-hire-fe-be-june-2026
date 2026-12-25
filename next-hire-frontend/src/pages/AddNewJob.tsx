@@ -88,7 +88,7 @@ const JobFormPage = ({ job }: { job?: Job }) => {
         }}
       >
         <PageHeader
-          title={job ? "Edit Job" : "Add New Job"}
+          title={job ? "Edit Job" : "Create Job"}
           description={job ? "Update this job posting" : "Create a new job posting"}
           actions={
             <Button type="button" variant="outline" onClick={() => navigate("/dashboard/jobs")}>
@@ -122,7 +122,7 @@ const JobFormPage = ({ job }: { job?: Job }) => {
             {(isLastStep || job) && (
               <Button type="button" variant={isLastStep ? "default" : "outline"} onClick={() => save()} loading={busy}>
                 <Save />
-                {job ? "Update Job" : "Create Job"}
+                {job ? "Save Changes" : "Create Job"}
               </Button>
             )}
             {!isLastStep && <Button type="submit">Next</Button>}

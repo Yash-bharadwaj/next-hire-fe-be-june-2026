@@ -86,7 +86,7 @@ export const JobTimelineTab = ({ job, submissions, notes }: JobTimelineTabProps)
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h3 className="text-lg font-semibold text-foreground">Job Timeline</h3>
+        <h3 className="text-base font-semibold text-foreground">Job Timeline</h3>
         <Badge variant="outline" className="text-muted-foreground">
           {events.length} event{events.length !== 1 ? "s" : ""}
         </Badge>

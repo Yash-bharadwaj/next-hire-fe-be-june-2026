@@ -3,10 +3,10 @@ import { SignupPage, type SignupField } from "@/components/auth/SignupPage";
 
 const ROWS: SignupField[][] = [
   [
-    { name: "firstName", label: "First name", icon: User, placeholder: "John" },
-    { name: "lastName", label: "Last name", icon: User, placeholder: "Doe" },
+    { name: "firstName", label: "First Name", icon: User, placeholder: "John" },
+    { name: "lastName", label: "Last Name", icon: User, placeholder: "Doe" },
   ],
-  [{ name: "email", label: "Work email", icon: Mail, type: "email", placeholder: "you@company.com" }],
+  [{ name: "email", label: "Work Email", icon: Mail, type: "email", placeholder: "you@company.com" }],
 ];
 
 const PITCH = {

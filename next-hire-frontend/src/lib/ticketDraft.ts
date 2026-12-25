@@ -25,14 +25,14 @@ export const ticketAbout = (output: OutputDetail): TicketState => {
   const isExternal = kind === "webhook" || kind === "call";
   const last = attempts.at(-1);
   const lines = [
-    `Output ${number} of the event binding "${run.automation.name}" failed.`,
+    `Output ${number} of the event "${run.automation.name}" failed.`,
     "",
     problem && `Problem: ${problem.title}.`,
     problem?.detail && `Details: ${problem.detail}`,
     last?.status && `Answer of the receiver: ${last.status}`,
     `Format: ${format}`,
     isExternal && receiver && `Receiver: ${receiver}`,
-    run.event?.number && `Event: ${run.event.number} (${run.event_label})`,
+    run.event?.number && `Activity: ${run.event.number} (${run.event_label})`,
     last && `Last attempt: ${formatDateTime(last.at)}, ${attempts.length} so far`,
     `Page: ${window.location.origin}${automationUrls.output(output.id)}`,
   ];

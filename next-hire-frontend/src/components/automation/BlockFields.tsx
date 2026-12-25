@@ -67,7 +67,7 @@ export const BlockFields = ({ block, module, catalogue, onChange, actions }: Blo
       return (
         <div className="space-y-4">
           <DetailText
-            label="QR code opens"
+            label="QR Code Link"
             required
             value={block.text}
             onChange={(text) => onChange({ ...block, text })}
@@ -77,7 +77,7 @@ export const BlockFields = ({ block, module, catalogue, onChange, actions }: Blo
             hint="The web address or text that the QR code holds."
             actions={actions}
           />
-          <Field label="Text under it">
+          <Field label="Caption">
             <Input
               value={block.label ?? ""}
               onChange={({ target }) => onChange({ ...block, label: target.value })}
@@ -89,7 +89,7 @@ export const BlockFields = ({ block, module, catalogue, onChange, actions }: Blo
     case "list": {
       const options = listOptions(catalogue, module);
       return (
-        <Field label="List" required labelAction={actions} hint="Every entry is added when the page is made.">
+        <Field label="List" required labelAction={actions} hint="Every entry is added when the page is created.">
           <OptionSelect
             value={options.some(({ value }) => value === block.list) ? block.list : ""}
             onChange={(list) => onChange({ ...block, list })}
@@ -128,7 +128,7 @@ export const BlockFields = ({ block, module, catalogue, onChange, actions }: Blo
                   />
                 </div>
                 <IconButton
-                  label="Remove row"
+                  label="Remove Row"
                   icon={Trash2}
                   size="icon"
                   danger
@@ -144,7 +144,7 @@ export const BlockFields = ({ block, module, catalogue, onChange, actions }: Blo
             onClick={() => onChange({ ...block, rows: [...block.rows, { label: "", text: "" }] })}
           >
             <Plus />
-            Add row
+            Add Row
           </Button>
         </div>
       );

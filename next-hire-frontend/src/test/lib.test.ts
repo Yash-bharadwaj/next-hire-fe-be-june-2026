@@ -52,7 +52,7 @@ describe("statuses", () => {
   it("have a readable name, also when they are new", () => {
     expect(getStatus("job", "ACTIVE").label).toBe("Active");
     expect(getStatus("job", "on_ice")).toEqual({ label: "On Ice", tone: "gray" });
-    expect(getStatus("job", null).label).toBe("Not set");
+    expect(getStatus("job", null).label).toBe("Not Set");
   });
 });
 

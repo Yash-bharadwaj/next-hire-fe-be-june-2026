@@ -20,11 +20,11 @@ import { useCatalogue } from "@/hooks/useAutomations";
 import { automationUrls, MANAGER_VIEWS, type ManagerView } from "@/lib/automations";
 
 const VIEWS: Record<ManagerView, { label: string; description: string; refreshes?: boolean }> = {
-  events: { label: "Events", description: "Everything that happened, and what it led to", refreshes: true },
-  outputs: { label: "Outputs", description: "Everything your event bindings sent or made", refreshes: true },
-  queue: { label: "Job queue", description: "What still waits for its time", refreshes: true },
-  simulator: { label: "Simulator", description: "See what an event would do, before anything is sent" },
-  types: { label: "Event types", description: "What can start an event binding. Add your own if one is missing." },
+  events: { label: "Activity", description: "Everything that happened, and what it led to", refreshes: true },
+  outputs: { label: "Outputs", description: "Everything your events sent or created", refreshes: true },
+  queue: { label: "Job Queue", description: "What still waits for its time", refreshes: true },
+  simulator: { label: "Simulator", description: "See what your events would do, before anything is sent" },
+  types: { label: "Triggers", description: "What can start an event. Add your own if one is missing." },
 };
 
 const Overview = () => {
@@ -48,7 +48,7 @@ const Overview = () => {
             {view === "types" && (
               <Button disabled={!catalogue} onClick={() => setAdding(true)}>
                 <Plus />
-                Add event
+                Add Trigger
               </Button>
             )}
           </>
@@ -65,7 +65,7 @@ const Overview = () => {
         {missing ? (
           <ErrorState message={error} onRetry={refresh} />
         ) : !catalogue ? (
-          <TableSkeleton label="Loading events" className="mt-4" />
+          <TableSkeleton label="Loading" className="mt-4" />
         ) : (
           <>
             <TabsContent value="events">

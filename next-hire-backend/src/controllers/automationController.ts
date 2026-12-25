@@ -70,7 +70,7 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
 
 export const createEventType = asyncHandler(async (req: AuthRequest, res: Response) => {
   const eventType = await AutomationEventType.create({ ...readEventType(req.body), created_by: req.user!.userId });
-  res.status(201).json({ success: true, message: "Event created", data: { eventType } });
+  res.status(201).json({ success: true, message: "Trigger created", data: { eventType } });
 });
 
 export const deleteEventType = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -79,7 +79,7 @@ export const deleteEventType = asyncHandler(async (req: AuthRequest, res: Respon
     throw createError(`Still used by: ${using.map(({ name }) => name).join(", ")}. Change those first.`, 409);
   }
   await AutomationEventType.destroy({ where: { id: req.params.id } });
-  res.json({ success: true, message: "Event deleted" });
+  res.json({ success: true, message: "Trigger deleted" });
 });
 
 /** With how each went: the newest run that wasn't a test, and what it did in the last 30 days. */
@@ -121,7 +121,7 @@ export const createAutomation = asyncHandler(async (req: AuthRequest, res: Respo
       { transaction },
     ),
   );
-  res.status(201).json({ success: true, message: "Event binding created", data: { automation } });
+  res.status(201).json({ success: true, message: "Event created", data: { automation } });
 });
 
 const SWITCHES = ["is_active", "is_shared"];
@@ -148,12 +148,12 @@ export const updateAutomation = asyncHandler(async (req: AuthRequest, res: Respo
     },
     userId,
   );
-  res.json({ success: true, message: "Event binding saved", data: { automation } });
+  res.json({ success: true, message: "Event saved", data: { automation } });
 });
 
 export const deleteAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
   await deleteWithVersions((await Automation.findByPk(req.params.id))!);
-  res.json({ success: true, message: "Event binding deleted" });
+  res.json({ success: true, message: "Event deleted" });
 });
 
 export const listSharedAutomations = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -164,7 +164,7 @@ export const listSharedAutomations = asyncHandler(async (req: AuthRequest, res: 
 export const copyOneAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
   const original = (await Automation.findByPk(req.params.id))!;
   const automation = await copyAutomation(original, req.user!.userId, zoneOf(req));
-  res.status(201).json({ success: true, message: "Copy made. It is turned off.", data: { automation } });
+  res.status(201).json({ success: true, message: "Copy created. It is turned off.", data: { automation } });
 });
 
 /** Who changed an automation or template, when, and how it was afterwards. */
@@ -301,7 +301,7 @@ export const replaceSigningSecret = asyncHandler(async (req: AuthRequest, res: R
   await connection.update({ signing_secret: encrypt(secret) });
   res.json({
     success: true,
-    message: "New signing secret made",
+    message: "New signing secret created",
     data: { connection: describeConnection(connection), signing_secret: secret },
   });
 });

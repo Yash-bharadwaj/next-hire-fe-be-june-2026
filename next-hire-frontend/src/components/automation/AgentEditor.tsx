@@ -52,7 +52,7 @@ const AnswerFieldset = ({ answer, catalogue, onChange, onRemove }: AnswerFieldse
           placeholder="Summary"
         />
       </Field>
-      <Field label="Answer with">
+      <Field label="Answer Type">
         <OptionSelect
           value={answer.type}
           onChange={(type) => onChange({ ...answer, type })}
@@ -78,7 +78,7 @@ const AnswerFieldset = ({ answer, catalogue, onChange, onRemove }: AnswerFieldse
         />
       </Field>
     </div>
-    <IconButton label="Remove answer" icon={Trash2} danger onClick={onRemove} />
+    <IconButton label="Remove Answer" icon={Trash2} danger onClick={onRemove} />
   </section>
 );
 
@@ -151,7 +151,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
   return (
     <div className="space-y-4">
       <PageHeader
-        title={template ? "Edit AI agent" : "New AI agent"}
+        title={template ? "Edit AI Agent" : "Create AI Agent"}
         description={catalogue.choices.templates.find(({ key }) => key === "agent")?.description}
         onBack={() => navigate(templateUrls.list("agent"))}
         actions={
@@ -181,7 +181,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
               <Field
                 label="About"
                 required
-                hint={template ? "This stays as it is, because event bindings rely on it." : undefined}
+                hint={template ? "This stays as it is, because events rely on it." : undefined}
               >
                 <OptionSelect
                   value={module}
@@ -193,7 +193,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
               </Field>
             </div>
             <Field
-              label="What it has to do"
+              label="Instructions"
               required
               hint="Write it as you would to a new colleague: what to look at, what matters, and what to leave out."
             >
@@ -207,9 +207,9 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
             </Field>
           </SectionCard>
 
-          <SectionCard title="What it answers" tone="blue" contentClassName="space-y-3">
+          <SectionCard title="Answers" tone="blue" contentClassName="space-y-3">
             <p className="text-sm text-muted-foreground">
-              The next actions of an event binding can use each answer, such as in a task or an email.
+              The next actions of an event can use each answer, such as in a task or an email.
             </p>
             {answers.map((answer, index) => (
               <AnswerFieldset
@@ -227,12 +227,12 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
               onClick={() => setContent({ answers: [...answers, newAnswer()] })}
             >
               <Plus />
-              Add answer
+              Add Answer
             </Button>
           </SectionCard>
 
           {module && (
-            <SectionCard title="What it may read" tone="orange" contentClassName="space-y-4">
+            <SectionCard title="Data Access" tone="orange" contentClassName="space-y-4">
               {moduleReadings(catalogue, module).length > 0 && (
                 <fieldset className="space-y-2">
                   <legend className="text-sm font-medium text-foreground/80">Longer texts</legend>
@@ -274,7 +274,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
               onClick={handleTry}
             >
               {!trying.busy && <Bot />}
-              Preview the answer
+              Preview the Answer
             </Button>
             {trial && (
               <>

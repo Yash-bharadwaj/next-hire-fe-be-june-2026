@@ -20,7 +20,7 @@ export const AddressCard = ({ templateId, address, onChanged }: AddressCardProps
 
   const handleSwitch = async () => {
     const messages = {
-      success: isOpen ? "The address is closed" : "The address is open",
+      success: isOpen ? "Address turned off" : "Address turned on",
       failure: "Couldn't change the address",
     };
     if (await run(() => templateService.switchAddress(templateId, !isOpen), messages)) await onChanged();
@@ -28,12 +28,12 @@ export const AddressCard = ({ templateId, address, onChanged }: AddressCardProps
 
   const handleReplace = async () => {
     const agreed = await confirm({
-      title: "Make a new address?",
+      title: "Replace this address?",
       description: "The old one stops working at once. The other system needs the new one to go on.",
-      confirmText: "Make new address",
+      confirmText: "Replace Address",
     });
     if (!agreed) return;
-    const messages = { success: "New address made", failure: "Couldn't make a new address" };
+    const messages = { success: "New address created", failure: "Couldn't create a new address" };
     if (await run(() => templateService.replaceAddress(templateId), messages)) await onChanged();
   };
 
@@ -41,21 +41,21 @@ export const AddressCard = ({ templateId, address, onChanged }: AddressCardProps
     <SectionCard
       title={
         <span className="flex flex-wrap items-center gap-2">
-          Receive automatically
-          <ToneBadge tone={isOpen ? "green" : "gray"}>{isOpen ? "Open" : "Closed"}</ToneBadge>
+          Automatic delivery
+          <ToneBadge tone={isOpen ? "green" : "gray"}>{isOpen ? "On" : "Off"}</ToneBadge>
         </span>
       }
       tone="green"
       action={
         <Button variant="outline" size="sm" loading={busy} onClick={handleSwitch}>
-          {isOpen ? "Close it" : "Open an address"}
+          {isOpen ? "Turn Off" : "Turn On"}
         </Button>
       }
       contentClassName="space-y-4"
     >
       <p className="text-sm text-muted-foreground">
         The other system sends its records here by itself, and this mapping turns them into yours. One record or a list,
-        as JSON, with a POST request. Your event bindings notice them like anything else that is new.
+        as JSON, with a POST request. Your events notice them like anything else that is new.
       </p>
       {isOpen && (
         <AddressField

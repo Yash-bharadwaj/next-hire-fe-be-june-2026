@@ -42,12 +42,12 @@ export interface Integration {
 }
 
 export const INTEGRATION_CATEGORIES = [
-  { key: "own", label: "Your own integrations" },
+  { key: "own", label: "Custom Integrations" },
   { key: "messages", label: "Messages" },
-  { key: "automation", label: "Workflow tools" },
-  { key: "crm", label: "Customers and contacts" },
-  { key: "data", label: "Data and your own systems" },
-  { key: "service", label: "Built into the app" },
+  { key: "automation", label: "Workflow Tools" },
+  { key: "crm", label: "Customers and Contacts" },
+  { key: "data", label: "Data and Your Own Systems" },
+  { key: "service", label: "Built Into the App" },
 ] as const;
 
 const SENDS_ONE = "Sends a message to this address now.";
@@ -79,7 +79,7 @@ export const OWN = "own";
 export const INTEGRATIONS: Integration[] = [
   {
     key: OWN,
-    name: "Your own integration",
+    name: "Custom Integration",
     category: "own",
     icon: "plug",
     tone: "green",
@@ -87,8 +87,8 @@ export const INTEGRATIONS: Integration[] = [
       "Any system with an API. Say where it is, how to sign in and what it can do, then check that it works.",
     by: "address",
     steps: [],
-    address: { label: "Address of the system", placeholder: "https://api.example.com/v1" },
-    test: "Really does it in the other system, with the values you enter here.",
+    address: { label: "Address of the System", placeholder: "https://api.example.com/v1" },
+    test: "Runs the action in the other system with the values you enter here.",
   },
   {
     key: "slack",
@@ -104,7 +104,7 @@ export const INTEGRATIONS: Integration[] = [
       "Choose the channel, copy the address, and paste it here. Each channel has its own address.",
     ],
     address: {
-      label: "Slack address",
+      label: "Slack Address",
       placeholder: "https://hooks.slack.com/services/…",
       host: /^hooks\.slack(-gov)?\.com$/,
       path: /^\/services\//,
@@ -113,7 +113,7 @@ export const INTEGRATIONS: Integration[] = [
     operations: [
       {
         key: "post",
-        name: "Post a message",
+        name: "Post a Message",
         method: "POST",
         path: "",
         fields: [message("text", { change: "escape" })],
@@ -136,7 +136,7 @@ export const INTEGRATIONS: Integration[] = [
       "Copy the address that Teams shows, and paste it here. Each channel has its own address.",
     ],
     address: {
-      label: "Teams address",
+      label: "Teams Address",
       placeholder: "https://….environment.api.powerplatform.com/…",
       host: /\.(logic\.azure\.com|environment\.api\.powerplatform\.com)$/,
     },
@@ -144,7 +144,7 @@ export const INTEGRATIONS: Integration[] = [
     operations: [
       {
         key: "post",
-        name: "Post a message",
+        name: "Post a Message",
         method: "POST",
         path: "",
         fields: [
@@ -181,19 +181,19 @@ export const INTEGRATIONS: Integration[] = [
     by: "address",
     steps: [
       "In the Twilio Console, copy your Account SID and put it at the end of the address below.",
-      "Make an API key, and enter its SID and secret here.",
+      "Create an API key, and enter its SID and secret here.",
     ],
     address: {
-      label: "Address with your Account SID",
+      label: "Address with Your Account SID",
       placeholder: "https://api.twilio.com/2010-04-01/Accounts/AC…",
       host: /^api\.twilio\.com$/,
       path: /^\/2010-04-01\/Accounts\/AC\w+\/?$/,
     },
-    sign_in: { type: "basic", username_label: "API key SID", secret_label: "API key secret" },
+    sign_in: { type: "basic", username_label: "API Key SID", secret_label: "API Key Secret" },
     operations: [
       {
         key: "sms",
-        name: "Send a text message",
+        name: "Send a Text Message",
         method: "POST",
         path: "/Messages.json",
         format: "form",
@@ -222,7 +222,7 @@ export const INTEGRATIONS: Integration[] = [
         answer: ["sid", "status"],
       },
     ],
-    test: "Really sends a text message. Twilio counts it on your bill.",
+    test: "Sends a text message. Twilio counts it on your bill.",
   },
   {
     key: "hubspot",
@@ -233,7 +233,7 @@ export const INTEGRATIONS: Integration[] = [
     description: "Add candidates or clients to your HubSpot contacts.",
     by: "address",
     steps: [
-      "In HubSpot, make a key for your own app that may write contacts.",
+      "In HubSpot, create a key for your own app that may write contacts.",
       "Copy its access token, and paste it here.",
     ],
     address: {
@@ -242,11 +242,11 @@ export const INTEGRATIONS: Integration[] = [
       host: /^api\.hubapi\.com$/,
       fixed: "https://api.hubapi.com",
     },
-    sign_in: { type: "bearer", secret_label: "Access token" },
+    sign_in: { type: "bearer", secret_label: "Access Token" },
     operations: [
       {
         key: "contact",
-        name: "Create a contact",
+        name: "Create a Contact",
         method: "POST",
         path: "/crm/objects/2026-09/contacts",
         fields: [
@@ -260,7 +260,7 @@ export const INTEGRATIONS: Integration[] = [
         answer: ["id"],
       },
     ],
-    test: "Really adds a contact in HubSpot, with the values you enter here.",
+    test: "Adds a contact in HubSpot with the values you enter here.",
   },
   {
     key: "zapier",
@@ -271,12 +271,12 @@ export const INTEGRATIONS: Integration[] = [
     description: "Send what happens here to the apps that Zapier knows, such as Google Sheets or Slack.",
     by: "address",
     steps: [
-      'In Zapier, make a Zap and choose "Webhooks by Zapier" as its trigger. Zapier asks for a paid plan for it.',
+      'In Zapier, create a Zap and choose "Webhooks by Zapier" as its trigger. Zapier asks for a paid plan for it.',
       'Choose the event "Catch Hook" and press Continue.',
       "Copy the address that Zapier shows, and paste it here.",
     ],
     address: {
-      label: "Zapier address",
+      label: "Zapier Address",
       placeholder: "https://hooks.zapier.com/hooks/catch/…",
       host: /^hooks\.zapier\.com$/,
     },
@@ -297,7 +297,7 @@ export const INTEGRATIONS: Integration[] = [
       "At the end switch the scenario on in Make, so that it runs by itself.",
     ],
     address: {
-      label: "Make address",
+      label: "Make Address",
       placeholder: "https://hook.eu1.make.com/…",
       host: /^hook\.([a-z0-9-]+\.)?(make|integromat)\.com$/,
     },
@@ -322,7 +322,7 @@ export const INTEGRATIONS: Integration[] = [
   },
   {
     key: "webhook",
-    name: "Webhook to any address",
+    name: "Webhook to Any Address",
     category: "data",
     icon: "webhook",
     tone: "blue",
@@ -334,12 +334,12 @@ export const INTEGRATIONS: Integration[] = [
       "Give them the signing secret, so that they can check that a message comes from you.",
     ],
     checks_signature: true,
-    address: { label: "Web address", placeholder: "https://example.com/webhook" },
+    address: { label: "Web Address", placeholder: "https://example.com/webhook" },
     test: SENDS_ONE,
   },
   {
     key: "incoming",
-    name: "Data from another system",
+    name: "Data from Another System",
     category: "data",
     icon: "inbox",
     tone: "green",
@@ -368,7 +368,7 @@ export const INTEGRATIONS: Integration[] = [
     category: "service",
     icon: "mail",
     tone: "red",
-    description: "Sends the emails of the app and of your event bindings.",
+    description: "Sends the emails of the app and of your events.",
     by: "server",
     steps: ["Whoever runs the app sets up its email account on the server."],
     test: "Sends one short email to you.",

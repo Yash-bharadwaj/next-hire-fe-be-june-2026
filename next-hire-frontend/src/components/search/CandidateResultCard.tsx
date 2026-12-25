@@ -143,7 +143,7 @@ export const CandidatePreviewDialog = ({
         </div>
         <DialogFooter>
           <Button size="sm" variant="outline" asChild>
-            <Link to={`/dashboard/candidates/${candidate.id}`}>Full profile</Link>
+            <Link to={`/dashboard/candidates/${candidate.id}`}>Full Profile</Link>
           </Button>
           {email && <ContactButton email={email} />}
         </DialogFooter>

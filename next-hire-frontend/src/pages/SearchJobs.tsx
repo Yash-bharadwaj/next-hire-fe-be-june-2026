@@ -37,7 +37,7 @@ const describeJobFilters = (filters: JobFilters): FilterChip<JobFilters>[] => {
       without: { jobType: "any" },
     });
   }
-  if (filters.remoteOnly) chips.push({ label: "Remote only", icon: Globe, without: { remoteOnly: false } });
+  if (filters.remoteOnly) chips.push({ label: "Remote Only", icon: Globe, without: { remoteOnly: false } });
   return chips;
 };
 
@@ -124,12 +124,12 @@ const SearchJobs = () => {
         onSearch={search.searchFilters}
         onClear={search.clear}
       >
-        <Field label="Job type">
+        <Field label="Job Type">
           <OptionSelect
             icon={Briefcase}
             value={filters.jobType}
             onChange={(jobType) => setFilters({ ...filters, jobType })}
-            options={[{ value: "any", label: "Any type" }, ...statusOptions("jobType")]}
+            options={[{ value: "any", label: "Any Type" }, ...statusOptions("jobType")]}
           />
         </Field>
         <CheckField

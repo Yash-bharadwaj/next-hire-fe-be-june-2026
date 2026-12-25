@@ -169,7 +169,7 @@ export const calendarEvent: RecordKind<CalendarEvent> = {
 };
 
 export const automation: RecordKind<Automation> = {
-  label: "event binding",
+  label: "event",
   param: "automation",
   sentAs: ["automation", "automations"],
   load: (where) => Automation.findAll({ where, attributes: ["id", "created_by", "is_shared"] }),
@@ -183,7 +183,7 @@ export const automationConnection: RecordKind<AutomationConnection> = {
 };
 
 export const automationEventType: RecordKind<AutomationEventType> = {
-  label: "event",
+  label: "trigger",
   param: "eventType",
   sentAs: ["eventType", "eventTypes"],
   load: (where) => AutomationEventType.findAll({ where, attributes: ["id", "created_by"] }),
@@ -228,7 +228,7 @@ export const automationOutput: RecordKind<AutomationStep> = {
 };
 
 export const automationEvent: RecordKind<AutomationEvent> = {
-  label: "event",
+  label: "activity",
   param: "automationEvent",
   sentAs: ["automationEvent", "automationEvents"],
   load: (where) =>

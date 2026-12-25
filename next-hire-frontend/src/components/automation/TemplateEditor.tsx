@@ -11,7 +11,7 @@ import { SectionCard } from "@/components/shared/SectionCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/useAction";
-import { recordFields, templateUrls, toOptions } from "@/lib/automations";
+import { inSentence, recordFields, templateUrls, toOptions } from "@/lib/automations";
 import { moveBy, removeAt, replaceAt } from "@/lib/lists";
 import { newBlock, templateGap } from "@/lib/templates";
 import type { Catalogue, Version } from "@/services/automationService";
@@ -53,13 +53,13 @@ const Blocks = ({ template: { module, content }, catalogue, onChange }: PartProp
             actions={
               <div className="flex">
                 <IconButton
-                  label="Move up"
+                  label="Move Up"
                   icon={ArrowUp}
                   disabled={index === 0}
                   onClick={() => change(moveBy(blocks, index, -1))}
                 />
                 <IconButton
-                  label="Move down"
+                  label="Move Down"
                   icon={ArrowDown}
                   disabled={index === blocks.length - 1}
                   onClick={() => change(moveBy(blocks, index, 1))}
@@ -113,7 +113,7 @@ const PageFields = ({ template: { module, content }, catalogue, onChange }: Part
         </Field>
       </div>
       <DetailText
-        label="Above the title"
+        label="Header"
         rows={2}
         value={content.header ?? ""}
         onChange={(header) => onChange({ ...content, header })}
@@ -122,7 +122,7 @@ const PageFields = ({ template: { module, content }, catalogue, onChange }: Part
         placeholder="Your agency's name and address"
       />
       <DetailText
-        label="At the bottom of every page"
+        label="Footer"
         rows={2}
         value={content.footer ?? ""}
         onChange={(footer) => onChange({ ...content, footer })}
@@ -151,7 +151,8 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
   const saving = useAction();
   const testing = useAction();
   const { kind, module } = form;
-  const kindName = (catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind).toLowerCase();
+  const kindLabel = catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind;
+  const kindName = inSentence(kindLabel);
   const usedBy = template?.used_by ?? [];
 
   const change = (changes: Partial<TemplateInput>) => setForm((known) => ({ ...known, ...changes }));
@@ -194,7 +195,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
   return (
     <div className="space-y-4">
       <PageHeader
-        title={`${template ? "Edit" : "New"} ${kindName}`}
+        title={`${template ? "Edit" : "Create"} ${kindLabel}`}
         description={catalogue.choices.templates.find(({ key }) => key === kind)?.description}
         onBack={() => navigate(templateUrls.list(kind))}
         actions={
@@ -207,7 +208,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
                 onClick={handleTest}
               >
                 {!testing.busy && <Send />}
-                Save and email me
+                Save and Email Me
               </Button>
             )}
             <Button disabled={isBusy} loading={saving.busy} onClick={handleSave}>
@@ -241,7 +242,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
               <Field
                 label="About"
                 required
-                hint={savedId ? "This stays as it is, because event bindings rely on it." : undefined}
+                hint={savedId ? "This stays as it is, because events rely on it." : undefined}
               >
                 <OptionSelect
                   value={module}

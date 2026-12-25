@@ -95,26 +95,26 @@ export const FieldSettings = ({
         hint="Source fields, a text of your own, or both together"
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Change it" hint={changes.find(({ key }) => key === change)?.description}>
+        <Field label="Transform" hint={changes.find(({ key }) => key === change)?.description}>
           <OptionSelect
             value={change ?? NOTHING}
             onChange={(next) => onChange({ change: next === NOTHING ? undefined : next })}
-            options={[{ value: NOTHING, label: "Leave it as it is" }, ...toOptions(changes)]}
+            options={[{ value: NOTHING, label: "No Change" }, ...toOptions(changes)]}
           />
         </Field>
-        <Field label="If it is empty" hint={!otherwise && target.usual ? `Then it is: ${target.usual}` : undefined}>
+        <Field label="If Empty" hint={!otherwise && target.usual ? `Then it is: ${target.usual}` : undefined}>
           {choices ? (
             <OptionSelect
               value={otherwise || NOTHING}
               onChange={(next) => onChange({ otherwise: next === NOTHING ? undefined : next })}
-              options={[{ value: NOTHING, label: "Leave it empty" }, ...choices]}
+              options={[{ value: NOTHING, label: "Leave Empty" }, ...choices]}
             />
           ) : (
             <Input
               value={otherwise}
               onChange={({ target: input }) => onChange({ otherwise: input.value || undefined })}
               maxLength={1000}
-              placeholder="Leave it empty"
+              placeholder="Leave empty"
             />
           )}
         </Field>
@@ -143,7 +143,7 @@ export const FieldSettings = ({
                 />
               </div>
               <IconButton
-                label="Remove word"
+                label="Remove Word"
                 icon={Trash2}
                 danger
                 onClick={() => onChange({ values: removeAt(values, index) })}
@@ -158,7 +158,7 @@ export const FieldSettings = ({
           onClick={() => onChange({ values: [...values, { from: nextWord, to: "" }] })}
         >
           <Plus />
-          Add a word
+          Add Word
         </Button>
       </div>
     </div>

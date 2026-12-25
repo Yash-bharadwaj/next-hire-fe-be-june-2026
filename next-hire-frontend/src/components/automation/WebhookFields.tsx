@@ -40,7 +40,7 @@ export const WebhookFields = ({
 
   return (
     <div className="space-y-4">
-      <Field label="Send to" required hint={connections.length ? undefined : "Press + to add the receiving system"}>
+      <Field label="Send To" required hint={connections.length ? undefined : "Press + to add the receiving system"}>
         <div className="flex gap-2">
           <OptionSelect
             value={action.connection_id}
@@ -50,7 +50,7 @@ export const WebhookFields = ({
             disabled={!connections.length}
           />
           <IconButton
-            label="New connection"
+            label="Add Connection"
             icon={Plus}
             variant="outline"
             size="icon"
@@ -59,13 +59,13 @@ export const WebhookFields = ({
         </div>
       </Field>
       <TemplateSelect
-        label="What to send"
+        label="What to Send"
         kind="mapping"
         value={action.mapping_id}
         onChange={(mapping_id) => onChange({ ...action, mapping_id })}
         templates={templates}
         event={event}
-        noneLabel="All details of the event"
+        noneLabel="All Details of the Record"
         hint={action.mapping_id ? "Only the fields of this mapping are sent, under their names." : undefined}
       />
       {!action.mapping_id && (

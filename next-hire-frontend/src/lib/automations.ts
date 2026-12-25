@@ -214,8 +214,9 @@ export const timedText = ({ phrase, kind }: { phrase: string; kind: string }, ti
   return phrase.replace("{time}", time);
 };
 
-/** For a label inside a sentence. "AI" in it stays as it is. */
-export const uncapitalize = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+/** One of our labels inside a sentence. Words like "AI" stay as they are. */
+export const inSentence = (label: string) =>
+  label.replace(/\S+/g, (word) => (/[A-Z].*[A-Z]/.test(word) ? word : word.toLowerCase()));
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -225,7 +226,7 @@ export const eventText = (
   { module, action, field: name, from, to, time }: CatalogueEvent,
 ): string => {
   if (time) return capitalize(timedText(time));
-  const record = moduleLabel(catalogue, module).toLowerCase();
+  const record = inSentence(moduleLabel(catalogue, module));
   if (!name) {
     if (action === "created") return `A new ${record} is saved`;
     return action === "deleted" ? `A ${record} is deleted` : `Any detail of a ${record} changes`;
@@ -275,7 +276,7 @@ const actionText = (catalogue: Catalogue, action: Action, { connections, team }:
     case "call": {
       const connection = connections.find(({ id }) => id === action.connection_id);
       const what = connection?.operations.find(({ key }) => key === action.operation)?.name;
-      return `${what ? uncapitalize(what) : "do something"} in ${connection?.name ?? "another system"}${later}`;
+      return `${what ? `run "${what}"` : "do something"} in ${connection?.name ?? "another system"}${later}`;
     }
     case "email":
       return `send an email to ${personText(action.to, team)}${later}`;
@@ -284,7 +285,7 @@ const actionText = (catalogue: Catalogue, action: Action, { connections, team }:
     case "notice":
       return `notify ${personText(action.to, team)}${later}`;
     case "document":
-      return `make a document${later}`;
+      return `create a document${later}`;
     case "agent":
       return `ask an AI agent${later}`;
     case "change":
@@ -401,7 +402,7 @@ export const toStoredText = (text: string, fields: FieldInfo[]): string =>
   });
 
 /** The first detail in a text that isn't there to fill it, in words. */
-export const unknownDetail = (text: string, fields: FieldInfo[], where = "This event"): string | undefined => {
+export const unknownDetail = (text: string, fields: FieldInfo[], where = "This trigger"): string | undefined => {
   const unknown = [...text.matchAll(PLACE)].find(([, path]) => !fields.some((field) => field.path === path));
   if (unknown) return `${where} has no detail "${unknown[1]}". Take it out of the text.`;
   // Typed by hand with a name that no detail has, so people would read the brackets.
@@ -417,7 +418,7 @@ const answerGap = ({ awaits_answer, keep = [] }: Pick<WebhookAction, "awaits_ans
 const webhookGap = (action: WebhookAction, fits: Fits) => {
   const { connection_id, mapping_id } = action;
   if (!connection_id) return "Choose where to send the webhook";
-  if (mapping_id && !fits(mapping_id, "mapping")) return "Choose a mapping that fits this event";
+  if (mapping_id && !fits(mapping_id, "mapping")) return "Choose a mapping that fits this trigger";
   return answerGap(action);
 };
 
@@ -442,9 +443,10 @@ const actionGap = (action: Action, fields: FieldInfo[], fits: Fits, connections:
   if (action.kind === "webhook") return webhookGap(action, fits);
   if (action.kind === "call") return callGap(action, connections, fields);
   if (action.kind === "document") {
-    return fits(action.template_id, "document") ? undefined : "Choose the document to make";
+    return fits(action.template_id, "document") ? undefined : "Choose the document to create";
   }
-  if (action.kind === "agent") return fits(action.agent_id, "agent") ? undefined : "Choose an AI agent for this event";
+  if (action.kind === "agent")
+    return fits(action.agent_id, "agent") ? undefined : "Choose an AI agent for this trigger";
   if (action.kind === "change") {
     if (!action.field) return "Choose what has to change";
     return action.value ? undefined : "Choose the new value";
@@ -452,9 +454,9 @@ const actionGap = (action: Action, fields: FieldInfo[], fits: Fits, connections:
   if (!action.to) return "Choose who the action is for";
   if (action.kind === "email") {
     if (action.attachment_id && !fits(action.attachment_id, "document"))
-      return "Choose a document that fits this event";
+      return "Choose a document that fits this trigger";
     if (action.template_id) {
-      return fits(action.template_id, "email") ? undefined : "Choose an email that fits this event";
+      return fits(action.template_id, "email") ? undefined : "Choose an email that fits this trigger";
     }
   }
   const what = { email: "email a subject", task: "task a name", notice: "notice a message" }[action.kind];
@@ -471,7 +473,7 @@ export const findGap = (
   connections: Connection[],
 ): string | undefined => {
   const event = findEvent(catalogue, automation.event_type);
-  if (!event) return "Choose what starts the event binding";
+  if (!event) return "Choose a trigger";
   if (event.time) {
     const least = event.time.kind === "date" && automation.timing?.direction === "after" ? 0 : 1;
     if (!automation.timing || !(automation.timing.amount >= least)) return "Enter how much time";

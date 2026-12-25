@@ -23,8 +23,8 @@ export const AgentAnswers = ({ answers = [], data }: AgentAnswersProps) => (
         ))}
       </dl>
     )}
-    <More title="What it reads">
-      <CodeBox label="The details of the record, without what you didn't allow">{data}</CodeBox>
+    <More title="Data Used">
+      <CodeBox label="Record Details">{data}</CodeBox>
     </More>
   </div>
 );

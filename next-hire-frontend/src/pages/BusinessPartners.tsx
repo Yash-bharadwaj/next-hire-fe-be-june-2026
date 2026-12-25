@@ -270,7 +270,7 @@ const BusinessPartners = () => {
             <span className="text-xs text-muted-foreground">{row.domain}</span>
           </div>
           <IconButton
-            label="Edit business partner"
+            label="Edit Business Partner"
             icon={Pencil}
             size="icon-xs"
             onClick={() => navigate(`/dashboard/business-partners/${row.id}?edit=true`)}
@@ -403,11 +403,11 @@ const BusinessPartners = () => {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={async () => shareContacts(await fetchAll())}>
                   <Share2 />
-                  Copy all contacts
+                  Copy All Contacts
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={async () => emailPartners(await fetchAll())}>
                   <Mail />
-                  Email everyone
+                  Email Everyone
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -415,7 +415,7 @@ const BusinessPartners = () => {
               <DropdownMenuTrigger asChild>
                 <Button>
                   <Plus />
-                  <span className="hidden sm:inline">New Partner</span>
+                  <span className="hidden sm:inline">Add Business Partner</span>
                   <span className="sm:hidden">New</span>
                 </Button>
               </DropdownMenuTrigger>
@@ -473,7 +473,7 @@ const BusinessPartners = () => {
                 <>
                   <Button variant="outline" size="sm" onClick={() => shareContacts(partners)}>
                     <Share2 />
-                    Copy contacts
+                    Copy Contacts
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => emailPartners(partners)}>
                     <Mail />
@@ -488,7 +488,7 @@ const BusinessPartners = () => {
                     }}
                   >
                     <UserCheck />
-                    Update status
+                    Update Status
                   </Button>
                   <ExportMenu {...exportOptions} fetchRows={() => partners} />
                   <DeleteSelectedButton rows={partners} rule="client.delete" onDelete={handleBulkDelete} />

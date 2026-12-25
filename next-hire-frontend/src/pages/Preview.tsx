@@ -52,7 +52,7 @@ const ROLES = [
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <Card>
     <CardHeader>
-      <CardTitle className="text-lg">{title}</CardTitle>
+      <CardTitle className="text-base">{title}</CardTitle>
     </CardHeader>
     <CardContent className="space-y-4">{children}</CardContent>
   </Card>
@@ -75,7 +75,7 @@ const Preview = () => {
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
       <PageHeader
-        title="Shared elements"
+        title="Shared Elements"
         count={27}
         description="Only visible while developing"
         actions={
@@ -131,7 +131,7 @@ const Preview = () => {
       <Section title="Numbers">
         <StatCardGrid
           cards={[
-            { title: "Open jobs", value: 12, icon: Briefcase, tone: "blue", hint: "3 new this week", hintTone: "good" },
+            { title: "Open Jobs", value: 12, icon: Briefcase, tone: "blue", hint: "3 new this week", hintTone: "good" },
             { title: "Candidates", value: "1,204", icon: Users, tone: "purple", onClick: () => {} },
             {
               title: "Filled",
@@ -145,7 +145,7 @@ const Preview = () => {
         <StatCardGrid cards={[]} loading />
       </Section>
 
-      <Section title="Form fields">
+      <Section title="Form Fields">
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Name" required>
             <Input placeholder="Priya Shah" />
@@ -170,7 +170,7 @@ const Preview = () => {
               </SelectContent>
             </Select>
           </Field>
-          <Field label="Start date">
+          <Field label="Start Date">
             <DatePicker value={day} onChange={setDay} />
           </Field>
           <Field label="Disabled">
@@ -188,15 +188,15 @@ const Preview = () => {
         <FileDropzone file={file} onChange={setFile} accept=".pdf,.docx" hint="PDF or Word, up to 5 MB" />
       </Section>
 
-      <Section title="Search and filters">
+      <Section title="Search and Filters">
         <FilterBar
           search={{ value: search, onChange: setSearch, placeholder: "Search people" }}
-          filters={[{ label: "Role", allLabel: "All roles", value: role, onChange: setRole, options: ROLES }]}
+          filters={[{ label: "Role", allLabel: "All Roles", value: role, onChange: setRole, options: ROLES }]}
           onClear={() => setRole(ALL)}
         />
       </Section>
 
-      <Section title="Table and page numbers">
+      <Section title="Table and Page Numbers">
         <SimpleTable
           rows={PEOPLE}
           rowKey={(person) => person.name}
@@ -231,13 +231,13 @@ const Preview = () => {
         <Banner tone="error">The file could not be read.</Banner>
         <Row>
           <Button variant="outline" onClick={() => toast.success("Saved")}>
-            Success toast
+            Success Toast
           </Button>
           <Button
             variant="outline"
             onClick={() => toast.error("Couldn't save", { description: "Try again in a minute." })}
           >
-            Error toast
+            Error Toast
           </Button>
           <Button
             variant="outline"
@@ -284,14 +284,14 @@ const Preview = () => {
           <TabsList>
             <TabsTrigger value="empty">Empty</TabsTrigger>
             <TabsTrigger value="error">Error</TabsTrigger>
-            <TabsTrigger value="denied">No access</TabsTrigger>
+            <TabsTrigger value="denied">No Access</TabsTrigger>
             <TabsTrigger value="loading">Loading</TabsTrigger>
           </TabsList>
           <TabsContent value="empty">
             <EmptyState
               title="No jobs yet"
               description="Add the first one."
-              action={<Button size="sm">Add job</Button>}
+              action={<Button size="sm">Create Job</Button>}
             />
           </TabsContent>
           <TabsContent value="error">

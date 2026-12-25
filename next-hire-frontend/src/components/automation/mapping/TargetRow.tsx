@@ -125,9 +125,9 @@ export const TargetRow = ({
           />
         )}
         <div className="flex items-center justify-end">
-          <IconButton label="Take the link away" icon={X} disabled={!field} onClick={onRemove} />
+          <IconButton label="Remove Link" icon={X} disabled={!field} onClick={onRemove} />
           <IconButton
-            label={isOpen ? "Close settings" : "Settings"}
+            label={isOpen ? "Close Settings" : "Settings"}
             icon={isOpen ? ChevronDown : Settings2}
             aria-expanded={isOpen}
             onClick={() => setIsOpen(!isOpen)}

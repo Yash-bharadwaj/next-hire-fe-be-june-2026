@@ -97,7 +97,7 @@ const TeamMemberCard = ({ person, accent, emptyText, roleLabel }: PersonProps & 
           <UserAvatar name={formatPersonName(person)} size="xl" />
 
           <div className="space-y-2">
-            <h4 className="font-bold text-foreground text-lg group-hover:text-green-700 transition-colors">
+            <h4 className="font-semibold text-foreground text-base group-hover:text-green-700 transition-colors">
               {formatPersonName(person) ?? emptyText}
             </h4>
             <p className={`text-sm font-medium bg-gradient-to-r ${ROLE_COLORS[accent]} bg-clip-text text-transparent`}>
@@ -265,7 +265,7 @@ export const JobTeamTab = ({ job, onJobChanged }: JobTeamTabProps) => {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h3 className="text-lg font-semibold text-foreground">Team Members</h3>
+        <h3 className="text-base font-semibold text-foreground">Team Members</h3>
         <Dialog open={managing} onOpenChange={setManaging}>
           <DialogTrigger asChild>
             <Button>
@@ -275,7 +275,7 @@ export const JobTeamTab = ({ job, onJobChanged }: JobTeamTabProps) => {
           </DialogTrigger>
           <DialogContent size="xl">
             <DialogHeader>
-              <DialogTitle className="text-lg font-semibold text-foreground">Manage Team Members</DialogTitle>
+              <DialogTitle className="text-base font-semibold text-foreground">Manage Team Members</DialogTitle>
               <DialogDescription>Add, change or remove the people working on this job.</DialogDescription>
             </DialogHeader>
             <div className="bg-gradient-to-r from-green-50 to-blue-50 rounded-lg p-6 border border-green-200/30">

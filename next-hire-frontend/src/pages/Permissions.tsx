@@ -136,7 +136,7 @@ const Permissions = () => {
         <ValueFormDialog
           {...(editing === "new"
             ? {
-                title: "Add New Permission",
+                title: "Create Permission",
                 description: "A permission lets a role do one thing in one module.",
                 confirmText: "Create Permission",
               }

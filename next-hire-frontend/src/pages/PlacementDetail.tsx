@@ -28,7 +28,7 @@ import { placementService, type Placement } from "@/services/placementService";
 const getFigures = (placement: Placement, canManage: boolean) => {
   const money = (amount?: number | null, unit = "") =>
     Number(amount) ? `${formatMoney(amount, placement.salary_currency)}${unit}` : "—";
-  const figures = [{ label: "Salary / gross value", value: money(placement.salary) }];
+  const figures = [{ label: "Salary / Gross Value", value: money(placement.salary) }];
   if (canManage) {
     const { commission_percentage, performance_rating } = placement;
     figures.push(
@@ -38,8 +38,8 @@ const getFigures = (placement: Placement, canManage: boolean) => {
     );
     if (placement.placement_type !== "permanent") {
       figures.push(
-        { label: "Bill rate", value: money(placement.job?.bill_rate_min, "/hr") },
-        { label: "Pay rate", value: money(placement.billing_rate, "/hr") },
+        { label: "Bill Rate", value: money(placement.job?.bill_rate_min, "/hr") },
+        { label: "Pay Rate", value: money(placement.billing_rate, "/hr") },
       );
     }
   }

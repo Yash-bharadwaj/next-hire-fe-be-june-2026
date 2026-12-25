@@ -399,8 +399,8 @@ const Calendar = () => {
               <CategoryIcon className="w-4 h-4 text-gray-600" />
             </div>
             <div className="flex flex-col">
-              <span className="font-medium text-gray-900 font-poppins text-sm">{value}</span>
-              <span className="text-gray-500 font-poppins text-xs truncate max-w-64">{row.description}</span>
+              <span className="font-medium text-gray-900 text-sm">{value}</span>
+              <span className="text-gray-500 text-xs truncate max-w-64">{row.description}</span>
             </div>
           </div>
         );
@@ -411,7 +411,7 @@ const Calendar = () => {
       headerName: 'Assigned To',
       width: 140,
       renderCell: (value: string) => (
-        <span className="text-gray-700 font-poppins text-sm">{value}</span>
+        <span className="text-gray-700 text-sm">{value}</span>
       )
     },
     {
@@ -419,7 +419,7 @@ const Calendar = () => {
       headerName: 'Priority',
       width: 100,
       renderCell: (value: string) => (
-        <Badge className={`${getPriorityColor(value)} border font-medium font-poppins text-xs`}>{value}</Badge>
+        <Badge className={`${getPriorityColor(value)} border font-medium text-xs`}>{value}</Badge>
       )
     },
     {
@@ -427,7 +427,7 @@ const Calendar = () => {
       headerName: 'Status',
       width: 120,
       renderCell: (value: string) => (
-        <Badge className={`${getStatusColor(value)} border font-medium font-poppins text-xs`}>{value}</Badge>
+        <Badge className={`${getStatusColor(value)} border font-medium text-xs`}>{value}</Badge>
       )
     },
     {
@@ -435,7 +435,7 @@ const Calendar = () => {
       headerName: 'Category',
       width: 130,
       renderCell: (value: string) => (
-        <span className="text-gray-700 font-poppins text-sm">{value}</span>
+        <span className="text-gray-700 text-sm">{value}</span>
       )
     },
     {
@@ -443,7 +443,7 @@ const Calendar = () => {
       headerName: 'Due Date',
       width: 110,
       renderCell: (value: string) => (
-        <span className="text-gray-700 font-poppins text-sm">{formatDate(value)}</span>
+        <span className="text-gray-700 text-sm">{formatDate(value)}</span>
       )
     },
     {
@@ -451,7 +451,7 @@ const Calendar = () => {
       headerName: 'Est. Time',
       width: 100,
       renderCell: (value: string) => (
-        <span className="text-gray-600 font-poppins text-sm">{value}</span>
+        <span className="text-gray-600 text-sm">{value}</span>
       )
     },
     {
@@ -586,7 +586,7 @@ const Calendar = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 font-roboto-slab">Task Management</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Task Management</h1>
           <p className="text-gray-600">All tasks assigned to you or your team</p>
         </div>
         
@@ -656,7 +656,7 @@ const Calendar = () => {
             </DialogTrigger>
             <DialogContent className="bg-white max-w-2xl">
               <DialogHeader>
-                <DialogTitle>Create New Task</DialogTitle>
+                <DialogTitle>Add Task</DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div>
@@ -760,7 +760,7 @@ const Calendar = () => {
                     Cancel
                   </Button>
                   <Button onClick={handleAddTask} className="button-gradient text-white">
-                    Create Task
+                    Add Task
                   </Button>
                 </div>
               </div>
@@ -787,8 +787,8 @@ const Calendar = () => {
                     <IconComponent className={`h-3 w-3 ${card.color}`} />
                   </div>
                   <div className="text-center">
-                    <p className="text-xs font-semibold text-gray-600 font-roboto-slab truncate">{card.title}</p>
-                    <p className="text-sm font-bold text-gray-900 font-roboto-slab">{card.value}</p>
+                    <p className="text-xs font-semibold text-gray-600 truncate">{card.title}</p>
+                    <p className="text-sm font-semibold text-gray-900">{card.value}</p>
                   </div>
                 </div>
               </CardContent>
@@ -818,7 +818,7 @@ const Calendar = () => {
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="bg-white max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-gray-900">
+            <DialogTitle className="text-lg font-semibold text-gray-900">
               {editingTask ? 'Task Details & Edit' : 'Task Details'}
             </DialogTitle>
           </DialogHeader>

@@ -19,7 +19,10 @@ const ADD_CONTACT = "add";
 
 export const JobBasicsStep = () => {
   const { control, setValue } = useFormContext<JobForm>();
-  const [clientId, jobType, country, state] = useWatch({ control, name: ["clientId", "jobType", "country", "state"] });
+  const [clientId, otherCompany, jobType, country, state] = useWatch({
+    control,
+    name: ["clientId", "otherCompany", "jobType", "country", "state"],
+  });
   const [addingContact, setAddingContact] = useState(false);
   const queryClient = useQueryClient();
 
@@ -49,16 +52,18 @@ export const JobBasicsStep = () => {
         <JobField
           name="clientId"
           label="Client"
-          required
+          required={!otherCompany}
           hint={
-            clients.data?.length === 0 && (
+            otherCompany && !clientId ? (
+              `The company is ${otherCompany}. Choose a client only if it is one of yours.`
+            ) : clients.data?.length === 0 ? (
               <>
                 No clients yet.{" "}
                 <Link to="/dashboard/business-partners" className="text-green-700 underline hover:text-green-800">
                   Add one in Business Partners
                 </Link>
               </>
-            )
+            ) : undefined
           }
         >
           {(field) => (
@@ -94,7 +99,7 @@ export const JobBasicsStep = () => {
         >
           <SelectItem value={ADD_CONTACT} className="font-medium text-green-700">
             <Plus className="mr-1 inline size-4" />
-            Add new contact
+            Add Contact
           </SelectItem>
         </SelectField>
         <SelectField
@@ -156,8 +161,8 @@ export const JobBasicsStep = () => {
         </JobField>
         {isContract ? (
           <>
-            <TextField name="billRateMin" label="Min Bill Rate (per hour)" type="number" placeholder="e.g. 80" />
-            <TextField name="billRateMax" label="Max Bill Rate (per hour)" type="number" placeholder="e.g. 120" />
+            <TextField name="billRateMin" label="Min Bill Rate (per Hour)" type="number" placeholder="e.g. 80" />
+            <TextField name="billRateMax" label="Max Bill Rate (per Hour)" type="number" placeholder="e.g. 120" />
           </>
         ) : (
           <>

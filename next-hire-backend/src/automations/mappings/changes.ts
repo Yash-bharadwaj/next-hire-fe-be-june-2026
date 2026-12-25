@@ -2,19 +2,19 @@ import type { Change, MappedField, TheirValue } from "../types";
 
 /** What can be done with a value on its way. The app shows exactly these. */
 export const CHANGES: { key: Change; label: string; description: string }[] = [
-  { key: "plain", label: "Remove formatting", description: "Takes HTML such as <p> and <br> out of a text" },
-  { key: "first_number", label: "First number", description: "90000-130000 becomes 90000" },
-  { key: "last_number", label: "Last number", description: "90000-130000 becomes 130000" },
-  { key: "before_comma", label: "Part before the comma", description: "Pune, India becomes Pune" },
-  { key: "after_comma", label: "Part after the comma", description: "Pune, India becomes India" },
-  { key: "first_word", label: "First word", description: "Asha Devi Rao becomes Asha" },
-  { key: "other_words", label: "All after the first word", description: "Asha Devi Rao becomes Devi Rao" },
-  { key: "day_first", label: "Date with the day first", description: "05/12/2026 is the 5th of December" },
-  { key: "month_first", label: "Date with the month first", description: "05/12/2026 is the 12th of May" },
-  { key: "upper", label: "Capital letters", description: "usd becomes USD" },
-  { key: "lower", label: "Small letters", description: "USD becomes usd" },
-  { key: "escape", label: "Safe for web pages and Slack", description: "< and > show as signs, not as formatting" },
-  { key: "plain_links", label: "No hidden links", description: "[Offer](https://…) shows its address" },
+  { key: "plain", label: "Remove Formatting", description: "Takes HTML such as <p> and <br> out of a text" },
+  { key: "first_number", label: "First Number", description: "90000-130000 becomes 90000" },
+  { key: "last_number", label: "Last Number", description: "90000-130000 becomes 130000" },
+  { key: "before_comma", label: "Part Before the Comma", description: "Pune, India becomes Pune" },
+  { key: "after_comma", label: "Part After the Comma", description: "Pune, India becomes India" },
+  { key: "first_word", label: "First Word", description: "Asha Devi Rao becomes Asha" },
+  { key: "other_words", label: "All After the First Word", description: "Asha Devi Rao becomes Devi Rao" },
+  { key: "day_first", label: "Date with the Day First", description: "05/12/2026 is the 5th of December" },
+  { key: "month_first", label: "Date with the Month First", description: "05/12/2026 is the 12th of May" },
+  { key: "upper", label: "Uppercase", description: "usd becomes USD" },
+  { key: "lower", label: "Lowercase", description: "USD becomes usd" },
+  { key: "escape", label: "Safe for Web Pages and Slack", description: "< and > show as signs, not as formatting" },
+  { key: "plain_links", label: "No Hidden Links", description: "[Offer](https://…) shows its address" },
 ];
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };

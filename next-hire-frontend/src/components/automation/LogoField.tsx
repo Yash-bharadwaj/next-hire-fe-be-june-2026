@@ -68,9 +68,9 @@ export const LogoField = ({ value, onChange }: LogoFieldProps) => {
         />
         <Button variant="outline" size="sm" loading={adding.busy} onClick={() => input.current?.click()}>
           {!adding.busy && <ImagePlus />}
-          {logos.length ? "Another" : "Add a logo"}
+          {logos.length ? "Another" : "Add a Logo"}
         </Button>
-        {value && <IconButton label="No logo" icon={X} onClick={() => onChange(undefined)} />}
+        {value && <IconButton label="No Logo" icon={X} onClick={() => onChange(undefined)} />}
       </div>
     </Field>
   );

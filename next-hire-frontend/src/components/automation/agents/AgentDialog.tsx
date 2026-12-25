@@ -192,7 +192,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
           </Field>
           {agent && (
             <Field
-              label="Minutes saved per task"
+              label="Minutes Saved per Task"
               hint="How long you would take for the same work. The cost savings are counted with it."
             >
               <Input
@@ -210,10 +210,10 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
             {saved && (
               <div className="flex flex-wrap items-center gap-1 sm:mr-auto">
                 <Button type="button" variant="outline" onClick={() => navigate(templateUrls.edit("agent", saved.id))}>
-                  Answers and data
+                  Answers and Data
                 </Button>
                 <IconButton
-                  label="Make a copy"
+                  label="Duplicate"
                   icon={Copy}
                   onClick={() => navigate(templateUrls.create("agent", { copy: saved.id }))}
                 />

@@ -167,7 +167,7 @@ const CandidateDetail = () => {
               </Button>
             )}
             <Button size="sm" onClick={() => setOpenDialog("submit")}>
-              <Send /> Submit to job
+              <Send /> Submit to Job
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -193,7 +193,7 @@ const CandidateDetail = () => {
           { icon: Clock, label: "Experience", value: formatYears(candidate.experience_years) },
           {
             icon: DollarSign,
-            label: "Expected pay",
+            label: "Expected Pay",
             value: candidate.expected_salary && `${formatCompactCurrency(candidate.expected_salary)} expected`,
           },
           { icon: MapPin, label: "Location", value: candidate.location },

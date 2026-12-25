@@ -18,7 +18,7 @@ const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HT
   ({ className, ...props }, ref) => (
     <h2
       ref={ref}
-      className={cn("text-lg font-semibold leading-snug tracking-tight [&>svg]:size-5 [&>svg]:shrink-0", className)}
+      className={cn("text-base font-semibold leading-snug tracking-tight [&>svg]:size-5 [&>svg]:shrink-0", className)}
       {...props}
     />
   ),

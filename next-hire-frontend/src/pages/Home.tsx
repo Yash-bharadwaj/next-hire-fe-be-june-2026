@@ -17,7 +17,7 @@ import { useDashboard } from "@/hooks/useDashboard";
 const QUICK_ACTIONS: Record<string, { to: string; icon: LucideIcon; label: string }[]> = {
   recruiter: [
     { to: "/dashboard/search", icon: Search, label: "Search Candidates" },
-    { to: "/dashboard/jobs/new", icon: Plus, label: "Add Job" },
+    { to: "/dashboard/jobs/new", icon: Plus, label: "Create Job" },
   ],
   candidate: [
     { to: "/dashboard/profile", icon: UserRound, label: "My Profile" },

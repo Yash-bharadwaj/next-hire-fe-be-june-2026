@@ -11,7 +11,7 @@ import { useAutomations } from "@/hooks/useAutomations";
 import { automationUrls, eventText, moduleLabel } from "@/lib/automations";
 import { automationService, type Catalogue } from "@/services/automationService";
 
-const OWN = "Made by you";
+const OWN = "Created by you";
 
 interface EventTypesViewProps {
   catalogue: Catalogue;
@@ -29,7 +29,7 @@ export const EventTypesView = ({ catalogue, onChanged }: EventTypesViewProps) =>
     label: event.label,
     module: moduleLabel(catalogue, event.module),
     when: eventText(catalogue, event),
-    origin: event.type.startsWith("custom:") ? OWN : "Built in",
+    origin: event.type.startsWith("custom:") ? OWN : "Built-In",
     used: automations?.filter(({ event_type }) => event_type === event.type).length,
   }));
   type EventRow = (typeof rows)[number];
@@ -42,22 +42,22 @@ export const EventTypesView = ({ catalogue, onChanged }: EventTypesViewProps) =>
       variant: "destructive",
     });
     if (!agreed) return;
-    const messages = { success: "Event deleted", failure: "Couldn't delete the event" };
+    const messages = { success: "Trigger deleted", failure: "Couldn't delete the trigger" };
     if (await runAndConfirm(() => automationService.removeEventType(id), messages)) onChanged();
   };
 
   const columns: DataGridColumn<EventRow>[] = [
-    { field: "label", headerName: "Event", width: 230, filterable: false },
+    { field: "label", headerName: "Trigger", width: 230, filterable: false },
     { field: "module", headerName: "About", width: 140 },
-    { field: "when", headerName: "Happens when", width: 280, filterable: false },
+    { field: "when", headerName: "Condition", width: 280, filterable: false },
     {
       field: "origin",
       headerName: "Origin",
       width: 120,
       renderCell: ({ origin }) => <ToneBadge tone={origin === OWN ? "purple" : "gray"}>{origin}</ToneBadge>,
     },
-    { field: "used", headerName: "Event bindings", width: 110, filterable: false },
-    { field: "id", headerName: "Name in the webhook", width: 220, filterable: false, hidden: true },
+    { field: "used", headerName: "Events", width: 110, filterable: false },
+    { field: "id", headerName: "Webhook Name", width: 220, filterable: false, hidden: true },
     {
       field: "actions",
       headerName: "Actions",
@@ -70,11 +70,11 @@ export const EventTypesView = ({ catalogue, onChanged }: EventTypesViewProps) =>
           <Button asChild variant="ghost" size="sm">
             <Link to={automationUrls.create({ event: row.id })}>
               <Zap />
-              Automate
+              Create Event
             </Link>
           </Button>
           {row.origin === OWN && (
-            <IconButton label="Delete event" icon={Trash2} danger onClick={() => handleDelete(row)} />
+            <IconButton label="Delete Trigger" icon={Trash2} danger onClick={() => handleDelete(row)} />
           )}
         </div>
       ),

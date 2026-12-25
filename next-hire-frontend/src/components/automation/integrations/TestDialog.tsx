@@ -50,11 +50,11 @@ const Result = ({ checks, ms, status, answer, problem, sent, learned = [] }: Tes
       </Banner>
     ) : (
       <Banner tone="success" title={`Connection verified. Response received in ${formatElapsed(ms)}.`}>
-        {learned.length > 0 && <p>Your event bindings can keep these details of the answer: {learned.join(", ")}.</p>}
+        {learned.length > 0 && <p>Your events can keep these details of the answer: {learned.join(", ")}.</p>}
       </Banner>
     )}
     {answer && <CodeBox label={status ? `Response (${status})` : "Response"}>{prettyJson(answer)}</CodeBox>}
-    {sent && <CodeBox label="What was sent">{prettyJson(sent)}</CodeBox>}
+    {sent && <CodeBox label="What Was Sent">{prettyJson(sent)}</CodeBox>}
   </div>
 );
 
@@ -111,7 +111,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
     <Dialog open onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Check connection: {name}</DialogTitle>
+          <DialogTitle>Check Connection: {name}</DialogTitle>
           <DialogDescription>{test}</DialogDescription>
         </DialogHeader>
         <form
@@ -140,7 +140,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
               label="Message"
               hint={
                 event === SHORT
-                  ? "Choose an event to let the other system learn its details."
+                  ? "Choose a trigger to let the other system learn its details."
                   : "It holds your newest record of this kind, without private details."
               }
             >
@@ -148,7 +148,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
                 value={event}
                 onChange={setEvent}
                 options={[
-                  { value: SHORT, label: "Connection message" },
+                  { value: SHORT, label: "Connection Message" },
                   ...events.map(({ type, label }) => ({ value: type, label })),
                 ]}
               />
@@ -163,12 +163,12 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
           <DialogFooter>
             {result && !result.problem && id && (
               <Button variant="outline" asChild>
-                <Link to="/dashboard/settings?tab=event-binding">Use it in an event binding</Link>
+                <Link to="/dashboard/settings?tab=event-binding">Use in an Event</Link>
               </Button>
             )}
             {result?.problem && onEdit && (
               <Button type="button" variant="outline" onClick={onEdit}>
-                Change the address or key
+                Edit Connection
               </Button>
             )}
             <Button type="button" variant="outline" onClick={onClose}>
@@ -176,7 +176,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
             </Button>
             <Button type="submit" loading={busy} disabled={!!open}>
               <Send />
-              {`${operation ? "Run" : "Send"}${result ? " again" : ""}`}
+              {`${operation ? "Run" : "Send"}${result ? " Again" : ""}`}
             </Button>
           </DialogFooter>
         </form>

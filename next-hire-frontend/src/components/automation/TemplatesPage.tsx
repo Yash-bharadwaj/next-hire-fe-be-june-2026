@@ -111,16 +111,14 @@ const TemplateGrid = ({
       link: ({ kind, id }) => templateUrls.edit(kind, id),
     },
     ...(kinds.length > 1 ? [{ field: "kindName", headerName: "Kind", width: 160 }] : []),
-    ...(kinds.some(isMapping)
-      ? []
-      : [{ field: "title", headerName: "Subject or title", width: 260, filterable: false }]),
+    ...(kinds.some(isMapping) ? [] : [{ field: "title", headerName: "Subject", width: 260, filterable: false }]),
     { field: "about", headerName: "About", width: 130 },
     {
       field: "used",
-      headerName: "Used by",
+      headerName: "Used By",
       width: 200,
       filterable: false,
-      format: ({ kind, used_by }) => (kind === "import" ? "Files you bring in" : used_by.join(", ") || "Nothing yet"),
+      format: ({ kind, used_by }) => (kind === "import" ? "Imported files" : used_by.join(", ") || "Nothing yet"),
     },
     {
       field: "is_active",
@@ -147,22 +145,18 @@ const TemplateGrid = ({
       renderCell: (row) => (
         <div className="flex gap-1">
           {row.kind === "import" && (
-            <IconButton
-              label="Bring in a file"
-              icon={FileInput}
-              onClick={() => navigate(templateUrls.bringIn(row.id))}
-            />
+            <IconButton label="Import File" icon={FileInput} onClick={() => navigate(templateUrls.bringIn(row.id))} />
           )}
           <IconButton label="Edit" icon={Pencil} onClick={() => navigate(templateUrls.edit(row.kind, row.id))} />
           <IconButton
-            label="Make a copy"
+            label="Duplicate"
             icon={Copy}
             onClick={() => navigate(templateUrls.create(row.kind, { copy: row.id }))}
           />
           {isAllowed(row, "automation.manageTemplate") && (
             <>
               <IconButton
-                label={row.is_active ? "Turn off" : "Turn on"}
+                label={row.is_active ? "Turn Off" : "Turn On"}
                 icon={row.is_active ? PowerOff : Power}
                 onClick={() => handleSwitch(row)}
               />
@@ -195,7 +189,7 @@ const TemplateOverview = ({ title, description, ...loaded }: OverviewProps) => {
         actions={
           <Button onClick={() => setStarting(true)}>
             <Plus />
-            New {noun}
+            Create {capitalize(noun)}
           </Button>
         }
       />
@@ -208,7 +202,7 @@ const TemplateOverview = ({ title, description, ...loaded }: OverviewProps) => {
             tone: TONES[kind],
           })),
           {
-            title: "Used by an event binding",
+            title: "In Use",
             value: templates.filter(({ used_by }) => used_by.length > 0).length,
             icon: Workflow,
             tone: "green" as const,
@@ -218,7 +212,7 @@ const TemplateOverview = ({ title, description, ...loaded }: OverviewProps) => {
       {templates.length ? (
         <TemplateGrid {...loaded} />
       ) : (
-        <SectionCard title="Start with" tone="blue">
+        <SectionCard title="Choose a Starting Point" tone="blue">
           <StartLinks {...links} />
         </SectionCard>
       )}

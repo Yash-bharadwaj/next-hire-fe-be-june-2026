@@ -59,7 +59,7 @@ type TaskSort = keyof typeof SORT_LABELS;
 const SHOW_OPTIONS = [
   { value: "pending", label: "Pending" },
   ...TASK_STATUS_OPTIONS.map((status) => ({ value: status, label: getStatusLabel("task", status) })),
-  ...PRIORITIES.map((priority) => ({ value: priority, label: `${getStatusLabel("priority", priority)} priority` })),
+  ...PRIORITIES.map((priority) => ({ value: priority, label: `${getStatusLabel("priority", priority)} Priority` })),
 ];
 
 const byText = (a?: string | null, b?: string | null) => (a ?? "").localeCompare(b ?? "");
@@ -426,14 +426,14 @@ export const TasksPanel = ({ title, scope, emptyText }: TasksPanelProps) => {
             <SearchInput value={search} onChange={setSearch} placeholder="Search tasks..." className="w-44" />
             <FilterSelect
               label="Show"
-              allLabel="All tasks"
+              allLabel="All Tasks"
               value={filter}
               onChange={setFilter}
               options={SHOW_OPTIONS}
               className="sm:w-40"
             />
             <FilterSelect
-              label="Sort by"
+              label="Sort By"
               value={sort}
               onChange={(value) => setSort(value as TaskSort)}
               options={Object.entries(SORT_LABELS).map(([value, label]) => ({ value, label }))}

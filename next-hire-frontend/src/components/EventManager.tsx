@@ -16,7 +16,7 @@ const EventManager = () => {
               <Activity className="w-6 h-6 text-green-600" />
             </div>
             <div>
-              <CardTitle className="text-lg font-semibold text-gray-900">Event Manager</CardTitle>
+              <CardTitle className="text-base font-semibold text-gray-900">Event Manager</CardTitle>
               <p className="text-sm text-gray-600 mt-1">Monitor and manage webhook events in real-time</p>
             </div>
           </div>

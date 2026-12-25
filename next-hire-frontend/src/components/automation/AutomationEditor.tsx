@@ -43,7 +43,6 @@ import {
   textFields,
   toOptions,
   withEvent,
-  uncapitalize,
   withAction,
 } from "@/lib/automations";
 import { removeAt, replaceAt } from "@/lib/lists";
@@ -153,7 +152,7 @@ const AutomationForm = ({
     if (!isComplete()) return;
     const saved = await saving.run(() => store(is_active), {
       success: is_active ? "Saved, and turned on" : "Saved. It is turned off.",
-      failure: "Couldn't save the event binding",
+      failure: "Couldn't save the event",
     });
     if (saved) navigate(automationUrls.list);
   };
@@ -163,8 +162,8 @@ const AutomationForm = ({
     setTestRun(undefined);
     const run = await testing.run(async () => automationService.test((await store(form.is_active)).id), {
       // Anything else is explained under "Run result".
-      success: ({ status }) => (status === "done" ? "Saved and completed successfully" : "Event binding saved"),
-      failure: "Couldn't run the event binding",
+      success: ({ status }) => (status === "done" ? "Saved and completed successfully" : "Event saved"),
+      failure: "Couldn't run the event",
     });
     if (run) setTestRun(run);
   };
@@ -180,14 +179,14 @@ const AutomationForm = ({
   return (
     <div className="space-y-4">
       <PageHeader
-        title={savedId ? "Edit event binding" : "New event binding"}
+        title={savedId ? "Edit Event" : "Create Event"}
         description="Choose what starts it, when it applies, and what it does"
         badges={savedId && <StatusBadge kind="setup" value={form.is_active ? "active" : "inactive"} />}
         onBack={() => navigate(automationUrls.list)}
       />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
-          <SectionCard title={<PartTitle word="When">this happens</PartTitle>}>
+          <SectionCard title={<PartTitle word="When">Trigger</PartTitle>}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="About" required>
                 <OptionSelect
@@ -201,7 +200,7 @@ const AutomationForm = ({
                 />
               </Field>
               <Field
-                label="Event"
+                label="What Happens"
                 required
                 hint={event && !event.time && eventText(catalogue, event)}
                 labelAction={
@@ -211,7 +210,7 @@ const AutomationForm = ({
                     className="h-auto p-0 leading-none"
                     onClick={() => setAddingEvent(true)}
                   >
-                    Make your own
+                    Create Your Own
                   </Button>
                 }
               >
@@ -222,7 +221,7 @@ const AutomationForm = ({
                     .filter((known) => known.module === module)
                     .map(({ type, label }) => ({ value: type, label }))}
                   disabled={!module}
-                  placeholder="Choose an event"
+                  placeholder="Choose what happens"
                 />
               </Field>
             </div>
@@ -238,14 +237,10 @@ const AutomationForm = ({
             )}
           </SectionCard>
 
-          <SectionCard
-            tone="orange"
-            title={<PartTitle word="If">these conditions are met</PartTitle>}
-            contentClassName="space-y-3"
-          >
+          <SectionCard tone="orange" title={<PartTitle word="If">Conditions</PartTitle>} contentClassName="space-y-3">
             {form.conditions.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                {event ? "No conditions, so it runs every time." : "Choose an event first."}
+                {event ? "No conditions, so it runs every time." : "Choose a trigger first."}
               </p>
             )}
             {form.conditions.length > 1 && (
@@ -273,7 +268,7 @@ const AutomationForm = ({
               onClick={() => setConditions([...form.conditions, { field: "", operator: "" }])}
             >
               <Plus />
-              Add condition
+              Add Condition
             </Button>
           </SectionCard>
 
@@ -281,10 +276,10 @@ const AutomationForm = ({
             <SectionCard
               key={index}
               tone="blue"
-              title={<PartTitle word="Then">{uncapitalize(actionLabel(catalogue, action.kind))}</PartTitle>}
+              title={<PartTitle word="Then">{actionLabel(catalogue, action.kind)}</PartTitle>}
               action={
                 <IconButton
-                  label="Remove action"
+                  label="Remove Action"
                   icon={Trash2}
                   danger
                   onClick={() => setActions(removeAt(form.actions, index))}
@@ -309,11 +304,7 @@ const AutomationForm = ({
           {form.actions.length < MAX_ACTIONS && (
             <SectionCard
               tone="blue"
-              title={
-                <PartTitle word={form.actions.length ? "And" : "Then"}>
-                  {form.actions.length ? "do something else" : "do this"}
-                </PartTitle>
-              }
+              title={<PartTitle word={form.actions.length ? "And" : "Then"}>Add Action</PartTitle>}
               contentClassName="grid grid-cols-2 gap-2 sm:grid-cols-4"
             >
               {catalogue.choices.actions.map(({ key, label }) => {
@@ -336,7 +327,7 @@ const AutomationForm = ({
         </div>
 
         <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
-          <SectionCard title="In short" tone="purple" contentClassName="space-y-4">
+          <SectionCard title="Summary" tone="purple" contentClassName="space-y-4">
             <AutomationSentence catalogue={catalogue} connections={connections} automation={form} />
             <Field label="Name" hint={form.name ? undefined : "Leave it empty to use the suggestion."}>
               <Input
@@ -348,11 +339,11 @@ const AutomationForm = ({
             </Field>
             <div className="space-y-2">
               <Button className="w-full" disabled={isBusy} loading={saving.busy} onClick={() => handleSave(true)}>
-                {form.is_active ? "Save" : "Save and turn on"}
+                {form.is_active ? "Save" : "Save and Turn On"}
               </Button>
               {!form.is_active && (
                 <Button className="w-full" variant="outline" disabled={isBusy} onClick={() => handleSave(false)}>
-                  Save and leave off
+                  Save Only
                 </Button>
               )}
               <Button
@@ -363,7 +354,7 @@ const AutomationForm = ({
                 onClick={handleTest}
               >
                 {!testing.busy && <Send />}
-                Save and run now
+                Save and Run Now
               </Button>
               <p className="text-xs text-muted-foreground">
                 Runs once with your newest record, even when the conditions are not met. Emails, tasks and notices go
@@ -373,7 +364,7 @@ const AutomationForm = ({
             </div>
           </SectionCard>
           {testRun && (
-            <SectionCard title="Run result" tone="purple" contentClassName="space-y-4">
+            <SectionCard title="Run Result" tone="purple" contentClassName="space-y-4">
               <RunOutcome run={testRun} />
               <RunPath run={testRun} catalogue={catalogue} />
             </SectionCard>
@@ -413,7 +404,7 @@ export const AutomationEditor = ({ id, from }: { id: string; from: { event?: str
     key: ["automations", "one", id],
     load: () => automationService.get(id),
     enabled: !isNew,
-    failureMessage: "Couldn't load the event binding",
+    failureMessage: "Couldn't load the event",
     missingShownByPage: true,
     forgets: true,
   });
@@ -424,7 +415,7 @@ export const AutomationEditor = ({ id, from }: { id: string; from: { event?: str
   if (failed) {
     return (
       <RecordError
-        what="automation"
+        what="event"
         error={failed.error}
         errorStatus={failed.errorStatus}
         onRetry={() => parts.forEach(({ refresh }) => refresh())}
@@ -433,7 +424,7 @@ export const AutomationEditor = ({ id, from }: { id: string; from: { event?: str
     );
   }
   if (!catalogue.data || !connections.data || !templates.data || (!isNew && !automation.data)) {
-    return <FormSkeleton label="Loading event binding" />;
+    return <FormSkeleton label="Loading event" />;
   }
   return (
     <AutomationForm

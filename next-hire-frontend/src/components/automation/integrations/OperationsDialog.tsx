@@ -40,7 +40,7 @@ export const OperationsDialog = ({ description, known, onChoose, onClose }: Oper
   return (
     <FormDialog
       size="lg"
-      title={`What ${name || "the system"} can do`}
+      title={name ? `Actions in ${name}` : "Available Actions"}
       description={`Choose what you want to use. You can add more later, up to ${MOST} for one integration.`}
       confirmText={chosen.length ? `Add ${formatCount(chosen.length, "action")}` : "Add"}
       disabled={!chosen.length}

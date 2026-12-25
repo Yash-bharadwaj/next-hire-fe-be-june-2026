@@ -98,7 +98,9 @@ export const AuthCardLayout = ({
           >
             <Icon className="size-6 text-white" />
           </div>
-          <h1 className={cn("mb-1 bg-gradient-to-r bg-clip-text text-2xl font-bold text-transparent", colours.heading)}>
+          <h1
+            className={cn("mb-1 bg-gradient-to-r bg-clip-text text-xl font-semibold text-transparent", colours.heading)}
+          >
             {title}
           </h1>
           <p className="text-sm text-muted-foreground">{description}</p>

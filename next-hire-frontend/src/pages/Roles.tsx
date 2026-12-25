@@ -43,7 +43,7 @@ const RoleDialog = ({ role, onClose }: { role: RoleDraft; onClose: () => void })
 
   return (
     <ValueFormDialog
-      title={role.isNew ? "Add New Role" : "Edit Role"}
+      title={role.isNew ? "Create Role" : "Edit Role"}
       description="Choose a name and what people with this role can do."
       confirmText={role.isNew ? "Create Role" : "Update Role"}
       size="lg"
@@ -206,7 +206,7 @@ const Roles = () => {
         actions={
           <Button onClick={() => setEditing(EMPTY_ROLE)}>
             <Plus />
-            Add Role
+            Create Role
           </Button>
         }
       />

@@ -127,7 +127,7 @@ const VendorCandidates = () => {
           },
           {
             label: "Availability",
-            allLabel: "All availability",
+            allLabel: "All Availability",
             value: chosen.availability,
             onChange: (availability) => setFilters({ availability }),
             options: statusOptions("availability"),
@@ -153,7 +153,7 @@ const VendorCandidates = () => {
               title="You haven't added any candidates yet"
               action={
                 <Button className="mt-4" onClick={() => setEditing("new")}>
-                  Create Candidate
+                  Add Candidate
                 </Button>
               }
             />
@@ -163,7 +163,7 @@ const VendorCandidates = () => {
                 <div key={candidate.id} className="border rounded-xl p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 break-words">
-                      <h3 className="text-lg font-semibold text-foreground">
+                      <h3 className="text-base font-semibold text-foreground">
                         {candidate.first_name} {candidate.last_name}
                       </h3>
                       <p className="text-sm text-muted-foreground">

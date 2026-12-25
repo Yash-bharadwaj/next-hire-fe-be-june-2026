@@ -4,7 +4,7 @@ import { FormDialog } from "@/components/shared/FormDialog";
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/useAction";
-import { fieldsOf, toOptions, valueText } from "@/lib/automations";
+import { fieldsOf, inSentence, toOptions, valueText } from "@/lib/automations";
 import { automationService, type Catalogue } from "@/services/automationService";
 import { ValueInput } from "./ValueInput";
 
@@ -28,7 +28,7 @@ export const EventDialog = ({ catalogue, onSaved, onClose }: EventDialogProps) =
   const field = fields.find((known) => known.name === fieldName);
   const moduleName = catalogue.modules.find(({ key }) => key === module)?.label;
   const suggestion = field
-    ? `${moduleName} ${field.label.toLowerCase()} changes${before && ` from ${valueText(before, field)}`}${after && ` to ${valueText(after, field)}`}`
+    ? `${moduleName} ${inSentence(field.label)} changes${before && ` from ${valueText(before, field)}`}${after && ` to ${valueText(after, field)}`}`
     : "";
 
   const chooseField = (next: string) => {
@@ -47,16 +47,16 @@ export const EventDialog = ({ catalogue, onSaved, onClose }: EventDialogProps) =
           from_value: before,
           to_value: after,
         }),
-      { success: "Event added", failure: "Couldn't add the event" },
+      { success: "Trigger added", failure: "Couldn't add the trigger" },
     );
     if (type) onSaved(type);
   };
 
   return (
     <FormDialog
-      title="New event"
-      description="Choose a detail to watch. The event happens each time it changes."
-      confirmText="Add event"
+      title="Add Trigger"
+      description="Choose a detail to watch. The trigger starts each time it changes."
+      confirmText="Add Trigger"
       disabled={!field}
       busy={busy}
       onConfirm={handleSave}
@@ -74,7 +74,7 @@ export const EventDialog = ({ catalogue, onSaved, onClose }: EventDialogProps) =
             placeholder="Choose what it is about"
           />
         </Field>
-        <Field label="Detail that changes" required>
+        <Field label="Field" required>
           <OptionSelect
             value={fieldName}
             onChange={chooseField}
@@ -86,10 +86,10 @@ export const EventDialog = ({ catalogue, onSaved, onClose }: EventDialogProps) =
         {/* Waiting for one certain date makes no sense as an event. */}
         {field && field.type !== "date" && (
           <>
-            <Field label="Value before">
+            <Field label="Value Before">
               <ValueInput key={field.path} field={field} value={before} onChange={setBefore} anyLabel="Any value" />
             </Field>
-            <Field label="Value after">
+            <Field label="Value After">
               <ValueInput key={field.path} field={field} value={after} onChange={setAfter} anyLabel="Any value" />
             </Field>
           </>

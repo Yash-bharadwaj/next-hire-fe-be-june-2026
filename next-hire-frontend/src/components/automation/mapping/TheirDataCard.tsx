@@ -21,9 +21,9 @@ const EXAMPLES = {
 };
 
 const PLACES = [
-  { value: "file" as const, label: "A file, or pasted text" },
-  { value: "system" as const, label: "A connected system" },
-  { value: "message" as const, label: "The first message it sends" },
+  { value: "file" as const, label: "File or Pasted Text" },
+  { value: "system" as const, label: "Connected System" },
+  { value: "message" as const, label: "First Message Received" },
 ];
 
 /** Where an example came from. */
@@ -69,13 +69,13 @@ export const TheirDataCard = ({
   const isAdding = !theirs || isReplacing;
   return (
     <SectionCard
-      title={isImport ? "Source data" : "Target data"}
+      title={isImport ? "Source Data" : "Target Data"}
       tone="purple"
       contentClassName="space-y-4"
       action={
         theirs && (
           <Button variant="outline" size="sm" onClick={() => setIsReplacing(!isReplacing)}>
-            {isReplacing ? "Keep this one" : "Use another example"}
+            {isReplacing ? "Keep Current Example" : "Use Another Example"}
           </Button>
         )
       }
@@ -88,14 +88,14 @@ export const TheirDataCard = ({
               : "Add the JSON or schema that the other system expects, or write its field names yourself below."}
           </p>
           {isImport && (
-            <Field label="Get an example from" className="sm:max-w-xs">
+            <Field label="Example Source" className="sm:max-w-xs">
               <OptionSelect value={from} onChange={setFrom} options={PLACES} />
             </Field>
           )}
           {from === "file" && (
             <TheirFileInput
               busy={busy}
-              buttonText="Read it"
+              buttonText="Read Data"
               placeholder={EXAMPLES[kind]}
               onText={(text) => void handleText(text)}
             />
@@ -138,7 +138,7 @@ export const TheirDataCard = ({
           {isImport && count > 1 && (
             <div className="flex items-center gap-1">
               <IconButton
-                label="Previous record"
+                label="Previous Record"
                 icon={ChevronLeft}
                 disabled={index === 0}
                 onClick={() => onIndex(index - 1)}
@@ -147,7 +147,7 @@ export const TheirDataCard = ({
                 Shows record {index + 1} of {file!.count}
               </span>
               <IconButton
-                label="Next record"
+                label="Next Record"
                 icon={ChevronRight}
                 disabled={index >= count - 1}
                 onClick={() => onIndex(index + 1)}

@@ -198,7 +198,7 @@ const Candidates = () => {
       const existingId = isAxiosError(err) && err.response?.data?.data?.existing_candidate_id;
       toast.error(getErrorMessage(err, "The resume could not be read"), {
         action: existingId
-          ? { label: "View candidate", onClick: () => navigate(`/dashboard/candidates/${existingId}`) }
+          ? { label: "View Candidate", onClick: () => navigate(`/dashboard/candidates/${existingId}`) }
           : undefined,
       });
       return false;
@@ -219,7 +219,7 @@ const Candidates = () => {
       accessor: (c) => getStatusLabel("availability", c.availability_status),
     },
     {
-      header: "Experience (yrs)",
+      header: "Experience (Yrs)",
       accessor: (c) => c.experience_years ?? "",
     },
     {
@@ -297,9 +297,9 @@ const Candidates = () => {
           >
             {row.name}
           </button>
-          <IconButton label="Edit candidate" icon={Pencil} size="icon-xs" onClick={() => handleEditCandidate(row.id)} />
+          <IconButton label="Edit Candidate" icon={Pencil} size="icon-xs" onClick={() => handleEditCandidate(row.id)} />
           <IconButton
-            label="Delete candidate"
+            label="Delete Candidate"
             icon={Trash2}
             size="icon-xs"
             danger
@@ -519,7 +519,7 @@ const Candidates = () => {
                     }}
                   >
                     <CheckCircle />
-                    Change status
+                    Change Status
                   </Button>
                   <ExportMenu
                     {...exportOptions}
@@ -565,7 +565,7 @@ const Candidates = () => {
           description="Upload a resume. AI picks out the details and creates the candidate for you."
           label="Resume file"
           steps={RESUME_IMPORT_STEPS}
-          submitLabel="Create candidate"
+          submitLabel="Add Candidate"
           onClose={() => setShowParseDialog(false)}
           onSubmitFile={handleParseResume}
         />

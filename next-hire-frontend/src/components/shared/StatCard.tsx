@@ -71,10 +71,10 @@ export const StatCard = ({
         <span className="shrink-0 rounded-full border border-white/20 bg-white/40 p-1.5 shadow-sm">
           <Icon className={cn("size-4", icon)} />
         </span>
-        <span className="min-w-0 flex-1 font-roboto-slab">
-          <span className="line-clamp-2 text-xs font-semibold leading-tight text-muted-foreground">{title}</span>
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-xs font-medium leading-tight text-muted-foreground">{title}</span>
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-lg font-bold leading-6 text-foreground">{value}</span>
+            <span className="text-lg font-semibold leading-6 text-foreground">{value}</span>
             {hint && <span className={cn("text-xs", HINT_TONES[hintTone])}>{hint}</span>}
           </span>
           {progress && (

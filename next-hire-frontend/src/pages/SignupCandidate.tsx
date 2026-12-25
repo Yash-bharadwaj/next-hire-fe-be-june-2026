@@ -3,7 +3,7 @@ import { SignupPage, type SignupField } from "@/components/auth/SignupPage";
 import { splitFullName } from "@/lib/signup";
 
 const ROWS: SignupField[][] = [
-  [{ name: "fullName", label: "Full name", icon: User, placeholder: "Jane Doe" }],
+  [{ name: "fullName", label: "Full Name", icon: User, placeholder: "Jane Doe" }],
   [
     { name: "email", label: "Email", icon: Mail, type: "email", placeholder: "you@email.com" },
     { name: "phone", label: "Phone", icon: Phone, type: "tel", placeholder: "+1 555 0000", optional: true },

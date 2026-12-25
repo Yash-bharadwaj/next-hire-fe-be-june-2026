@@ -35,8 +35,8 @@ const EXAMPLE = `curl -X POST https://api.example.com/v1/employees \\
   -d '{"first_name": "Asha", "email": "asha@example.com"}'`;
 
 const STARTS = [
-  { value: "example" as const, label: "One example (curl)" },
-  { value: "file" as const, label: "Its API file (OpenAPI or Swagger)" },
+  { value: "example" as const, label: "Example Request (cURL)" },
+  { value: "file" as const, label: "API File (OpenAPI or Swagger)" },
 ];
 
 /** A key for an action that no other has. It never changes, so automations that use the action keep working. */
@@ -159,8 +159,8 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
   return (
     <div className="space-y-4">
       <PageHeader
-        title={saved ? saved.name : "Your own integration"}
-        description="Connect any system that has an API, and use it in your event bindings"
+        title={saved ? saved.name : "Create Integration"}
+        description="Connect any system that has an API, and use it in your events"
         onBack={() => navigate(integrationUrls.list)}
         actions={
           <Button
@@ -173,14 +173,14 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
           </Button>
         }
       />
-      <SectionCard title="Fill it in for me" tone="purple" contentClassName="space-y-3">
-        <Field label="Start from" className="sm:max-w-xs">
+      <SectionCard title="Quick Setup" tone="purple" contentClassName="space-y-3">
+        <Field label="Start From" className="sm:max-w-xs">
           <OptionSelect value={start} onChange={setStart} options={STARTS} />
         </Field>
         {start === "example" ? (
           <>
             <Field
-              label="Example from the documentation of the system"
+              label="Example Request"
               hint='Look there for "curl". The address, the way to sign in and the fields are filled in for you.'
             >
               <Textarea
@@ -193,7 +193,7 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
               />
             </Field>
             <Button variant="outline" size="sm" disabled={!example.trim()} onClick={handleExample}>
-              Read it
+              Read Data
             </Button>
           </>
         ) : (
@@ -205,7 +205,7 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
             <TheirFileInput
               onText={(text) => void handleFile(text)}
               busy={reading.busy}
-              buttonText="Read it"
+              buttonText="Read Data"
               accept=".json,.yaml,.yml,application/json"
               kinds="JSON or YAML"
               largest={20}
@@ -213,7 +213,7 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
           </>
         )}
       </SectionCard>
-      <SectionCard title="The system" tone="blue" contentClassName="space-y-4">
+      <SectionCard title="Connection" tone="blue" contentClassName="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name" required>
             <Input
@@ -259,7 +259,7 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
                   onClick={() => setOpenKey(isOpen ? undefined : operation.key)}
                 />
                 <IconButton
-                  label="Remove action"
+                  label="Remove Action"
                   icon={Trash2}
                   danger
                   onClick={() => setOperations(removeAt(operations, index))}
@@ -277,7 +277,7 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
       })}
       <Button variant="outline" onClick={() => add(emptyOperation(freeKey(operations)))}>
         <Plus />
-        Add what it can do
+        Add Action
       </Button>
       {description && (
         <OperationsDialog

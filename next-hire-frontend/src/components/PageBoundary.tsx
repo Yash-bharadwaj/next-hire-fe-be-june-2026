@@ -25,7 +25,7 @@ class ErrorBoundary extends Component<{ children: ReactNode; path: string }, { f
       <ErrorState
         title="This page couldn't be shown"
         message="Check your connection, then try again."
-        action={<Button onClick={() => window.location.reload()}>Reload page</Button>}
+        action={<Button onClick={() => window.location.reload()}>Reload Page</Button>}
         className="min-h-[60vh]"
       />
     );

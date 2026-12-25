@@ -58,7 +58,7 @@ export const getSubmissionEvents = (submission: Submission): TimelineEvent[] => 
     });
   }
   for (const file of attachments ?? []) {
-    events.push({ label: "Document uploaded", detail: file.name, at: file.at, tone: "purple", icon: Upload });
+    events.push({ label: "Document Uploaded", detail: file.name, at: file.at, tone: "purple", icon: Upload });
   }
   if (submission.reviewed_at) {
     events.push({
@@ -71,7 +71,7 @@ export const getSubmissionEvents = (submission: Submission): TimelineEvent[] => 
   }
   if (latestInterview) {
     events.push({
-      label: "Interview scheduled",
+      label: "Interview Scheduled",
       detail: latestInterview.interview_type ? getStatusLabel("interviewType", latestInterview.interview_type) : "",
       at: latestInterview.scheduled_at,
       tone: "purple",

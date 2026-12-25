@@ -57,7 +57,7 @@ const RunCard = ({ run }: { run: Run }) => (
       <p className="text-sm text-muted-foreground">Its conditions were not met, so it did nothing.</p>
     )}
     <Button asChild variant="outline" size="sm">
-      <Link to={automationUrls.run(run.id)}>See every step</Link>
+      <Link to={automationUrls.run(run.id)}>View Steps</Link>
     </Button>
   </SectionCard>
 );
@@ -70,7 +70,7 @@ export const EventDetail = ({ id }: { id: string }) => {
     key: ["automations", "event", id],
     load: () => happenedEventService.get(id),
     refreshEvery: (event) => isMoving(event) && REFRESH_EVERY,
-    failureMessage: "Couldn't load this event",
+    failureMessage: "Couldn't load this activity",
     missingShownByPage: true,
   });
 
@@ -78,16 +78,16 @@ export const EventDetail = ({ id }: { id: string }) => {
   if (failed) {
     return (
       <RecordError
-        what="event"
+        what="activity"
         error={failed.error}
         errorStatus={failed.errorStatus}
         onRetry={() => [query, catalogue].forEach(({ refresh }) => refresh())}
-        action={<Button onClick={() => navigate(automationUrls.view("events"))}>Back to events</Button>}
+        action={<Button onClick={() => navigate(automationUrls.view("events"))}>Back to Activity</Button>}
       />
     );
   }
   const event = query.data;
-  if (!event || !catalogue.data) return <DetailSkeleton label="Loading the event" />;
+  if (!event || !catalogue.data) return <DetailSkeleton label="Loading the activity" />;
 
   const { module, event_type, runs } = event;
   const source = catalogue.data.choices.sources.find(({ key }) => key === event.source)?.label;
@@ -95,19 +95,19 @@ export const EventDetail = ({ id }: { id: string }) => {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={event.number ? `Event ${event.number}` : "New event"}
+        title={event.number ? `Activity ${event.number}` : "New Activity"}
         description={event.event_label}
         badges={<StatusBadge kind="automationRun" value={event.status} />}
         onBack={() => navigate(automationUrls.view("events"))}
       />
-      <SectionCard title="What happened" contentClassName="space-y-4">
+      <SectionCard title="Details" contentClassName="space-y-4">
         <FactGrid>
           <Fact label={moduleLabel(catalogue.data, module)}>
             <Link to={recordUrl(module, event.record_id)} className="text-blue-700 hover:underline">
               {event.record_label ?? "Open it"}
             </Link>
           </Fact>
-          <Fact label="Caused by">{event.cause}</Fact>
+          <Fact label="Triggered By">{event.cause}</Fact>
           <Fact label="Source">{source}</Fact>
           <Fact label="Time">{formatDateTime(event.created_at)}</Fact>
           <Fact label="Took">{formatElapsed(event.ms)}</Fact>
@@ -119,22 +119,22 @@ export const EventDetail = ({ id }: { id: string }) => {
           </Fact>
         )}
         <More title="Data">
-          <CodeBox label="The record right after it happened">{JSON.stringify(event.snapshot, null, 2)}</CodeBox>
+          <CodeBox label="Record at That Time">{JSON.stringify(event.snapshot, null, 2)}</CodeBox>
         </More>
       </SectionCard>
       {runs.length > 0 ? (
         runs.map((run) => <RunCard key={run.id} run={run} />)
       ) : (
-        <SectionCard title="Event bindings" tone="blue">
+        <SectionCard title="Events" tone="blue">
           <EmptyState
             icon={Zap}
-            title="No event binding was waiting for this"
-            description="So nothing was sent or made."
+            title="No event uses this trigger"
+            description="So nothing was sent or created."
             action={
               canAutomate &&
               event_type && (
                 <Button asChild variant="outline" size="sm">
-                  <Link to={automationUrls.create({ event: event_type })}>Automate it from now on</Link>
+                  <Link to={automationUrls.create({ event: event_type })}>Create Event</Link>
                 </Button>
               )
             }

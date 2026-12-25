@@ -14,8 +14,8 @@ export const cancelQuestion = (outputs: Output[]) => {
   return {
     title: isOne ? `Cancel output ${outputs[0].number}?` : `Cancel ${outputs.length} outputs?`,
     description: `${isOne ? "It" : "They"} will not be done, and neither will actions that need the answer. This can't be undone.`,
-    confirmText: isOne ? "Cancel it" : "Cancel them",
-    cancelText: isOne ? "Keep it" : "Keep them",
+    confirmText: isOne ? "Cancel Output" : "Cancel Outputs",
+    cancelText: isOne ? "Keep" : "Keep",
     variant: "destructive" as const,
   };
 };

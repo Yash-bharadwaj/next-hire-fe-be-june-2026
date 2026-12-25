@@ -115,8 +115,8 @@ test("a document is filled in, and comes as a page and as a PDF on the paper ask
   assert.equal(step.request.title, "Offer for Paper job");
   const places = Object.fromEntries(step.request.places.map(({ name, value }) => [name, value]));
   assert.equal(places["Job: Title"], "Paper job");
-  assert.equal(places["Job: Required skills"], "2 entries");
-  assert.equal(places["Interviews of the submission"], null);
+  assert.equal(places["Job: Required Skills"], "2 entries");
+  assert.equal(places["Submission Interviews"], null);
 
   const path = `/automation-outputs/${step.id}/document`;
   const page = await download(path);
@@ -237,7 +237,7 @@ test("an email to a candidate waits when a detail is missing, and at night", asy
   await apply(await newJob({ title: "No deadline" }));
   const held = await missing.run("to_approve");
   assert.equal(held.steps[0].problem.code, "details_missing");
-  assert.deepEqual(held.steps[0].request.places, [{ name: "Job: Application deadline", value: null }]);
+  assert.deepEqual(held.steps[0].request.places, [{ name: "Job: Application Deadline", value: null }]);
   await missing.off();
 
   mails.length = 0;
@@ -401,7 +401,7 @@ test("a template that can't work is refused with a reason", async () => {
   const wrongEvent = await call(recruiter, "/automations", {
     json: { name: "A", event_type: "job.created", actions: [{ kind: "document", template_id: letter.id }] },
   });
-  assert.match(wrongEvent.text, /details that don't come with this event/);
+  assert.match(wrongEvent.text, /details that don't come with this trigger/);
   const theirs = await template("document", "job", "Theirs", { blocks }, colleague.token);
   const notMine = await call(recruiter, "/automations", {
     json: { name: "A", event_type: "job.created", actions: [{ kind: "document", template_id: theirs.id }] },

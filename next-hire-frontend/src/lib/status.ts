@@ -157,20 +157,20 @@ export const STATUS = {
   /** One event going through an automation. */
   automationRun: define({
     waiting: ["Waiting", "blue"],
-    retrying: ["Trying again", "yellow"],
-    to_approve: ["Waits for your yes", "purple"],
+    retrying: ["Trying Again", "yellow"],
+    to_approve: ["Waits for Your Yes", "purple"],
     done: ["Done", "green"],
     failed: ["Failed", "red"],
-    skipped: ["Not done", "gray"],
-    not_met: ["Conditions not met", "gray"],
+    skipped: ["Not Done", "gray"],
+    not_met: ["Conditions Not Met", "gray"],
     // An event that no automation was waiting for.
-    unused: ["No event binding", "gray"],
+    unused: ["No Event", "gray"],
   }),
   /** Integrations, templates, events and other things that are simply on or off. */
   connection: define({
     connected: ["Connected", "green"],
-    attention: ["Needs attention", "red"],
-    untested: ["Not used yet", "yellow"],
+    attention: ["Needs Attention", "red"],
+    untested: ["Not Used Yet", "yellow"],
     off: ["Off", "gray"],
   }),
   setup: define({
@@ -181,7 +181,7 @@ export const STATUS = {
     pending: ["Pending", "yellow"],
     draft: ["Draft", "gray"],
     inactive: ["Inactive", "gray"],
-    disconnected: ["Not connected", "gray"],
+    disconnected: ["Not Connected", "gray"],
     archived: ["Archived", "gray"],
     failed: ["Failed", "red"],
   }),
@@ -197,7 +197,7 @@ export const humanize = (value: string): string =>
     .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
 export const getStatus = (kind: StatusKind, value?: string | null): StatusMeta => {
-  if (!value) return { label: "Not set", tone: "gray" };
+  if (!value) return { label: "Not Set", tone: "gray" };
   const entries: Record<string, StatusMeta> = STATUS[kind];
   return entries[value] ?? entries[value.toLowerCase()] ?? { label: humanize(value), tone: "gray" };
 };
@@ -218,7 +218,7 @@ export const PRIORITY_OPTIONS = ["high", "medium", "low"].map((value) => ({
 
 export const JOB_TYPE_OPTIONS = statusOptions("jobType");
 
-export const REMOTE_OPTIONS = [{ value: "remote", label: "Remote friendly" }];
+export const REMOTE_OPTIONS = [{ value: "remote", label: "Remote Friendly" }];
 
 /** Which partner type chip to show for a business partner. */
 export const partnerTypeOf = (partner: { is_lead?: boolean; is_client?: boolean; is_vendor?: boolean }): string => {

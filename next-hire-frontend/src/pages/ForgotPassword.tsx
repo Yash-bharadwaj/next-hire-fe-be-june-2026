@@ -34,7 +34,7 @@ const ForgotPassword = () => {
             Didn&apos;t receive the email? Check your spam folder or try again.
           </p>
           <Button variant="outline" className="w-full" onClick={() => setIsSent(false)}>
-            Try different email
+            Try Different Email
           </Button>
         </div>
       </AuthCardLayout>
@@ -50,7 +50,7 @@ const ForgotPassword = () => {
       cardDescription="Enter your email address and we'll send you a link to reset your password"
     >
       <form onSubmit={handleSubmit} className="space-y-6">
-        <Field label="Email address" htmlFor="email">
+        <Field label="Email Address" htmlFor="email">
           <IconInput
             icon={Mail}
             id="email"
@@ -67,7 +67,7 @@ const ForgotPassword = () => {
           loading={isLoading}
           className={cn("w-full font-semibold text-white", AUTH_BUTTONS.company)}
         >
-          Send reset instructions
+          Send Reset Instructions
         </Button>
       </form>
     </AuthCardLayout>

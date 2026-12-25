@@ -76,8 +76,8 @@ const VendorJobs = () => {
             onChange: (skills) => setFilters({ skills }),
           },
           {
-            label: "Job type",
-            allLabel: "All job types",
+            label: "Job Type",
+            allLabel: "All Job Types",
             value: chosen.type,
             onChange: (type) => setFilters({ type }),
             options: JOB_TYPE_OPTIONS,

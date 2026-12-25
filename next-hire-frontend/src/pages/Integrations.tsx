@@ -27,8 +27,8 @@ type Open =
 
 const STATES = [
   { value: "connected", label: "Connected" },
-  { value: "attention", label: "Needs attention" },
-  { value: "none", label: "Not connected" },
+  { value: "attention", label: "Needs Attention" },
+  { value: "none", label: "Not Connected" },
 ];
 
 const hasState = ({ accounts }: Integration, state: string) =>
@@ -129,7 +129,7 @@ const IntegrationList = () => {
           <Button asChild>
             <Link to={integrationUrls.create}>
               <Plus />
-              Your own integration
+              Create Integration
             </Link>
           </Button>
         }
@@ -142,10 +142,10 @@ const IntegrationList = () => {
             loading={loading}
             cards={[
               { title: "Connected", value: count("connected"), icon: Plug, tone: "green" },
-              { title: "Needs attention", value: count("attention"), icon: AlertTriangle, tone: "red" },
-              { title: "Messages, 30 days", value: messages.toLocaleString(), icon: Send, tone: "blue" },
+              { title: "Needs Attention", value: count("attention"), icon: AlertTriangle, tone: "red" },
+              { title: "Messages, 30 Days", value: messages.toLocaleString(), icon: Send, tone: "blue" },
               {
-                title: "Time saved, estimate",
+                title: "Time Saved, Estimate",
                 value: formatDuration(sumOf(integrations.map(({ saved_minutes }) => saved_minutes ?? 0))) || "0 min",
                 hint: savedCost === null ? undefined : formatExactCurrency(savedCost),
                 icon: Clock,
@@ -154,17 +154,17 @@ const IntegrationList = () => {
             ]}
           />
           <FilterBar
-            search={{ value: search, onChange: setSearch, placeholder: "Search integrations..." }}
+            search={{ value: search, onChange: setSearch, placeholder: "Search by name..." }}
             filters={[
               {
                 label: "Category",
-                allLabel: "All categories",
+                allLabel: "All Categories",
                 value: category,
                 onChange: setCategory,
                 options: (data?.categories ?? []).map(({ key, label }) => ({ value: key, label })),
                 className: "sm:w-56",
               },
-              { label: "State", allLabel: "All states", value: state, onChange: setState, options: STATES },
+              { label: "State", allLabel: "All States", value: state, onChange: setState, options: STATES },
             ]}
             onClear={clear}
           />

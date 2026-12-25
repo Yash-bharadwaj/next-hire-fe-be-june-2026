@@ -110,8 +110,8 @@ const TimeSheets = () => {
               <Clock className="w-6 h-6 text-green-600" />
             </div>
             <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 font-roboto-slab">Time Sheets</h1>
-              <p className="text-sm lg:text-base text-gray-600 font-roboto-slab">Track and manage your work hours</p>
+              <h1 className="text-xl font-semibold text-gray-900">Time Sheets</h1>
+              <p className="text-sm lg:text-base text-gray-600">Track and manage your work hours</p>
             </div>
           </div>
         </div>
@@ -126,14 +126,14 @@ const TimeSheets = () => {
               <div className={`absolute inset-0 bg-gradient-to-br ${stat.color}`}></div>
               <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/20 to-transparent"></div>
               <CardHeader className="relative flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-semibold font-roboto-slab text-gray-800">{stat.title}</CardTitle>
+                <CardTitle className="text-sm font-semibold text-gray-800">{stat.title}</CardTitle>
                 <div className="p-2 rounded-full bg-white/30 backdrop-blur-sm shadow-sm group-hover:bg-white/40 transition-all border border-white/20">
                   <IconComponent className={`h-4 w-4 ${stat.iconColor}`} />
                 </div>
               </CardHeader>
               <CardContent className="relative pt-1">
-                <div className="text-2xl font-bold text-gray-800 font-roboto-slab mb-1">{stat.value}</div>
-                <p className="text-xs text-green-600 font-roboto-slab font-medium">
+                <div className="text-xl font-semibold text-gray-800 mb-1">{stat.value}</div>
+                <p className="text-xs text-green-600 font-medium">
                   {stat.change} from last week
                 </p>
               </CardContent>
@@ -146,7 +146,7 @@ const TimeSheets = () => {
       <Card className="backdrop-blur-xl bg-white/30 border border-white/20 shadow-md">
         <CardHeader className="border-b border-white/20 pb-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg font-bold font-roboto-slab text-gray-800 flex items-center gap-2">
+            <CardTitle className="text-base font-semibold text-gray-800 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-green-600" />
               Recent Entries
             </CardTitle>
@@ -196,7 +196,7 @@ const TimeSheets = () => {
         <AccordionItem value="timer" className="border-0">
           <Card className="backdrop-blur-xl bg-white/30 border border-white/20 shadow-md">
             <AccordionTrigger className="px-6 py-4 hover:no-underline">
-              <CardTitle className="text-lg font-bold font-roboto-slab text-gray-800 flex items-center gap-2">
+              <CardTitle className="text-base font-semibold text-gray-800 flex items-center gap-2">
                 <Timer className="w-5 h-5 text-green-600" />
                 Time Tracker
               </CardTitle>
@@ -204,7 +204,7 @@ const TimeSheets = () => {
             <AccordionContent>
               <CardContent className="pt-0 space-y-4">
                 <div className="text-center">
-                  <div className="text-4xl font-bold text-gray-800 font-mono mb-2">{currentTime}</div>
+                  <div className="text-4xl font-semibold text-gray-800 font-mono mb-2">{currentTime}</div>
                   <Input
                     placeholder="What are you working on?"
                     value={currentTask}
@@ -241,7 +241,7 @@ const TimeSheets = () => {
         <AccordionItem value="manual-entry" className="border-0">
           <Card className="backdrop-blur-xl bg-white/30 border border-white/20 shadow-md">
             <AccordionTrigger className="px-6 py-4 hover:no-underline">
-              <CardTitle className="text-lg font-bold font-roboto-slab text-gray-800 flex items-center gap-2">
+              <CardTitle className="text-base font-semibold text-gray-800 flex items-center gap-2">
                 <Plus className="w-5 h-5 text-green-600" />
                 Manual Entry
               </CardTitle>

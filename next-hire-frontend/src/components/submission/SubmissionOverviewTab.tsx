@@ -122,15 +122,15 @@ export const SubmissionOverviewTab = ({ submission, skills, canManage, openTaskC
     <div className="space-y-6">
       <StatCardGrid
         cards={[
-          { title: "Days active", value: daysActive, icon: Activity, tone: "blue" },
+          { title: "Days Active", value: daysActive, icon: Activity, tone: "blue" },
           {
-            title: "Skills matched",
+            title: "Skills Matched",
             value: `${skills.matchedCount}/${skills.totalSkills}`,
             icon: Target,
             tone: "green",
           },
           ...(canManage
-            ? [{ title: "Open tasks", value: openTaskCount, icon: CheckSquare, tone: "purple" as const }]
+            ? [{ title: "Open Tasks", value: openTaskCount, icon: CheckSquare, tone: "purple" as const }]
             : []),
         ]}
       />

@@ -29,13 +29,13 @@ export const FirstMessage = ({ busy, onText }: { busy: boolean; onText: (text: s
   }, [url, text, onText]);
 
   const handleOpen = async () => {
-    if (await opening.run(templateService.openFirst, { failure: "Couldn't make an address" })) await refresh();
+    if (await opening.run(templateService.openFirst, { failure: "Couldn't create an address" })) await refresh();
   };
 
   if (!url) {
     return (
       <Button variant="outline" size="sm" disabled={!data} loading={opening.busy} onClick={handleOpen}>
-        Get an address
+        Create Address
       </Button>
     );
   }
@@ -49,7 +49,7 @@ export const FirstMessage = ({ busy, onText }: { busy: boolean; onText: (text: s
       />
       {text ? (
         <Button variant="outline" size="sm" loading={busy} onClick={() => onText(text)}>
-          Use the message that arrived
+          Use This Message
         </Button>
       ) : (
         <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">

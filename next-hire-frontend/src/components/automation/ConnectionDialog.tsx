@@ -33,18 +33,18 @@ export const SecretDialog = ({ secret, onClose }: { secret: string; onClose: () 
     <Dialog open onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Copy the signing secret</DialogTitle>
+          <DialogTitle>Signing Secret</DialogTitle>
           <DialogDescription>
             The receiver can use it to check that a message really comes from you. Zapier and Make work without it.
           </DialogDescription>
         </DialogHeader>
-        <Field label="Signing secret">
+        <Field label="Signing Secret">
           <div className="flex gap-2">
             <Input readOnly value={secret} aria-label="Signing secret" onFocus={(event) => event.target.select()} />
             <IconButton label="Copy" icon={Copy} variant="outline" size="icon" onClick={handleCopy} />
           </div>
         </Field>
-        <Banner tone="warning">It is shown only now. If you lose it, make a new one for this connection.</Banner>
+        <Banner tone="warning">It is shown only now. If you lose it, create a new one for this connection.</Banner>
         <DialogFooter>
           <Button onClick={onClose}>Done</Button>
         </DialogFooter>
@@ -97,12 +97,12 @@ export const ConnectionDialog = ({ integration, connection, onSaved, onClose }: 
 
   return (
     <FormDialog
-      title={connection ? `Edit ${connection.name}` : integration ? `Connect ${integration.name}` : "New connection"}
+      title={connection ? `Edit ${connection.name}` : integration ? `Connect ${integration.name}` : "Add Connection"}
       description={
         integration?.description ??
         "The system that receives your webhooks, such as Zapier, Make, n8n or your own server."
       }
-      confirmText={connection ? "Save" : integration ? "Connect" : "Add connection"}
+      confirmText={connection ? "Save" : integration ? "Connect" : "Add Connection"}
       disabled={!name.trim() || !url.trim() || !isSignInComplete(signIn, secret, isStored)}
       busy={busy}
       onConfirm={handleSave}
@@ -119,7 +119,7 @@ export const ConnectionDialog = ({ integration, connection, onSaved, onClose }: 
       </Field>
       {!integration?.address?.fixed && (
         <Field
-          label={integration?.address?.label ?? "Webhook address"}
+          label={integration?.address?.label ?? "Webhook Address"}
           required
           hint="Copy it from the receiving system. It starts with https://"
         >

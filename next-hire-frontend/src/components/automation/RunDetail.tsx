@@ -51,7 +51,7 @@ export const RunDetail = ({ id }: { id: string }) => {
         error={failed.error}
         errorStatus={failed.errorStatus}
         onRetry={() => [query, catalogue].forEach(({ refresh }) => refresh())}
-        action={<Button onClick={() => navigate(automationUrls.view("events"))}>Back to events</Button>}
+        action={<Button onClick={() => navigate(automationUrls.view("events"))}>Back to Activity</Button>}
       />
     );
   }
@@ -68,7 +68,7 @@ export const RunDetail = ({ id }: { id: string }) => {
     <div className="space-y-4">
       <PageHeader
         title={run.automation?.name ?? run.event_label}
-        description={`${event?.number ? `Event ${event.number}: ` : ""}${run.event_label}, ${run.record_label}`}
+        description={`${event?.number ? `Activity ${event.number}: ` : ""}${run.event_label}, ${run.record_label}`}
         badges={
           <>
             <StatusBadge kind="automationRun" value={run.status} />
@@ -79,7 +79,7 @@ export const RunDetail = ({ id }: { id: string }) => {
         actions={
           run.automation && (
             <Button asChild variant="outline">
-              <Link to={automationUrls.edit(run.automation.id)}>Open event binding</Link>
+              <Link to={automationUrls.edit(run.automation.id)}>Open Event</Link>
             </Button>
           )
         }
@@ -90,12 +90,12 @@ export const RunDetail = ({ id }: { id: string }) => {
           mayRetry && (
             <Button size="sm" variant="outline" loading={busy} onClick={handleRetry}>
               {!busy && <RotateCw />}
-              Retry now
+              Retry Now
             </Button>
           )
         }
       />
-      <SectionCard title="What happened" tone="blue">
+      <SectionCard title="Details" tone="blue">
         <RunPath run={run} catalogue={catalogue.data} onDecided={query.refresh} />
       </SectionCard>
     </div>

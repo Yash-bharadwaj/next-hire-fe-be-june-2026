@@ -59,7 +59,7 @@ export const AnswerFields = <Kind extends WebhookAction | CallAction>({
             return (
               <div key={detail.key} className="flex items-end gap-2">
                 <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
-                  <Field label="Call it" required>
+                  <Field label="Name" required>
                     <Input
                       value={detail.label}
                       onChange={({ target }) => change({ label: target.value })}
@@ -67,7 +67,7 @@ export const AnswerFields = <Kind extends WebhookAction | CallAction>({
                       placeholder="Employee number"
                     />
                   </Field>
-                  <Field label="Where it is in the answer" required>
+                  <Field label="Path in the Answer" required>
                     <Input
                       value={detail.path === WHOLE ? "Everything" : detail.path}
                       disabled={detail.path === WHOLE}
@@ -80,7 +80,7 @@ export const AnswerFields = <Kind extends WebhookAction | CallAction>({
                   </Field>
                 </div>
                 <IconButton
-                  label="Remove detail"
+                  label="Remove Field"
                   icon={Trash2}
                   size="icon"
                   danger
@@ -99,7 +99,7 @@ export const AnswerFields = <Kind extends WebhookAction | CallAction>({
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={keep.length >= MAX_KEPT} onClick={() => add("", "")}>
               <Plus />
-              Keep a detail
+              Keep Field
             </Button>
             {!keep.some(({ path }) => path === WHOLE) && (
               <Button
@@ -109,7 +109,7 @@ export const AnswerFields = <Kind extends WebhookAction | CallAction>({
                 onClick={() => add("Whole answer", WHOLE)}
               >
                 <Plus />
-                Keep the whole answer
+                Keep Full Answer
               </Button>
             )}
           </div>

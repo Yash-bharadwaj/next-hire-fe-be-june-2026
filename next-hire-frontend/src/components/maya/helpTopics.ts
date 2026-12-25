@@ -11,13 +11,13 @@ const TOPICS: Record<string, HelpTopic[]> = {
     {
       question: "How do I add a job?",
       answer: "Fill in the form, or let AI read a job description from a file, an email or your own words.",
-      link: { to: "/dashboard/jobs/new", label: "Add a job" },
+      link: { to: "/dashboard/jobs/new", label: "Create Job" },
       words: ["job", "jobs", "post", "description", "opening"],
     },
     {
       question: "How do I find candidates?",
       answer: "Describe who you need in plain English, use filters, or pick a job and see who fits it best.",
-      link: { to: "/dashboard/search", label: "Search candidates" },
+      link: { to: "/dashboard/search", label: "Search Candidates" },
       words: ["candidate", "candidates", "find", "search", "match", "resume", "skills"],
     },
     {
@@ -58,7 +58,7 @@ const TOPICS: Record<string, HelpTopic[]> = {
     {
       question: "How do I find a job?",
       answer: "Search the open jobs, or choose Match my skills to see those that ask for what you can do.",
-      link: { to: "/dashboard/job-search", label: "Find jobs" },
+      link: { to: "/dashboard/job-search", label: "Find Jobs" },
       words: ["job", "jobs", "find", "search", "apply", "saved"],
     },
     {

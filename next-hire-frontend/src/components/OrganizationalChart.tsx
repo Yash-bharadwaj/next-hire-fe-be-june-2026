@@ -547,7 +547,7 @@ export function OrganizationalChart() {
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingMember?.name ? "Edit Member" : "Add New Member"}</DialogTitle>
+            <DialogTitle>{editingMember?.name ? "Edit Member" : "Add Member"}</DialogTitle>
             <DialogDescription>Say who this person is and whom they report to.</DialogDescription>
           </DialogHeader>
 

@@ -20,7 +20,7 @@ export const AmountInput = ({ value, onChange, units }: AmountInputProps) => (
       // An emptied field stays empty instead of turning into a zero.
       value={Number.isNaN(value.amount) ? "" : value.amount}
       onChange={(event) => onChange({ ...value, amount: event.target.valueAsNumber })}
-      aria-label="How much time"
+      aria-label="Amount"
     />
     {units.length === 1 ? (
       <span className="self-center text-sm">{units[0].label}</span>

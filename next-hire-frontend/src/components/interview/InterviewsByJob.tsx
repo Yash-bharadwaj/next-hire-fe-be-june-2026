@@ -50,8 +50,8 @@ const InterviewMenu = ({ interview, onEdit, onChanged }: InterviewMenuProps) => 
       description: isAhead(interview)
         ? "The candidate gets an email, and it leaves their calendar. It stays in the list as cancelled."
         : "It stays in the list as cancelled.",
-      cancelText: "Keep it",
-      confirmText: "Cancel interview",
+      cancelText: "Keep It",
+      confirmText: "Cancel Interview",
       variant: "destructive",
     });
     if (agreed && (await cancelInterview(interview.id))) onChanged();

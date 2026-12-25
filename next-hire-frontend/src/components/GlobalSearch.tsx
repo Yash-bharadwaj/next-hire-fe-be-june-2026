@@ -267,7 +267,7 @@ export function GlobalSearch() {
   return (
     <div className="mr-2 max-w-md flex-1 sm:mr-4">
       <IconButton
-        label="Search everything"
+        label="Search Everything"
         icon={Search}
         size="icon"
         className="sm:hidden"

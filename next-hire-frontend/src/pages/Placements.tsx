@@ -239,9 +239,9 @@ const Placements = () => {
           renderCell: ({ record }) =>
             isAllowed(record, "placement.manage") && (
               <div className="flex items-center gap-1">
-                <IconButton label="Edit placement" icon={Pencil} size="icon-xs" onClick={() => setEditing(record)} />
+                <IconButton label="Edit Placement" icon={Pencil} size="icon-xs" onClick={() => setEditing(record)} />
                 <IconButton
-                  label="Delete placement"
+                  label="Delete Placement"
                   icon={Trash2}
                   size="icon-xs"
                   danger

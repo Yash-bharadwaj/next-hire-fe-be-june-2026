@@ -50,7 +50,7 @@ export const JobGroup = ({ job, kind, statusCounts, shown, onShowOnlyJob, menu, 
             <GroupArrow />
             <Briefcase className="size-5 shrink-0 text-blue-600" />
             <div className="min-w-0">
-              <h3 className="font-semibold text-foreground">{job?.title ?? "Unknown job"}</h3>
+              <h3 className="font-semibold text-foreground">{job?.title ?? "Unknown Job"}</h3>
               <p className="text-sm text-muted-foreground">{job?.company_name}</p>
             </div>
           </div>

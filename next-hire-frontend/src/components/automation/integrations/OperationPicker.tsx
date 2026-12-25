@@ -36,7 +36,7 @@ export const OperationPicker = ({
           <Button asChild variant="link" size="sm" className="h-auto p-0 leading-none">
             {/* In a new tab, so that what is being written here stays. */}
             <a href={integrationUrls.list} target="_blank" rel="noopener">
-              Connect one
+              Add Connection
             </a>
           </Button>
         }
@@ -53,7 +53,7 @@ export const OperationPicker = ({
           placeholder={usable.length ? "Choose one" : "Nothing is connected yet"}
         />
       </Field>
-      <Field label="What to do" required>
+      <Field label="Action" required>
         <OptionSelect
           value={operation?.key ?? ""}
           onChange={(key) => onChoose(connection!, key)}

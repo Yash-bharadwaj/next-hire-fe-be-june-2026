@@ -26,7 +26,7 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
 
   const columns: DataGridColumn<HappenedEvent>[] = [
     { field: "number", headerName: "No.", width: 70, filterable: false, link: ({ id }) => automationUrls.event(id) },
-    { field: "event_label", serverField: "event_type", headerName: "What happened", width: 200 },
+    { field: "event_label", serverField: "event_type", headerName: "Trigger", width: 200 },
     {
       field: "created_at",
       headerName: "Time",
@@ -35,7 +35,7 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
       format: ({ created_at }) => formatDateTime(created_at),
     },
     { field: "record_label", headerName: "Record", width: 200, filterable: false },
-    { field: "cause", headerName: "Caused by", width: 150, sortable: false, filterable: false },
+    { field: "cause", headerName: "Triggered By", width: 150, sortable: false, filterable: false },
     {
       field: "status",
       headerName: "Status",
@@ -47,7 +47,7 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
     { field: "outputs", headerName: "Outputs", width: 90, sortable: false, filterable: false },
     {
       field: "runs",
-      headerName: "Event bindings",
+      headerName: "Events",
       width: 200,
       sortable: false,
       filterable: false,
@@ -79,7 +79,7 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
       <ServerGrid
         table={table}
         columns={columns}
-        label="Loading events"
+        label="Loading activity"
         onRowClick={({ id }) => navigate(automationUrls.event(id))}
         empty={
           <EmptyState
@@ -87,8 +87,8 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
             title={automationId ? "It has not started yet" : "Nothing has happened yet"}
             description={
               automationId
-                ? "Each event that this event binding was waiting for shows up here."
-                : "Changes you make in the app, and everything that reaches your event bindings, show up here."
+                ? "Each time this event runs, it shows up here."
+                : "Changes you make in the app, and everything other systems send, show up here."
             }
           />
         }

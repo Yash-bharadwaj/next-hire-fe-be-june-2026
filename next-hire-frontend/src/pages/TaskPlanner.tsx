@@ -88,9 +88,9 @@ const isOverdue = ({ status, due_date }: Task) => {
 const DEFAULT_FILTERS = { search: "", status: ALL, priority: ALL, sort: "dueDate" };
 
 const SORT_OPTIONS = [
-  { value: "dueDate", label: "Sort by due date" },
-  { value: "priority", label: "Sort by priority" },
-  { value: "assignee", label: "Sort by assignee" },
+  { value: "dueDate", label: "Sort by Due Date" },
+  { value: "priority", label: "Sort by Priority" },
+  { value: "assignee", label: "Sort by Assignee" },
 ];
 
 const STATUS_CARDS: Record<TaskStatus, { icon: LucideIcon; tone: StatTone }> = {
@@ -270,7 +270,7 @@ const TaskPlanner = () => {
                     </SelectContent>
                   </Select>
                 </Field>
-                <Field label="Assign to">
+                <Field label="Assign To">
                   <Select value={newTaskAssignee} onValueChange={setNewTaskAssignee}>
                     <SelectTrigger>
                       <SelectValue placeholder="Nobody yet" />
@@ -330,20 +330,20 @@ const TaskPlanner = () => {
         filters={[
           {
             label: "Status",
-            allLabel: "All statuses",
+            allLabel: "All Statuses",
             value: statusFilter,
             onChange: (status) => setFilters({ status }),
             options: [...statusOptions("task"), { value: OVERDUE, label: "Overdue" }],
           },
           {
             label: "Priority",
-            allLabel: "All priorities",
+            allLabel: "All Priorities",
             value: priorityFilter,
             onChange: (priority) => setFilters({ priority }),
             options: PRIORITY_OPTIONS,
           },
           {
-            label: "Sort by",
+            label: "Sort By",
             value: sort,
             onChange: (value) => setFilters({ sort: value }),
             options: SORT_OPTIONS,
@@ -424,7 +424,7 @@ const TaskPlanner = () => {
                       <Popover>
                         <PopoverTrigger asChild>
                           <IconButton
-                            label="Move to another day"
+                            label="Move to Another Day"
                             icon={CalendarIcon}
                             variant="outline"
                             size="icon"
@@ -461,7 +461,7 @@ const TaskPlanner = () => {
                         }
                       >
                         <DialogTrigger asChild>
-                          <IconButton label="Give to someone else" icon={UserPlus} variant="outline" size="icon" />
+                          <IconButton label="Give to Someone Else" icon={UserPlus} variant="outline" size="icon" />
                         </DialogTrigger>
                         <DialogContent>
                           <DialogHeader>

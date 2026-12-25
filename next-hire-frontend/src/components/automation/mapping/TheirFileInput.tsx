@@ -50,7 +50,7 @@ export const TheirFileInput = ({
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <Field label="Upload the file" className="flex flex-col">
+      <Field label="Upload File" className="flex flex-col">
         <FileDropzone
           file={file}
           onChange={handleFile}
@@ -61,7 +61,7 @@ export const TheirFileInput = ({
         />
       </Field>
       <div className="space-y-2">
-        <Field label="Or paste it">
+        <Field label="Paste JSON">
           <Textarea
             rows={6}
             className="font-mono text-xs"

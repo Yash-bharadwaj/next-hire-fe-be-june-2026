@@ -82,21 +82,21 @@ const JOB_IMPORTS = {
     title: "Create job from a file",
     description:
       "Upload a job description. AI picks out the details and creates a draft job for you to review and publish.",
-    label: "Job description file",
+    label: "Job Description File",
     placeholder: undefined,
   },
   email: {
     title: "Create job from an email",
     description:
       "Paste the email or job request. AI picks out the details and creates a draft job for you to review and publish.",
-    label: "Email content",
+    label: "Email Content",
     placeholder: "Forward: Hiring request, Senior Backend Engineer...\n\nHi team, we need to hire a...",
   },
   assistant: {
     title: "AI assistant",
     description:
       "Describe the role in your own words. AI fills in the details and creates a draft job for you to review and publish.",
-    label: "Role description",
+    label: "Role Description",
     placeholder:
       "For example: a senior backend engineer in Austin, contract, $90-110/hr, strong Node.js and Postgres experience",
   },
@@ -591,7 +591,7 @@ const Jobs = () => {
                     }}
                   >
                     <Activity />
-                    Change status
+                    Change Status
                   </Button>
                   <ExportMenu {...exportOptions} fetchRows={() => jobs} />
                   <DeleteSelectedButton rows={jobs} rule="job.delete" onDelete={handleBulkDelete} />
@@ -621,7 +621,7 @@ const Jobs = () => {
         <AiImportDialog
           {...JOB_IMPORTS[jobImport]}
           steps={JOB_IMPORT_STEPS}
-          submitLabel="Create draft job"
+          submitLabel="Create Draft Job"
           onClose={() => setJobImport(null)}
           {...(jobImport === "file"
             ? { onSubmitFile: (file: File) => createDraftJob(() => jobService.parseJobDescription(file)) }

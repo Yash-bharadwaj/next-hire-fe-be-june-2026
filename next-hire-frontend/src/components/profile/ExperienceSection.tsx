@@ -71,7 +71,7 @@ const ExperienceDialog = ({ experience, onClose, onSaved }: ExperienceDialogProp
     <Dialog open onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{experience ? "Edit Experience" : "Add New Experience"}</DialogTitle>
+          <DialogTitle>{experience ? "Edit Experience" : "Add Experience"}</DialogTitle>
           <DialogDescription>Tell recruiters where you worked and what you did.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -184,7 +184,7 @@ export const ExperienceSection = () => {
             className="flex items-start justify-between gap-4 rounded-lg border p-4 hover:bg-surface"
           >
             <div className="min-w-0 flex-1 space-y-1 text-sm text-muted-foreground">
-              <h4 className="text-lg font-semibold text-foreground">{experience.job_title}</h4>
+              <h4 className="text-base font-semibold text-foreground">{experience.job_title}</h4>
               <p className="text-base font-medium">{experience.company_name}</p>
               {experience.location && (
                 <p className="flex items-center gap-1">

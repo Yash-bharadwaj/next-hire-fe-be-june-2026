@@ -96,7 +96,7 @@ export const simulate = async (userId: string, eventType: string, event: SampleE
       const work = { run, automation, module };
       return {
         ...run.toJSON(),
-        event_label: (await findEvent(automation.event_type))?.label ?? "Deleted event",
+        event_label: (await findEvent(automation.event_type))?.label ?? "Deleted trigger",
         automation: {
           id: automation.id,
           name: automation.name,

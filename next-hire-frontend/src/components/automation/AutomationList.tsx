@@ -33,7 +33,7 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
   const handleSwitch = async (isOn: boolean) => {
     const done = await runAndConfirm(() => automationService.update(id, { is_active: isOn }), {
       success: isOn ? `${name} is on` : `${name} is off`,
-      failure: "Couldn't switch the event binding",
+      failure: "Couldn't switch the event",
     });
     if (done) await onChanged();
   };
@@ -56,7 +56,7 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
   };
 
   const handleCopy = async () => {
-    const messages = { success: "Copy made. It is turned off.", failure: "Couldn't make a copy" };
+    const messages = { success: "Copy created. It is turned off.", failure: "Couldn't create a copy" };
     if (await runAndConfirm(() => automationService.copy(id), messages)) await onChanged();
   };
 
@@ -68,7 +68,7 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
       variant: "destructive",
     });
     if (!agreed) return;
-    const messages = { success: "Event binding deleted", failure: "Couldn't delete the event binding" };
+    const messages = { success: "Event deleted", failure: "Couldn't delete the event" };
     if (await runAndConfirm(() => automationService.remove(id), messages)) await onChanged();
   };
 
@@ -121,14 +121,14 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
                 Edit
               </Link>
             </Button>
-            <IconButton label="Make a copy" icon={Copy} disabled={busy} onClick={handleCopy} />
+            <IconButton label="Duplicate" icon={Copy} disabled={busy} onClick={handleCopy} />
             <IconButton
-              label={is_shared ? "Stop sharing" : "Share with colleagues"}
+              label={is_shared ? "Stop Sharing" : "Share with Colleagues"}
               icon={is_shared ? UserMinus : Users}
               disabled={busy}
               onClick={handleShare}
             />
-            <IconButton label="Delete event binding" icon={Trash2} danger loading={busy} onClick={handleDelete} />
+            <IconButton label="Delete Event" icon={Trash2} danger loading={busy} onClick={handleDelete} />
           </>
         )}
       </div>
@@ -150,12 +150,12 @@ export const AutomationList = ({ automations, ...shared }: AutomationListProps) 
   });
   return (
     <SectionCard
-      title="Event bindings"
+      title="All Events"
       action={
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder="Search event bindings..."
+          placeholder="Search by name or action..."
           className="w-44 sm:w-64"
         />
       }
@@ -167,7 +167,7 @@ export const AutomationList = ({ automations, ...shared }: AutomationListProps) 
           ))}
         </ul>
       ) : (
-        <EmptyState compact title="No event binding matches your search" />
+        <EmptyState compact title="Nothing matches your search" />
       )}
     </SectionCard>
   );

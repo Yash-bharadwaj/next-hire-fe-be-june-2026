@@ -30,7 +30,7 @@ export const AddressField = ({ url, hint, disabled, busy, onReplace }: AddressFi
           onFocus={(event) => event.target.select()}
         />
         <IconButton
-          label="Copy address"
+          label="Copy Address"
           icon={Copy}
           variant="outline"
           size="icon"
@@ -38,7 +38,7 @@ export const AddressField = ({ url, hint, disabled, busy, onReplace }: AddressFi
           onClick={handleCopy}
         />
         <IconButton
-          label="Make a new address"
+          label="Replace Address"
           icon={RefreshCw}
           variant="outline"
           size="icon"

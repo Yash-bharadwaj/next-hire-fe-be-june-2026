@@ -47,7 +47,7 @@ export const SystemExample = ({ busy, onText }: SystemExampleProps) => {
         />
       )}
       <Button variant="outline" size="sm" disabled={!operation} loading={asking.busy || busy} onClick={handleAsk}>
-        Ask for its records
+        Fetch Example
       </Button>
     </div>
   );

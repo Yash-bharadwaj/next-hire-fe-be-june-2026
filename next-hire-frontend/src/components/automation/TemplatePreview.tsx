@@ -43,7 +43,7 @@ export const TemplatePreview = ({ template, catalogue }: { template: TemplateInp
         {gap ? (
           <p className="text-sm text-muted-foreground">{gap}. Then the preview follows what you write.</p>
         ) : (
-          error && <Banner tone="warning" title={getErrorMessage(error, "Couldn't make the preview")} />
+          error && <Banner tone="warning" title={getErrorMessage(error, "Couldn't create the preview")} />
         )}
         {data ? (
           <>
@@ -74,10 +74,10 @@ export const TemplatePreview = ({ template, catalogue }: { template: TemplateInp
       </SectionCard>
       {data && (
         <SectionCard
-          title="Details used"
+          title="Details Used"
           tone="blue"
           action={
-            <ToneBadge tone={missing ? "yellow" : "green"}>{missing ? `${missing} missing` : "All mapped"}</ToneBadge>
+            <ToneBadge tone={missing ? "yellow" : "green"}>{missing ? `${missing} Missing` : "All Mapped"}</ToneBadge>
           }
         >
           <FilledPlaces places={data.places} />

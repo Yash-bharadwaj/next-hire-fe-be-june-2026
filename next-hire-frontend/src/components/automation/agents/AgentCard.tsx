@@ -18,8 +18,8 @@ const Tile = ({ label, value, tone }: { label: string; value: string; tone: keyo
   const [box, small, large] = TILES[tone];
   return (
     <div className={cn("rounded-xl border bg-gradient-to-br p-4 shadow-md", box)}>
-      <p className={cn("text-xs font-bold uppercase tracking-wide", small)}>{label}</p>
-      <p className={cn("text-lg font-black", large)}>{value}</p>
+      <p className={cn("text-xs font-semibold uppercase tracking-wide", small)}>{label}</p>
+      <p className={cn("text-lg font-semibold", large)}>{value}</p>
     </div>
   );
 };
@@ -67,7 +67,7 @@ export const AgentCard = ({ agent, moduleName, busy, onSwitch, onView, onConfigu
           <Badge variant={isActive ? "default" : "secondary"}>{isActive ? "Active" : "Inactive"}</Badge>
           <div className="flex items-center gap-2">
             <IconButton label="View" icon={Eye} variant="outline" onClick={onView} />
-            <IconButton label="Configure agent" icon={Settings} variant="outline" size="icon" onClick={onConfigure} />
+            <IconButton label="Configure Agent" icon={Settings} variant="outline" size="icon" onClick={onConfigure} />
           </div>
         </div>
       </CardContent>

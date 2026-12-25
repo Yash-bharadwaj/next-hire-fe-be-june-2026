@@ -53,7 +53,7 @@ export const AreaCards = ({ areas }: AreaCardsProps) => (
           )}
         >
           <CardHeader className="pb-3">
-            <CardTitle className={cn("flex items-center justify-between text-lg font-bold", text)}>
+            <CardTitle className={cn("flex items-center justify-between text-base font-semibold", text)}>
               {name}
               <Badge className="border-white/50 bg-white/40 text-foreground hover:bg-white/60">
                 {active}/{agents.length} Active
@@ -65,7 +65,7 @@ export const AreaCards = ({ areas }: AreaCardsProps) => (
               {rows.map(([label, value]) => (
                 <div key={label} className="flex justify-between">
                   <dt className="font-medium opacity-80">{label}</dt>
-                  <dd className="font-bold">{value}</dd>
+                  <dd className="font-semibold">{value}</dd>
                 </div>
               ))}
             </dl>

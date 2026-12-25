@@ -112,9 +112,9 @@ export const ManualSearchDialog = ({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent size="xl" className="flex flex-col p-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b">
-          <DialogTitle className="flex items-center gap-2 text-lg">
+          <DialogTitle className="flex items-center gap-2 text-base">
             <Search className="size-5 text-green-600" />
-            Manual Search — Candidates for <span className="text-green-700 font-bold">{jobTitle}</span>
+            Manual Search — Candidates for <span className="text-green-700 font-semibold">{jobTitle}</span>
           </DialogTitle>
           <DialogDescription>Search all candidates and submit the ones that fit.</DialogDescription>
         </DialogHeader>

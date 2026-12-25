@@ -19,7 +19,7 @@ import { ServerGrid } from "./ServerGrid";
 const reasonOf = ({ problem, next_attempt_at, action }: OutputRow): string => {
   if (!next_attempt_at) return "Waits for the answer to the action before it";
   if (problem) return problem.title;
-  return action.wait ? `The event binding waits ${waitText(action.wait)}` : "It is next";
+  return action.wait ? `The event waits ${waitText(action.wait)}` : "It is next";
 };
 
 const outputName = ({ number }: OutputRow) => `Output ${number}`;
@@ -75,12 +75,12 @@ export const QueueView = ({ refreshEvery }: { refreshEvery: number | false }) =>
     },
     {
       field: "next_attempt_at",
-      headerName: "Runs at",
+      headerName: "Runs At",
       width: 170,
       filterable: false,
       format: ({ next_attempt_at }) => next_attempt_at && formatDateTime(next_attempt_at),
     },
-    { field: "reason", headerName: "Why it waits", width: 260, sortable: false, filterable: false, format: reasonOf },
+    { field: "reason", headerName: "Waiting For", width: 260, sortable: false, filterable: false, format: reasonOf },
     { field: "format", serverField: "kind", headerName: "Format", width: 120 },
     { field: "receiver", headerName: "Receiver", width: 170 },
     {
@@ -90,7 +90,7 @@ export const QueueView = ({ refreshEvery }: { refreshEvery: number | false }) =>
       filterable: false,
       format: ({ run }) => run.record_label,
     },
-    { field: "automation", headerName: "Event binding", width: 200, format: ({ run }) => run.automation.name },
+    { field: "automation", headerName: "Event", width: 200, format: ({ run }) => run.automation.name },
     {
       field: "actions",
       headerName: "Actions",
@@ -101,7 +101,7 @@ export const QueueView = ({ refreshEvery }: { refreshEvery: number | false }) =>
       renderCell: (output) =>
         isAllowed(output, "automation.manageOutput") && (
           <div className="-my-1.5 flex gap-1">
-            {canRunNow(output) && <IconButton label="Run now" icon={Play} onClick={() => handleRunNow([output])} />}
+            {canRunNow(output) && <IconButton label="Run Now" icon={Play} onClick={() => handleRunNow([output])} />}
             <IconButton label="Cancel" icon={X} danger onClick={() => handleCancel([output])} />
           </div>
         ),

@@ -11,6 +11,7 @@ import {
   hostOf,
   integrationUrls,
   waitText,
+  inSentence,
 } from "@/lib/automations";
 import { formatDateTime } from "@/lib/format";
 import { humanize } from "@/lib/status";
@@ -41,11 +42,11 @@ const SENDS: Partial<Record<RunStep["status"], string>> = {
 
 /** Every attempt and exactly what was sent, for whoever runs the receiving system. */
 const TechnicalDetails = ({ step }: { step: RunStep }) => (
-  <More title="Technical details">
+  <More title="Technical Details">
     <Attempts attempts={step.attempts} />
     {step.request && "url" in step.request && (
       <CodeBox
-        label={`${SENDS[step.status] ?? "What was sent"} to ${step.request.method ? `${step.request.method} ${step.request.url}` : hostOf(step.request.url)}`}
+        label={`${SENDS[step.status] ?? "What Was Sent"} to ${step.request.method ? `${step.request.method} ${step.request.url}` : hostOf(step.request.url)}`}
       >
         {prettyJson(step.request.body)}
       </CodeBox>
@@ -121,13 +122,13 @@ export const stepTitle = ({ status, action, receiver: name, template }: Output, 
       skipped: "Nobody was notified",
     },
     document: {
-      done: `${page} was made`,
-      failed: "Document not made",
-      retrying: "Making the document again soon",
+      done: `${page} was created`,
+      failed: "Document not created",
+      retrying: "Creating the document again soon",
       waiting: template ?? "Document",
-      planned: template ? `It would make "${template}"` : "It would make a document",
+      planned: template ? `It would create "${template}"` : "It would create a document",
       to_approve: `${page} is ready`,
-      skipped: "Document not made",
+      skipped: "Document not created",
     },
     agent: {
       done: `${agent} answered`,
@@ -141,10 +142,10 @@ export const stepTitle = ({ status, action, receiver: name, template }: Output, 
     change: {
       done: `${changed} changed`,
       failed: `${changed} not changed`,
-      retrying: `Changing the ${changed.toLowerCase()} again soon`,
-      waiting: `Change of the ${changed.toLowerCase()}`,
-      planned: `It would change the ${changed.toLowerCase()}`,
-      to_approve: `Change of the ${changed.toLowerCase()} is ready`,
+      retrying: `Changing the ${inSentence(changed)} again soon`,
+      waiting: `Change of the ${inSentence(changed)}`,
+      planned: `It would change the ${inSentence(changed)}`,
+      to_approve: `Change of the ${inSentence(changed)} is ready`,
       skipped: `${changed} not changed`,
     },
   };
@@ -211,8 +212,8 @@ const SentMessage = ({ step, catalogue }: { step: RunStep; catalogue: Catalogue 
                 {part === "attachment"
                   ? `Attachment: ${request.attachment?.title}`
                   : step.action.kind === "email"
-                    ? "Open the email"
-                    : "Open the document"}
+                    ? "View Email"
+                    : "View Document"}
               </Button>
             ),
         )}
@@ -269,13 +270,13 @@ export const StepStation = ({ step, ...path }: PathProps & { step: RunStep }) =>
       )}
       <SentMessage step={step} catalogue={catalogue} />
       {places.length > 0 && (
-        <More title={missing ? `Details used (${missing} missing)` : "Details used"}>
+        <More title={missing ? `Details Used (${missing} Missing)` : "Details Used"}>
           <FilledPlaces places={places} />
         </More>
       )}
       {status === "planned" && (action.wait || waits_for) && (
         <p className="text-sm text-muted-foreground">
-          {action.wait && `${capitalize(waitText(action.wait))} after the event. `}
+          {action.wait && `${capitalize(waitText(action.wait))} after the trigger. `}
           {waits_for && HOLDS[waits_for]}
         </p>
       )}

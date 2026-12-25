@@ -347,7 +347,7 @@ export const DataGrid = <Row extends GridRow>({
                 <TableCell
                   key={column.field}
                   className={cn(
-                    "font-poppins text-xs",
+                    "text-[13px]",
                     rowHeight === "compact" && "py-1",
                     stickyClasses(
                       column.sticky,

@@ -113,8 +113,8 @@ export const AgentDetailsDialog = ({ agent, moduleName, onClose }: AgentDetailsD
               ))}
             </div>
           </Section>
-          <Section title="Used by">
-            <p className="text-muted-foreground">{usedBy.join(", ") || "No event binding yet"}</p>
+          <Section title="Used By">
+            <p className="text-muted-foreground">{usedBy.join(", ") || "Not used yet"}</p>
           </Section>
           <Section title="Usage Trends">
             <div className="mt-2 grid grid-cols-3 gap-4 rounded-lg bg-surface p-4 text-center">

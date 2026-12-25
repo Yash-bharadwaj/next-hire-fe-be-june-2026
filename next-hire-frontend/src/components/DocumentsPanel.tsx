@@ -203,7 +203,7 @@ const UploadDocumentDialog = ({ open, onOpenChange, onUpload }: UploadDocumentDi
             </Select>
           </Field>
 
-          <Field label="File (optional)" htmlFor="doc-file">
+          <Field label="File (Optional)" htmlFor="doc-file">
             <Input id="doc-file" type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           </Field>
 

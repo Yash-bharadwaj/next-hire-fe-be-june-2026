@@ -52,14 +52,14 @@ const Problem = ({ output, problem }: { output: Detail; problem: RunProblem }) =
 /** What was sent or made, the way its receiver has it. */
 const Finished = ({ output: { id, request, attempts }, catalogue }: { output: RunStep; catalogue: Catalogue }) => {
   if (!request) {
-    return <EmptyState compact title="Nothing was made yet" description="It is made when its time comes." />;
+    return <EmptyState compact title="Nothing was created yet" description="It is created when its time comes." />;
   }
   if ("body" in request) {
     const answer = attempts.at(-1)?.answer;
     return (
       <div className="space-y-4">
         <CodeBox label={`The data for ${hostOf(request.url)}`}>{prettyJson(request.body)}</CodeBox>
-        {answer && <CodeBox label="The answer">{prettyJson(answer)}</CodeBox>}
+        {answer && <CodeBox label="Response">{prettyJson(answer)}</CodeBox>}
       </div>
     );
   }
@@ -113,7 +113,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
         error={failed.error}
         errorStatus={failed.errorStatus}
         onRetry={() => [query, catalogue].forEach(({ refresh }) => refresh())}
-        action={<Button onClick={back}>Back to outputs</Button>}
+        action={<Button onClick={back}>Back to Outputs</Button>}
       />
     );
   }
@@ -156,7 +156,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
                   onClick={() => navigate("/dashboard/tickets", { state: ticketAbout(output) })}
                 >
                   <TicketPlus />
-                  Open a ticket
+                  Create Ticket
                 </Button>
               )}
               {isWaiting(output) && (
@@ -168,7 +168,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
               {canRunNow(output) && status === "waiting" && (
                 <Button disabled={busy} onClick={() => change(outputService.runNow, "Started", "Couldn't start it")}>
                   <Play />
-                  Run now
+                  Run Now
                 </Button>
               )}
               {canRetry(output) && (
@@ -177,7 +177,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
                   onClick={() => change(outputService.retry, "Trying again", "Couldn't try again")}
                 >
                   <RotateCw />
-                  Retry now
+                  Retry Now
                 </Button>
               )}
             </>
@@ -197,17 +197,17 @@ export const OutputDetail = ({ id }: { id: string }) => {
         <TabsContent value="overview" className="space-y-4">
           <SectionCard title="Overview">
             <FactGrid>
-              <Fact label="Event">
+              <Fact label="Trigger">
                 <Link
                   to={run.event ? automationUrls.event(run.event.id) : automationUrls.run(run.id)}
                   className="text-blue-700 hover:underline"
                 >
-                  {run.event?.number ? `Event ${run.event.number}: ` : ""}
+                  {run.event?.number ? `Activity ${run.event.number}: ` : ""}
                   {run.event_label}
                 </Link>
               </Fact>
               <Fact label="Record">{run.record_label}</Fact>
-              <Fact label="Event binding">
+              <Fact label="Event">
                 <Link to={automationUrls.edit(run.automation.id)} className="text-blue-700 hover:underline">
                   {run.automation.name}
                 </Link>
@@ -216,7 +216,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
               <Fact label="Template">{output.template}</Fact>
               <Fact label="Receiver">{output.receiver}</Fact>
               <Fact label="Created">{formatDateTime(output.created_at)}</Fact>
-              <Fact label={isWaiting(output) ? "Runs at" : "Finished"}>
+              <Fact label={isWaiting(output) ? "Runs At" : "Finished"}>
                 {output.problem?.code === "paused"
                   ? "When the connection is turned on again"
                   : isWaiting(output)
@@ -237,7 +237,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
         </TabsContent>
         <TabsContent value="data">
           <SectionCard title="Data">
-            <CodeBox label="Everything it was made from" className="max-h-[60vh]">
+            <CodeBox label="Source Data" className="max-h-[60vh]">
               {JSON.stringify(run.context, null, 2)}
             </CodeBox>
           </SectionCard>

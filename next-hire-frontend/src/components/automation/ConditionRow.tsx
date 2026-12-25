@@ -53,7 +53,7 @@ export const ConditionRow = ({ catalogue, fields, condition, onChange, onRemove 
           />
         )}
       </div>
-      <IconButton label="Remove condition" icon={Trash2} size="icon" danger onClick={onRemove} />
+      <IconButton label="Remove Condition" icon={Trash2} size="icon" danger onClick={onRemove} />
     </div>
   );
 };

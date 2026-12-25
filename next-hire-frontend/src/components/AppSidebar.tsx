@@ -208,7 +208,7 @@ export const AppSidebar = () => {
           <span className="sr-only">Home</span>
           <span
             className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-xs font-bold text-white shadow-lg",
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-xs font-semibold text-white shadow-lg",
               accent.logo,
             )}
           >

@@ -239,7 +239,7 @@ export function OutlookCalendar() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center divide-x divide-border rounded-md border border-border">
               <IconButton
-                label="Previous day"
+                label="Previous Day"
                 icon={ChevronLeft}
                 onClick={() => navigateDay("prev")}
                 className="rounded-r-none"
@@ -258,7 +258,7 @@ export function OutlookCalendar() {
                 Today
               </Button>
               <IconButton
-                label="Next day"
+                label="Next Day"
                 icon={ChevronRight}
                 onClick={() => navigateDay("next")}
                 className="rounded-l-none"
@@ -271,7 +271,7 @@ export function OutlookCalendar() {
             </Button>
 
             <IconButton
-              label={isCollapsed ? "Expand calendar" : "Collapse calendar"}
+              label={isCollapsed ? "Expand Calendar" : "Collapse Calendar"}
               icon={isCollapsed ? ChevronDown : ChevronUp}
               onClick={() => setIsCollapsed(!isCollapsed)}
             />
@@ -341,7 +341,7 @@ export function OutlookCalendar() {
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <IconButton
-                                  label="Event actions"
+                                  label="Event Actions"
                                   icon={MoreHorizontal}
                                   size="icon-xs"
                                   className="shrink-0 opacity-70 hover:opacity-100"
@@ -397,7 +397,7 @@ export function OutlookCalendar() {
       <Dialog open={showEventDialog} onOpenChange={setShowEventDialog}>
         <DialogContent size="sm">
           <DialogHeader>
-            <DialogTitle>{editingEvent ? "Edit Event" : "New Event"}</DialogTitle>
+            <DialogTitle>{editingEvent ? "Edit Event" : "Create Event"}</DialogTitle>
             <DialogDescription>Set a title, a time and what kind of event it is.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -458,7 +458,7 @@ export function OutlookCalendar() {
                 </Select>
               </Field>
             </div>
-            <Field label="Notes (optional)">
+            <Field label="Notes (Optional)">
               <Textarea
                 value={eventForm.description}
                 onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}

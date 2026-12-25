@@ -287,7 +287,7 @@ const Tickets = () => {
           </Select>
         </Field>
         {isStaff && (
-          <Field label="Assign to" htmlFor="assignee">
+          <Field label="Assign To" htmlFor="assignee">
             <Select
               value={form.assignee_id || "unassigned"}
               onValueChange={(v) => setForm((f) => ({ ...f, assignee_id: v === "unassigned" ? "" : v }))}
@@ -338,12 +338,12 @@ const Tickets = () => {
               <DialogTrigger asChild>
                 <Button>
                   <Plus />
-                  New Ticket
+                  Create Ticket
                 </Button>
               </DialogTrigger>
               <DialogContent size="lg">
                 <DialogHeader>
-                  <DialogTitle>Create New Support Ticket</DialogTitle>
+                  <DialogTitle>Create Ticket</DialogTitle>
                   <DialogDescription>Tell us what went wrong and how urgent it is.</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
@@ -397,14 +397,14 @@ const Tickets = () => {
         filters={[
           {
             label: "Status",
-            allLabel: "All statuses",
+            allLabel: "All Statuses",
             value: filters.status,
             onChange: (status) => setFilters({ status }),
             options: statusOptions("ticket"),
           },
           {
             label: "Priority",
-            allLabel: "All priorities",
+            allLabel: "All Priorities",
             value: filters.priority,
             onChange: (priority) => setFilters({ priority }),
             options: PRIORITY_OPTIONS,

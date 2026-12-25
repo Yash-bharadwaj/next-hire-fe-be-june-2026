@@ -77,7 +77,7 @@ const readOtherValues = (module: ModuleKey, value: unknown): Record<string, unkn
   if (!isObject(value)) return {};
   return Object.fromEntries(
     Object.entries(value).map(([path, given]) => {
-      const field = findField(module, path) ?? refuse(`This event has no field "${path}"`);
+      const field = findField(module, path) ?? refuse(`This trigger has no field "${path}"`);
       if (given === null || given === "") return [path, null];
       if (typeof given === "object" && !Array.isArray(given)) refuse(`The value for ${field.label} is not valid`);
       assertFits(field, given);
@@ -101,7 +101,7 @@ const readOtherValues = (module: ModuleKey, value: unknown): Record<string, unkn
 
 /** The record and the other values that someone wants to try an event with. */
 export const readSample = async (type: string, { record_id, values }: Record<string, unknown>) => {
-  const event = (await findEvent(type)) ?? refuse("Choose an event");
+  const event = (await findEvent(type)) ?? refuse("Choose a trigger");
   if (record_id !== undefined && !isUuid(record_id)) refuse("Choose a record");
   return { recordId: record_id as string | undefined, values: readOtherValues(event.module, values) };
 };
@@ -109,7 +109,7 @@ export const readSample = async (type: string, { record_id, values }: Record<str
 const readCondition = (module: ModuleKey, value: unknown): Condition => {
   if (!isObject(value)) return refuse("A condition is not valid");
   const path = String(value.field);
-  const field = findField(module, path) ?? refuse(`This event has no field "${path}"`);
+  const field = findField(module, path) ?? refuse(`This trigger has no field "${path}"`);
   const operator = value.operator as Operator;
   const known = Object.prototype.hasOwnProperty.call(OPERATORS, operator) ? OPERATORS[operator] : undefined;
   if (!(known?.types as readonly string[] | undefined)?.includes(field.type)) {
@@ -163,7 +163,7 @@ const readTemplateId = async (
   }
   if (!template.is_active) refuse(`"${template.name}" is turned off. Turn it on, or choose another.`);
   if (!modulesOf(module).includes(template.module as ModuleKey)) {
-    refuse(`"${template.name}" needs details that don't come with this event`);
+    refuse(`"${template.name}" needs details that don't come with this trigger`);
   }
   return template.id;
 };
@@ -203,7 +203,7 @@ const readWebhook = async (value: Record<string, unknown>, setting: Setting): Pr
   }
   const include = Array.isArray(value.include) ? value.include.map(String) : [];
   const unknown = include.find((path) => !findField(module, path)?.isPrivate);
-  if (unknown) refuse(`This event has no private field "${unknown}"`);
+  if (unknown) refuse(`This trigger has no private field "${unknown}"`);
   return {
     kind: "webhook",
     connection_id: connection.id,
@@ -234,7 +234,7 @@ const readCall = async (value: Record<string, unknown>, setting: Setting): Promi
 const readPerson = async (module: ModuleKey, value: unknown): Promise<Person> => {
   if (value === "me") return value;
   if (value === "recruiter") {
-    return modulesOf(module).includes("job") ? value : refuse("This event has no job, so it has no recruiter");
+    return modulesOf(module).includes("job") ? value : refuse("This trigger has no job, so it has no recruiter");
   }
   if (!isUuid(value) || !(await findTeamMember(value))) return refuse("Choose who this is for");
   return value;
@@ -300,7 +300,7 @@ const readKind = async (value: Record<string, unknown>, setting: Setting): Promi
       };
     case "email": {
       const isToCandidate = value.to === "candidate";
-      if (isToCandidate && !canEmailCandidate(module)) refuse("This event can't send an email to a candidate");
+      if (isToCandidate && !canEmailCandidate(module)) refuse("This trigger can't send an email to a candidate");
       return {
         kind: "email",
         to: isToCandidate ? "candidate" : await readPerson(module, value.to),
@@ -317,7 +317,7 @@ const readKind = async (value: Record<string, unknown>, setting: Setting): Promi
       };
     }
     default:
-      return refuse("Choose what the event binding has to do");
+      return refuse("Choose what the event has to do");
   }
 };
 
@@ -333,7 +333,7 @@ const readAmount = (value: unknown, unit: Timing["unit"], least: number): number
 };
 
 const readAction = async (value: unknown, setting: Setting): Promise<Action> => {
-  if (!isObject(value)) return refuse("Choose what the event binding has to do");
+  if (!isObject(value)) return refuse("Choose what the event has to do");
   const read = await readKind(value, setting);
   // A document only stays in the app, so there is nothing to approve.
   const needsYes = (value.approve === true && read.kind !== "document") || isWrittenByAi(read, setting);
@@ -364,14 +364,14 @@ export const findOwnEvent = async (type: string, owner: string) => {
 /** Checks what someone sends as an event of their own. */
 export const readEventType = (body: Record<string, unknown>) => {
   const module = String(body.module);
-  if (!isModule(module)) return refuse("Choose what the event is about");
+  if (!isModule(module)) return refuse("Choose what the trigger is about");
   const field = ownFields(module).find(({ name }) => name === body.field) ?? refuse("Choose the field that changes");
-  if (field.type === "list") refuse(`${field.label} can't start an event`);
+  if (field.type === "list") refuse(`${field.label} can't start a trigger`);
   const readValue = (value: unknown) => {
     const text = String(value ?? "").trim();
     if (!text) return null;
     if (text.length > 500) refuse("The value is too long");
-    if (field.type === "date") refuse("An event can't wait for one date. Use a condition instead.");
+    if (field.type === "date") refuse("A trigger can't wait for one date. Use a condition instead.");
     if (field.type === "number" && !Number.isFinite(Number(text))) refuse(`${field.label} needs a number`);
     if (field.options && !field.options.includes(text)) refuse(`${field.label} can't be "${text}"`);
     return field.type === "number" ? String(Number(text)) : text;
@@ -383,14 +383,13 @@ export const readEventType = (body: Record<string, unknown>) => {
 
 /** Checks what someone sends as an automation, and gives back only what belongs in one. */
 export const readAutomation = async (body: Record<string, unknown>, owner: string) => {
-  const event =
-    (await findOwnEvent(String(body.event_type), owner)) ?? refuse("Choose the event that starts the event binding");
+  const event = (await findOwnEvent(String(body.event_type), owner)) ?? refuse("Choose a trigger");
   const { conditions = [], actions } = body;
   if (!Array.isArray(conditions) || conditions.length > MAX_CONDITIONS) {
-    return refuse(`An event binding can have up to ${MAX_CONDITIONS} conditions`);
+    return refuse(`An event can have up to ${MAX_CONDITIONS} conditions`);
   }
   if (!Array.isArray(actions) || actions.length === 0 || actions.length > MAX_ACTIONS) {
-    return refuse(`An event binding needs 1 to ${MAX_ACTIONS} actions`);
+    return refuse(`An event needs 1 to ${MAX_ACTIONS} actions`);
   }
   // One after the other: a text can use what an action before it keeps.
   const setting: Setting = { module: event.module, owner, answers: new Set(), written: new Set() };
@@ -687,7 +686,7 @@ export const withNewAnswers = (name: string, actions: Action[], agentId: string,
     );
     if (missing) {
       const label = actions.flatMap(keptBy).find(({ key }) => missing === `answer.${key}`)?.label ?? missing;
-      throw createError(`"${name}" still uses the answer "${label}". Change that event binding first.`, 409);
+      throw createError(`"${name}" still uses the answer "${label}". Change that event first.`, 409);
     }
     const isIt = action.kind === "agent" && action.agent_id === agentId;
     const changed = isIt ? { ...action, keep: keptOf(content, action.keep, known) } : action;

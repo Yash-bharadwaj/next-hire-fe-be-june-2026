@@ -40,7 +40,7 @@ export const SignInFields = ({ value, onChange, secret, onSecret, isStored, only
   return (
     <>
       {!only && (
-        <Field label="How to sign in">
+        <Field label="Authentication">
           <OptionSelect
             value={type}
             onChange={(next) => onChange(emptySignIn(next))}

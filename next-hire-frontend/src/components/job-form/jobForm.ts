@@ -17,7 +17,9 @@ const RANGES = [
 export const jobFormSchema = z
   .object({
     title: z.string().trim().min(1, "Enter a job title").max(200, "Use at most 200 characters"),
-    clientId: z.string().min(1, "Choose a client"),
+    clientId: z.string(),
+    /** The company of a job that came from another system, when it is not one of the clients. */
+    otherCompany: z.string(),
     clientContactId: z.string(),
     primaryRecruiterId: z.string(),
     accountManagerId: z.string(),
@@ -58,6 +60,7 @@ export const jobFormSchema = z
   .superRefine((job, context) => {
     const report = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
 
+    if (!job.clientId && !job.otherCompany) report("clientId", "Choose a client");
     for (const [least, most, message] of RANGES) {
       if (job[least] && job[most] && Number(job[most]) < Number(job[least])) report(most, message);
     }
@@ -79,6 +82,7 @@ export type FieldOf<T> = { [K in keyof JobForm]: JobForm[K] extends T ? K : neve
 export const EMPTY_JOB_FORM: JobForm = {
   title: "",
   clientId: "",
+  otherCompany: "",
   clientContactId: "",
   primaryRecruiterId: "",
   accountManagerId: "",
@@ -133,6 +137,7 @@ export const toJobForm = (job: Job): JobForm => {
   return {
     title: job.title,
     clientId: toText(job.business_partner_id),
+    otherCompany: job.business_partner_id ? "" : toText(job.company_name),
     clientContactId: toText(job.client_contact_id),
     primaryRecruiterId: toText(job.primary_recruiter_id),
     accountManagerId: toText(job.account_manager_id),
@@ -181,7 +186,7 @@ export const toJobRequest = (form: JobForm): CreateJobRequest => {
     title: form.title.trim(),
     description: form.description.trim(),
     external_description: joinExternalDescription(form),
-    business_partner_id: form.clientId,
+    business_partner_id: form.clientId || undefined,
     client_contact_id: form.clientContactId || null,
     primary_recruiter_id: form.primaryRecruiterId || null,
     account_manager_id: form.accountManagerId || null,

@@ -68,7 +68,7 @@ export const DetailHeader = ({
           {knownFigures.map(({ label, value }) => (
             <div key={label} className="flex min-w-0 flex-col-reverse">
               <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-              <dd className="truncate font-roboto-slab text-lg font-bold text-foreground">
+              <dd className="truncate text-lg font-semibold text-foreground">
                 {figuresLoading ? <Skeleton className="my-1.5 h-4 w-10" /> : value}
               </dd>
             </div>

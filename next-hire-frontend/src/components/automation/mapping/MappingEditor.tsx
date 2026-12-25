@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useDebounced } from "@/hooks/useDebounced";
-import { moduleLabel, templateUrls, toOptions } from "@/lib/automations";
+import { inSentence, moduleLabel, templateUrls, toOptions } from "@/lib/automations";
 import { getErrorMessage } from "@/lib/errors";
 import { formatCount } from "@/lib/format";
 import { mappingGap, pathsIn, shownValue, sourceFields, tidy, withFile } from "@/lib/mappings";
@@ -82,7 +82,8 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
   const { module, content } = form;
   const kind = form.kind === "import" ? "import" : "mapping";
   const isImport = kind === "import";
-  const kindName = (catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind).toLowerCase();
+  const kindLabel = catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind;
+  const kindName = inSentence(kindLabel);
   const usedBy = template?.used_by ?? [];
   const record = file?.records[index];
 
@@ -191,7 +192,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
   return (
     <div className="space-y-4">
       <PageHeader
-        title={`${template ? "Edit" : "New"} ${kindName}`}
+        title={`${template ? "Edit" : "Create"} ${kindLabel}`}
         description={catalogue.choices.templates.find(({ key }) => key === kind)?.description}
         onBack={() => navigate(templateUrls.list(kind))}
         actions={
@@ -199,7 +200,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
             {isImport && !!file?.count && (
               <Button variant="outline" disabled={saving.busy} onClick={() => handleSave(() => setIsBringingIn(true))}>
                 <FileInput />
-                Save and bring in {formatCount(file.count, "record")}
+                Save and Import {formatCount(file.count, "record")}
               </Button>
             )}
             <Button
@@ -246,7 +247,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
         </Field>
         {isImport && content.theirs && (
           <Field
-            label="Unique ID in the source"
+            label="Unique ID Field"
             hint={
               content.key
                 ? "Tells the records apart. A later file updates what is here already."
@@ -259,7 +260,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
               value={content.key ?? NONE}
               onChange={(key) => change({ content: { ...content, key: key === NONE ? undefined : key } })}
               options={[
-                { value: NONE, label: "There is none" },
+                { value: NONE, label: "None" },
                 ...canTellApart.map(({ path }) => ({ value: path, label: path })),
               ]}
             />
@@ -290,7 +291,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
         />
       )}
       {preview.data?.body && (
-        <SectionCard title="What is sent" tone="orange" contentClassName="space-y-2">
+        <SectionCard title="Output Preview" tone="orange" contentClassName="space-y-2">
           <CodeBox label={`${moduleLabel(catalogue, module)}: ${preview.data.record}`}>
             {JSON.stringify(preview.data.body, null, 2)}
           </CodeBox>

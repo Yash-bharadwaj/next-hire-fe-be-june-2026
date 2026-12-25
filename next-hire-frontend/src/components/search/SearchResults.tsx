@@ -59,7 +59,7 @@ export const SearchResults = ({
           action={
             <Button variant="outline" onClick={onOpenFilters}>
               <SlidersHorizontal />
-              Open filters
+              Open Filters
             </Button>
           }
         />
@@ -74,7 +74,7 @@ export const SearchResults = ({
           action={
             <Button variant="outline" onClick={onClearFilters}>
               <RotateCcw />
-              Clear filters
+              Clear Filters
             </Button>
           }
         />

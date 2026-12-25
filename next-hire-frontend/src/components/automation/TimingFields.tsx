@@ -18,7 +18,7 @@ export const TimingFields = ({ time, timing, allUnits, onChange }: TimingFieldsP
   const units = allUnits.filter(({ key }) => time.units.includes(key));
   if (time.kind === "silence") {
     return (
-      <Field label="For how long" required hint="Starts counting for each record when you turn the event binding on.">
+      <Field label="Duration" required hint="Starts counting for each record when you turn the event on.">
         <AmountInput value={timing} onChange={(wait) => onChange({ ...timing, ...wait })} units={units} />
       </Field>
     );
@@ -27,7 +27,7 @@ export const TimingFields = ({ time, timing, allUnits, onChange }: TimingFieldsP
   // Only a date without a time of day has a day of its own.
   const options: { value: When; label: string }[] = [
     { value: "before", label: "Before" },
-    ...(time.units.length === 1 ? [{ value: "on" as const, label: "On the day itself" }] : []),
+    ...(time.units.length === 1 ? [{ value: "on" as const, label: "On the Day Itself" }] : []),
     { value: "after", label: "After" },
   ];
   const change = (next: When) =>
@@ -38,12 +38,12 @@ export const TimingFields = ({ time, timing, allUnits, onChange }: TimingFieldsP
     });
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Before or after" required>
+      <Field label="Before or After" required>
         <OptionSelect value={when} onChange={change} options={options} />
       </Field>
       {when !== "on" && (
         <Field
-          label="How much time"
+          label="Amount"
           required
           hint={when === "before" ? "If there is less time left, it runs right away." : undefined}
         >

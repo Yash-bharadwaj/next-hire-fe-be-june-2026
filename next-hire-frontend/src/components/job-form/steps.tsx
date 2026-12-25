@@ -40,8 +40,8 @@ export const JobDetailsStep = () => (
 export const JobRequirementsStep = () => (
   <div className="space-y-6">
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-      <TextField name="experienceMin" label="Min Experience (years)" type="number" placeholder="e.g. 2" />
-      <TextField name="experienceMax" label="Max Experience (years)" type="number" placeholder="e.g. 8" />
+      <TextField name="experienceMin" label="Min Experience (Years)" type="number" placeholder="e.g. 2" />
+      <TextField name="experienceMax" label="Max Experience (Years)" type="number" placeholder="e.g. 8" />
       <SelectField
         name="workSchedule"
         label="Work Schedule"

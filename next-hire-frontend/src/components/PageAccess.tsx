@@ -16,7 +16,7 @@ export const PageAccess = ({ children = <Outlet /> }: { children?: ReactNode }) 
       message="This page is for another type of account."
       action={
         <Button variant="outline" onClick={goBack}>
-          Go back
+          Go Back
         </Button>
       }
     />

@@ -56,7 +56,7 @@ const fieldsFor = (userId: string): ListFields => ({
   created_at: { path: "created_at", filterable: false },
 });
 
-const nameOf = async (type: string) => (await findEvent(type))?.label ?? "Deleted event";
+const nameOf = async (type: string) => (await findEvent(type))?.label ?? "Deleted trigger";
 
 /** Who or what brought the events about, in words. */
 const causesOf = async (events: AutomationEvent[], userId: string) => {
@@ -72,7 +72,7 @@ const causesOf = async (events: AutomationEvent[], userId: string) => {
     const last = chain?.at(-1);
     if (!last) return person;
     const own = automations.find(({ id }) => id === last);
-    return own ? `Event binding: ${own.name}` : `An event binding of ${person}`;
+    return own ? `Event: ${own.name}` : `An event of ${person}`;
   };
 };
 
@@ -180,7 +180,7 @@ export const getEvent = asyncHandler(async (req: AuthRequest, res: Response) => 
 /** Records to try an event with. */
 export const listSampleRecords = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { module, search } = req.query;
-  if (!isModule(String(module))) throw createError("Choose an event first", 400);
+  if (!isModule(String(module))) throw createError("Choose a trigger first", 400);
   const records = await findRecords(req.user!.userId, module as keyof typeof MODULES, String(search ?? ""), 20);
   res.json({ success: true, data: { records } });
 });
@@ -189,7 +189,7 @@ export const listSampleRecords = asyncHandler(async (req: AuthRequest, res: Resp
 export const simulateEvent = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { userId } = req.user!;
   const type = String(req.body.event_type);
-  if (!(await findOwnEvent(type, userId))) throw createError("Choose an event", 400);
+  if (!(await findOwnEvent(type, userId))) throw createError("Choose a trigger", 400);
   const event = await sampleEvent(userId, type, await readSample(type, req.body));
   const { module, context, record_id } = event;
   res.json({

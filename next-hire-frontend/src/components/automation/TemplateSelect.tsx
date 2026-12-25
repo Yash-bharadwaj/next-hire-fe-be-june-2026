@@ -44,7 +44,7 @@ export const TemplateSelect = ({
         <Button asChild variant="link" size="sm" className="h-auto p-0 leading-none">
           {/* In a new tab, so that what is being written here stays. */}
           <a href={isKnown ? templateUrls.edit(kind, value!) : makeNew} target="_blank" rel="noopener">
-            {isKnown ? "Open" : "Make one"}
+            {isKnown ? "Open" : "Create One"}
           </a>
         </Button>
       }
@@ -57,7 +57,7 @@ export const TemplateSelect = ({
           ...fitting.map(({ id, name }) => ({ value: id, label: name })),
         ]}
         disabled={!noneLabel && !fitting.length}
-        placeholder={fitting.length ? "Choose one" : "There is none for this event yet"}
+        placeholder={fitting.length ? "Choose one" : "There is none for this trigger yet"}
       />
     </Field>
   );

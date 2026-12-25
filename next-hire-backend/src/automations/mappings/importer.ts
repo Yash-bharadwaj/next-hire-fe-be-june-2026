@@ -151,7 +151,7 @@ const planRows = async (template: AutomationTemplate, text: unknown, replacesEdi
   const content = template.content as MappingContent;
   const records = recordsOf(parseJson(text), content.theirs?.list ?? "");
   if (records.length > MAX_RECORDS) {
-    throw createError(`This file has ${records.length} records. Bring in up to ${MAX_RECORDS} at a time.`, 400);
+    throw createError(`This file has ${records.length} records. Import up to ${MAX_RECORDS} at a time.`, 400);
   }
   const { model } = MODULES[target.module];
   const known = new Map(

@@ -242,7 +242,7 @@ export const SearchPanel = <F extends SearchFilters>({
                   {chips.length > 0 && (
                     <Button variant="ghost" onClick={onClear}>
                       <RotateCcw />
-                      Clear all
+                      Clear All
                     </Button>
                   )}
                   <Button onClick={search} disabled={blocked} loading={searching}>

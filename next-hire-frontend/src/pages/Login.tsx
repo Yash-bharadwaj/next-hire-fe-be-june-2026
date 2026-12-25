@@ -77,7 +77,7 @@ export default function Login() {
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         {wasSignedOut && <Banner>Your sign-in has ended. Please sign in again.</Banner>}
-        <Field label="Email address" htmlFor="email">
+        <Field label="Email Address" htmlFor="email">
           <IconInput
             icon={Mail}
             id="email"
@@ -115,7 +115,7 @@ export default function Login() {
           className="w-full h-11 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg shadow-sm transition-all duration-200 flex items-center justify-center gap-2 group"
           loading={isLoading}
         >
-          Sign in <ArrowRight className="size-4 group-hover:translate-x-0.5 transition-transform" />
+          Sign In <ArrowRight className="size-4 group-hover:translate-x-0.5 transition-transform" />
         </Button>
       </form>
     </AuthSplitLayout>

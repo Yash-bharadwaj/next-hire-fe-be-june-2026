@@ -144,7 +144,7 @@ export const InterviewRoundsTab = ({ interviewId, submission }: InterviewRoundsT
           {STATUS_OPTIONS.map(({ value, label }) => (
             <div key={value} className="flex flex-col-reverse rounded-lg bg-surface p-3 text-center">
               <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="text-xl font-bold text-foreground">{counts[value] ?? 0}</dd>
+              <dd className="text-xl font-semibold text-foreground">{counts[value] ?? 0}</dd>
             </div>
           ))}
         </dl>

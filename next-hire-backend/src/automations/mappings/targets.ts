@@ -94,7 +94,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       title: { isRequired: true, longest: 200 },
       description: { isRequired: true, label: "Description", hint: "Only your team sees this one." },
       external_description: {
-        label: "Description for candidates",
+        label: "Description for Candidates",
         hint: "Candidates and vendors see only this one. It can be the same field.",
       },
       company_name: { isRequired: true, longest: 255 },
@@ -106,7 +106,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       country: { longest: 255, hint: "Left empty, it is read from the end of the location, if it is there." },
       remote_work_allowed: {},
       required_skills: {},
-      preferred_skills: { label: "Preferred skills" },
+      preferred_skills: { label: "Preferred Skills" },
       experience_min: {},
       experience_max: {},
       education_requirements: { label: "Education", longest: 255 },
@@ -114,7 +114,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       salary_max: {},
       salary_currency: { longest: 3, hint: "Three letters, such as INR. Left empty, it is that of the country." },
       salary_period: {
-        label: "Salary is per",
+        label: "Salary Period",
         type: "choice",
         options: Object.keys(IN_A_YEAR),
         usual: "year",
@@ -122,9 +122,9 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       },
       positions_available: { usual: "1" },
       priority: { usual: "medium" },
-      work_schedule: { label: "Work schedule" },
+      work_schedule: { label: "Work Schedule" },
       start_date: {},
-      end_date: { label: "End date" },
+      end_date: { label: "End Date" },
       application_deadline: {},
     }),
     create: (userId, values, { transaction }) =>
@@ -152,7 +152,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       current_salary: {},
       expected_salary: {},
       linkedin_url: { longest: 255 },
-      bio: { label: "About them" },
+      bio: { label: "About Them" },
     }),
     // Their profile is theirs, so a later file doesn't change it.
     create: createCandidateFor,

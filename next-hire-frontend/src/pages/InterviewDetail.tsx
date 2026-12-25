@@ -95,7 +95,7 @@ const InterviewDetail = () => {
             {isAhead(interview) && (
               <Button variant="outline" loading={calendarBusy} onClick={() => addToCalendar(interview)}>
                 {!calendarBusy && <CalendarPlus />}
-                Add to calendar
+                Add to Calendar
               </Button>
             )}
             {canManage && (

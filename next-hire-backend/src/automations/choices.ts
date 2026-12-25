@@ -11,19 +11,19 @@ type Choices<Key extends string> = { key: Key; label: string; description?: stri
  */
 export const CHOICES = {
   matches: [
-    { key: "all", label: "All of these are true" },
-    { key: "any", label: "At least one of these is true" },
+    { key: "all", label: "Match All Conditions" },
+    { key: "any", label: "Match Any Condition" },
   ] satisfies Choices<AutomationAttributes["match"]>,
   /** `minutes`: about how long a person takes to do it by hand, for the work that automations save. */
   actions: [
-    { key: "email", label: "Send an email", minutes: 5 },
-    { key: "task", label: "Create a task", minutes: 2 },
-    { key: "notice", label: "Notify a person", minutes: 1 },
-    { key: "change", label: "Change a record", minutes: 1 },
-    { key: "document", label: "Make a document", minutes: 10 },
-    { key: "webhook", label: "Send a webhook", minutes: 5 },
-    { key: "call", label: "Use an integration", minutes: 3 },
-    { key: "agent", label: "Start an AI agent", minutes: 10 },
+    { key: "email", label: "Send an Email", minutes: 5 },
+    { key: "task", label: "Create a Task", minutes: 2 },
+    { key: "notice", label: "Notify a Person", minutes: 1 },
+    { key: "change", label: "Change a Record", minutes: 1 },
+    { key: "document", label: "Create a Document", minutes: 10 },
+    { key: "webhook", label: "Send a Webhook", minutes: 5 },
+    { key: "call", label: "Use an Integration", minutes: 3 },
+    { key: "agent", label: "Start an AI Agent", minutes: 10 },
   ] satisfies (Choices<Action["kind"]>[number] & { minutes: number })[],
   /** What an action makes, for the lists of outputs. */
   formats: [
@@ -34,12 +34,12 @@ export const CHOICES = {
     { key: "document", label: "PDF" },
     { key: "webhook", label: "JSON" },
     { key: "call", label: "Integration" },
-    { key: "agent", label: "AI answer" },
+    { key: "agent", label: "AI Answer" },
   ] satisfies Choices<Action["kind"]>,
   sources: [
-    { key: "app", label: "In the app" },
+    { key: "app", label: "In the App" },
     { key: "time", label: "Time" },
-    { key: "incoming", label: "Another system" },
+    { key: "incoming", label: "Another System" },
     { key: "test", label: "Manual" },
   ] satisfies Choices<EventSource>,
   units: [
@@ -53,21 +53,21 @@ export const CHOICES = {
     { key: "high", label: "High" },
   ] satisfies Choices<TaskAction["priority"]>,
   templates: [
-    { key: "email", label: "Email", description: "A subject and a text, sent by an event binding" },
+    { key: "email", label: "Email", description: "A subject and a text, sent by an event" },
     { key: "document", label: "Document", description: "A page to print, download or attach to an email" },
     {
       key: "import",
-      label: "Incoming mapping",
+      label: "Incoming Mapping",
       description: "Source: the JSON of another organisation or website. Target: your jobs or candidates",
     },
     {
       key: "mapping",
-      label: "Outgoing mapping",
+      label: "Outgoing Mapping",
       description: "Source: your jobs, candidates and more. Target: the fields that another system expects",
     },
     {
       key: "agent",
-      label: "AI agent",
+      label: "AI Agent",
       description: "Reads the details of a record, and answers what you ask. It sends and changes nothing itself",
     },
   ] satisfies Choices<AutomationTemplateAttributes["kind"]>,
@@ -75,8 +75,8 @@ export const CHOICES = {
   answers: [
     { key: "text", label: "Text" },
     { key: "number", label: "Number" },
-    { key: "yes_no", label: "Yes or no" },
-    { key: "choice", label: "One of these" },
+    { key: "yes_no", label: "Yes or No" },
+    { key: "choice", label: "Choice" },
   ] satisfies Choices<AgentAnswer["type"]>,
   /**
    * The parts of the business that agents help with, and the record that a new
@@ -106,17 +106,17 @@ export const CHOICES = {
   changes: CHANGES,
   /** How often new records are fetched. The key is in minutes. */
   fetch_every: [
-    { key: "15", label: "Every 15 minutes" },
-    { key: "60", label: "Every hour" },
-    { key: "360", label: "Every 6 hours" },
-    { key: "1440", label: "Once a day" },
+    { key: "15", label: "Every 15 Minutes" },
+    { key: "60", label: "Every Hour" },
+    { key: "360", label: "Every 6 Hours" },
+    { key: "1440", label: "Once a Day" },
   ] satisfies Choices<string>,
   blocks: [
     { key: "text", label: "Text" },
     { key: "heading", label: "Heading" },
     { key: "details", label: "Details" },
     { key: "list", label: "List" },
-    { key: "code", label: "QR code" },
+    { key: "code", label: "QR Code" },
     { key: "line", label: "Line" },
   ] satisfies Choices<Block["type"]>,
   paper_sizes: [
@@ -124,8 +124,8 @@ export const CHOICES = {
     { key: "Letter", label: "US Letter" },
   ] satisfies Choices<Paper["size"]>,
   paper_directions: [
-    { key: "portrait", label: "Upright" },
-    { key: "landscape", label: "Sideways" },
+    { key: "portrait", label: "Portrait" },
+    { key: "landscape", label: "Landscape" },
   ] satisfies Choices<Paper["direction"]>,
 };
 

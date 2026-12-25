@@ -50,7 +50,7 @@ export const saveAddress = asyncHandler(async (req: AuthRequest, res: Response) 
 
 export const replaceAddressKey = asyncHandler(async (req: AuthRequest, res: Response) => {
   await replaceKey(await importOf(req));
-  res.json({ success: true, message: "New address made", data: await show(req) });
+  res.json({ success: true, message: "New address created", data: await show(req) });
 });
 
 /** What to ask a connected system for, how often, and whether that is on. */

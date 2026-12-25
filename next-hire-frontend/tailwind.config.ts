@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import animate from "tailwindcss-animate";
+import { fontFamily } from "tailwindcss/defaultTheme";
 
 export default {
   darkMode: ["class"],
@@ -15,8 +16,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        "roboto-slab": ["Roboto Slab", "serif"],
-        poppins: ["Poppins", "sans-serif"],
+        sans: ["Inter Variable", "Inter", ...fontFamily.sans],
       },
       colors: {
         border: "hsl(var(--border))",

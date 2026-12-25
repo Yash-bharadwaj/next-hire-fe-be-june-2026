@@ -45,7 +45,7 @@ export default function JobDetail() {
             message="It may have been closed or removed."
             action={
               <Button onClick={() => navigate("/jobs")} variant="outline">
-                Browse all jobs
+                Browse All Jobs
               </Button>
             }
           />
@@ -83,7 +83,7 @@ export default function JobDetail() {
         <div className="flex-1" />
         <Button variant="outline" size="sm" onClick={copyLink}>
           <Share2 />
-          Copy link
+          Copy Link
         </Button>
       </div>
 
@@ -231,12 +231,12 @@ export default function JobDetail() {
           {(!user || may("job.apply")) && (
             <Card>
               <CardHeader>
-                <CardTitle>Apply for this job</CardTitle>
+                <CardTitle>Apply for This Job</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {hasApplied ? (
                   <Button className="w-full" size="lg" variant="outline" disabled>
-                    Applied already
+                    Applied Already
                   </Button>
                 ) : job.deadline_passed ? (
                   <Button className="w-full" size="lg" variant="outline" disabled>
@@ -260,7 +260,7 @@ export default function JobDetail() {
           {may("job.submitCandidate") && job.vendor_eligible && job.status === "active" && !job.deadline_passed && (
             <Card>
               <CardHeader>
-                <CardTitle>Submit a candidate</CardTitle>
+                <CardTitle>Submit a Candidate</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <Button className="w-full" size="lg" asChild>

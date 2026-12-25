@@ -97,7 +97,7 @@ const AccountManagement: React.FC = () => {
             </Badge>
             <Button variant="outline" onClick={handleRefresh} loading={isRefreshing}>
               <RefreshCw />
-              Refresh data
+              Refresh Data
             </Button>
           </>
         }

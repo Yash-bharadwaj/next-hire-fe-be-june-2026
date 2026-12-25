@@ -41,7 +41,7 @@ export const SubmissionMatchingTab = ({ submission, skillMatrix, scoring, onScor
         <div className="grid grid-cols-3 gap-6 text-center">
           {figures.map(({ label, value, className }) => (
             <div key={label}>
-              <p className={`text-2xl font-bold ${className}`}>{value}</p>
+              <p className={`text-xl font-semibold ${className}`}>{value}</p>
               <p className="text-sm text-muted-foreground">{label}</p>
             </div>
           ))}

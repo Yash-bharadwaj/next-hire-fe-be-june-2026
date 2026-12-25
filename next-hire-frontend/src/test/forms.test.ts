@@ -51,6 +51,15 @@ describe("job form", () => {
     expect(problems({ startDate: "2026-05-02", applicationDeadline: "2026-05-03" })).toEqual(["applicationDeadline"]);
   });
 
+  it("asks for a client, unless the job came from another system with a company of its own", () => {
+    expect(problems({ clientId: "" })).toEqual(["clientId"]);
+    expect(problems({ clientId: "", title: " " }).sort()).toEqual(["clientId", "title"]);
+    expect(problems({ clientId: "", otherCompany: "Acme" })).toEqual([]);
+    expect(toJobForm({ ...toJobRequest({ ...form, clientId: "" }), company_name: "Acme" } as Job).otherCompany).toBe(
+      "Acme",
+    );
+  });
+
   it("keeps everything when a job is saved and opened again", () => {
     const filled = {
       ...form,

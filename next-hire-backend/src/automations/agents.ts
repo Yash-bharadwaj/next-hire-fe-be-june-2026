@@ -18,13 +18,13 @@ export const READINGS: { key: string; module: ModuleKey; label: string; read: (i
   {
     key: "job.description",
     module: "job",
-    label: "The job description",
+    label: "Job Description",
     read: async (id) => (await Job.findByPk(id, { attributes: ["description"] }))?.description,
   },
   {
     key: "candidate.career",
     module: "candidate",
-    label: "The candidate's experience and education",
+    label: "Candidate Experience and Education",
     read: async (id) => {
       const candidate = await Candidate.findByPk(id, {
         attributes: ["id", "bio"],
@@ -59,7 +59,7 @@ export const READINGS: { key: string; module: ModuleKey; label: string; read: (i
   {
     key: "ticket.description",
     module: "ticket",
-    label: "The description of the ticket",
+    label: "Ticket Description",
     read: async (id) => (await Ticket.findByPk(id, { attributes: ["description"] }))?.description,
   },
 ];

@@ -85,7 +85,7 @@ const SkillDialog = ({ skill, onClose, onSaved }: SkillDialogProps) => {
     <Dialog open onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{skill ? "Edit Skill" : "Add New Skill"}</DialogTitle>
+          <DialogTitle>{skill ? "Edit Skill" : "Add Skill"}</DialogTitle>
           <DialogDescription>Recruiters search by skill, so use its common name.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">

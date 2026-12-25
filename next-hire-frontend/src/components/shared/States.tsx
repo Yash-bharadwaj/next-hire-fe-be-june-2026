@@ -63,7 +63,7 @@ export const ErrorState = ({ title = "Something went wrong", message, onRetry, a
         (onRetry && (
           <Button variant="outline" size="sm" onClick={onRetry}>
             <RefreshCw />
-            Try again
+            Try Again
           </Button>
         ))
       }

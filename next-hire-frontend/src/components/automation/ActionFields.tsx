@@ -84,7 +84,7 @@ const EmailFields = (props: PartProps<EmailAction>) => {
         }
         templates={templates}
         event={event}
-        noneLabel="Write it here"
+        noneLabel="Custom Text"
         hint="Answers go to your own email address."
       />
       {!action.template_id && (
@@ -115,7 +115,7 @@ const EmailFields = (props: PartProps<EmailAction>) => {
         onChange={(attachment_id) => onChange({ ...action, attachment_id })}
         templates={templates}
         event={event}
-        noneLabel="No attachment"
+        noneLabel="No Attachment"
         hint={action.attachment_id ? "It is filled in and sent along as a PDF." : undefined}
       />
       {action.to === "candidate" && (
@@ -151,7 +151,7 @@ const TaskFields = (props: PartProps<TaskAction>) => {
             options={toOptions(catalogue.choices.priorities)}
           />
         </Field>
-        <Field label="Due after (days)" hint="0 is the same day.">
+        <Field label="Due After (Days)" hint="0 is the same day.">
           <Input
             type="number"
             min={0}
@@ -274,7 +274,7 @@ const ChangeFields = ({ action, event, catalogue, onChange }: PartProps<ChangeAc
             placeholder="Choose what has to change"
           />
         </Field>
-        <Field label="New value" required>
+        <Field label="New Value" required>
           <OptionSelect
             value={action.value}
             onChange={(value) =>
@@ -309,7 +309,7 @@ const DoubleEmail = ({ event, automationId }: { event?: CatalogueEvent; automati
   return (
     <Banner tone="warning" title="The candidate would get two emails">
       {event?.alreadyEmailed && <p>{event.alreadyEmailed}</p>}
-      {other && <p>Your event binding "{other.name}" emails the candidate at the same event.</p>}
+      {other && <p>Your event "{other.name}" has the same trigger and also emails the candidate.</p>}
     </Banner>
   );
 };

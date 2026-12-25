@@ -52,7 +52,7 @@ const StopEmails = () => {
               : "You no longer get automatic emails. A recruiter can still write to you personally."}
           </p>
           <Button className={`w-full ${AUTH_BUTTONS.candidate}`} loading={busy} onClick={handleChange}>
-            {getsEmails ? "Stop these emails" : "Get them again"}
+            {getsEmails ? "Stop These Emails" : "Get Them Again"}
           </Button>
         </div>
       )}

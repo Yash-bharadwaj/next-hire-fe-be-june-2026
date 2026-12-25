@@ -13,6 +13,6 @@ interface RefreshToggleProps {
 export const RefreshToggle = ({ isOn, onChange }: RefreshToggleProps) => (
   <Button variant="outline" size="sm" aria-pressed={isOn} onClick={() => onChange(!isOn)}>
     {isOn ? <RefreshCw /> : <Pause />}
-    Auto-refresh: {isOn ? "on" : "off"}
+    Auto-Refresh: {isOn ? "On" : "Off"}
   </Button>
 );

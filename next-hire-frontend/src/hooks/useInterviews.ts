@@ -52,7 +52,7 @@ export const useInterviewManagement = () => {
   const addToCalendar = (interview: Interview) =>
     runAndConfirm(() => interviewService.addToCalendar(interview), {
       success: "Calendar file downloaded. Open it to add the interview.",
-      failure: "Couldn't make the calendar file",
+      failure: "Couldn't create the calendar file",
     });
 
   const completeInterview = (interviewId: string) => updateInterview(interviewId, { status: "completed" });

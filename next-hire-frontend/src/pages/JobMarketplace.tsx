@@ -126,7 +126,7 @@ export default function JobMarketplace() {
           },
           {
             label: "Job type",
-            allLabel: "All job types",
+            allLabel: "All Job Types",
             value: chosen.type,
             onChange: (type) => setFilters({ type }),
             options: JOB_TYPE_OPTIONS,
@@ -200,7 +200,7 @@ export default function JobMarketplace() {
                         </div>
                         <div>
                           <h3
-                            className="text-lg font-semibold text-foreground hover:text-blue-600 cursor-pointer"
+                            className="text-base font-semibold text-foreground hover:text-blue-600 cursor-pointer"
                             onClick={() => navigate(`/job/${job.id}`)}
                           >
                             {job.title}

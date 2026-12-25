@@ -61,7 +61,7 @@ export const JobResultCard = ({ job }: { job: Job }) => {
             <span className="text-xs text-muted-foreground">Posted {formatDate(job.created_at)}</span>
             <Button size="sm" variant="outline" asChild>
               <Link to={address} onClick={(event) => event.stopPropagation()}>
-                View details
+                View Details
               </Link>
             </Button>
           </div>

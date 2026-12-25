@@ -189,7 +189,7 @@ export const NotesPanel = ({
             <div className="flex items-center gap-2">
               <FilterSelect
                 label="Category"
-                allLabel="All notes"
+                allLabel="All Notes"
                 value={categoryFilter}
                 onChange={(v) => setCategoryFilter(v as "all" | NoteCategory)}
                 options={NOTE_CATEGORIES}
@@ -242,7 +242,7 @@ export const NotesPanel = ({
                 <div className="flex items-start justify-between flex-wrap gap-2">
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-2">
-                      <h3 className="font-semibold text-foreground">{note.title || "Untitled note"}</h3>
+                      <h3 className="font-semibold text-foreground">{note.title || "Untitled Note"}</h3>
                       {note.isPrivate && <ToneBadge tone="orange">Private</ToneBadge>}
                     </div>
                     <div className="flex items-center gap-4 text-sm text-muted-foreground">
@@ -329,9 +329,7 @@ export const NotesPanel = ({
               <Label htmlFor="note-private">Private note, only for you</Label>
             </div>
             {otherReaders && !isPrivate && (
-              <p className="text-sm text-muted-foreground">
-                {otherReaders} can read this note.
-              </p>
+              <p className="text-sm text-muted-foreground">{otherReaders} can read this note.</p>
             )}
           </div>
         </ValueFormDialog>

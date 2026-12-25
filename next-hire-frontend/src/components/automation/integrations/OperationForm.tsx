@@ -15,22 +15,22 @@ import { More } from "../More";
 
 const METHODS: { value: Method; label: string }[] = [
   { value: "GET", label: "Read (GET)" },
-  { value: "POST", label: "Create or send (POST)" },
+  { value: "POST", label: "Create or Send (POST)" },
   { value: "PUT", label: "Replace (PUT)" },
   { value: "PATCH", label: "Change (PATCH)" },
   { value: "DELETE", label: "Delete (DELETE)" },
 ];
 
 const PLACES: { value: FieldPlace; label: string }[] = [
-  { value: "body", label: "In the message" },
-  { value: "query", label: "In the address" },
-  { value: "header", label: "In a header" },
+  { value: "body", label: "Request Body" },
+  { value: "query", label: "URL" },
+  { value: "header", label: "Header" },
 ];
 
 const KINDS: { value: FieldKind; label: string }[] = [
   { value: "text", label: "Text" },
   { value: "number", label: "Number" },
-  { value: "yes_no", label: "Yes or no" },
+  { value: "yes_no", label: "Yes or No" },
   { value: "date", label: "Date" },
   { value: "list", label: "List" },
 ];
@@ -58,7 +58,7 @@ const FixedValue = ({ value, onChange }: { value: unknown; onChange: (value: unk
   const [text, setText] = useState(showValue(value));
   if (JSON.stringify(readValue(text)) !== JSON.stringify(value)) setText(showValue(value));
   return (
-    <Field label="Always this value">
+    <Field label="Fixed Value">
       <Input
         value={text}
         onChange={({ target }) => {
@@ -99,7 +99,7 @@ const FieldRow = ({
     <li className="flex items-start gap-2 rounded-lg border p-3">
       <div className="min-w-0 flex-1 space-y-3">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem] xl:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1fr)_9rem]">
-          <Field label="Name in the other system" required>
+          <Field label="Name in the System" required>
             <Input
               value={name}
               onChange={({ target }) => rename({ name: target.value })}
@@ -109,7 +109,7 @@ const FieldRow = ({
               spellCheck={false}
             />
           </Field>
-          <Field label="Where it goes">
+          <Field label="Location">
             {place === "path" ? (
               <div className="flex h-10 items-center">
                 <ToneBadge tone="blue">In the path</ToneBadge>
@@ -124,7 +124,7 @@ const FieldRow = ({
           </Field>
           {place === "header" ? (
             // Always text, also when it looks like a number.
-            <Field label="Always this value">
+            <Field label="Fixed Value">
               <Input
                 value={String(value ?? "")}
                 onChange={({ target }) => onChange({ ...field, value: target.value })}
@@ -135,7 +135,7 @@ const FieldRow = ({
             <FixedValue value={value} onChange={(next) => onChange({ ...field, value: next })} />
           ) : (
             <>
-              <Field label="Called here" required>
+              <Field label="Label" required>
                 <Input
                   value={label}
                   onChange={({ target }) => onChange({ ...field, label: target.value })}
@@ -151,7 +151,7 @@ const FieldRow = ({
         {(place === "body" || place === "query") && (
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             <CheckField
-              label="Each event binding fills it in"
+              label="Each event fills it in"
               checked={!isFixed}
               onChange={(isInput) => onChange({ ...field, value: isInput ? undefined : "", required: undefined })}
             />
@@ -165,7 +165,7 @@ const FieldRow = ({
           </div>
         )}
       </div>
-      {place !== "path" && <IconButton label="Remove field" icon={Trash2} danger onClick={onRemove} />}
+      {place !== "path" && <IconButton label="Remove Field" icon={Trash2} danger onClick={onRemove} />}
     </li>
   );
 };
@@ -185,7 +185,7 @@ export const OperationForm = ({ operation, onChange }: OperationFormProps) => {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="What it does" required hint="This is what you choose in an event binding.">
+        <Field label="Name" required hint="This is what you choose in an event.">
           <Input
             value={name}
             onChange={({ target }) => change({ name: target.value })}
@@ -251,12 +251,12 @@ export const OperationForm = ({ operation, onChange }: OperationFormProps) => {
           }}
         >
           <Plus />
-          Add a field
+          Add Field
         </Button>
       </div>
       {hasBody && format !== "form" && (
-        <More title="The message that goes out">
-          <CodeBox label="Braces stand for what the event binding fills in">{exampleBody(fields)}</CodeBox>
+        <More title="Request Preview">
+          <CodeBox label="Values in braces are filled in by the event">{exampleBody(fields)}</CodeBox>
         </More>
       )}
     </div>

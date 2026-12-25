@@ -41,7 +41,7 @@ export const OpenJobCard = ({ job, canApply = true, onSave }: OpenJobCardProps) 
         <div className="flex items-center gap-2">
           {onSave && (
             <IconButton
-              label={job.is_saved ? "Remove from saved jobs" : "Save job"}
+              label={job.is_saved ? "Remove from Saved Jobs" : "Save Job"}
               icon={Heart}
               variant="outline"
               aria-pressed={Boolean(job.is_saved)}

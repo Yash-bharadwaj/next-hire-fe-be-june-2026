@@ -4,7 +4,7 @@ import { TemplatesPage } from "@/components/automation/TemplatesPage";
 const CommunicationManager = () => (
   <TemplatesPage
     title="Communication Manager"
-    description="The emails and documents that your event bindings send and make"
+    description="The emails and documents that your events send and create"
     noun="template"
     kinds={["email", "document"]}
   />

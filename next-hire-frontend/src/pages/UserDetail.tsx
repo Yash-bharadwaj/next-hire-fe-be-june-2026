@@ -306,7 +306,7 @@ const UserDetail = () => {
               <div className="pt-4 border-t">
                 <Button>
                   <Pencil />
-                  Edit user details
+                  Edit User Details
                 </Button>
               </div>
             </CardContent>
@@ -320,14 +320,14 @@ const UserDetail = () => {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <h3 className="font-semibold text-foreground mb-2">Restore user account</h3>
+                  <h3 className="font-semibold text-foreground mb-2">Restore User Account</h3>
                   <p className="text-muted-foreground text-sm mb-4">
                     This account is currently trashed. Restoring the account will reactivate the user and all related
                     data.
                   </p>
                   <Button variant="outline" className="text-red-600 hover:text-red-700">
                     <RefreshCw />
-                    Restore user
+                    Restore User
                   </Button>
                 </div>
               </CardContent>
@@ -407,7 +407,7 @@ const UserDetail = () => {
                 <div className="flex items-center justify-between p-4 hover:bg-green-50/30 transition-colors border-b border-border/50 group">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center group-hover:bg-green-200 transition-colors">
-                      <span className="text-green-600 font-bold text-sm">$</span>
+                      <span className="text-green-600 font-semibold text-sm">$</span>
                     </div>
                     <div>
                       <p className="font-medium text-foreground">Currency</p>
@@ -452,7 +452,7 @@ const UserDetail = () => {
                 <div className="flex items-center justify-between p-4 hover:bg-green-50/30 transition-colors border-b border-border/50 group">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center group-hover:bg-green-200 transition-colors">
-                      <span className="text-green-600 font-bold text-xs">#</span>
+                      <span className="text-green-600 font-semibold text-xs">#</span>
                     </div>
                     <div>
                       <p className="font-medium text-foreground">Items Per Page</p>
@@ -690,17 +690,17 @@ const UserDetail = () => {
               {/* Credit Summary Cards */}
               <div className="grid md:grid-cols-3 gap-4 mb-6">
                 <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-100">
-                  <div className="text-2xl font-bold text-blue-600 mb-1">2,450</div>
+                  <div className="text-xl font-semibold text-blue-600 mb-1">2,450</div>
                   <div className="text-sm text-blue-600 font-medium">Available Credits</div>
                   <div className="text-xs text-muted-foreground mt-1">Current balance</div>
                 </div>
                 <div className="text-center p-4 bg-orange-50 rounded-lg border border-orange-100">
-                  <div className="text-2xl font-bold text-orange-600 mb-1">750</div>
+                  <div className="text-xl font-semibold text-orange-600 mb-1">750</div>
                   <div className="text-sm text-orange-600 font-medium">Used This Month</div>
                   <div className="text-xs text-muted-foreground mt-1">30% of limit</div>
                 </div>
                 <div className="text-center p-4 bg-green-50 rounded-lg border border-green-100">
-                  <div className="text-2xl font-bold text-green-600 mb-1">2,500</div>
+                  <div className="text-xl font-semibold text-green-600 mb-1">2,500</div>
                   <div className="text-sm text-green-600 font-medium">Monthly Limit</div>
                   <div className="text-xs text-muted-foreground mt-1">Resets in 12 days</div>
                 </div>
@@ -902,11 +902,11 @@ const UserDetail = () => {
                 </div>
                 <div className="flex items-center gap-4">
                   <div className="text-center">
-                    <div className="text-lg font-bold text-foreground">{activityLogs.length}</div>
+                    <div className="text-lg font-semibold text-foreground">{activityLogs.length}</div>
                     <div className="text-xs text-muted-foreground">Total Events</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-lg font-bold text-red-600">
+                    <div className="text-lg font-semibold text-red-600">
                       {activityLogs.filter((a) => a.risk === "high").length}
                     </div>
                     <div className="text-xs text-muted-foreground">High Risk</div>
@@ -928,7 +928,7 @@ const UserDetail = () => {
                   <Filter className="size-4 text-muted-foreground/70" />
                   <FilterSelect
                     label="Activity"
-                    allLabel="All activities"
+                    allLabel="All Activities"
                     value={activityFilter}
                     onChange={setActivityFilter}
                     options={ACTIVITY_OPTIONS}
@@ -1029,7 +1029,7 @@ const UserDetail = () => {
                   <div className="w-16 h-16 mx-auto mb-4 bg-muted rounded-full flex items-center justify-center">
                     <History className="size-6 text-muted-foreground/70" />
                   </div>
-                  <h3 className="font-medium text-foreground mb-2">No activities found</h3>
+                  <h3 className="font-medium text-foreground mb-2">No Activities Found</h3>
                   <p className="text-sm text-muted-foreground mb-4">
                     {activitySearch || activityFilter !== "all"
                       ? "Try adjusting your search or filter criteria"
@@ -1044,7 +1044,7 @@ const UserDetail = () => {
                         setActivityFilter("all");
                       }}
                     >
-                      Clear filters
+                      Clear Filters
                     </Button>
                   )}
                 </div>
@@ -1063,21 +1063,21 @@ const UserDetail = () => {
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="text-center p-4 bg-green-50 rounded-lg border border-green-100">
-                  <div className="text-2xl font-bold text-green-600 mb-1">
+                  <div className="text-xl font-semibold text-green-600 mb-1">
                     {activityLogs.filter((a) => a.risk === "low").length}
                   </div>
                   <div className="text-sm text-green-600 font-medium">Low Risk Events</div>
                   <div className="text-xs text-muted-foreground mt-1">Normal activity</div>
                 </div>
                 <div className="text-center p-4 bg-yellow-50 rounded-lg border border-yellow-100">
-                  <div className="text-2xl font-bold text-yellow-600 mb-1">
+                  <div className="text-xl font-semibold text-yellow-600 mb-1">
                     {activityLogs.filter((a) => a.risk === "medium").length}
                   </div>
                   <div className="text-sm text-yellow-600 font-medium">Medium Risk Events</div>
                   <div className="text-xs text-muted-foreground mt-1">Requires attention</div>
                 </div>
                 <div className="text-center p-4 bg-red-50 rounded-lg border border-red-100">
-                  <div className="text-2xl font-bold text-red-600 mb-1">
+                  <div className="text-xl font-semibold text-red-600 mb-1">
                     {activityLogs.filter((a) => a.risk === "high").length}
                   </div>
                   <div className="text-sm text-red-600 font-medium">High Risk Events</div>
@@ -1118,19 +1118,19 @@ const UserDetail = () => {
               {/* Activity Stats */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div className="text-center p-3 bg-green-50 rounded-lg border border-green-100">
-                  <div className="text-xl font-bold text-green-600 mb-1">24</div>
+                  <div className="text-xl font-semibold text-green-600 mb-1">24</div>
                   <div className="text-sm text-green-600 font-medium">Total Logins</div>
                 </div>
                 <div className="text-center p-3 bg-blue-50 rounded-lg border border-blue-100">
-                  <div className="text-xl font-bold text-blue-600 mb-1">8</div>
+                  <div className="text-xl font-semibold text-blue-600 mb-1">8</div>
                   <div className="text-sm text-blue-600 font-medium">Profile Updates</div>
                 </div>
                 <div className="text-center p-3 bg-orange-50 rounded-lg border border-orange-100">
-                  <div className="text-xl font-bold text-orange-600 mb-1">2</div>
+                  <div className="text-xl font-semibold text-orange-600 mb-1">2</div>
                   <div className="text-sm text-orange-600 font-medium">Security Events</div>
                 </div>
                 <div className="text-center p-3 bg-purple-50 rounded-lg border border-purple-100">
-                  <div className="text-xl font-bold text-purple-600 mb-1">15</div>
+                  <div className="text-xl font-semibold text-purple-600 mb-1">15</div>
                   <div className="text-sm text-purple-600 font-medium">Data Exports</div>
                 </div>
               </div>
@@ -1139,7 +1139,7 @@ const UserDetail = () => {
               <div className="flex flex-col sm:flex-row gap-4 mb-6">
                 <div className="flex-1">
                   <Label htmlFor="activity-search" className="sr-only">
-                    Search activities
+                    Search Activities
                   </Label>
                   <SearchInput
                     id="activity-search"
@@ -1150,7 +1150,7 @@ const UserDetail = () => {
                 </div>
                 <FilterSelect
                   label="Activity"
-                  allLabel="All activities"
+                  allLabel="All Activities"
                   value={activityFilter}
                   onChange={setActivityFilter}
                   options={ACTIVITY_OPTIONS}

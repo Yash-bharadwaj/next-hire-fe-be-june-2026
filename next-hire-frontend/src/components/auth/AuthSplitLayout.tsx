@@ -78,7 +78,7 @@ export const AuthSplitLayout = ({
 
         <div className="relative z-10 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/30 bg-white/20 backdrop-blur">
-            <span className="text-sm font-bold text-white">TNH</span>
+            <span className="text-sm font-semibold text-white">TNH</span>
           </div>
           <span className="text-lg font-semibold tracking-tight text-white">thenexthire</span>
         </div>
@@ -91,7 +91,7 @@ export const AuthSplitLayout = ({
                 <span className={cn("text-xs font-medium", soft)}>{badge.label}</span>
               </div>
             )}
-            <h1 className="mb-3 text-4xl font-bold leading-tight text-white">
+            <h1 className="mb-3 text-3xl font-semibold leading-tight text-white">
               {headline[0]}
               <br />
               {headline[1]}
@@ -117,13 +117,13 @@ export const AuthSplitLayout = ({
         <div className="m-auto w-full max-w-sm space-y-6">
           <div className="flex items-center gap-3 lg:hidden">
             <div className={cn("flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br", logo)}>
-              <span className="text-xs font-bold text-white">TNH</span>
+              <span className="text-xs font-semibold text-white">TNH</span>
             </div>
             <span className="font-semibold text-foreground">thenexthire</span>
           </div>
 
           <div className="space-y-1">
-            <h2 className="text-2xl font-bold text-foreground">{title}</h2>
+            <h2 className="text-xl font-semibold text-foreground">{title}</h2>
             <p className="text-sm text-muted-foreground">{description}</p>
           </div>
 

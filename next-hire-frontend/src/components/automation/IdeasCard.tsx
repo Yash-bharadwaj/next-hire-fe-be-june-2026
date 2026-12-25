@@ -14,7 +14,7 @@ export const IdeasCard = ({ ideas, catalogue }: { ideas: Idea[]; catalogue: Cata
   const [showsAll, setShowsAll] = useState(false);
   if (!ideas.length) return null;
   return (
-    <SectionCard title="Ready-made event bindings" tone="orange">
+    <SectionCard title="Suggestions" tone="orange">
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(showsAll ? ideas : ideas.slice(0, SHOWN)).map((idea) => (
           <li key={idea.key} className="flex flex-col gap-2 rounded-lg border p-4">
@@ -28,7 +28,7 @@ export const IdeasCard = ({ ideas, catalogue }: { ideas: Idea[]; catalogue: Cata
             </div>
             <Button asChild variant="outline" size="sm" className="self-start">
               <Link to={automationUrls.create({ idea: idea.key })} aria-label={`Use "${idea.name}"`}>
-                Use this
+                Use
                 <ArrowRight />
               </Link>
             </Button>
@@ -37,7 +37,7 @@ export const IdeasCard = ({ ideas, catalogue }: { ideas: Idea[]; catalogue: Cata
       </ul>
       {!showsAll && ideas.length > SHOWN && (
         <Button variant="link" size="sm" className="mt-3 px-0" onClick={() => setShowsAll(true)}>
-          Show all {ideas.length}
+          Show All {ideas.length}
         </Button>
       )}
     </SectionCard>

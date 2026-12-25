@@ -103,7 +103,7 @@ export const sampleEvent = async (
   { recordId, values = {} }: { recordId?: string; values?: OtherValues } = {},
 ): Promise<SampleEvent> => {
   const event = await findEvent(eventType);
-  if (!event) throw createError("This event no longer exists. Choose another one.", 400);
+  if (!event) throw createError("This trigger no longer exists. Choose another one.", 400);
   const { module } = event;
   const action = event.time ? "timed" : (event.action ?? "updated");
   const { id, snapshot: before } = await readRecord(userId, module, recordId);

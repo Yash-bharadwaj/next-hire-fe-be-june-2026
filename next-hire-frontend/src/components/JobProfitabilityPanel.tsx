@@ -182,7 +182,7 @@ const MarginCard = ({ title, icon: Icon, tone, from, minus, total, share }: Marg
           <span className="text-muted-foreground">{minus.label}</span>
           <span className="font-semibold text-red-600">-{minus.value}</span>
         </div>
-        <div className={cn("flex items-center justify-between rounded-lg border px-4 py-3 font-bold", totalClass)}>
+        <div className={cn("flex items-center justify-between rounded-lg border px-4 py-3 font-semibold", totalClass)}>
           <span>{title}</span>
           <span className="text-xl">{total}</span>
         </div>
@@ -229,7 +229,7 @@ export const JobProfitabilityPanel = ({ state, currency = "USD" }: JobProfitabil
               "—"
             )}
           </TableCell>
-          <TableCell className={cn("font-bold", TONES[tone].text)}>
+          <TableCell className={cn("font-semibold", TONES[tone].text)}>
             {hourly ? money(amount) : <NumberInput label={label} value={amount} onChange={change("amount")} />}
           </TableCell>
           <TableCell className="text-sm text-muted-foreground">{pct(amount)}</TableCell>
@@ -253,7 +253,7 @@ export const JobProfitabilityPanel = ({ state, currency = "USD" }: JobProfitabil
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-foreground">Profitability Analysis</h3>
+        <h3 className="text-base font-semibold text-foreground">Profitability Analysis</h3>
         <Button onClick={handleSave} loading={saving}>
           <Save />
           Save
@@ -264,7 +264,7 @@ export const JobProfitabilityPanel = ({ state, currency = "USD" }: JobProfitabil
         {summary.map(({ label, value, tone }) => (
           <Card key={tone} className={cn("card-gradient shadow-lg", TONES[tone].border)}>
             <CardContent className="p-4 text-center">
-              <p className={cn("text-2xl font-bold", TONES[tone].text)}>{money(value)}</p>
+              <p className={cn("text-xl font-semibold", TONES[tone].text)}>{money(value)}</p>
               <p className="text-sm text-muted-foreground">{label}</p>
             </CardContent>
           </Card>
@@ -318,7 +318,7 @@ export const JobProfitabilityPanel = ({ state, currency = "USD" }: JobProfitabil
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setCosts((costs) => [...costs, { label: "New cost", amount: 0 }])}
+            onClick={() => setCosts((costs) => [...costs, { label: "New Cost", amount: 0 }])}
           >
             <Plus />
             Add Line

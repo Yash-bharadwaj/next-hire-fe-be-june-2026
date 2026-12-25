@@ -42,7 +42,7 @@ const DEFAULT_FILTERS = { search: "", status: ALL, type: ALL, when: ALL };
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WHEN_OPTIONS = [
   { value: "today", label: "Today" },
-  { value: "week", label: "Next 7 days" },
+  { value: "week", label: "Next 7 Days" },
   { value: "past", label: "Past" },
 ];
 
@@ -244,7 +244,7 @@ const Interviews = () => {
             filters={[
               {
                 label: "Status",
-                allLabel: "All statuses",
+                allLabel: "All Statuses",
                 value: filters.status,
                 onChange: (status) => setFilters({ status }),
                 options: statusOptions("interview"),
@@ -258,7 +258,7 @@ const Interviews = () => {
               },
               {
                 label: "Type",
-                allLabel: "All types",
+                allLabel: "All Types",
                 value: filters.type,
                 onChange: (type) => setFilters({ type }),
                 options: statusOptions("interviewType"),

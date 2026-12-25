@@ -126,7 +126,7 @@ export const JobOverviewTab = ({ job, view, onChanged }: JobOverviewTabProps) =>
         <CardContent>
           {job.ai_estimated_pay_min != null && job.ai_estimated_pay_max != null ? (
             <div className="space-y-2">
-              <p className="text-2xl font-bold text-indigo-700">
+              <p className="text-xl font-semibold text-indigo-700">
                 {formatCompactRange(job.ai_estimated_pay_min, job.ai_estimated_pay_max, {
                   suffix: job.ai_estimated_pay_basis === "hourly" ? "/hr" : "/yr",
                   currency: job.ai_estimated_pay_currency || "USD",

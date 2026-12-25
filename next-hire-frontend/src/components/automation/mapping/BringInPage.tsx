@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DataGrid, type DataGridColumn } from "@/components/ui/data-grid";
 import { useAction } from "@/hooks/useAction";
-import { moduleLabel } from "@/lib/automations";
+import { capitalize, inSentence, moduleLabel } from "@/lib/automations";
 import { getErrorMessage } from "@/lib/errors";
 import { formatCount } from "@/lib/format";
 import type { Tone } from "@/lib/status";
@@ -27,7 +27,7 @@ const STATUSES: Record<Status, { tone: Tone; before: string; after: string }> = 
   new: { tone: "green", before: "New", after: "Added" },
   changed: { tone: "blue", before: "Changed", after: "Updated" },
   same: { tone: "gray", before: "Here already", after: "Here already" },
-  problem: { tone: "red", before: "Problem", after: "Not added" },
+  problem: { tone: "red", before: "Problem", after: "Not Added" },
 };
 
 /** The pages of what was made, by what it is. */
@@ -69,7 +69,7 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
   const [isDone, setIsDone] = useState(false);
   const [replaces, setReplaces] = useState(false);
   const bringing = useAction();
-  const noun = moduleLabel(catalogue, module).toLowerCase();
+  const noun = inSentence(moduleLabel(catalogue, module));
   const page = PAGES[module];
 
   const check = useCallback(
@@ -102,7 +102,7 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
     const done = await bringing.run(() => templateService.importFile(id, { text, replace_edits: replaces }), {
       success: (result) =>
         `${formatCount(result.filter(({ status }) => status === "new").length, noun)} added, ${result.filter(({ status }) => status === "changed").length} updated`,
-      failure: "Couldn't bring this in",
+      failure: "The import failed",
     });
     if (!done) return;
     setRows(done);
@@ -145,21 +145,21 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Bring in a file"
+        title="Import File"
         description={`Through the mapping "${name}"`}
         onBack={onBack}
         actions={
           rows && (
             <>
               <Button variant="outline" disabled={bringing.busy} onClick={startAgain}>
-                Another file
+                Choose Another File
               </Button>
               {isDone ? (
-                page && <Button onClick={() => navigate(page.list)}>See all {noun}s</Button>
+                page && <Button onClick={() => navigate(page.list)}>See All {capitalize(noun)}s</Button>
               ) : (
                 <Button disabled={!ready || bringing.busy} loading={bringing.busy} onClick={handleBringIn}>
                   {!bringing.busy && <FileInput />}
-                  Bring in {formatCount(ready, noun)}
+                  Import {formatCount(ready, noun)}
                 </Button>
               )}
             </>
@@ -171,8 +171,8 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
         (isChecking && given ? (
           <TableSkeleton label="Checking the file" />
         ) : (
-          <SectionCard title="Source file" tone="purple">
-            <TheirFileInput onText={(next) => check(next)} busy={isChecking} buttonText="Check it" />
+          <SectionCard title="Source File" tone="purple">
+            <TheirFileInput onText={(next) => check(next)} busy={isChecking} buttonText="Check File" />
           </SectionCard>
         ))}
       {rows && (
@@ -190,7 +190,7 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
               <p>
                 {countOf("problem")
                   ? "Check the list. Records with a problem are left out, the others can come in."
-                  : "Check the list, then bring it in."}
+                  : "Check the list, then start the import."}
               </p>
             </Banner>
           )}
@@ -212,7 +212,7 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
               action={
                 <Button variant="outline" size="sm" onClick={onEdit}>
                   <Pencil />
-                  Change the mapping
+                  Edit Mapping
                 </Button>
               }
             >

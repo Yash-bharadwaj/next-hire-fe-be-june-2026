@@ -40,7 +40,7 @@ export const IncomingCards = ({ templateId, catalogue }: IncomingCardsProps) => 
       <FetchCard templateId={templateId} fetch={fetch} catalogue={catalogue} onChanged={refresh} />
       <AddressCard templateId={templateId} address={address} onChanged={refresh} />
       {(address?.is_active || fetch || messages.length > 0) && (
-        <SectionCard title="What came in" tone="blue">
+        <SectionCard title="Import History" tone="blue">
           <SimpleTable
             rows={messages}
             rowKey={({ id }) => id}

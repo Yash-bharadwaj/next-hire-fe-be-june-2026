@@ -48,7 +48,7 @@ const SharedRow = ({ shared, catalogue, onTaken }: SharedCardProps & { shared: S
       </div>
       <Button variant="outline" size="sm" loading={busy} onClick={handleTake}>
         {!busy && <Copy />}
-        {is_newer ? "Take the newer one" : taken ? "Take another copy" : "Take a copy"}
+        {is_newer ? "Update My Copy" : taken ? "Add Another Copy" : "Add a Copy"}
       </Button>
     </li>
   );
@@ -59,7 +59,7 @@ export const SharedCard = (props: SharedCardProps) => {
   const { data } = useSharedAutomations();
   if (!data?.length) return null;
   return (
-    <SectionCard title="Shared by colleagues" tone="purple">
+    <SectionCard title="Shared by Colleagues" tone="purple">
       <ul className="divide-y">
         {data.map((shared) => (
           <SharedRow key={shared.id} shared={shared} {...props} />

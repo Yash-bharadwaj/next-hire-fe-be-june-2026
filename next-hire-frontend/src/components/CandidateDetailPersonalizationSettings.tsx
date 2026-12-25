@@ -37,49 +37,172 @@ interface CandidateDetailPersonalizationSettingsProps {
 
 const defaultSettings: PersonalizationItem[] = [
   // Header Fields
-  { id: "candidateName", name: "Candidate Name", category: "header", enabled: true, description: "Full candidate name" },
-  { id: "email", name: "Email Address", category: "header", enabled: true, description: "Primary email contact", fieldType: "email" },
-  { id: "phone", name: "Phone Number", category: "header", enabled: true, description: "Primary phone contact", fieldType: "telephone" },
+  {
+    id: "candidateName",
+    name: "Candidate Name",
+    category: "header",
+    enabled: true,
+    description: "Full candidate name",
+  },
+  {
+    id: "email",
+    name: "Email Address",
+    category: "header",
+    enabled: true,
+    description: "Primary email contact",
+    fieldType: "email",
+  },
+  {
+    id: "phone",
+    name: "Phone Number",
+    category: "header",
+    enabled: true,
+    description: "Primary phone contact",
+    fieldType: "telephone",
+  },
   { id: "currentRole", name: "Current Role", category: "header", enabled: true, description: "Current job title" },
   { id: "location", name: "Location", category: "header", enabled: true, description: "Candidate location" },
   { id: "experience", name: "Experience", category: "header", enabled: true, description: "Years of experience" },
   { id: "skills", name: "Skills", category: "header", enabled: true, description: "Key skills and technologies" },
-  { id: "status", name: "Candidate Status", category: "header", enabled: true, description: "Current candidate status" },
+  {
+    id: "status",
+    name: "Candidate Status",
+    category: "header",
+    enabled: true,
+    description: "Current candidate status",
+  },
   { id: "availability", name: "Availability", category: "header", enabled: true, description: "Availability status" },
-  { id: "salaryExpectation", name: "Salary Expectation", category: "header", enabled: true, description: "Expected salary range", fieldType: "number" },
-  
+  {
+    id: "salaryExpectation",
+    name: "Salary Expectation",
+    category: "header",
+    enabled: true,
+    description: "Expected salary range",
+    fieldType: "number",
+  },
+
   // Statistics
-  { id: "totalApplications", name: "Total Applications", category: "statistics", enabled: true, description: "Number of job applications" },
-  { id: "interviewsScheduled", name: "Interviews Scheduled", category: "statistics", enabled: true, description: "Number of scheduled interviews" },
-  { id: "offersReceived", name: "Offers Received", category: "statistics", enabled: true, description: "Number of job offers" },
-  { id: "responseRate", name: "Response Rate", category: "statistics", enabled: true, description: "Application response rate" },
-  { id: "profileViews", name: "Profile Views", category: "statistics", enabled: true, description: "Number of profile views" },
+  {
+    id: "totalApplications",
+    name: "Total Applications",
+    category: "statistics",
+    enabled: true,
+    description: "Number of job applications",
+  },
+  {
+    id: "interviewsScheduled",
+    name: "Interviews Scheduled",
+    category: "statistics",
+    enabled: true,
+    description: "Number of scheduled interviews",
+  },
+  {
+    id: "offersReceived",
+    name: "Offers Received",
+    category: "statistics",
+    enabled: true,
+    description: "Number of job offers",
+  },
+  {
+    id: "responseRate",
+    name: "Response Rate",
+    category: "statistics",
+    enabled: true,
+    description: "Application response rate",
+  },
+  {
+    id: "profileViews",
+    name: "Profile Views",
+    category: "statistics",
+    enabled: true,
+    description: "Number of profile views",
+  },
   { id: "matchScore", name: "Match Score", category: "statistics", enabled: true, description: "Job matching score" },
-  
+
   // Tabs
-  { id: "overviewTab", name: "Overview Tab", category: "tabs", enabled: true, description: "Candidate overview and basic information" },
-  { id: "experienceTab", name: "Experience Tab", category: "tabs", enabled: true, description: "Work experience and history" },
+  {
+    id: "overviewTab",
+    name: "Overview Tab",
+    category: "tabs",
+    enabled: true,
+    description: "Candidate overview and basic information",
+  },
+  {
+    id: "experienceTab",
+    name: "Experience Tab",
+    category: "tabs",
+    enabled: true,
+    description: "Work experience and history",
+  },
   { id: "skillsTab", name: "Skills Tab", category: "tabs", enabled: true, description: "Technical and soft skills" },
   { id: "educationTab", name: "Education Tab", category: "tabs", enabled: true, description: "Educational background" },
-  { id: "documentsTab", name: "Documents Tab", category: "tabs", enabled: true, description: "Resume and portfolio files" },
+  {
+    id: "documentsTab",
+    name: "Documents Tab",
+    category: "tabs",
+    enabled: true,
+    description: "Resume and portfolio files",
+  },
   { id: "notesTab", name: "Notes Tab", category: "tabs", enabled: true, description: "Candidate notes and comments" },
-  { id: "interviewsTab", name: "Interviews Tab", category: "tabs", enabled: true, description: "Interview history and feedback" },
-  { id: "timelineTab", name: "Timeline Tab", category: "tabs", enabled: true, description: "Candidate activity timeline" },
-  
+  {
+    id: "interviewsTab",
+    name: "Interviews Tab",
+    category: "tabs",
+    enabled: true,
+    description: "Interview history and feedback",
+  },
+  {
+    id: "timelineTab",
+    name: "Timeline Tab",
+    category: "tabs",
+    enabled: true,
+    description: "Candidate activity timeline",
+  },
+
   // Overview Section Fields
   { id: "summary", name: "Summary", category: "overview", enabled: true, description: "Candidate summary" },
-  { id: "contactInfo", name: "Contact Information", category: "overview", enabled: true, description: "Phone, email, and contact details" },
-  { id: "preferences", name: "Job Preferences", category: "overview", enabled: true, description: "Job type and location preferences" },
-  { id: "certifications", name: "Certifications", category: "overview", enabled: true, description: "Professional certifications" },
-  { id: "languageSkills", name: "Language Skills", category: "overview", enabled: true, description: "Language proficiency" },
-  { id: "socialProfiles", name: "Social Profiles", category: "overview", enabled: true, description: "LinkedIn and other profiles" },
+  {
+    id: "contactInfo",
+    name: "Contact Information",
+    category: "overview",
+    enabled: true,
+    description: "Phone, email, and contact details",
+  },
+  {
+    id: "preferences",
+    name: "Job Preferences",
+    category: "overview",
+    enabled: true,
+    description: "Job type and location preferences",
+  },
+  {
+    id: "certifications",
+    name: "Certifications",
+    category: "overview",
+    enabled: true,
+    description: "Professional certifications",
+  },
+  {
+    id: "languageSkills",
+    name: "Language Skills",
+    category: "overview",
+    enabled: true,
+    description: "Language proficiency",
+  },
+  {
+    id: "socialProfiles",
+    name: "Social Profiles",
+    category: "overview",
+    enabled: true,
+    description: "LinkedIn and other profiles",
+  },
 ];
 
-const CandidateDetailPersonalizationSettings = ({ 
-  isOpen, 
-  onClose, 
-  onSave, 
-  currentSettings 
+const CandidateDetailPersonalizationSettings = ({
+  isOpen,
+  onClose,
+  onSave,
+  currentSettings,
 }: CandidateDetailPersonalizationSettingsProps) => {
   const [settings, setSettings] = useState<PersonalizationItem[]>(currentSettings || defaultSettings);
   const [newFieldName, setNewFieldName] = useState("");
@@ -88,7 +211,7 @@ const CandidateDetailPersonalizationSettings = ({
 
   const handleAddCustomField = () => {
     if (!newFieldName.trim()) return;
-    
+
     const newField: PersonalizationItem = {
       id: `custom_${Date.now()}`,
       name: newFieldName,
@@ -98,21 +221,21 @@ const CandidateDetailPersonalizationSettings = ({
       isCustom: true,
       fieldType: newFieldType,
       mandatory: false,
-      masked: false
+      masked: false,
     };
-    
-    setSettings(prev => [...prev, newField]);
+
+    setSettings((prev) => [...prev, newField]);
     setNewFieldName("");
     setNewFieldType("text");
     setNewFieldCategory("overview");
-    
+
     toast.success("Custom field added", {
       description: `${newFieldName} has been added as a custom field.`,
     });
   };
 
   const handleRemoveCustomField = (id: string) => {
-    setSettings(prev => prev.filter(item => item.id !== id));
+    setSettings((prev) => prev.filter((item) => item.id !== id));
     toast.success("Custom field removed", { description: "Custom field has been removed." });
   };
 
@@ -133,39 +256,52 @@ const CandidateDetailPersonalizationSettings = ({
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
-      case "header": return "👤";
-      case "tabs": return "📑";
-      case "overview": return "👁️";
-      case "statistics": return "📊";
-      default: return "⚙️";
+      case "header":
+        return "👤";
+      case "tabs":
+        return "📑";
+      case "overview":
+        return "👁️";
+      case "statistics":
+        return "📊";
+      default:
+        return "⚙️";
     }
   };
 
   const getCategoryColor = (category: string) => {
     switch (category) {
-      case "header": return "bg-blue-50 text-blue-700 border-blue-200";
-      case "tabs": return "bg-green-50 text-green-700 border-green-200";
-      case "overview": return "bg-purple-50 text-purple-700 border-purple-200";
-      case "statistics": return "bg-orange-50 text-orange-700 border-orange-200";
-      default: return "bg-surface text-foreground/80 border-border";
+      case "header":
+        return "bg-blue-50 text-blue-700 border-blue-200";
+      case "tabs":
+        return "bg-green-50 text-green-700 border-green-200";
+      case "overview":
+        return "bg-purple-50 text-purple-700 border-purple-200";
+      case "statistics":
+        return "bg-orange-50 text-orange-700 border-orange-200";
+      default:
+        return "bg-surface text-foreground/80 border-border";
     }
   };
 
-  const groupedSettings = (settings || []).reduce((acc, item) => {
-    if (!acc[item.category]) {
-      acc[item.category] = [];
-    }
-    acc[item.category].push(item);
-    return acc;
-  }, {} as Record<string, PersonalizationItem[]>);
+  const groupedSettings = (settings || []).reduce(
+    (acc, item) => {
+      if (!acc[item.category]) {
+        acc[item.category] = [];
+      }
+      acc[item.category].push(item);
+      return acc;
+    },
+    {} as Record<string, PersonalizationItem[]>,
+  );
 
-  const enabledCount = (settings || []).filter(item => item.enabled).length;
+  const enabledCount = (settings || []).filter((item) => item.enabled).length;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent size="full" className="overflow-hidden flex flex-col">
         <DialogHeader className="border-b pb-4">
-          <DialogTitle className="text-xl font-semibold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent flex items-center gap-2">
+          <DialogTitle className="text-lg font-semibold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent flex items-center gap-2">
             <Settings className="w-5 h-5 text-blue-600" />
             Candidate Detail Personalization Settings
           </DialogTitle>
@@ -217,12 +353,14 @@ const CandidateDetailPersonalizationSettings = ({
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Select 
-                        value={item.enabled ? "yes" : "no"} 
+                      <Select
+                        value={item.enabled ? "yes" : "no"}
                         onValueChange={(value) => {
-                          setSettings(prev => prev.map(setting => 
-                            setting.id === item.id ? { ...setting, enabled: value === "yes" } : setting
-                          ));
+                          setSettings((prev) =>
+                            prev.map((setting) =>
+                              setting.id === item.id ? { ...setting, enabled: value === "yes" } : setting,
+                            ),
+                          );
                         }}
                       >
                         <SelectTrigger className="w-20">
@@ -235,12 +373,14 @@ const CandidateDetailPersonalizationSettings = ({
                       </Select>
                     </TableCell>
                     <TableCell>
-                      <Select 
-                        value={item.mandatory ? "yes" : "no"} 
+                      <Select
+                        value={item.mandatory ? "yes" : "no"}
                         onValueChange={(value) => {
-                          setSettings(prev => prev.map(setting => 
-                            setting.id === item.id ? { ...setting, mandatory: value === "yes" } : setting
-                          ));
+                          setSettings((prev) =>
+                            prev.map((setting) =>
+                              setting.id === item.id ? { ...setting, mandatory: value === "yes" } : setting,
+                            ),
+                          );
                         }}
                       >
                         <SelectTrigger className="w-20">
@@ -253,12 +393,14 @@ const CandidateDetailPersonalizationSettings = ({
                       </Select>
                     </TableCell>
                     <TableCell>
-                      <Select 
-                        value={item.isCustom ? "yes" : "no"} 
+                      <Select
+                        value={item.isCustom ? "yes" : "no"}
                         onValueChange={(value) => {
-                          setSettings(prev => prev.map(setting => 
-                            setting.id === item.id ? { ...setting, isCustom: value === "yes" } : setting
-                          ));
+                          setSettings((prev) =>
+                            prev.map((setting) =>
+                              setting.id === item.id ? { ...setting, isCustom: value === "yes" } : setting,
+                            ),
+                          );
                         }}
                       >
                         <SelectTrigger className="w-20">
@@ -271,19 +413,33 @@ const CandidateDetailPersonalizationSettings = ({
                       </Select>
                     </TableCell>
                     <TableCell>
-                      <Checkbox aria-label="Fill in from the profile" checked={item.defaultFromProfile || false} onCheckedChange={(checked) => {
-                          setSettings(prev => prev.map(setting => 
-                            setting.id === item.id ? { ...setting, defaultFromProfile: checked === true } : setting
-                          ));
-                        }} />
+                      <Checkbox
+                        aria-label="Fill in from the profile"
+                        checked={item.defaultFromProfile || false}
+                        onCheckedChange={(checked) => {
+                          setSettings((prev) =>
+                            prev.map((setting) =>
+                              setting.id === item.id ? { ...setting, defaultFromProfile: checked === true } : setting,
+                            ),
+                          );
+                        }}
+                      />
                     </TableCell>
                     <TableCell>
-                      <Select 
-                        value={item.properties || "none"} 
+                      <Select
+                        value={item.properties || "none"}
                         onValueChange={(value) => {
-                          setSettings(prev => prev.map(setting => 
-                            setting.id === item.id ? { ...setting, properties: value === "none" ? undefined : value as PersonalizationItem["properties"] } : setting
-                          ));
+                          setSettings((prev) =>
+                            prev.map((setting) =>
+                              setting.id === item.id
+                                ? {
+                                    ...setting,
+                                    properties:
+                                      value === "none" ? undefined : (value as PersonalizationItem["properties"]),
+                                  }
+                                : setting,
+                            ),
+                          );
                         }}
                       >
                         <SelectTrigger className="w-32">
@@ -306,7 +462,7 @@ const CandidateDetailPersonalizationSettings = ({
                         disabled={!(item.properties === "lov-single" || item.properties === "lov-multiselect")}
                         onClick={showNotAvailableYet}
                       >
-                        {(item.properties === "lov-single" || item.properties === "lov-multiselect") ? "Link" : "Manage"}
+                        {item.properties === "lov-single" || item.properties === "lov-multiselect" ? "Link" : "Manage"}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -346,10 +502,7 @@ const CandidateDetailPersonalizationSettings = ({
                   </SelectContent>
                 </Select>
                 <div className="flex gap-2">
-                  <Select 
-                    value={newFieldCategory} 
-                    onValueChange={(value: any) => setNewFieldCategory(value)}
-                  >
+                  <Select value={newFieldCategory} onValueChange={(value: any) => setNewFieldCategory(value)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Section" />
                     </SelectTrigger>
@@ -368,14 +521,11 @@ const CandidateDetailPersonalizationSettings = ({
         </div>
 
         <div className="border-t pt-4 flex items-center justify-between">
-          <Button
-            variant="outline"
-            onClick={handleReset}
-          >
+          <Button variant="outline" onClick={handleReset}>
             <RotateCcw />
             Reset to Default
           </Button>
-          
+
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={onClose}>
               Cancel

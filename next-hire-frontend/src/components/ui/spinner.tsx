@@ -35,7 +35,7 @@ export const AppLoader = () => (
     <span className="sr-only">Loading</span>
     <div className="relative flex size-16 items-center justify-center">
       <Spinner className="absolute inset-0 size-16 text-primary [stroke-width:1.5]" />
-      <span aria-hidden className="font-roboto-slab text-sm font-bold text-primary">
+      <span aria-hidden className="text-sm font-semibold text-primary">
         TNH
       </span>
     </div>

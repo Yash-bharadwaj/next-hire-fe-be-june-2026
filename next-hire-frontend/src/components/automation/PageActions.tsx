@@ -30,7 +30,7 @@ export const PageActions = ({ title, getFile, disabled }: PageActionsProps) => {
       if (id === "print") await printPage(title, await file.text());
       else downloadPage(title, format, file);
     } catch (error) {
-      toast.error(getErrorMessage(error, id === "print" ? "Couldn't print it" : "Couldn't make the file"));
+      toast.error(getErrorMessage(error, id === "print" ? "Couldn't print it" : "Couldn't create the file"));
     } finally {
       setBusy(undefined);
     }

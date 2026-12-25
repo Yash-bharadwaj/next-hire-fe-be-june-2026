@@ -19,7 +19,7 @@ import { OperationPicker } from "../integrations/OperationPicker";
 
 const LAST: FieldInfo = {
   name: "last",
-  label: "Time of the last fetch",
+  label: "Time of the Last Fetch",
   type: "text",
   path: "fetch.last",
   fullLabel: "Time of the last fetch",
@@ -70,7 +70,7 @@ export const FetchCard = ({ templateId, fetch, catalogue, onChanged }: FetchCard
     <SectionCard
       title={
         <span className="flex flex-wrap items-center gap-2">
-          Fetch automatically
+          Automatic fetch
           <ToneBadge tone={isOn ? "green" : "gray"}>{isOn ? "On" : "Off"}</ToneBadge>
         </span>
       }
@@ -83,7 +83,7 @@ export const FetchCard = ({ templateId, fetch, catalogue, onChanged }: FetchCard
           disabled={!operation}
           onClick={() => save(!isOn, isOn ? "Turned off" : "Turned on")}
         >
-          {isOn ? "Turn off" : "Turn on"}
+          {isOn ? "Turn Off" : "Turn On"}
         </Button>
       }
       contentClassName="space-y-4"
@@ -106,7 +106,7 @@ export const FetchCard = ({ templateId, fetch, catalogue, onChanged }: FetchCard
             onChange={(next) => setChanged({ ...plan, values: next })}
             fields={[LAST]}
           />
-          <Field label="How often" className="sm:max-w-xs">
+          <Field label="How Often" className="sm:max-w-xs">
             <OptionSelect
               value={String(every)}
               onChange={(next) => setChanged({ ...plan, every: Number(next) })}
@@ -116,12 +116,12 @@ export const FetchCard = ({ templateId, fetch, catalogue, onChanged }: FetchCard
           <div className="flex flex-wrap items-center gap-2">
             {changed && fetch && (
               <Button size="sm" loading={busy} onClick={() => save(isOn, "Saved")}>
-                Save changes
+                Save Changes
               </Button>
             )}
             <Button variant="outline" size="sm" loading={busy} onClick={handleNow}>
               <RefreshCw />
-              Fetch now
+              Fetch Now
             </Button>
             {last && !last.problem && (
               <p className="text-sm text-muted-foreground">

@@ -11,7 +11,7 @@ import type { Version } from "@/services/automationService";
 /** What people call the parts of an automation or template. */
 const PARTS: Record<string, string> = {
   name: "the name",
-  event_type: "the event",
+  event_type: "the trigger",
   timing: "the time",
   match: "the conditions",
   conditions: "the conditions",
@@ -23,7 +23,7 @@ const PARTS: Record<string, string> = {
 const WHAT: Record<Version<unknown>["what"], { icon: LucideIcon; text: string }> = {
   created: { icon: Plus, text: "Created" },
   changed: { icon: Pencil, text: "Changed" },
-  turned_on: { icon: Power, text: "Turned on" },
+  turned_on: { icon: Power, text: "Active" },
   turned_off: { icon: PowerOff, text: "Turned off" },
 };
 
@@ -77,7 +77,7 @@ export const VersionsCard = <Content,>({ queryKey, load, onBringBack }: Versions
                 {isOlder && (
                   <Button variant="outline" size="sm" onClick={() => onBringBack(version)}>
                     <Undo2 />
-                    Bring back
+                    Restore
                   </Button>
                 )}
               </li>
@@ -87,7 +87,7 @@ export const VersionsCard = <Content,>({ queryKey, load, onBringBack }: Versions
       )}
       {!showsAll && versions.length > SHOWN && (
         <Button variant="link" size="sm" className="mt-2 px-0" onClick={() => setShowsAll(true)}>
-          Show all {versions.length}
+          Show All {versions.length}
         </Button>
       )}
     </SectionCard>

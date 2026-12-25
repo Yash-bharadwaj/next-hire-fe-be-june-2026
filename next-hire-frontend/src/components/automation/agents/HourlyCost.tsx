@@ -43,12 +43,12 @@ export const HourlyCost = ({ cost, onSaved }: HourlyCostProps) => {
     <>
       <Button variant="outline" onClick={() => setText(cost === null ? "" : String(cost))}>
         <CircleDollarSign />
-        {cost === null ? "Set cost per hour" : `Cost per hour: ${formatExactCurrency(cost)}`}
+        {cost === null ? "Set Cost per Hour" : `Cost per Hour: ${formatExactCurrency(cost)}`}
       </Button>
       <Dialog open={text !== undefined} onOpenChange={close}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Cost per hour</DialogTitle>
+            <DialogTitle>Cost per Hour</DialogTitle>
             <DialogDescription>
               What an hour of your work costs. All your agents use it to count what they save.
             </DialogDescription>
@@ -61,7 +61,7 @@ export const HourlyCost = ({ cost, onSaved }: HourlyCostProps) => {
             }}
           >
             <Field
-              label="Cost per hour in US dollars"
+              label="Cost per Hour in US Dollars"
               hint="Cost savings = tasks done × minutes saved ÷ 60 × this amount, less what the AI cost."
             >
               <Input

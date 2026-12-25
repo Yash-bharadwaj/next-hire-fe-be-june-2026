@@ -37,7 +37,7 @@ const MeetingLink = ({ url }: { url: string }) => {
         <a href={url} target="_blank" rel="noreferrer" className="text-blue-700 underline">
           Join meeting
         </a>
-        <IconButton label="Copy link" icon={Copy} onClick={handleCopy} />
+        <IconButton label="Copy Link" icon={Copy} onClick={handleCopy} />
       </span>
     </IconLine>
   );

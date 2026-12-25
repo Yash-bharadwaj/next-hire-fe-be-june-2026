@@ -62,7 +62,7 @@ const RECRUITER_MAIN: NavEntry[] = [
 ];
 
 const RECRUITER_QUICK: NavEntry[] = [
-  { title: "Add New Job", url: "/dashboard/jobs/new", icon: Plus },
+  { title: "Create Job", url: "/dashboard/jobs/new", icon: Plus },
   { title: "Search Candidates", url: "/dashboard/search", icon: Search, aiPowered: true },
   { title: "Search Jobs", url: "/dashboard/search-jobs", icon: Search, aiPowered: true },
   { title: "Task Planner", url: "/dashboard/calendar", icon: Calendar },

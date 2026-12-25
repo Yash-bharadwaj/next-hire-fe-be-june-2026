@@ -17,10 +17,10 @@ export const Decision = ({ step, onDecided }: { step: RunStep; onDecided: () => 
   return (
     <div className="flex flex-wrap gap-2">
       <Button size="sm" disabled={busy} onClick={() => decide(true)}>
-        {step.problem?.code === "details_missing" ? "Send it as it is" : "Approve"}
+        {step.problem?.code === "details_missing" ? "Send as Is" : "Approve"}
       </Button>
       <Button size="sm" variant="outline" disabled={busy} onClick={() => decide(false)}>
-        Say no
+        Reject
       </Button>
     </div>
   );

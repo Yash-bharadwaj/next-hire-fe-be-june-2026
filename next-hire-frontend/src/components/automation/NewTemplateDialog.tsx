@@ -46,7 +46,7 @@ export const StartLinks = ({ kinds, starters, catalogue }: StartLinksProps) => (
           key={key}
           kind={key}
           to={templateUrls.create(key)}
-          title={key === "agent" ? "Your own agent" : `Empty ${label.toLowerCase()}`}
+          title={key === "agent" ? "Your Own Agent" : `Empty ${label}`}
           text={description}
         />
       ))}
@@ -68,7 +68,7 @@ export const NewTemplateDialog = ({ onClose, ...links }: StartLinksProps & { onC
   <Dialog open onOpenChange={onClose}>
     <DialogContent size="lg">
       <DialogHeader>
-        <DialogTitle>Start with</DialogTitle>
+        <DialogTitle>Choose a Starting Point</DialogTitle>
         <DialogDescription>Every example becomes your own copy, which you can change.</DialogDescription>
       </DialogHeader>
       <StartLinks {...links} />

@@ -49,12 +49,12 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
 
   const handleNewSecret = async (connection: Connection) => {
     const agreed = await confirm({
-      title: "Make a new signing secret?",
+      title: "Replace the signing secret?",
       description: `${connection.name} will refuse messages until you enter the new secret there, if it checks them.`,
-      confirmText: "Make new secret",
+      confirmText: "Replace Secret",
     });
     if (!agreed) return;
-    const messages = { success: "New secret made", failure: "Couldn't make a new secret" };
+    const messages = { success: "New secret created", failure: "Couldn't create a new secret" };
     const made = await run(() => automationService.replaceSecret(connection.id), messages);
     if (made) setSecret(made.signing_secret);
   };
@@ -66,7 +66,7 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
       action={
         <Button variant="outline" size="sm" onClick={() => setEditing("new")}>
           <Plus />
-          Add connection
+          Add Connection
         </Button>
       }
     >
@@ -86,7 +86,7 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
                 action={
                   <Button variant="outline" size="sm" onClick={() => handleResume(connection)}>
                     <Play />
-                    Turn on again
+                    Turn On Again
                   </Button>
                 }
               >
@@ -107,12 +107,12 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
                 // The rest of an address can work like a password.
                 cell: ({ url }) => <span className="block max-w-xs truncate text-muted-foreground">{hostOf(url)}</span>,
               },
-              { header: "Sign-in", cell: ({ sign_in }) => signInLabel(sign_in?.type) },
+              { header: "Sign-In", cell: ({ sign_in }) => signInLabel(sign_in?.type) },
               {
-                header: "Used by",
+                header: "Used By",
                 cell: (connection) => {
                   const count = usedBy(connection);
-                  return count ? `${count} event binding${count === 1 ? "" : "s"}` : "Nothing yet";
+                  return count ? `${count} event${count === 1 ? "" : "s"}` : "Nothing yet";
                 },
               },
               {
@@ -127,10 +127,10 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
                   isAllowed(connection, "automation.manageConnection") && (
                     <div className="flex justify-end gap-1">
                       {connection.paused_at && (
-                        <IconButton label="Turn on again" icon={Play} onClick={() => handleResume(connection)} />
+                        <IconButton label="Turn On" icon={Play} onClick={() => handleResume(connection)} />
                       )}
                       <IconButton
-                        label="Edit connection"
+                        label="Edit Connection"
                         icon={Pencil}
                         onClick={() =>
                           connection.takes_events
@@ -144,13 +144,13 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
                       />
                       {connection.takes_events && (
                         <IconButton
-                          label="Make a new signing secret"
+                          label="Replace Signing Secret"
                           icon={KeyRound}
                           onClick={() => handleNewSecret(connection)}
                         />
                       )}
                       <IconButton
-                        label="Delete connection"
+                        label="Delete Connection"
                         icon={Trash2}
                         danger
                         onClick={() => handleDelete(connection)}

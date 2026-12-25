@@ -9,7 +9,7 @@ export const useCatalogue = () =>
   useApiQuery({
     key: ["automations", "catalogue"],
     load: automationService.getCatalogue,
-    failureMessage: "Couldn't load the events",
+    failureMessage: "Couldn't load the triggers",
     missingShownByPage: true,
   });
 
@@ -17,7 +17,7 @@ export const useAutomations = () =>
   useApiQuery({
     key: ["automations", "list"],
     load: automationService.list,
-    failureMessage: "Couldn't load the event bindings",
+    failureMessage: "Couldn't load the events",
     missingShownByPage: true,
   });
 

@@ -125,7 +125,7 @@ export const FilterBar = ({ search, filters = [], onClear, children }: FilterBar
             ))}
             {onClear && (
               <Button variant="link" size="sm" className="h-auto px-1 py-0" onClick={onClear}>
-                Clear all
+                Clear All
               </Button>
             )}
           </div>

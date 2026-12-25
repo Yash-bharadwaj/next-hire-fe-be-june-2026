@@ -21,7 +21,7 @@ export const Attempts = ({ attempts }: Pick<RunStep, "attempts">) => (
           {formatElapsed(ms)}
         </p>
         {problem?.detail && !status && <p className="text-xs text-muted-foreground">{problem.detail}</p>}
-        {answer && <CodeBox label="The receiver's answer">{prettyJson(answer)}</CodeBox>}
+        {answer && <CodeBox label="Response">{prettyJson(answer)}</CodeBox>}
       </div>
     ))}
   </>

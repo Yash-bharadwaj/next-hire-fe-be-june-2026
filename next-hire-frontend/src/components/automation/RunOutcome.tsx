@@ -54,7 +54,7 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
     case "not_met":
       return (
         <Banner title="Nothing was done">
-          <p>The conditions were not met, so the event binding stopped there. This is not an error.</p>
+          <p>The conditions were not met, so the event stopped there. This is not an error.</p>
         </Banner>
       );
     default: {
@@ -70,7 +70,7 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
       }
       return planned?.next_attempt_at ? (
         <Banner title={`Waiting until ${formatDateTime(planned.next_attempt_at)}`}>
-          <p>{planned.problem?.advice ?? "The event binding was told to wait before its next action."}</p>
+          <p>{planned.problem?.advice ?? "The event was told to wait before its next action."}</p>
         </Banner>
       ) : (
         <Banner title="Working on it">This page updates by itself.</Banner>

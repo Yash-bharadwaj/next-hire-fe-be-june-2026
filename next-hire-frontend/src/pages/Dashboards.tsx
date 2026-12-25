@@ -235,19 +235,15 @@ const Dashboards = () => {
                   </div>
                 </div>
                 <CardTitle className="mb-2">{dashboard.title}</CardTitle>
-                <p className="text-sm text-muted-foreground font-roboto-slab leading-relaxed">
-                  {dashboard.description}
-                </p>
+                <p className="text-sm text-muted-foreground leading-relaxed">{dashboard.description}</p>
               </CardHeader>
               <CardContent className="relative pt-0">
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-foreground/80 font-roboto-slab mb-2 uppercase tracking-wide">
-                    Features
-                  </p>
+                  <p className="text-xs font-semibold text-foreground/80 mb-2 uppercase tracking-wide">Features</p>
                   {dashboard.features.map((feature, featureIndex) => (
                     <div key={featureIndex} className="flex items-center gap-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
-                      <span className="text-xs text-muted-foreground font-roboto-slab">{feature}</span>
+                      <span className="text-xs text-muted-foreground">{feature}</span>
                     </div>
                   ))}
                 </div>

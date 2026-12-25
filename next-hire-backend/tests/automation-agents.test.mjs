@@ -211,7 +211,7 @@ test("an agent keeps the answers that automations use", async () => {
   const path = `/automation-templates/${agent.id}`;
   assert.equal(
     await refusal(path, change(ANSWERS.slice(1))),
-    '409 "Screen" still uses the answer "Fit". Change that automation first.',
+    '409 "Screen" still uses the answer "Fit". Change that event first.',
   );
   await get(recruiter, path, change([{ ...ANSWERS[0], label: "Match" }]));
   const { automation: now } = await get(recruiter, `/automations/${automation.id}`);
@@ -258,7 +258,7 @@ test("only a complete agent can be saved, by the one who uses it", async () => {
     await refusal("/automations", {
       json: { ...json, event_type: "job.created", actions: [{ kind: "agent", agent_id: own.id }] },
     }),
-    /needs details that don't come with this event/,
+    /needs details that don't come with this trigger/,
   );
 });
 

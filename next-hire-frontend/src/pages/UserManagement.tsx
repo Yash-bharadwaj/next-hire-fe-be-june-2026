@@ -59,7 +59,7 @@ const USER_FIELDS: FormField[] = [
   { name: "status", label: "Status", type: "select", options: toOptions(["Active", "Inactive"]) },
   {
     name: "userType",
-    label: "User type",
+    label: "User Type",
     type: "select",
     options: toOptions([
       "Recruiter",
@@ -99,7 +99,7 @@ const UserManagement = () => {
       !(await confirm({
         title: `Move ${user.name} to the trash?`,
         description: "They can no longer sign in.",
-        confirmText: "Move to trash",
+        confirmText: "Move to Trash",
         variant: "destructive",
       }))
     )
@@ -349,9 +349,9 @@ const UserManagement = () => {
         <ValueFormDialog
           {...(editing === "new"
             ? {
-                title: "Add New User",
+                title: "Add User",
                 description: "They sign in with the email address you enter.",
-                confirmText: "Create User",
+                confirmText: "Add User",
                 record: { status: "Active" },
               }
             : {

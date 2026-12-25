@@ -48,7 +48,7 @@ export default function RoleSelection() {
             <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent rounded-2xl"></div>
             <Sparkles className="text-white w-8 h-8 relative z-10" />
           </div>
-          <h2 className="text-4xl font-bold bg-gradient-to-r from-green-700 via-green-600 to-emerald-600 bg-clip-text text-transparent mb-2">
+          <h2 className="text-4xl font-semibold bg-gradient-to-r from-green-700 via-green-600 to-emerald-600 bg-clip-text text-transparent mb-2">
             Welcome {user?.name}
           </h2>
           <p className="text-green-600/70 font-medium">Choose your access level</p>
@@ -60,7 +60,7 @@ export default function RoleSelection() {
           <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-green-500 via-emerald-500 to-green-600"></div>
           
           <CardHeader className="space-y-1 pb-6 relative z-10">
-            <CardTitle className="text-2xl text-center bg-gradient-to-r from-green-700 to-emerald-600 bg-clip-text text-transparent">
+            <CardTitle className="text-xl text-center bg-gradient-to-r from-green-700 to-emerald-600 bg-clip-text text-transparent">
               Select Your Role
             </CardTitle>
           </CardHeader>
@@ -152,7 +152,7 @@ export default function RoleSelection() {
                   >
                     ← Back
                   </Button>
-                  <h3 className="text-lg font-semibold text-green-700 capitalize">
+                  <h3 className="text-base font-semibold text-green-700 capitalize">
                     {selectedRole === 'client' ? 'select your client patner' : `Select ${selectedRole} Client`}
                   </h3>
                 </div>

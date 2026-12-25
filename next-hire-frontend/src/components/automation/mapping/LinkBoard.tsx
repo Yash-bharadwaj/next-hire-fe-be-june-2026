@@ -51,7 +51,7 @@ const NameInput = ({ taken, onAdd }: { taken: string[]; onAdd: (name: string) =>
       </div>
       <Button type="submit" variant="outline" disabled={!written || isTaken}>
         <Plus />
-        Add field
+        Add Field
       </Button>
     </form>
   );
@@ -107,7 +107,7 @@ export const LinkBoard = ({ template, catalogue, examples, results, isFetching, 
       onKeyDown={({ key }) => key === "Escape" && setPicked(undefined)}
     >
       <SectionCard
-        title="Source fields"
+        title="Source Fields"
         tone="blue"
         className="hidden min-w-0 lg:sticky lg:top-4 lg:block"
         contentClassName="space-y-3"
@@ -128,7 +128,7 @@ export const LinkBoard = ({ template, catalogue, examples, results, isFetching, 
         />
       </SectionCard>
       <SectionCard
-        title="Target fields"
+        title="Target Fields"
         className="min-w-0"
         action={
           <div className="flex items-center gap-2">

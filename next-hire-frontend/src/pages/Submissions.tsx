@@ -112,7 +112,7 @@ const Submissions = () => {
   const [newSubmissionJobId, setNewSubmissionJobId] = useState<string | null>(null);
   const { withdrawApplication } = useSubmissionManagement();
 
-  // The options of the job filter and of the New Submission dialog.
+  // The options of the job filter and of the Create Submission dialog.
   const { data: recruiterJobs, isLoading: jobsLoading } = useQuery({
     queryKey: ["jobs", "options"],
     queryFn: async () => (await recruiterService.getJobs({ limit: MAX_PAGE_SIZE })).data.jobs,
@@ -200,7 +200,7 @@ const Submissions = () => {
                     <ActionsMenuTrigger />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <SoonMenuItem icon={Plus} label="Create Task" />
+                    <SoonMenuItem icon={Plus} label="Add Task" />
                     <SoonMenuItem icon={Send} label="Send Follow-up" />
                     <SoonMenuItem icon={RefreshCw} label="Change Status" />
                     <SoonMenuItem icon={Trash2} label="Mark for Deletion" />
@@ -210,7 +210,7 @@ const Submissions = () => {
                 </DropdownMenu>
                 <Button onClick={() => setNewSubmissionJobId("")}>
                   <Plus />
-                  New Submission
+                  Create Submission
                 </Button>
               </>
             )}
@@ -231,7 +231,7 @@ const Submissions = () => {
             ? [
                 {
                   label: "Job",
-                  allLabel: "All jobs",
+                  allLabel: "All Jobs",
                   value: filters.job,
                   onChange: (job: string) => setFilters({ job }),
                   options: (recruiterJobs ?? []).map((job) => ({ value: job.id, label: job.title })),
@@ -239,7 +239,7 @@ const Submissions = () => {
                 },
                 {
                   label: "Company",
-                  allLabel: "All companies",
+                  allLabel: "All Companies",
                   value: filters.company,
                   onChange: (company: string) => setFilters({ company }),
                   options: (stats?.companies ?? []).map((name) => ({ value: name, label: name })),
@@ -248,11 +248,11 @@ const Submissions = () => {
             : []),
           {
             label: "Status",
-            allLabel: "All statuses",
+            allLabel: "All Statuses",
             value: filters.status,
             onChange: (status) => setFilters({ status }),
             options: [
-              ...(isRecruiter ? [{ value: AWAITING_REVIEW, label: "Waiting for review" }] : []),
+              ...(isRecruiter ? [{ value: AWAITING_REVIEW, label: "Waiting for Review" }] : []),
               ...statusOptions("submission"),
             ],
           },

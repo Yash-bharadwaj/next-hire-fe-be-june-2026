@@ -46,7 +46,7 @@ export const suggestValues = asyncHandler(async (req: AuthRequest, res: Response
   const connection = (await AutomationConnection.findByPk(req.params.id))!;
   const operation = findOperation(connection, req.body.operation);
   const module = String(req.body.module);
-  if (!operation || !isModule(module)) throw createError("Choose an action and an event", 400);
+  if (!operation || !isModule(module)) throw createError("Choose an action and a trigger", 400);
   const inputs = inputsOf(operation);
   // By their name in the other system first, and otherwise by what people call them.
   const suggest = (nameIt: (field: (typeof inputs)[number]) => string) =>

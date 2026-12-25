@@ -60,7 +60,7 @@ test("every event has a number, a cause, a time and its outputs", async () => {
   assert.equal(event.outputs, 2);
   assert.equal(event.status, "done");
   assert.equal(event.source, "app");
-  assert.equal(event.event_label, "Submission is received");
+  assert.equal(event.event_label, "Submission Received");
   assert.match(event.record_label, /, Numbered job$/);
   // The candidate did it, and the recruiter is told who that is.
   assert(event.cause && event.cause !== "Time");
@@ -270,7 +270,7 @@ test("the simulator shows what would happen, and does nothing", async () => {
   assert.match(page.pages.document, /Dear /);
   assert.equal(page.template, "Letter");
   assert.equal(email.waits_for, "details_missing");
-  assert.equal(email.request.places.find(({ name }) => name === "Job: Start date").value, null);
+  assert.equal(email.request.places.find(({ name }) => name === "Job: Start Date").value, null);
   assert.equal(JSON.parse(webhook.request.body).data.submission.status, "hired");
   assert.equal(later.waits_for, "to_approve");
   assert.deepEqual(await everything(), before);

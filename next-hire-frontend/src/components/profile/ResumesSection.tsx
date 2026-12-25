@@ -103,7 +103,7 @@ export const ResumesSection = () => {
                 <div className="flex shrink-0 items-center gap-1">
                   {!resume.is_primary && (
                     <IconButton
-                      label="Set as primary"
+                      label="Set as Primary"
                       icon={Star}
                       loading={busy}
                       onClick={() =>

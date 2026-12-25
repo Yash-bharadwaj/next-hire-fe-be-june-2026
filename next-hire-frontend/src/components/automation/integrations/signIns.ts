@@ -2,12 +2,12 @@ import type { SignIn } from "@/services/connectionTypes";
 
 /** The ways to sign in, with what each asks for. The name of the key or password comes first. */
 export const SIGN_INS: Record<SignIn["type"], { label: string; secret?: string; hint?: string }> = {
-  none: { label: "It doesn't ask for anything" },
-  bearer: { label: "With a token", secret: "Token", hint: "Often called an API token or access token." },
-  header: { label: "With a key in a header", secret: "Key" },
-  query: { label: "With a key in the address", secret: "Key" },
-  basic: { label: "With a user name and password", secret: "Password" },
-  client: { label: "With a client ID and secret (OAuth)", secret: "Client secret" },
+  none: { label: "None" },
+  bearer: { label: "Access Token", secret: "Token", hint: "Often called an API token or access token." },
+  header: { label: "API Key in a Header", secret: "Key" },
+  query: { label: "API Key in the URL", secret: "Key" },
+  basic: { label: "Username and Password", secret: "Password" },
+  client: { label: "OAuth Client", secret: "Client secret" },
 };
 
 export const signInLabel = (type: SignIn["type"] = "none") => (type === "none" ? "None" : SIGN_INS[type].label);

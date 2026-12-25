@@ -110,8 +110,7 @@
   }
 
   body {
-    @apply bg-gradient-to-br from-green-50 via-white to-green-50/50 text-foreground font-roboto-slab;
-    font-feature-settings: "cv03", "cv04", "cv11";
+    @apply bg-gradient-to-br from-green-50 via-white to-green-50/50 text-foreground font-sans text-sm antialiased;
     background-attachment: fixed;
   }
 
@@ -134,14 +133,12 @@
   h4,
   h5,
   h6 {
-    @apply font-roboto-slab font-semibold;
+    @apply font-semibold tracking-tight;
   }
 
-  /* Table data styling with Poppins */
-  table td,
-  table th,
-  .table-data {
-    @apply font-poppins font-normal;
+  /* Digits of the same width, so numbers line up in columns. */
+  table {
+    @apply tabular-nums;
   }
 }
 
@@ -172,28 +169,6 @@
     @apply bg-gradient-to-r from-white via-green-50/30 to-white;
     backdrop-filter: blur(20px);
     border-bottom: 1px solid rgba(96, 130, 115, 0.1);
-  }
-}
-
-@layer utilities {
-  .font-roboto-slab {
-    font-family:
-      "Roboto Slab",
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      "Roboto",
-      serif;
-  }
-
-  .font-poppins {
-    font-family:
-      "Poppins",
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      "Roboto",
-      sans-serif;
   }
 }
 

@@ -193,7 +193,7 @@ describe("automations", () => {
 
   it("says what is still missing", () => {
     expect(gapOf(automation)).toBeUndefined();
-    expect(gapOf({ ...automation, event_type: "" })).toBe("Choose what starts the event binding");
+    expect(gapOf({ ...automation, event_type: "" })).toBe("Choose a trigger");
     const conditions = [{ field: "job.priority", operator: "is", value: "" }];
     expect(gapOf({ ...automation, conditions })).toBe("Finish the condition, or remove it");
     const actions = [{ kind: "webhook" as const, connection_id: "" }];
@@ -235,9 +235,9 @@ describe("automations", () => {
     const template = { id: "1", kind: "email", module: "submission", is_active: true } as Template;
     const withTemplate = { ...automation, actions: [{ kind: "email" as const, to: "me", template_id: "1" }] };
     expect(gapOf(withTemplate, [template])).toBeUndefined();
-    expect(gapOf(withTemplate, [{ ...template, is_active: false }])).toBe("Choose an email that fits this event");
-    expect(gapOf(withTemplate, [{ ...template, module: "interview" }])).toBe("Choose an email that fits this event");
-    expect(gapOf(withTemplate)).toBe("Choose an email that fits this event");
+    expect(gapOf(withTemplate, [{ ...template, is_active: false }])).toBe("Choose an email that fits this trigger");
+    expect(gapOf(withTemplate, [{ ...template, module: "interview" }])).toBe("Choose an email that fits this trigger");
+    expect(gapOf(withTemplate)).toBe("Choose an email that fits this trigger");
   });
 
   it("offers a kept answer only to the actions after it", () => {

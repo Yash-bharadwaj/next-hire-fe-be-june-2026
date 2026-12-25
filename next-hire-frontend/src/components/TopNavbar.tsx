@@ -73,7 +73,7 @@ export function TopNavbar() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="h-11 px-2 hover:bg-green-50">
-              <span className="sr-only">Your account</span>
+              <span className="sr-only">Your Account</span>
               <UserAvatar name={displayName} src={avatarUrl} />
               <div className="hidden md:block text-left">
                 <p className="text-sm font-medium text-foreground">{displayName}</p>

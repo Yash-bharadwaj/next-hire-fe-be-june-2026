@@ -64,7 +64,7 @@ export const ChangeStatusDialog = ({ submission, onClose, onDone }: SubmissionDi
           options={DECISION_STATUSES.map((value) => ({ value, label: getStatusLabel("submission", value) }))}
         />
       </Field>
-      <Field label="Note about this change" hint="Optional">
+      <Field label="Note About This Change" hint="Optional">
         <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
     </FormDialog>

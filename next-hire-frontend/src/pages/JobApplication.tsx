@@ -139,7 +139,7 @@ export default function JobApplication() {
         <Card className="w-full max-w-md text-center">
           <CardContent className="pt-6">
             <CheckCircle className="w-16 h-16 text-green-600 mx-auto mb-4" />
-            <h1 className="text-2xl font-bold text-foreground mb-2">Application Submitted!</h1>
+            <h1 className="text-xl font-semibold text-foreground mb-2">Application Submitted!</h1>
             <p className="text-muted-foreground mb-6">
               Your application for <strong>{job.title}</strong> has been submitted successfully.
             </p>
@@ -161,12 +161,12 @@ export default function JobApplication() {
     <div className="space-y-4">
       {/* Header */}
       <PageHeader
-        title="Apply for this job"
+        title="Apply for This Job"
         description="Send your application for this role"
         actions={
           <Button onClick={() => navigate(`/job/${id}`)} variant="outline">
             <ArrowLeft />
-            Back to job
+            Back to Job
           </Button>
         }
       />
@@ -250,7 +250,7 @@ export default function JobApplication() {
               <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Cover Letter */}
                 <Field
-                  label="Cover Letter (optional)"
+                  label="Cover Letter (Optional)"
                   htmlFor="cover_letter"
                   hint={<>{formData.cover_letter.length}/2000 characters</>}
                 >
@@ -266,7 +266,7 @@ export default function JobApplication() {
 
                 {/* Expected Salary */}
                 <Field
-                  label="Expected salary, USD (optional)"
+                  label="Expected Salary, USD (Optional)"
                   htmlFor="expected_salary"
                   hint={
                     job.salary_min &&
@@ -287,7 +287,7 @@ export default function JobApplication() {
 
                 {/* Availability Date */}
                 <Field
-                  label="Availability Date (optional)"
+                  label="Availability Date (Optional)"
                   htmlFor="availability_date"
                   hint="When can you start working if selected?"
                 >

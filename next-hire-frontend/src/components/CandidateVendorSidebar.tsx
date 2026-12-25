@@ -112,10 +112,8 @@ export function CandidateVendorSidebar() {
   const location = useLocation();
   const { user } = useAuth();
 
-  const menuItems =
-    user?.role === "candidate" ? candidateMenuItems : vendorMenuItems;
-  const roleLabel =
-    user?.role === "candidate" ? "Candidate Portal" : "Vendor Portal";
+  const menuItems = user?.role === "candidate" ? candidateMenuItems : vendorMenuItems;
+  const roleLabel = user?.role === "candidate" ? "Candidate Portal" : "Vendor Portal";
   const isVendor = user?.role === "vendor";
   const isCandidate = user?.role === "candidate";
 
@@ -233,7 +231,7 @@ export function CandidateVendorSidebar() {
         <div className="flex items-center">
           <div className="flex items-center gap-2">
             <div className={getLogoClasses()}>
-              <span className="text-white font-bold text-sm">TNH</span>
+              <span className="text-white font-semibold text-sm">TNH</span>
             </div>
             {!isCollapsed && (
               <div>
@@ -253,37 +251,26 @@ export function CandidateVendorSidebar() {
               {menuItems.map((item) => {
                 const isActive =
                   location.pathname === item.url ||
-                  (item.url !== "/dashboard" &&
-                    location.pathname.startsWith(item.url));
+                  (item.url !== "/dashboard" && location.pathname.startsWith(item.url));
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton asChild>
                       <NavLink
                         to={item.url}
                         className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 group relative overflow-hidden ${
-                          isActive
-                            ? getActiveItemClasses()
-                            : getHoverItemClasses()
+                          isActive ? getActiveItemClasses() : getHoverItemClasses()
                         }`}
                       >
-                        {isActive && (
-                          <div className={getActiveOverlayClasses()} />
-                        )}
+                        {isActive && <div className={getActiveOverlayClasses()} />}
                         <item.icon
                           className={`w-5 h-5 relative z-10 ${
-                            isActive
-                              ? getActiveIconColor()
-                              : getInactiveIconColor()
+                            isActive ? getActiveIconColor() : getInactiveIconColor()
                           }`}
                         />
                         {!isCollapsed && (
                           <>
-                            <span className="font-medium relative z-10">
-                              {item.title}
-                            </span>
-                            {isActive && (
-                              <ChevronRight className="w-4 h-4 ml-auto relative z-10 text-white/80" />
-                            )}
+                            <span className="font-medium relative z-10">{item.title}</span>
+                            {isActive && <ChevronRight className="w-4 h-4 ml-auto relative z-10 text-white/80" />}
                           </>
                         )}
                       </NavLink>
@@ -299,9 +286,7 @@ export function CandidateVendorSidebar() {
           <>
             <div className="flex-1" />
             <SidebarGroup>
-              <SidebarGroupLabel className={getGroupLabelClasses()}>
-                Quick Actions
-              </SidebarGroupLabel>
+              <SidebarGroupLabel className={getGroupLabelClasses()}>Quick Actions</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu className="space-y-2">
                   {quickLinks.map((item) => {
@@ -317,16 +302,8 @@ export function CandidateVendorSidebar() {
                                 : "text-gray-600 hover:bg-gradient-to-r hover:from-emerald-50 hover:to-green-50 hover:text-emerald-700 hover:shadow-sm"
                             }`}
                           >
-                            <item.icon
-                              className={`w-4 h-4 ${
-                                isActive ? "text-white" : "text-emerald-600"
-                              }`}
-                            />
-                            {!isCollapsed && (
-                              <span className="text-sm font-medium">
-                                {item.title}
-                              </span>
-                            )}
+                            <item.icon className={`w-4 h-4 ${isActive ? "text-white" : "text-emerald-600"}`} />
+                            {!isCollapsed && <span className="text-sm font-medium">{item.title}</span>}
                           </NavLink>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

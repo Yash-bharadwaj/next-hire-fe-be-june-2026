@@ -4,10 +4,10 @@ import { splitFullName } from "@/lib/signup";
 
 const ROWS: SignupField[][] = [
   [
-    { name: "companyName", label: "Company name", icon: Building2, placeholder: "Acme Staffing" },
-    { name: "contactName", label: "Your name", icon: User, placeholder: "Jane Smith" },
+    { name: "companyName", label: "Company Name", icon: Building2, placeholder: "Acme Staffing" },
+    { name: "contactName", label: "Your Name", icon: User, placeholder: "Jane Smith" },
   ],
-  [{ name: "email", label: "Work email", icon: Mail, type: "email", placeholder: "you@company.com" }],
+  [{ name: "email", label: "Work Email", icon: Mail, type: "email", placeholder: "you@company.com" }],
 ];
 
 const PITCH = {

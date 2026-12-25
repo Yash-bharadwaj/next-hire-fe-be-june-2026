@@ -162,7 +162,7 @@ export const SourcingFunnel = ({ submissions, onMove, onAddCandidates, onScore }
           {formatCount(unscored.length, "candidate")} without a match score
           <Button size="sm" variant="outline" onClick={handleScore} loading={scoring}>
             <Sparkles />
-            Get scores
+            Get Scores
           </Button>
         </div>
       )}
@@ -180,7 +180,7 @@ export const SourcingFunnel = ({ submissions, onMove, onAddCandidates, onScore }
                     {stage.title}
                     <Badge variant="secondary">{stageSubmissions.length}</Badge>
                   </CardTitle>
-                  <IconButton label="Add candidate" icon={Plus} size="icon-xs" onClick={onAddCandidates} />
+                  <IconButton label="Add Candidate" icon={Plus} size="icon-xs" onClick={onAddCandidates} />
                 </div>
               </CardHeader>
               <StageDropArea id={stage.id}>

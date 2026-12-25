@@ -369,7 +369,7 @@ test("the list of events searches, filters and offers its filters", async () => 
   const { options } = await list("facet=status");
   assert(options.map(({ value }) => value).includes("unused"));
   const { options: types } = await list("facet=event_type");
-  assert(types.some(({ value, label }) => value === "job.created" && label === "Job is created"));
+  assert(types.some(({ value, label }) => value === "job.created" && label === "Job Created"));
   assert.deepEqual((await list("search=nothinglikethis")).automationEvents, []);
   const [{ number }] = failed;
   assert((await list(`search=%23${number}`)).automationEvents.some((event) => event.number === number));

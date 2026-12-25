@@ -124,7 +124,7 @@ export default function MyJobs() {
         filters={[
           {
             label: "Status",
-            allLabel: "All statuses",
+            allLabel: "All Statuses",
             value: chosen.status,
             onChange: (status) => setFilters({ status }),
             options: statusOptions("submission"),
@@ -164,7 +164,7 @@ export default function MyJobs() {
                   <div className="flex flex-col gap-4 sm:flex-row sm:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <h2 className="text-lg font-semibold text-foreground">
+                        <h2 className="text-base font-semibold text-foreground">
                           {submission.job?.title || "Unknown Job"}
                         </h2>
                         <StatusBadge kind="submission" value={submission.status} />

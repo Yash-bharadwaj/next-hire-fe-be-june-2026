@@ -93,7 +93,7 @@ export const NewSubmissionDialog = ({
 
   return (
     <FormDialog
-      title="New Submission"
+      title="Create Submission"
       description="Add a candidate to a job's pipeline (status starts at Pipeline)."
       confirmText="Create Submission"
       disabled={!jobId || !candidate}

@@ -317,7 +317,7 @@ const failedAutomations = async (userId: string, limit: number): Promise<Activit
   return newest.map((run) => ({
     type: "automation",
     run_id: run.id,
-    action: `Event binding failed: ${run.automation?.name}`,
+    action: `Event failed: ${run.automation?.name}`,
     record: run.record_label,
     timestamp: run.finished_at ?? undefined,
   }));

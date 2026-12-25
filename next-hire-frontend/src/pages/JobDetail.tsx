@@ -246,7 +246,7 @@ const JobDetail = () => {
           <>
             <StatusBadge kind="job" value={job.status} />
             <StatusBadge kind="priority" value={job.priority}>
-              {getStatusLabel("priority", job.priority)} priority
+              {getStatusLabel("priority", job.priority)} Priority
             </StatusBadge>
           </>
         }
@@ -282,34 +282,34 @@ const JobDetail = () => {
           { icon: DollarSign, label: "Pay", value: currentJob.salary },
           {
             icon: Brain,
-            label: "Estimated billing rate",
+            label: "Estimated Billing Rate",
             value: currentJob.estimatedBilling && `${currentJob.estimatedBilling} estimated billing`,
           },
           { icon: MapPin, label: "Location", value: currentJob.state || job.location || job.city || "Remote" },
           { icon: Calendar, label: "Posted", value: `Posted ${formatDate(currentJob.createdOn)}` },
           {
             icon: User,
-            label: "Assigned to",
+            label: "Assigned To",
             value: assignedName ? `Assigned to ${assignedName}` : "Not assigned yet",
           },
         ]}
         figures={[
-          { label: "Total candidates", value: totalCandidates },
-          { label: "Sourcing funnel", value: sourcingFunnelCandidates },
+          { label: "Total Candidates", value: totalCandidates },
+          { label: "Sourcing Funnel", value: sourcingFunnelCandidates },
           { label: "Hired", value: hiredCandidates },
           { label: "Rejected", value: rejectedCandidates },
           {
-            label: job.job_type === "contract" ? "Bill rate" : "Estimated pay rate",
+            label: job.job_type === "contract" ? "Bill Rate" : "Estimated Pay Rate",
             value: hourlyRate && `${hourlyRate}/hr`,
           },
           {
-            label: "Gross margin",
+            label: "Gross Margin",
             value: profitabilityState.loading
               ? "…"
               : formatPct(profitabilityState.totals.grossMargin, profitabilityState.totals.totalRevenue),
           },
           {
-            label: "Net margin",
+            label: "Net Margin",
             value: profitabilityState.loading
               ? "…"
               : formatPct(profitabilityState.totals.netMargin, profitabilityState.totals.totalRevenue),

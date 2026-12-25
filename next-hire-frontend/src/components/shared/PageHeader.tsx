@@ -24,13 +24,13 @@ export const PageHeader = ({ title, count, description, media, badges, actions, 
       {media}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-roboto-slab text-xl font-bold text-foreground md:text-2xl">
+          <h1 className="text-xl font-semibold text-foreground">
             {title}
             {count ? ` (${count})` : ""}
           </h1>
           {badges}
         </div>
-        {description && <div className="font-roboto-slab text-sm text-muted-foreground">{description}</div>}
+        {description && <div className="text-sm text-muted-foreground">{description}</div>}
       </div>
     </div>
     {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

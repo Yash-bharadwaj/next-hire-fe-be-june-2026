@@ -8,12 +8,12 @@ import type { RunStatus } from "@/services/automationService";
 const MARKS: Record<RunStatus | "planned", { icon: LucideIcon; tone: Tone; text: string }> = {
   done: { icon: Check, tone: "green", text: "Done" },
   failed: { icon: X, tone: "red", text: "Failed" },
-  retrying: { icon: RotateCw, tone: "yellow", text: "Trying again" },
+  retrying: { icon: RotateCw, tone: "yellow", text: "Trying Again" },
   planned: { icon: Check, tone: "blue", text: "Would be done" },
   waiting: { icon: Clock, tone: "blue", text: "Waiting" },
-  to_approve: { icon: Hand, tone: "purple", text: "Waits for your yes" },
-  skipped: { icon: Minus, tone: "gray", text: "Not done" },
-  not_met: { icon: Minus, tone: "gray", text: "Not met" },
+  to_approve: { icon: Hand, tone: "purple", text: "Waits for Your Yes" },
+  skipped: { icon: Minus, tone: "gray", text: "Not Done" },
+  not_met: { icon: Minus, tone: "gray", text: "Not Met" },
 };
 
 interface StationProps {

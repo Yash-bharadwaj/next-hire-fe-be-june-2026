@@ -86,7 +86,7 @@ export function MayaChatbot() {
         <div className="flex items-center gap-3 bg-gradient-to-r from-purple-600 via-blue-600 to-indigo-600 p-4 text-white">
           <LifeBuoy className="size-6 shrink-0" />
           <div className="flex-1">
-            <h2 className="flex items-center gap-2 text-lg font-bold">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
               Maya
               <Badge variant="secondary" className="border-white/30 bg-white/20 text-white">
                 Guide

@@ -169,7 +169,7 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
       <SheetContent side="right" className="w-full sm:max-w-xl flex flex-col p-0">
         {/* Fixed header */}
         <SheetHeader className="px-6 py-4 border-b">
-          <SheetTitle>{mode === "create" ? "New Business Partner" : "Edit Business Partner"}</SheetTitle>
+          <SheetTitle>{mode === "create" ? "Add Business Partner" : "Edit Business Partner"}</SheetTitle>
           <SheetDescription>The company, how to reach it and who looks after it.</SheetDescription>
         </SheetHeader>
 
@@ -406,7 +406,7 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={!formData.name.trim()} loading={saving}>
-            {mode === "create" ? "Create Partner" : "Save Changes"}
+            {mode === "create" ? "Add Business Partner" : "Save Changes"}
           </Button>
         </SheetFooter>
       </SheetContent>

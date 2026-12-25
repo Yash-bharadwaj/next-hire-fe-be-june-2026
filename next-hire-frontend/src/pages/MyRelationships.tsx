@@ -146,7 +146,7 @@ export default function MyRelationships() {
         filters={[
           {
             label: "Type",
-            allLabel: "All types",
+            allLabel: "All Types",
             value: relationshipType,
             onChange: setRelationshipType,
             options: RELATIONSHIP_TYPES,
@@ -275,7 +275,7 @@ export default function MyRelationships() {
               action={
                 <Button>
                   <Plus />
-                  Add first contact
+                  Add First Contact
                 </Button>
               }
             />

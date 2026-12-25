@@ -39,9 +39,9 @@ const EXPERIENCE_YEARS: Record<string, Pick<JobSearchFilters, "experience_min" |
 };
 
 const EXPERIENCE_OPTIONS = [
-  { value: "entry", label: "Entry (0-2 years)" },
-  { value: "mid", label: "Mid (3-6 years)" },
-  { value: "senior", label: "Senior (7+ years)" },
+  { value: "entry", label: "Entry (0-2 Years)" },
+  { value: "mid", label: "Mid (3-6 Years)" },
+  { value: "senior", label: "Senior (7+ Years)" },
 ];
 
 const SALARY_OPTIONS = [50000, 75000, 100000, 125000, 150000, 200000].map((amount) => ({
@@ -50,14 +50,14 @@ const SALARY_OPTIONS = [50000, 75000, 100000, 125000, 150000, 200000].map((amoun
 }));
 
 const SHOW_OPTIONS = [
-  { value: "saved", label: "Saved jobs" },
-  { value: "for-me", label: "Match my skills" },
+  { value: "saved", label: "Saved Jobs" },
+  { value: "for-me", label: "Match My Skills" },
 ];
 
 const SORTS: Record<string, { label: string } & Pick<JobSearchFilters, "sort_by" | "sort_order">> = {
-  newest: { label: "Newest first", sort_by: "created_at", sort_order: "DESC" },
-  salary: { label: "Highest salary", sort_by: "salary", sort_order: "DESC" },
-  deadline: { label: "Closing soon", sort_by: "application_deadline", sort_order: "ASC" },
+  newest: { label: "Newest First", sort_by: "created_at", sort_order: "DESC" },
+  salary: { label: "Highest Salary", sort_by: "salary", sort_order: "DESC" },
+  deadline: { label: "Closing Soon", sort_by: "application_deadline", sort_order: "ASC" },
 };
 const SORT_OPTIONS = Object.entries(SORTS).map(([value, { label }]) => ({ value, label }));
 
@@ -174,7 +174,7 @@ export default function JobSearch() {
             ? [
                 {
                   label: "Show",
-                  allLabel: "All jobs",
+                  allLabel: "All Jobs",
                   value: chosen.show,
                   onChange: (show: string) => change({ show }),
                   options: SHOW_OPTIONS,
@@ -182,8 +182,8 @@ export default function JobSearch() {
               ]
             : []),
           {
-            label: "Job type",
-            allLabel: "All job types",
+            label: "Job Type",
+            allLabel: "All Job Types",
             value: chosen.type,
             onChange: (type) => change({ type }),
             options: JOB_TYPE_OPTIONS,
@@ -213,11 +213,11 @@ export default function JobSearch() {
         onClear={clearFilters}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-foreground">
+        <h2 className="text-base font-semibold text-foreground">
           <Loaded when={!loading || pagination.totalItems > 0}>{formatCount(pagination.totalItems, "job")}</Loaded>
         </h2>
         <FilterSelect
-          label="Sort by"
+          label="Sort By"
           value={chosen.sort}
           onChange={(sort) => change({ sort })}
           options={SORT_OPTIONS}

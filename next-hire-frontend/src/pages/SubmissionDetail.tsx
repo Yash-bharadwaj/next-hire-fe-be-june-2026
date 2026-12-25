@@ -220,12 +220,12 @@ const SubmissionDetail = () => {
           { icon: Calendar, label: "Submitted", value: `Submitted ${formatDate(submission.submitted_at)}` },
           {
             icon: DollarSign,
-            label: job?.job_type === "contract" ? "Bill rate" : "Salary",
+            label: job?.job_type === "contract" ? "Bill Rate" : "Salary",
             value: job ? formatPay(job) : null,
           },
           {
             icon: Clock,
-            label: "Available from",
+            label: "Available From",
             value: submission.availability_date && `Available from ${formatDay(submission.availability_date)}`,
           },
           { icon: TrendingUp, label: "Experience", value: formatYears(candidate?.experience_years) },

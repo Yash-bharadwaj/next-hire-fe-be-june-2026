@@ -45,16 +45,16 @@ const NO_CANDIDATE_FILTERS: CandidateFilters = {
 };
 
 const PLACEMENT_OPTIONS: { value: CandidateFilters["placement"]; label: string }[] = [
-  { value: "any", label: "All candidates" },
-  { value: "active", label: "Active pool only" },
-  { value: "placed", label: "Placed candidates" },
+  { value: "any", label: "All Candidates" },
+  { value: "active", label: "Active Pool Only" },
+  { value: "placed", label: "Placed Candidates" },
 ];
 
 const SORT_OPTIONS: { value: SortChoice; label: string }[] = [
-  { value: "relevant", label: "Most relevant" },
-  { value: "newest", label: "Newest profiles" },
-  { value: "experience", label: "Most experienced" },
-  { value: "salary", label: "Highest expected salary" },
+  { value: "relevant", label: "Most Relevant" },
+  { value: "newest", label: "Newest Profiles" },
+  { value: "experience", label: "Most Experienced" },
+  { value: "salary", label: "Highest Expected Salary" },
   { value: "name", label: "Name (A-Z)" },
 ];
 
@@ -205,10 +205,10 @@ const AdvancedSearch = () => {
             icon={UserCheck}
             value={filters.availability}
             onChange={(availability) => setFilters({ ...filters, availability })}
-            options={[{ value: "any", label: "Any availability" }, ...statusOptions("availability")]}
+            options={[{ value: "any", label: "Any Availability" }, ...statusOptions("availability")]}
           />
         </Field>
-        <Field label="Placement status">
+        <Field label="Placement Status">
           <OptionSelect
             icon={CheckCircle}
             value={filters.placement}
@@ -216,7 +216,7 @@ const AdvancedSearch = () => {
             options={PLACEMENT_OPTIONS}
           />
         </Field>
-        <Field label="Sort by">
+        <Field label="Sort By">
           <OptionSelect
             icon={ArrowUpDown}
             value={filters.sort}
@@ -280,7 +280,7 @@ const AdvancedSearch = () => {
             description={`${formatCount(candidates.length, "candidate")} found, but none reach the minimum match score.`}
             action={
               <Button variant="outline" onClick={() => setMinScore(0)}>
-                Clear score filter
+                Clear Score Filter
               </Button>
             }
           />
