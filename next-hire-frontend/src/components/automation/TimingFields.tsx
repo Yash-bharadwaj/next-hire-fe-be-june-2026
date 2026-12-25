@@ -18,7 +18,7 @@ export const TimingFields = ({ time, timing, allUnits, onChange }: TimingFieldsP
   const units = allUnits.filter(({ key }) => time.units.includes(key));
   if (time.kind === "silence") {
     return (
-      <Field label="For how long" required hint="Starts counting for each record when you turn the automation on.">
+      <Field label="For how long" required hint="Starts counting for each record when you turn the event binding on.">
         <AmountInput value={timing} onChange={(wait) => onChange({ ...timing, ...wait })} units={units} />
       </Field>
     );

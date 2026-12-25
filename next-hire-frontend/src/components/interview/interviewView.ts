@@ -17,6 +17,10 @@ export const TYPE_ICONS: Record<InterviewType, LucideIcon> = {
 export const DEFAULT_MINUTES = 60;
 
 /** Only a scheduled or running interview can still be called off. */
+/** Planned and still to come, so the candidate hears of every change. */
+export const isAhead = ({ status, scheduled_at }: Interview) =>
+  status === "scheduled" && new Date(scheduled_at) > new Date();
+
 export const canCancel = ({ status }: Interview) => status === "scheduled" || status === "in_progress";
 
 export const getCandidateName = ({ submission }: Interview) =>

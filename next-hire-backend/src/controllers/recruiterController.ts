@@ -20,7 +20,9 @@ import {
   JobTeamMember,
   sequelize,
 } from "../models";
-import { emailInterviewToCandidate, saveScheduledInterview, syncPlacement } from "../services/hiringService";
+import { saveScheduledInterview, syncPlacement } from "../services/hiringService";
+import { emailInterviewLater } from "../services/interviewEmails";
+import { zoneOf } from "../utils/timeZone";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthenticatedRequest } from "../middleware/auth";
 import { logger } from "../utils/logger";
@@ -1072,11 +1074,7 @@ export const scheduleInterview = asyncHandler(async (req: AuthenticatedRequest, 
 
   logger.info(`Interview scheduled/updated for submission ${submissionId} by user ${userId}`);
 
-  emailInterviewToCandidate(interview, {
-    to: submission.candidate?.user?.email,
-    jobTitle: submission.job?.title,
-    isNew,
-  });
+  emailInterviewLater(interview.id, isNew ? "scheduled" : "moved", zoneOf(req), userId);
 
   res.status(isNew ? 201 : 200).json({
     success: true,

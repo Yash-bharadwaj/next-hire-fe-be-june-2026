@@ -5,5 +5,5 @@ import { useAutomations } from "@/hooks/useAutomations";
 export const AutomationChip = ({ id, onRemove }: { id: string; onRemove: () => void }) => {
   const { data: automations } = useAutomations();
   const name = automations?.find((automation) => automation.id === id)?.name;
-  return <RemovableChip label={`Automation: ${name ?? "…"}`} onRemove={onRemove} />;
+  return <RemovableChip label={`Event binding: ${name ?? "…"}`} onRemove={onRemove} />;
 };

@@ -3,7 +3,15 @@ import { ArrowRight, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { isAllowed } from "@/lib/access";
-import { automationUrls, capitalize, choiceLabel, fieldLabel, integrationUrls, waitText } from "@/lib/automations";
+import {
+  automationUrls,
+  capitalize,
+  choiceLabel,
+  fieldLabel,
+  hostOf,
+  integrationUrls,
+  waitText,
+} from "@/lib/automations";
 import { formatDateTime } from "@/lib/format";
 import { humanize } from "@/lib/status";
 import type {
@@ -37,7 +45,7 @@ const TechnicalDetails = ({ step }: { step: RunStep }) => (
     <Attempts attempts={step.attempts} />
     {step.request && "url" in step.request && (
       <CodeBox
-        label={`${SENDS[step.status] ?? "What was sent"} to ${[step.request.method, step.request.url].filter(Boolean).join(" ")}`}
+        label={`${SENDS[step.status] ?? "What was sent"} to ${step.request.method ? `${step.request.method} ${step.request.url}` : hostOf(step.request.url)}`}
       >
         {prettyJson(step.request.body)}
       </CodeBox>

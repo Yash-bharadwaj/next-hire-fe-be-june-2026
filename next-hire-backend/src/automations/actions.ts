@@ -8,6 +8,7 @@ import {
   Notification,
   Task,
 } from "../models";
+import { findInterview, invitationOf } from "../services/interviewEmails";
 import { canSendEmail, deliverEmail, type EmailProblem } from "../utils/email";
 import { mayDo } from "./access";
 import { answersInWords, askAgent, mayRun, readFor } from "./agents";
@@ -156,8 +157,6 @@ export const namesOf = async (action: Action, work: Pick<Work, "run" | "automati
   };
 };
 
-const asTest = (title: string, { run }: Work) => (run.is_test ? `Test: ${title}` : title);
-
 /** The parts of its answer that an action keeps for those after it. */
 export const keptBy = (action: Action): KeptDetail[] =>
   awaitsAnswer(action) && "keep" in action ? (action.keep ?? []) : [];
@@ -173,7 +172,7 @@ const textsOf = (action: { title?: string; text?: string }, work: Work) => {
   const { fill, places } = createFiller(module, run.context, timeZoneOf(automation));
   return {
     // A text made only of details that are empty would leave nothing to show.
-    title: asTest(fill(action.title ?? "") || automation.name, work),
+    title: fill(action.title ?? "") || automation.name,
     text: action.text ? fill(action.text) : undefined,
     places: places().map(({ name, value }) => ({ name: placeName(name, automation), value })),
   };
@@ -250,7 +249,7 @@ const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | Pu
       body: JSON.stringify({
         type: run.event_type,
         timestamp: run.event?.created_at ?? run.created_at,
-        ...(run.is_test && { test: true }),
+        ...(run.is_test && { live: false }),
         data: withoutPrivate(module, run.context, action.include),
       }),
     };
@@ -418,13 +417,19 @@ const prepareEmail = async (action: EmailAction, receiver: string, work: Work): 
   const places = [...(filled?.places ?? own.places), ...(attachment?.places ?? [])];
   return {
     to: receiver,
-    title: filled ? asTest(filled.document.title || automation.name, work) : own.title,
+    title: filled ? filled.document.title || automation.name : own.title,
     text: filled ? toPlainText(filled.document.blocks) : (own.text ?? ""),
     ...(filled && { document: filled.document }),
     ...(attachment && { attachment: attachment.document }),
     // A detail used in the email as well as the document counts once.
     places: [...new Map(places.map((place) => [place.name, place])).values()],
   };
+};
+
+/** What a candidate reads about an interview also goes into their calendar. */
+const invitationFor = async ({ module, run }: Work) => {
+  const interview = module === "interview" ? await findInterview(run.record_id) : null;
+  return interview ? invitationOf(interview) : undefined;
 };
 
 const EMAIL_PROBLEMS: Record<EmailProblem, ProblemCode> = {
@@ -466,6 +471,7 @@ const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> =>
     html,
     replyTo: (await findTeamMember(automation.created_by))?.email,
     stopUrl: stop?.url,
+    invitation: action.to === "candidate" ? await invitationFor(work) : undefined,
     attachments: [
       ...pictures,
       ...(attachment

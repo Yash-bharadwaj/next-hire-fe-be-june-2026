@@ -30,15 +30,15 @@ export const webhookPass = async (connection: AutomationConnection) => {
 const CHECKS: { key: string; label: string; stops: ProblemCode[] }[] = [
   {
     key: "reached",
-    label: "Reached the system",
+    label: "System reached",
     stops: ["unsafe_address", "unknown_address", "unreachable", "timeout", "bad_certificate", "ai_off", "email_off"],
   },
   {
     key: "accepted",
-    label: "The address and the sign-in are right",
+    label: "Address and sign-in accepted",
     stops: ["moved", "sign_in_failed", "refused_key", "not_allowed", "not_found", "gone", "email_unverified"],
   },
-  { key: "delivered", label: "It took the message", stops: [] },
+  { key: "delivered", label: "Message delivered", stops: [] },
 ];
 
 /** A test in steps, so that the person sees how far it got. */
@@ -88,19 +88,19 @@ const conclude = async (connection: AutomationConnection, { attempt }: SendResul
 const notTried = (problem: RunProblem): SendResult => ({ attempt: { at: new Date().toISOString(), ms: 0, problem } });
 
 /**
- * Sends a real message, marked as a test, and remembers how it went. With an
+ * Sends a real message, marked as not live, and remembers how it went. With an
  * event it holds the person's newest record, as the event would send it. That
  * lets the receiver learn the details.
  */
 export const testConnection = async (connection: AutomationConnection, eventType?: string) => {
   const sample = eventType ? await sampleEvent(connection.created_by, eventType) : undefined;
   const body = JSON.stringify({
-    type: eventType ?? "connection.test",
+    type: eventType ?? "connection.check",
     timestamp: new Date().toISOString(),
-    test: true,
+    live: false,
     data: sample
       ? withoutPrivate(sample.module, sample.context)
-      : { message: `A test of the connection "${connection.name}"` },
+      : { message: `The Next Hire is connected to "${connection.name}".` },
   });
   const pass = await webhookPass(connection);
   const result =
@@ -167,8 +167,13 @@ const SERVICE_TESTS: Record<string, (userId: string) => Promise<Partial<StepAtte
   email: async (userId) => {
     const me = await findTeamMember(userId);
     if (!me) return { problem: { code: "no_person" } };
-    const text = "This is a test from the Integrations page. Emails work.";
-    const problem = await deliverEmail({ to: me.email, subject: "Test: emails work", text, html: `<p>${text}</p>` });
+    const text = "Email is set up. Messages from The Next Hire will arrive in this inbox.";
+    const problem = await deliverEmail({
+      to: me.email,
+      subject: "Email is set up",
+      text,
+      html: `<p>${text}</p>`,
+    });
     return problem ? { problem: { code: EMAIL_PROBLEMS[problem] } } : { answer: `Sent to ${me.email}` };
   },
 };

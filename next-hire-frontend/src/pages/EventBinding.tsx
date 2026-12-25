@@ -35,7 +35,7 @@ const Bindings = () => {
           <Button asChild>
             <Link to={automationUrls.create()}>
               <Plus />
-              New automation
+              New event binding
             </Link>
           </Button>
         }
@@ -77,8 +77,8 @@ const Bindings = () => {
       {failed ? (
         <ErrorState message={failed.error} onRetry={() => parts.forEach(({ refresh }) => refresh())} />
       ) : !automations.data || !catalogue.data || !connections.data ? (
-        <SectionCard title="Automations">
-          <RowsSkeleton label="Loading automations" />
+        <SectionCard title="Event bindings">
+          <RowsSkeleton label="Loading event bindings" />
         </SectionCard>
       ) : list.length ? (
         <AutomationList
@@ -88,7 +88,7 @@ const Bindings = () => {
           onChanged={automations.refresh}
         />
       ) : (
-        <SectionCard title="Automations">
+        <SectionCard title="Event bindings">
           <EmptyState
             compact
             icon={Workflow}

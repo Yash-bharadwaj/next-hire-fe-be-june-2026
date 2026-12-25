@@ -1,3 +1,4 @@
+import { hereAndNow } from "@/lib/here";
 import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
 import type { RunProblem, Version } from "@/services/automationService";
@@ -265,8 +266,6 @@ export type FileFormat = "html" | "pdf";
 const read = async <T>(request: Promise<AxiosResponse<ApiResponse<T>>>): Promise<T> => (await request).data.data;
 
 /** Dates and times are written for where the person is. */
-const hereAndNow = () => ({ time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-
 const URL = "/automation-templates";
 
 export const templateService = {

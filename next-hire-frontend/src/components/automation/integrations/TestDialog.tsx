@@ -29,7 +29,7 @@ const SHORT = "short";
 const MARKS = {
   passed: <CheckCircle2 className="size-5 text-green-600" aria-label="Worked" />,
   failed: <XCircle className="size-5 text-red-600" aria-label="Failed" />,
-  not_tried: <Circle className="size-5 text-muted-foreground/40" aria-label="Not tried" />,
+  not_tried: <Circle className="size-5 text-muted-foreground/40" aria-label="Not reached" />,
 };
 
 /** How far the test came, and what came back. */
@@ -49,11 +49,11 @@ const Result = ({ checks, ms, status, answer, problem, sent, learned = [] }: Tes
         {problem.detail && <p className="text-xs">{problem.detail}</p>}
       </Banner>
     ) : (
-      <Banner tone="success" title={`It works. The answer came in ${formatElapsed(ms)}.`}>
-        {learned.length > 0 && <p>Your automations can keep these details of the answer: {learned.join(", ")}.</p>}
+      <Banner tone="success" title={`Connection verified. Response received in ${formatElapsed(ms)}.`}>
+        {learned.length > 0 && <p>Your event bindings can keep these details of the answer: {learned.join(", ")}.</p>}
       </Banner>
     )}
-    {answer && <CodeBox label={status ? `The answer (${status})` : "The answer"}>{prettyJson(answer)}</CodeBox>}
+    {answer && <CodeBox label={status ? `Response (${status})` : "Response"}>{prettyJson(answer)}</CodeBox>}
     {sent && <CodeBox label="What was sent">{prettyJson(sent)}</CodeBox>}
   </div>
 );
@@ -101,7 +101,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
       setResult(next);
       onTested(next);
     } catch (error) {
-      toast.error(getErrorMessage(error, "The test couldn't be started"));
+      toast.error(getErrorMessage(error, "The message couldn't be sent"));
     } finally {
       setBusy(false);
     }
@@ -111,7 +111,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
     <Dialog open onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Test {name}</DialogTitle>
+          <DialogTitle>Check connection: {name}</DialogTitle>
           <DialogDescription>{test}</DialogDescription>
         </DialogHeader>
         <form
@@ -122,7 +122,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
           }}
         >
           {operations.length > 1 && (
-            <Field label="What to try">
+            <Field label="Action">
               <OptionSelect
                 value={operationKey ?? ""}
                 onChange={(key) => {
@@ -137,7 +137,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
           {operation && <OperationInputs operation={operation} values={values} onChange={setValues} fields={[]} />}
           {id && !operation && (
             <Field
-              label="What to send"
+              label="Message"
               hint={
                 event === SHORT
                   ? "Choose an event to let the other system learn its details."
@@ -148,7 +148,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
                 value={event}
                 onChange={setEvent}
                 options={[
-                  { value: SHORT, label: "A short test message" },
+                  { value: SHORT, label: "Connection message" },
                   ...events.map(({ type, label }) => ({ value: type, label })),
                 ]}
               />
@@ -163,7 +163,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
           <DialogFooter>
             {result && !result.problem && id && (
               <Button variant="outline" asChild>
-                <Link to="/dashboard/settings?tab=event-binding">Use it in an automation</Link>
+                <Link to="/dashboard/settings?tab=event-binding">Use it in an event binding</Link>
               </Button>
             )}
             {result?.problem && onEdit && (
@@ -176,7 +176,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
             </Button>
             <Button type="submit" loading={busy} disabled={!!open}>
               <Send />
-              {result ? "Test again" : "Send test"}
+              {`${operation ? "Run" : "Send"}${result ? " again" : ""}`}
             </Button>
           </DialogFooter>
         </form>

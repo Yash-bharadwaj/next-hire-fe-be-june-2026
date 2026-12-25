@@ -1,6 +1,11 @@
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { interviewService, CreateInterviewRequest, UpdateInterviewRequest } from "@/services/interviewService";
+import {
+  interviewService,
+  type CreateInterviewRequest,
+  type Interview,
+  type UpdateInterviewRequest,
+} from "@/services/interviewService";
 import { useAccess } from "@/hooks/useAccess";
 
 export const useInterviewDetail = (interviewId: string | undefined) => {
@@ -44,6 +49,12 @@ export const useInterviewManagement = () => {
     return response !== null;
   };
 
+  const addToCalendar = (interview: Interview) =>
+    runAndConfirm(() => interviewService.addToCalendar(interview), {
+      success: "Calendar file downloaded. Open it to add the interview.",
+      failure: "Couldn't make the calendar file",
+    });
+
   const completeInterview = (interviewId: string) => updateInterview(interviewId, { status: "completed" });
 
   const cancelInterview = (interviewId: string) => updateInterview(interviewId, { status: "cancelled" });
@@ -56,6 +67,7 @@ export const useInterviewManagement = () => {
     completeInterview,
     cancelInterview,
     sendReminder,
+    addToCalendar,
   };
 };
 

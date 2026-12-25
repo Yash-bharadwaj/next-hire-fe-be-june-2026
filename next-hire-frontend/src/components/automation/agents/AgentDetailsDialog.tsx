@@ -95,8 +95,8 @@ export const AgentDetailsDialog = ({ agent, moduleName, onClose }: AgentDetailsD
             </Section>
           </div>
           <p className="text-xs text-muted-foreground">
-            The AI cost is what Google charges by its price list for the text that the agent read and wrote. Tests with
-            "Try it" aren't counted.
+            The AI cost is what Google charges by its price list for the text that the agent read and wrote. Previews in
+            the editor aren't counted.
             {numbers.withoutCost > 0 &&
               ` It leaves out ${formatCount(numbers.withoutCost, "task")} whose cost isn't known.`}
             {savedCost === null && " To see what you save, set your cost per hour at the top of the page."}
@@ -114,7 +114,7 @@ export const AgentDetailsDialog = ({ agent, moduleName, onClose }: AgentDetailsD
             </div>
           </Section>
           <Section title="Used by">
-            <p className="text-muted-foreground">{usedBy.join(", ") || "No automation yet"}</p>
+            <p className="text-muted-foreground">{usedBy.join(", ") || "No event binding yet"}</p>
           </Section>
           <Section title="Usage Trends">
             <div className="mt-2 grid grid-cols-3 gap-4 rounded-lg bg-surface p-4 text-center">

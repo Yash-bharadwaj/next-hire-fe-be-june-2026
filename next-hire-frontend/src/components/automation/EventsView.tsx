@@ -47,7 +47,7 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
     { field: "outputs", headerName: "Outputs", width: 90, sortable: false, filterable: false },
     {
       field: "runs",
-      headerName: "Automations",
+      headerName: "Event bindings",
       width: 200,
       sortable: false,
       filterable: false,
@@ -87,8 +87,8 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
             title={automationId ? "It has not started yet" : "Nothing has happened yet"}
             description={
               automationId
-                ? "Each event that this automation was waiting for shows up here."
-                : "Changes you make in the app, and everything that reaches your automations, show up here."
+                ? "Each event that this event binding was waiting for shows up here."
+                : "Changes you make in the app, and everything that reaches your event bindings, show up here."
             }
           />
         }

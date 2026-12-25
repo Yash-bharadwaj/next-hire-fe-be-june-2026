@@ -16,7 +16,7 @@ import { resultsOf } from "../automations/results";
 import { sampleEvent } from "../automations/sample";
 import { encrypt, newSigningSecret } from "../automations/secrets";
 import { copyAutomation, listShared } from "../automations/sharing";
-import { isTimeZone } from "../automations/texts";
+import { zoneOf } from "../utils/timeZone";
 import { OPERATORS, type CallAction, type WebhookAction } from "../automations/types";
 import { readAutomation, readEventType, readSample } from "../automations/validate";
 import { createWithVersion, deleteWithVersions, updateWithVersion, versionsOf } from "../automations/versions";
@@ -121,7 +121,7 @@ export const createAutomation = asyncHandler(async (req: AuthRequest, res: Respo
       { transaction },
     ),
   );
-  res.status(201).json({ success: true, message: "Automation created", data: { automation } });
+  res.status(201).json({ success: true, message: "Event binding created", data: { automation } });
 });
 
 const SWITCHES = ["is_active", "is_shared"];
@@ -148,12 +148,12 @@ export const updateAutomation = asyncHandler(async (req: AuthRequest, res: Respo
     },
     userId,
   );
-  res.json({ success: true, message: "Automation saved", data: { automation } });
+  res.json({ success: true, message: "Event binding saved", data: { automation } });
 });
 
 export const deleteAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
   await deleteWithVersions((await Automation.findByPk(req.params.id))!);
-  res.json({ success: true, message: "Automation deleted" });
+  res.json({ success: true, message: "Event binding deleted" });
 });
 
 export const listSharedAutomations = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -163,8 +163,7 @@ export const listSharedAutomations = asyncHandler(async (req: AuthRequest, res: 
 /** Takes a colleague's shared automation, or makes a second one of an own. */
 export const copyOneAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
   const original = (await Automation.findByPk(req.params.id))!;
-  const timeZone = isTimeZone(req.body?.time_zone) ? req.body.time_zone : undefined;
-  const automation = await copyAutomation(original, req.user!.userId, timeZone);
+  const automation = await copyAutomation(original, req.user!.userId, zoneOf(req));
   res.status(201).json({ success: true, message: "Copy made. It is turned off.", data: { automation } });
 });
 

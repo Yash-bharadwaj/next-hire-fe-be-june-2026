@@ -193,7 +193,7 @@ describe("automations", () => {
 
   it("says what is still missing", () => {
     expect(gapOf(automation)).toBeUndefined();
-    expect(gapOf({ ...automation, event_type: "" })).toBe("Choose what starts the automation");
+    expect(gapOf({ ...automation, event_type: "" })).toBe("Choose what starts the event binding");
     const conditions = [{ field: "job.priority", operator: "is", value: "" }];
     expect(gapOf({ ...automation, conditions })).toBe("Finish the condition, or remove it");
     const actions = [{ kind: "webhook" as const, connection_id: "" }];

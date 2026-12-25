@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import type { Invitation } from "./calendarInvitation";
 import { logger } from "./logger";
 
 // EMAIL_PROVIDER=ses uses Amazon SES (via the App Runner instance role's IAM
@@ -74,6 +75,8 @@ export interface EmailOptions {
   /** Where an answer goes. Left out: to the app's own address. */
   replyTo?: string;
   attachments?: EmailAttachment[];
+  /** Mail programs show it with a button for the calendar. */
+  invitation?: Invitation;
   /** A page where the receiver can stop these emails. Mail programs show it as a button. */
   stopUrl?: string;
 }
@@ -88,6 +91,12 @@ export interface EmailAttachment {
 
 /** Whether emails can go out at all. */
 export const canSendEmail = () => !!process.env.FROM_EMAIL && !!transporter;
+
+/** Who all emails come from. */
+export const senderOf = () => ({
+  name: process.env.FROM_NAME || "The Next Hire",
+  email: process.env.FROM_EMAIL || "no-reply@localhost",
+});
 
 /** Where an email to someone really goes. */
 export const inboxOf = (address: string) => TEST_INBOX || address;
@@ -108,15 +117,16 @@ export const deliverEmail = async (given: EmailOptions): Promise<EmailProblem | 
   }
 
   try {
-    const fromName = process.env.FROM_NAME || "The Next Hire";
+    const { name, email } = senderOf();
     const mailOptions = {
-      from: `${fromName} <${process.env.FROM_EMAIL}>`,
+      from: `${name} <${email}>`,
       to: options.to,
       subject: options.subject,
       html: options.html,
       text: options.text,
       replyTo: options.replyTo,
       attachments: options.attachments,
+      ...(options.invitation && { icalEvent: { ...options.invitation, filename: "invitation.ics" } }),
       ...(options.stopUrl && { list: { unsubscribe: options.stopUrl } }),
     };
 

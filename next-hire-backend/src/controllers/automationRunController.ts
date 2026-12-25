@@ -35,8 +35,8 @@ export const retryAutomationRun = asyncHandler(async (req: AuthRequest, res: Res
       { model: AutomationStep, as: "steps" },
     ],
   }))!;
-  if (run.is_test) throw createError("Send a new test instead", 409);
-  if (!run.automation!.is_active) throw createError("Turn the automation on first", 409);
+  if (run.is_test) throw createError("This was a manual run. Start it again from the event binding.", 409);
+  if (!run.automation!.is_active) throw createError("Turn the event binding on first", 409);
   if (!(await retrySteps(run.steps ?? [], run.automation!))) throw createError("There is nothing to send again", 409);
   res.json({ success: true, message: "Sending again", data: { run: await loadRun(run.id) } });
 });

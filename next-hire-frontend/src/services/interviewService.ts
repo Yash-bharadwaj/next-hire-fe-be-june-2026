@@ -1,4 +1,6 @@
 import type { WithAccess } from "@/lib/access";
+import { hereAndNow } from "@/lib/here";
+import { downloadBlob } from "@/utils/csv";
 import { type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
 
 export type InterviewStatus = "scheduled" | "in_progress" | "completed" | "cancelled" | "no_show";
@@ -171,7 +173,7 @@ class InterviewService {
   }
 
   async createInterview(data: CreateInterviewRequest): Promise<SingleInterviewResponse> {
-    const response = await apiClient.post<SingleInterviewResponse["data"]>(this.baseUrl, data);
+    const response = await apiClient.post<SingleInterviewResponse["data"]>(this.baseUrl, { ...data, ...hereAndNow() });
     return response.data;
   }
 
@@ -181,18 +183,26 @@ class InterviewService {
   }
 
   async updateInterview(id: string, data: UpdateInterviewRequest): Promise<SingleInterviewResponse> {
-    const response = await apiClient.put<SingleInterviewResponse["data"]>(`${this.baseUrl}/${id}`, data);
+    const response = await apiClient.put<SingleInterviewResponse["data"]>(`${this.baseUrl}/${id}`, {
+      ...data,
+      ...hereAndNow(),
+    });
     return response.data;
   }
 
   async deleteInterview(id: string): Promise<ApiResponse<unknown>> {
-    const response = await apiClient.delete(`${this.baseUrl}/${id}`);
+    const response = await apiClient.delete(`${this.baseUrl}/${id}`, hereAndNow());
     return response.data;
   }
 
   async sendReminder(id: string): Promise<ApiResponse<unknown>> {
-    const response = await apiClient.post(`${this.baseUrl}/${id}/send-reminder`);
+    const response = await apiClient.post(`${this.baseUrl}/${id}/send-reminder`, hereAndNow());
     return response.data;
+  }
+
+  /** The interview as a file that every calendar opens. */
+  async addToCalendar({ id, interview_id }: Pick<Interview, "id" | "interview_id">) {
+    downloadBlob(`${interview_id || "Interview"}.ics`, await apiClient.file({ url: `${this.baseUrl}/${id}/calendar` }));
   }
 
   async addInterviewNote(

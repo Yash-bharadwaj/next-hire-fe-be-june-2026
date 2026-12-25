@@ -140,8 +140,8 @@ export const getOutput = asyncHandler(async (req: AuthRequest, res: Response) =>
 /** The output in the address with its automation, which has to be on for anything to be done. */
 const findToDo = async (req: AuthRequest) => {
   const found = await findOutput(req.params.id);
-  if (found.run.is_test) throw createError("Send a new test instead", 409);
-  if (!found.automation.is_active) throw createError("Turn the automation on first", 409);
+  if (found.run.is_test) throw createError("This was a manual run. Start it again from the event binding.", 409);
+  if (!found.automation.is_active) throw createError("Turn the event binding on first", 409);
   return found;
 };
 
@@ -171,7 +171,7 @@ export const cancelOutput = asyncHandler(async (req: AuthRequest, res: Response)
 export const decideOnOutput = asyncHandler(async (req: AuthRequest, res: Response) => {
   const isYes = req.body.approve === true;
   const { step, run, automation } = await findOutput(req.params.id);
-  if (isYes && !automation.is_active) throw createError("Turn the automation on first", 409);
+  if (isYes && !automation.is_active) throw createError("Turn the event binding on first", 409);
   if (!(await decideStep(step, run, isYes))) throw createError("This was already decided", 409);
   await answerWith(req, res, isYes ? "Approved" : "Nothing will be done");
 });

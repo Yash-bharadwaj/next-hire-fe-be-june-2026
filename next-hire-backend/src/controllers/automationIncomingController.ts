@@ -90,7 +90,7 @@ export const receiveData = asyncHandler(async (req: Request, res: Response) => {
   }
   if (req.get("webhook-test") === "true") {
     await receiveTest(req.params.key);
-    return res.json({ success: true, message: "The test arrived. Nothing was added." });
+    return res.json({ success: true, message: "Connection verified. No records were added." });
   }
   const { added, updated, unchanged, problems } = await receive(req.params.key, req.body, req.get("webhook-id"));
   const isUsed = added + updated + unchanged > 0;

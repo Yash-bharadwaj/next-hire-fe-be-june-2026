@@ -17,7 +17,7 @@ export const useAutomations = () =>
   useApiQuery({
     key: ["automations", "list"],
     load: automationService.list,
-    failureMessage: "Couldn't load the automations",
+    failureMessage: "Couldn't load the event bindings",
     missingShownByPage: true,
   });
 

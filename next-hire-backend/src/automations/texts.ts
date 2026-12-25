@@ -90,14 +90,6 @@ export const createFiller = (module: ModuleKey, context: AutomationContext, time
 
 export type Filler = ReturnType<typeof createFiller>;
 
-export const isTimeZone = (value: unknown): value is string => {
-  try {
-    return typeof value === "string" && value.length <= 64 && !!new Intl.DateTimeFormat("en", { timeZone: value });
-  } catch {
-    return false;
-  }
-};
-
 /** The day it is in this time zone, some days from now, stored the way the app stores a day. */
 export const dayFromNow = (days: number, timeZone = "UTC"): Date => {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());

@@ -361,6 +361,7 @@ export const EVENTS: EventDefinition[] = [
     type: "interview.cancelled",
     module: "interview",
     label: "Interview is cancelled",
+    alreadyEmailed: "The app already emails the candidate when an interview that is still to come is cancelled.",
     ...becomes("status", "cancelled"),
   },
   {

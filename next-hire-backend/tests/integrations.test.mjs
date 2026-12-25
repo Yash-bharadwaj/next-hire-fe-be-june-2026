@@ -38,7 +38,7 @@ test("a connection is untested, then connected or in need of attention, and only
   const { headers, body } = received.at(-1);
   assert.equal(headers["webhook-test"], "true");
   assert.ok(headers["webhook-signature"]);
-  assert.equal(body.test, true);
+  assert.equal(body.live, false);
   assert.equal((await state()).state, "connected");
 
   await get(recruiter, `/automation-connections/${connection.id}`, { method: "PUT", json: { url: at(401) } });

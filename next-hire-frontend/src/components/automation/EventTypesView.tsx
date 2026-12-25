@@ -56,7 +56,7 @@ export const EventTypesView = ({ catalogue, onChanged }: EventTypesViewProps) =>
       width: 120,
       renderCell: ({ origin }) => <ToneBadge tone={origin === OWN ? "purple" : "gray"}>{origin}</ToneBadge>,
     },
-    { field: "used", headerName: "Automations", width: 110, filterable: false },
+    { field: "used", headerName: "Event bindings", width: 110, filterable: false },
     { field: "id", headerName: "Name in the webhook", width: 220, filterable: false, hidden: true },
     {
       field: "actions",

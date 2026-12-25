@@ -37,20 +37,20 @@ export interface Integration {
   operations?: Operation[];
   /** Whether the other system can check our signature, so that the person needs the signing secret. */
   checks_signature?: boolean;
-  /** What happens when someone presses Test, said before they do. */
+  /** What happens when someone presses Check, said before they do. */
   test?: string;
 }
 
 export const INTEGRATION_CATEGORIES = [
   { key: "own", label: "Your own integrations" },
   { key: "messages", label: "Messages" },
-  { key: "automation", label: "Automation tools" },
+  { key: "automation", label: "Workflow tools" },
   { key: "crm", label: "Customers and contacts" },
   { key: "data", label: "Data and your own systems" },
   { key: "service", label: "Built into the app" },
 ] as const;
 
-const SENDS_TEST = "Sends one real message that is marked as a test.";
+const SENDS_ONE = "Sends a message to this address now.";
 
 /** A message, with the link to the record as people paste it. */
 const message = (name: string, more: Partial<OperationField> = {}): OperationField => ({
@@ -83,7 +83,8 @@ export const INTEGRATIONS: Integration[] = [
     category: "own",
     icon: "plug",
     tone: "green",
-    description: "Any system with an API. Say where it is, how to sign in and what it can do, then test it.",
+    description:
+      "Any system with an API. Say where it is, how to sign in and what it can do, then check that it works.",
     by: "address",
     steps: [],
     address: { label: "Address of the system", placeholder: "https://api.example.com/v1" },
@@ -279,7 +280,7 @@ export const INTEGRATIONS: Integration[] = [
       placeholder: "https://hooks.zapier.com/hooks/catch/…",
       host: /^hooks\.zapier\.com$/,
     },
-    test: `${SENDS_TEST} In Zapier, press "Test trigger" to see it. A Zap that is on will run.`,
+    test: `${SENDS_ONE} In Zapier, press "Test trigger" to see it. A Zap that is on will run.`,
   },
   {
     key: "make",
@@ -292,7 +293,7 @@ export const INTEGRATIONS: Integration[] = [
     steps: [
       'In Make, start a scenario with the module "Webhooks" and choose "Custom webhook".',
       'Choose "Create a webhook", save it, and copy its address.',
-      'Paste the address here. In Make press "Run once", and then send a test from here, so that Make learns the details.',
+      'Paste the address here. In Make press "Run once", and then send a message from here, so that Make learns the details.',
       "At the end switch the scenario on in Make, so that it runs by itself.",
     ],
     address: {
@@ -300,7 +301,7 @@ export const INTEGRATIONS: Integration[] = [
       placeholder: "https://hook.eu1.make.com/…",
       host: /^hook\.([a-z0-9-]+\.)?(make|integromat)\.com$/,
     },
-    test: `${SENDS_TEST} In Make, press "Run once" first to see it. A scenario that is on will run.`,
+    test: `${SENDS_ONE} In Make, press "Run once" first to see it. A scenario that is on will run.`,
   },
   {
     key: "n8n",
@@ -317,7 +318,7 @@ export const INTEGRATIONS: Integration[] = [
     ],
     checks_signature: true,
     address: { label: "n8n address", placeholder: "https://example.app.n8n.cloud/webhook/…" },
-    test: `${SENDS_TEST} The workflow will run.`,
+    test: `${SENDS_ONE} The workflow will run.`,
   },
   {
     key: "webhook",
@@ -334,7 +335,7 @@ export const INTEGRATIONS: Integration[] = [
     ],
     checks_signature: true,
     address: { label: "Web address", placeholder: "https://example.com/webhook" },
-    test: SENDS_TEST,
+    test: SENDS_ONE,
   },
   {
     key: "incoming",
@@ -367,7 +368,7 @@ export const INTEGRATIONS: Integration[] = [
     category: "service",
     icon: "mail",
     tone: "red",
-    description: "Sends the emails of the app and of your automations.",
+    description: "Sends the emails of the app and of your event bindings.",
     by: "server",
     steps: ["Whoever runs the app sets up its email account on the server."],
     test: "Sends one short email to you.",

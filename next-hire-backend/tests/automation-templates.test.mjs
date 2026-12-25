@@ -295,7 +295,7 @@ test("a webhook uses the receiver's names, and what follows uses its answer", as
   assert.equal(run.steps[1].request.title, "Employee 4711 is in payroll");
   assert.deepEqual(run.steps[1].request.places, [{ name: "Answer: Employee number", value: "4711" }]);
   const { run: trial } = await get(recruiter, `/automations/${automation.id}/test`, { method: "POST" });
-  assert.equal(trial.steps[1].request.title, "Test: Employee 4711 is in payroll");
+  assert.equal(trial.steps[1].request.title, "Employee 4711 is in payroll");
   assert.equal(received.at(-1).headers["webhook-test"], "true");
   await automation.off();
 
@@ -352,7 +352,7 @@ test("a test of an email goes to the person who wrote it", async () => {
   const { id } = await template("email", "job", "About {{job.title}}", { blocks });
   await get(recruiter, `/automation-templates/${id}/test`, { json: { time_zone: NOON } });
   assert.equal(mails.length, 1);
-  assert.match(plain(mails[0]), /Subject: Test: About \w/);
+  assert.match(plain(mails[0]), /Subject: About \w/);
   // Mail programs don't show pictures inside the page.
   assert.match(plain(mails[0]), /src="cid:picture-1"/);
 });

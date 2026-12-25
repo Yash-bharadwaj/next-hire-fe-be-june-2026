@@ -24,7 +24,8 @@ import { findTeamMember } from "./people";
 import { findTemplate, isMappingName } from "./templates";
 import { CHANGES } from "./mappings/changes";
 import { findTarget } from "./mappings/targets";
-import { fieldsIn, isTimeZone, RECORD_LINK } from "./texts";
+import { fieldsIn, RECORD_LINK } from "./texts";
+import { isTimeZone } from "../utils/timeZone";
 import {
   OPERATORS,
   type Action,
@@ -316,7 +317,7 @@ const readKind = async (value: Record<string, unknown>, setting: Setting): Promi
       };
     }
     default:
-      return refuse("Choose what the automation has to do");
+      return refuse("Choose what the event binding has to do");
   }
 };
 
@@ -332,7 +333,7 @@ const readAmount = (value: unknown, unit: Timing["unit"], least: number): number
 };
 
 const readAction = async (value: unknown, setting: Setting): Promise<Action> => {
-  if (!isObject(value)) return refuse("Choose what the automation has to do");
+  if (!isObject(value)) return refuse("Choose what the event binding has to do");
   const read = await readKind(value, setting);
   // A document only stays in the app, so there is nothing to approve.
   const needsYes = (value.approve === true && read.kind !== "document") || isWrittenByAi(read, setting);
@@ -383,13 +384,13 @@ export const readEventType = (body: Record<string, unknown>) => {
 /** Checks what someone sends as an automation, and gives back only what belongs in one. */
 export const readAutomation = async (body: Record<string, unknown>, owner: string) => {
   const event =
-    (await findOwnEvent(String(body.event_type), owner)) ?? refuse("Choose the event that starts the automation");
+    (await findOwnEvent(String(body.event_type), owner)) ?? refuse("Choose the event that starts the event binding");
   const { conditions = [], actions } = body;
   if (!Array.isArray(conditions) || conditions.length > MAX_CONDITIONS) {
-    return refuse(`An automation can have up to ${MAX_CONDITIONS} conditions`);
+    return refuse(`An event binding can have up to ${MAX_CONDITIONS} conditions`);
   }
   if (!Array.isArray(actions) || actions.length === 0 || actions.length > MAX_ACTIONS) {
-    return refuse(`An automation needs 1 to ${MAX_ACTIONS} actions`);
+    return refuse(`An event binding needs 1 to ${MAX_ACTIONS} actions`);
   }
   // One after the other: a text can use what an action before it keeps.
   const setting: Setting = { module: event.module, owner, answers: new Set(), written: new Set() };
@@ -686,7 +687,7 @@ export const withNewAnswers = (name: string, actions: Action[], agentId: string,
     );
     if (missing) {
       const label = actions.flatMap(keptBy).find(({ key }) => missing === `answer.${key}`)?.label ?? missing;
-      throw createError(`"${name}" still uses the answer "${label}". Change that automation first.`, 409);
+      throw createError(`"${name}" still uses the answer "${label}". Change that event binding first.`, 409);
     }
     const isIt = action.kind === "agent" && action.agent_id === agentId;
     const changed = isIt ? { ...action, keep: keptOf(content, action.keep, known) } : action;

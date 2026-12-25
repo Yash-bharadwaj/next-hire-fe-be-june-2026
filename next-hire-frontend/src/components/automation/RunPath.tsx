@@ -35,7 +35,7 @@ export const RunPath = (path: PathProps) => {
           !run.checks.length
             ? "No conditions"
             : isOverridden
-              ? "Conditions not met, done anyway because this is a test"
+              ? "Conditions not met. Continued because this is a manual run."
               : run.status === "not_met"
                 ? "Conditions not met"
                 : "Conditions met"

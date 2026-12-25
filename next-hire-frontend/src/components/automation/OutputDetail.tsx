@@ -15,7 +15,7 @@ import { useApiQuery } from "@/hooks/useApiQuery";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useCatalogue } from "@/hooks/useAutomations";
 import { isAllowed } from "@/lib/access";
-import { automationUrls, integrationUrls } from "@/lib/automations";
+import { automationUrls, hostOf, integrationUrls } from "@/lib/automations";
 import { formatDateTime, formatElapsed } from "@/lib/format";
 import { ticketAbout } from "@/lib/ticketDraft";
 import { outputService, type OutputDetail as Detail } from "@/services/automationActivityService";
@@ -58,7 +58,7 @@ const Finished = ({ output: { id, request, attempts }, catalogue }: { output: Ru
     const answer = attempts.at(-1)?.answer;
     return (
       <div className="space-y-4">
-        <CodeBox label={`The data for ${request.url}`}>{prettyJson(request.body)}</CodeBox>
+        <CodeBox label={`The data for ${hostOf(request.url)}`}>{prettyJson(request.body)}</CodeBox>
         {answer && <CodeBox label="The answer">{prettyJson(answer)}</CodeBox>}
       </div>
     );
@@ -143,7 +143,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
         badges={
           <>
             <StatusBadge kind="automationRun" value={status} />
-            {run.is_test && <ToneBadge tone="purple">Test</ToneBadge>}
+            {run.is_test && <ToneBadge tone="purple">Manual</ToneBadge>}
           </>
         }
         onBack={back}
@@ -207,7 +207,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
                 </Link>
               </Fact>
               <Fact label="Record">{run.record_label}</Fact>
-              <Fact label="Automation">
+              <Fact label="Event binding">
                 <Link to={automationUrls.edit(run.automation.id)} className="text-blue-700 hover:underline">
                   {run.automation.name}
                 </Link>

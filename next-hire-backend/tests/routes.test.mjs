@@ -202,7 +202,11 @@ const EXPECTED = [
     `POST /interviews/:id/notes
      POST /interviews/:id/attachments`,
   ],
-  [`${TEAM} interviewer candidate`, "GET /interviews/:id"],
+  [
+    `${TEAM} interviewer candidate`,
+    `GET /interviews/:id
+     GET /interviews/:id/calendar`,
+  ],
   [`${TEAM} candidate`, "PUT /interviews/:id"],
   [
     `${TEAM} candidate vendor`,

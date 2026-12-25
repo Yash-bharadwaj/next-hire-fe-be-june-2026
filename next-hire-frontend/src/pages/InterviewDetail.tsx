@@ -1,7 +1,7 @@
 import { useGoBack } from "@/hooks/useGoBack";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Bot, Calendar, Clock, Pencil, Search, UserCog } from "lucide-react";
+import { Bot, Calendar, CalendarPlus, Clock, Pencil, Search, UserCog } from "lucide-react";
 import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
 import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { NotesPanel } from "@/components/NotesPanel";
@@ -14,7 +14,7 @@ import {
   InterviewOverviewTab,
 } from "@/components/interview/InterviewInfoTabs";
 import { InterviewRoundsTab } from "@/components/interview/InterviewRoundsTab";
-import { DEFAULT_MINUTES, getCandidateName } from "@/components/interview/interviewView";
+import { DEFAULT_MINUTES, getCandidateName, isAhead } from "@/components/interview/interviewView";
 import { DetailHeader } from "@/components/shared/DetailHeader";
 import { Button } from "@/components/ui/button";
 import { RefreshButton } from "@/components/shared/RefreshButton";
@@ -30,7 +30,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isAllowed } from "@/lib/access";
 import { useAction } from "@/hooks/useAction";
-import { useInterviewDetail } from "@/hooks/useInterviews";
+import { useInterviewDetail, useInterviewManagement } from "@/hooks/useInterviews";
 import { formatDateTime, formatDuration } from "@/lib/format";
 import { interviewService } from "@/services/interviewService";
 
@@ -40,6 +40,7 @@ const InterviewDetail = () => {
   const goBack = useGoBack("/dashboard/interviews");
   const { interview, loading, refreshing, error, errorStatus, refresh } = useInterviewDetail(id);
   const { busy: scoring, run } = useAction();
+  const { loading: calendarBusy, addToCalendar } = useInterviewManagement();
   const [openDialog, setOpenDialog] = useState<"edit" | "assignment" | null>(null);
 
   const canManage = isAllowed(interview, "interview.manage");
@@ -91,6 +92,12 @@ const InterviewDetail = () => {
         actions={
           <>
             <RefreshButton onClick={refresh} loading={refreshing} />
+            {isAhead(interview) && (
+              <Button variant="outline" loading={calendarBusy} onClick={() => addToCalendar(interview)}>
+                {!calendarBusy && <CalendarPlus />}
+                Add to calendar
+              </Button>
+            )}
             {canManage && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

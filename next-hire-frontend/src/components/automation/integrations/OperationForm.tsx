@@ -151,7 +151,7 @@ const FieldRow = ({
         {(place === "body" || place === "query") && (
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             <CheckField
-              label="Each automation fills it in"
+              label="Each event binding fills it in"
               checked={!isFixed}
               onChange={(isInput) => onChange({ ...field, value: isInput ? undefined : "", required: undefined })}
             />
@@ -185,7 +185,7 @@ export const OperationForm = ({ operation, onChange }: OperationFormProps) => {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="What it does" required hint="This is what you choose in an automation.">
+        <Field label="What it does" required hint="This is what you choose in an event binding.">
           <Input
             value={name}
             onChange={({ target }) => change({ name: target.value })}
@@ -256,7 +256,7 @@ export const OperationForm = ({ operation, onChange }: OperationFormProps) => {
       </div>
       {hasBody && format !== "form" && (
         <More title="The message that goes out">
-          <CodeBox label="Braces stand for what the automation fills in">{exampleBody(fields)}</CodeBox>
+          <CodeBox label="Braces stand for what the event binding fills in">{exampleBody(fields)}</CodeBox>
         </More>
       )}
     </div>

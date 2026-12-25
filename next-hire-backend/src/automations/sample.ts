@@ -80,7 +80,7 @@ const readRecord = async (userId: string, module: ModuleKey, recordId?: string) 
   if (recordId && !(await maySee(userId, module, recordId))) throw createError("You can't use this record", 403);
   const id = recordId ?? (await findRecords(userId, module, "", 1))[0]?.id;
   const record = id && (await model.findByPk(id));
-  if (!record) throw createError(`A test needs a real record. Add a ${label.toLowerCase()} first.`, 409);
+  if (!record) throw createError(`There is no record to use yet. Add a ${label.toLowerCase()} first.`, 409);
   return { id, snapshot: plainFields(module, (name) => record.get(name)) };
 };
 

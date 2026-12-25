@@ -180,7 +180,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
     if (!isComplete()) return;
     await testing.run(async () => templateService.sendTest((await store()).id), {
       success: (message) => message,
-      failure: "Couldn't send the test",
+      failure: "Couldn't send the email",
     });
   };
 
@@ -207,7 +207,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
                 onClick={handleTest}
               >
                 {!testing.busy && <Send />}
-                Save and send me a test
+                Save and email me
               </Button>
             )}
             <Button disabled={isBusy} loading={saving.busy} onClick={handleSave}>
@@ -241,7 +241,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
               <Field
                 label="About"
                 required
-                hint={savedId ? "This stays as it is, because automations rely on it." : undefined}
+                hint={savedId ? "This stays as it is, because event bindings rely on it." : undefined}
               >
                 <OptionSelect
                   value={module}

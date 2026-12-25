@@ -21,10 +21,10 @@ import { automationUrls, MANAGER_VIEWS, type ManagerView } from "@/lib/automatio
 
 const VIEWS: Record<ManagerView, { label: string; description: string; refreshes?: boolean }> = {
   events: { label: "Events", description: "Everything that happened, and what it led to", refreshes: true },
-  outputs: { label: "Outputs", description: "Everything your automations sent or made", refreshes: true },
+  outputs: { label: "Outputs", description: "Everything your event bindings sent or made", refreshes: true },
   queue: { label: "Job queue", description: "What still waits for its time", refreshes: true },
   simulator: { label: "Simulator", description: "See what an event would do, before anything is sent" },
-  types: { label: "Event types", description: "What can start an automation. Add your own if one is missing." },
+  types: { label: "Event types", description: "What can start an event binding. Add your own if one is missing." },
 };
 
 const Overview = () => {

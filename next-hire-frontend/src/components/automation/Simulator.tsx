@@ -59,8 +59,8 @@ const SimulatedCard = ({ run, sample, catalogue }: { run: SimulatedRun; sample: 
 
   const handleTest = async () => {
     const tested = await act(() => automationService.test(id, sample), {
-      success: "The test is done",
-      failure: "Couldn't run the test",
+      success: ({ status }) => (status === "done" ? "Run completed" : "Run started"),
+      failure: "Couldn't run the event binding",
     });
     if (tested) navigate(automationUrls.run(tested.id));
   };
@@ -80,7 +80,7 @@ const SimulatedCard = ({ run, sample, catalogue }: { run: SimulatedRun; sample: 
       <RunPath run={run} catalogue={catalogue} />
       <Button variant="outline" size="sm" loading={busy} onClick={handleTest}>
         {!busy && <Send />}
-        Send a test to me
+        Run now
       </Button>
     </SectionCard>
   );
@@ -147,7 +147,7 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-      <SectionCard title="Try an event" tone="purple" contentClassName="space-y-4">
+      <SectionCard title="Choose an event" tone="purple" contentClassName="space-y-4">
         <Field label="About" required>
           <OptionSelect
             value={module}
@@ -187,7 +187,7 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
           <div className="space-y-3">
             <div>
               <p className="text-sm font-medium text-foreground/80">Other values</p>
-              <p className="text-xs text-muted-foreground">Only for this try. The record itself stays as it is.</p>
+              <p className="text-xs text-muted-foreground">Only for this preview. The record itself stays as it is.</p>
             </div>
             {values.map(({ path, value }, index) => {
               const field = fields.find((known) => known.path === path);
@@ -254,27 +254,27 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
             <EmptyState
               icon={FlaskConical}
               title="See it before it happens"
-              description="Choose an event. You see what each of your automations would do, and nothing is sent or saved."
+              description="Choose an event. You see what each of your event bindings would do, and nothing is sent or saved."
             />
           </SectionCard>
         ) : simulation.error ? (
           <SectionCard title="What would happen">
             <ErrorState
               compact
-              message={getErrorMessage(simulation.error, "Couldn't try the event")}
+              message={getErrorMessage(simulation.error, "Couldn't show the event")}
               onRetry={() => simulation.refetch()}
             />
           </SectionCard>
         ) : !result ? (
           <SectionCard title="What would happen">
-            <RowsSkeleton label="Trying the event" />
+            <RowsSkeleton label="Loading the event" />
           </SectionCard>
         ) : result.simulated.length === 0 ? (
           <SectionCard title="What would happen">
             <EmptyState
               icon={Workflow}
               title="Nothing would happen"
-              description="None of your automations waits for this event."
+              description="None of your event bindings waits for this event."
               action={
                 <Button asChild variant="outline" size="sm">
                   <Link to={automationUrls.create({ event: type })}>Automate it</Link>

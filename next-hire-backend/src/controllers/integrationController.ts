@@ -63,7 +63,7 @@ export const suggestValues = asyncHandler(async (req: AuthRequest, res: Response
 
 export const testOneService = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { key } = req.params;
-  if (!Object.prototype.hasOwnProperty.call(SERVICES, key)) throw createError("There is nothing to test here", 400);
+  if (!Object.prototype.hasOwnProperty.call(SERVICES, key)) throw createError("There is nothing to check here", 400);
   res.json({
     success: true,
     data: { test: await testService(key, req.user!.userId, SERVICES[key].isSetUp()) },

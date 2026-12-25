@@ -13,7 +13,7 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { useConnections } from "@/hooks/useAutomations";
 import { isAllowed } from "@/lib/access";
-import { connectionIdOf, integrationUrls } from "@/lib/automations";
+import { connectionIdOf, hostOf, integrationUrls } from "@/lib/automations";
 import { automationService, type Automation, type Connection } from "@/services/automationService";
 import { signInLabel } from "./integrations/signIns";
 import { ConnectionDialog, SecretDialog } from "./ConnectionDialog";
@@ -104,14 +104,15 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
               { header: "Name", className: "font-medium", cell: ({ name }) => name },
               {
                 header: "Address",
-                cell: ({ url }) => <span className="block max-w-xs truncate text-muted-foreground">{url}</span>,
+                // The rest of an address can work like a password.
+                cell: ({ url }) => <span className="block max-w-xs truncate text-muted-foreground">{hostOf(url)}</span>,
               },
               { header: "Sign-in", cell: ({ sign_in }) => signInLabel(sign_in?.type) },
               {
                 header: "Used by",
                 cell: (connection) => {
                   const count = usedBy(connection);
-                  return count ? `${count} automation${count === 1 ? "" : "s"}` : "Nothing yet";
+                  return count ? `${count} event binding${count === 1 ? "" : "s"}` : "Nothing yet";
                 },
               },
               {

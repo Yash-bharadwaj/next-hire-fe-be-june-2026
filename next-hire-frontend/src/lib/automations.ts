@@ -471,7 +471,7 @@ export const findGap = (
   connections: Connection[],
 ): string | undefined => {
   const event = findEvent(catalogue, automation.event_type);
-  if (!event) return "Choose what starts the automation";
+  if (!event) return "Choose what starts the event binding";
   if (event.time) {
     const least = event.time.kind === "date" && automation.timing?.direction === "after" ? 0 : 1;
     if (!automation.timing || !(automation.timing.amount >= least)) return "Enter how much time";
@@ -628,4 +628,13 @@ export const templateUrls = {
   /** Empty, or as a copy of an example or another template. */
   create: (kind: TemplateKind, from: { starter?: string; copy?: string } = {}) =>
     `${templateUrls.edit(kind, "new")}&${new URLSearchParams({ kind, ...from })}`,
+};
+
+/** The host of an address. The rest can work like a password, so lists and results leave it out. */
+export const hostOf = (url: string): string => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 };

@@ -14,7 +14,7 @@ export const IdeasCard = ({ ideas, catalogue }: { ideas: Idea[]; catalogue: Cata
   const [showsAll, setShowsAll] = useState(false);
   if (!ideas.length) return null;
   return (
-    <SectionCard title="Ready-made automations" tone="orange">
+    <SectionCard title="Ready-made event bindings" tone="orange">
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(showsAll ? ideas : ideas.slice(0, SHOWN)).map((idea) => (
           <li key={idea.key} className="flex flex-col gap-2 rounded-lg border p-4">

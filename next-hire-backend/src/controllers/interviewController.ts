@@ -15,10 +15,19 @@ import {
 } from "../models";
 import { interviewScope } from "../utils/jobPermissions";
 import { sequelize } from "../config/database";
-import { emailInterviewToCandidate, saveScheduledInterview } from "../services/hiringService";
+import { saveScheduledInterview } from "../services/hiringService";
+import {
+  emailInterview,
+  emailInterviewLater,
+  findInterview,
+  invitationOf,
+  isStillPlanned,
+  occasionOf,
+} from "../services/interviewEmails";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
-import { sendEmail } from "../utils/email";
+import { runInBackground } from "../utils/background";
+import { zoneOf } from "../utils/timeZone";
 import { scoreJobFit } from "../services/aiParsingService";
 import { buildCandidateProfileText, buildJobEmbeddingText } from "./candidateSearchController";
 import {
@@ -405,11 +414,7 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
     ],
   });
 
-  emailInterviewToCandidate(interview, {
-    to: submission.candidate?.user?.email,
-    jobTitle: submission.job?.title,
-    isNew,
-  });
+  emailInterviewLater(interview.id, isNew ? "scheduled" : "moved", zoneOf(req), userId);
 
   res.status(isNew ? 201 : 200).json({
     success: true,
@@ -420,77 +425,32 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
 
 // Send a reminder email to the candidate about an upcoming interview
 export const sendInterviewReminder = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-
-  const interview = await Interview.findByPk(id, {
-    include: [
-      {
-        model: Submission,
-        as: "submission",
-        include: [
-          {
-            model: Job,
-            as: "job",
-            attributes: [
-              "id",
-              "title",
-              "company_name",
-              "created_by",
-              "assigned_to",
-              "primary_recruiter_id",
-              "account_manager_id",
-            ],
-          },
-          {
-            model: Candidate,
-            as: "candidate",
-            attributes: ["id", "first_name", "last_name"],
-            include: [{ model: User, as: "user", attributes: ["id", "email"] }],
-          },
-        ],
-      },
-    ],
-  });
-
+  const interview = await findInterview(req.params.id);
   if (!interview) {
     throw createError("Interview not found", 404);
   }
-
-  const job = interview.submission?.job;
-
   if (interview.status !== "scheduled") {
     throw createError("Reminders can only be sent for scheduled interviews", 400);
   }
-
-  const candidateEmail = interview.submission?.candidate?.user?.email;
-  if (!candidateEmail) {
+  const address = interview.submission?.candidate?.user?.email;
+  if (!address) {
     throw createError("Candidate does not have an email on file", 400);
   }
-
-  const candidateName = interview.submission?.candidate?.first_name || "there";
-  const jobTitle = job?.title || "your position";
-  const scheduledAt = new Date(interview.scheduled_at).toLocaleString("en-US", {
-    dateStyle: "full",
-    timeStyle: "short",
-  });
-  const where = interview.meeting_link || interview.location;
-
-  const sent = await sendEmail({
-    to: candidateEmail,
-    subject: `Reminder: Upcoming interview for ${jobTitle}`,
-    text: `Hi ${candidateName},\n\nThis is a reminder that your ${interview.interview_type} interview for ${jobTitle} is scheduled for ${scheduledAt}.${
-      where ? `\n\n${interview.meeting_link ? "Meeting link" : "Location"}: ${where}` : ""
-    }\n\nSee you then!`,
-  });
-
-  if (!sent) {
+  if (!(await emailInterview(interview, "reminder", zoneOf(req)))) {
     throw createError("Failed to send reminder email", 502);
   }
+  res.json({ success: true, message: `Reminder sent to ${address}` });
+});
 
-  res.json({
-    success: true,
-    message: `Reminder sent to ${candidateEmail}`,
-  });
+/** The interview as a file for the person's own calendar. */
+export const getInterviewCalendar = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const interview = await findInterview(req.params.id);
+  const file = interview && invitationOf(interview, { isCancelled: false, isForGuest: false });
+  if (!file) throw createError("Only a planned interview can go into a calendar", 409);
+  res
+    .type("text/calendar; charset=utf-8")
+    .attachment(`${interview.interview_id || "interview"}.ics`)
+    .send(file.content);
 });
 
 // Update interview
@@ -546,6 +506,7 @@ export const updateInterview = asyncHandler(async (req: AuthRequest, res: Respon
     rating,
   } = req.body;
 
+  const before = interview.get({ plain: true }) as Interview;
   await interview.update({
     interview_type: interview_type || interview.interview_type,
     scheduled_at: scheduled_at ? new Date(scheduled_at) : interview.scheduled_at,
@@ -558,6 +519,9 @@ export const updateInterview = asyncHandler(async (req: AuthRequest, res: Respon
     feedback: feedback !== undefined ? feedback : interview.feedback,
     rating: rating !== undefined ? rating : interview.rating,
   });
+
+  const occasion = occasionOf(before, interview);
+  if (occasion) emailInterviewLater(interview.id, occasion, zoneOf(req), req.user?.userId);
 
   // Update submission status based on interview status
   if (status === "completed" && interview.submission) {
@@ -692,7 +656,10 @@ export const deleteInterview = asyncHandler(async (req: AuthRequest, res: Respon
     throw createError("Interview not found", 404);
   }
 
+  // Read before it is gone, and told after.
+  const planned = isStillPlanned(interview) ? await findInterview(id) : null;
   await interview.destroy();
+  if (planned) runInBackground("interview email", () => emailInterview(planned, "cancelled", zoneOf(req)));
 
   res.json({
     success: true,

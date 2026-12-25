@@ -19,7 +19,7 @@ import { ServerGrid } from "./ServerGrid";
 const reasonOf = ({ problem, next_attempt_at, action }: OutputRow): string => {
   if (!next_attempt_at) return "Waits for the answer to the action before it";
   if (problem) return problem.title;
-  return action.wait ? `The automation waits ${waitText(action.wait)}` : "It is next";
+  return action.wait ? `The event binding waits ${waitText(action.wait)}` : "It is next";
 };
 
 const outputName = ({ number }: OutputRow) => `Output ${number}`;
@@ -90,7 +90,7 @@ export const QueueView = ({ refreshEvery }: { refreshEvery: number | false }) =>
       filterable: false,
       format: ({ run }) => run.record_label,
     },
-    { field: "automation", headerName: "Automation", width: 200, format: ({ run }) => run.automation.name },
+    { field: "automation", headerName: "Event binding", width: 200, format: ({ run }) => run.automation.name },
     {
       field: "actions",
       headerName: "Actions",

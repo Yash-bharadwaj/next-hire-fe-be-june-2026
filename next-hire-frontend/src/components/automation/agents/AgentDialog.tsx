@@ -210,7 +210,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
             {saved && (
               <div className="flex flex-wrap items-center gap-1 sm:mr-auto">
                 <Button type="button" variant="outline" onClick={() => navigate(templateUrls.edit("agent", saved.id))}>
-                  Answers, reading and test
+                  Answers and data
                 </Button>
                 <IconButton
                   label="Make a copy"

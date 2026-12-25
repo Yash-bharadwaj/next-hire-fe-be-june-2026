@@ -181,7 +181,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
               <Field
                 label="About"
                 required
-                hint={template ? "This stays as it is, because automations rely on it." : undefined}
+                hint={template ? "This stays as it is, because event bindings rely on it." : undefined}
               >
                 <OptionSelect
                   value={module}
@@ -209,7 +209,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
 
           <SectionCard title="What it answers" tone="blue" contentClassName="space-y-3">
             <p className="text-sm text-muted-foreground">
-              The next actions of an automation can use each answer, such as in a task or an email.
+              The next actions of an event binding can use each answer, such as in a task or an email.
             </p>
             {answers.map((answer, index) => (
               <AnswerFieldset
@@ -262,7 +262,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
         </div>
 
         <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
-          <SectionCard title="Try it" tone="purple" contentClassName="space-y-3">
+          <SectionCard title="Preview" tone="purple" contentClassName="space-y-3">
             <p className="text-sm text-muted-foreground">
               It reads your newest record and answers here. Nothing is saved or sent to anyone else.
             </p>
@@ -274,7 +274,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
               onClick={handleTry}
             >
               {!trying.busy && <Bot />}
-              Try it
+              Preview the answer
             </Button>
             {trial && (
               <>

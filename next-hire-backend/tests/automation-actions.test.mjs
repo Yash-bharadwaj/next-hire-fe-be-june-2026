@@ -121,7 +121,7 @@ test("an email goes to the candidate, and answers go to the recruiter", async ()
   const run = await automation.run("done");
   const [trial, real] = mails.map((mail) => mail.replace(/=\r\n/g, ""));
   assert.match(trial, /^To: recruiter/im);
-  assert.match(trial, /^Subject: Test: Thank you/im);
+  assert.match(trial, /^Subject: Thank you/im);
   assert.match(real, /^To: candidate/im);
   assert.match(real, /^Reply-To: recruiter/im);
   assert.match(real, /We got your application for Mail job\./);

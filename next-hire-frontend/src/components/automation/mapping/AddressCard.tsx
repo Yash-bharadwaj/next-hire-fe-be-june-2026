@@ -55,7 +55,7 @@ export const AddressCard = ({ templateId, address, onChanged }: AddressCardProps
     >
       <p className="text-sm text-muted-foreground">
         The other system sends its records here by itself, and this mapping turns them into yours. One record or a list,
-        as JSON, with a POST request. Your automations notice them like anything else that is new.
+        as JSON, with a POST request. Your event bindings notice them like anything else that is new.
       </p>
       {isOpen && (
         <AddressField

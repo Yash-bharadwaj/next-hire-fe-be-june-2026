@@ -309,7 +309,7 @@ const DoubleEmail = ({ event, automationId }: { event?: CatalogueEvent; automati
   return (
     <Banner tone="warning" title="The candidate would get two emails">
       {event?.alreadyEmailed && <p>{event.alreadyEmailed}</p>}
-      {other && <p>Your automation "{other.name}" emails the candidate at the same event.</p>}
+      {other && <p>Your event binding "{other.name}" emails the candidate at the same event.</p>}
     </Banner>
   );
 };

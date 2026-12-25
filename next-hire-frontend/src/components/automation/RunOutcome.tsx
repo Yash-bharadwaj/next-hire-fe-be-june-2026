@@ -9,11 +9,11 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
   switch (run.status) {
     case "done":
       return (
-        <Banner tone="success" title={run.is_test ? "The test worked" : "Everything worked"}>
+        <Banner tone="success" title={"Completed successfully"}>
           {run.steps.some(({ action, status }) => action.kind !== "webhook" || status !== "done")
             ? run.steps.every(({ status }) => status === "done")
               ? run.is_test
-                ? "Every action works. No record was changed."
+                ? "All actions were completed. Emails, tasks and notices were sent to you, and no records were changed."
                 : "Every action was done."
               : "Some actions were left out on purpose. The path below says why."
             : run.steps.length > 1
@@ -54,7 +54,7 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
     case "not_met":
       return (
         <Banner title="Nothing was done">
-          <p>The conditions were not met, so the automation stopped there. This is not an error.</p>
+          <p>The conditions were not met, so the event binding stopped there. This is not an error.</p>
         </Banner>
       );
     default: {
@@ -70,7 +70,7 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
       }
       return planned?.next_attempt_at ? (
         <Banner title={`Waiting until ${formatDateTime(planned.next_attempt_at)}`}>
-          <p>{planned.problem?.advice ?? "The automation was told to wait before its next action."}</p>
+          <p>{planned.problem?.advice ?? "The event binding was told to wait before its next action."}</p>
         </Banner>
       ) : (
         <Banner title="Working on it">This page updates by itself.</Banner>

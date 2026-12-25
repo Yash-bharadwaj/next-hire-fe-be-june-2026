@@ -72,7 +72,7 @@ const causesOf = async (events: AutomationEvent[], userId: string) => {
     const last = chain?.at(-1);
     if (!last) return person;
     const own = automations.find(({ id }) => id === last);
-    return own ? `Automation: ${own.name}` : `An automation of ${person}`;
+    return own ? `Event binding: ${own.name}` : `An event binding of ${person}`;
   };
 };
 

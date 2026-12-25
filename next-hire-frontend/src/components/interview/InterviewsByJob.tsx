@@ -22,6 +22,7 @@ import type { Interview } from "@/services/interviewService";
 import { EditInterviewDialog } from "./InterviewDialogs";
 import {
   canCancel,
+  isAhead,
   DEFAULT_MINUTES,
   getCandidateName,
   getInterviewerName,
@@ -46,7 +47,9 @@ const InterviewMenu = ({ interview, onEdit, onChanged }: InterviewMenuProps) => 
   const handleCancel = async () => {
     const agreed = await confirm({
       title: "Cancel this interview?",
-      description: "It stays in the list as cancelled.",
+      description: isAhead(interview)
+        ? "The candidate gets an email, and it leaves their calendar. It stays in the list as cancelled."
+        : "It stays in the list as cancelled.",
       cancelText: "Keep it",
       confirmText: "Cancel interview",
       variant: "destructive",
@@ -56,7 +59,9 @@ const InterviewMenu = ({ interview, onEdit, onChanged }: InterviewMenuProps) => 
   const handleDelete = async () => {
     const agreed = await confirm({
       title: "Delete this interview?",
-      description: "This action cannot be undone.",
+      description: isAhead(interview)
+        ? "The candidate gets an email that it is cancelled. This action cannot be undone."
+        : "This action cannot be undone.",
       confirmText: "Delete",
       variant: "destructive",
     });

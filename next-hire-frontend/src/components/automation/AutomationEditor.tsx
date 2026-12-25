@@ -153,7 +153,7 @@ const AutomationForm = ({
     if (!isComplete()) return;
     const saved = await saving.run(() => store(is_active), {
       success: is_active ? "Saved, and turned on" : "Saved. It is turned off.",
-      failure: "Couldn't save the automation",
+      failure: "Couldn't save the event binding",
     });
     if (saved) navigate(automationUrls.list);
   };
@@ -162,9 +162,9 @@ const AutomationForm = ({
     if (!isComplete()) return;
     setTestRun(undefined);
     const run = await testing.run(async () => automationService.test((await store(form.is_active)).id), {
-      // Anything else is explained under "Test result".
-      success: ({ status }) => (status === "done" ? "Saved, and the test worked" : "Saved"),
-      failure: "Couldn't run the test",
+      // Anything else is explained under "Run result".
+      success: ({ status }) => (status === "done" ? "Saved and completed successfully" : "Event binding saved"),
+      failure: "Couldn't run the event binding",
     });
     if (run) setTestRun(run);
   };
@@ -180,7 +180,7 @@ const AutomationForm = ({
   return (
     <div className="space-y-4">
       <PageHeader
-        title={savedId ? "Edit automation" : "New automation"}
+        title={savedId ? "Edit event binding" : "New event binding"}
         description="Choose what starts it, when it applies, and what it does"
         badges={savedId && <StatusBadge kind="setup" value={form.is_active ? "active" : "inactive"} />}
         onBack={() => navigate(automationUrls.list)}
@@ -363,17 +363,17 @@ const AutomationForm = ({
                 onClick={handleTest}
               >
                 {!testing.busy && <Send />}
-                Save and test
+                Save and run now
               </Button>
               <p className="text-xs text-muted-foreground">
-                A test uses your newest record, even when the conditions are not met. Emails, tasks and notices go only
-                to you and are marked as a test. Records stay as they are. An AI agent really answers, and an
-                integration really does its work in the other system.
+                Runs once with your newest record, even when the conditions are not met. Emails, tasks and notices go
+                only to you. Records stay as they are. An AI agent really answers, and an integration really does its
+                work in the other system.
               </p>
             </div>
           </SectionCard>
           {testRun && (
-            <SectionCard title="Test result" tone="purple" contentClassName="space-y-4">
+            <SectionCard title="Run result" tone="purple" contentClassName="space-y-4">
               <RunOutcome run={testRun} />
               <RunPath run={testRun} catalogue={catalogue} />
             </SectionCard>
@@ -413,7 +413,7 @@ export const AutomationEditor = ({ id, from }: { id: string; from: { event?: str
     key: ["automations", "one", id],
     load: () => automationService.get(id),
     enabled: !isNew,
-    failureMessage: "Couldn't load the automation",
+    failureMessage: "Couldn't load the event binding",
     missingShownByPage: true,
     forgets: true,
   });
@@ -433,7 +433,7 @@ export const AutomationEditor = ({ id, from }: { id: string; from: { event?: str
     );
   }
   if (!catalogue.data || !connections.data || !templates.data || (!isNew && !automation.data)) {
-    return <FormSkeleton label="Loading automation" />;
+    return <FormSkeleton label="Loading event binding" />;
   }
   return (
     <AutomationForm

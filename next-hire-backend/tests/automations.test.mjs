@@ -304,7 +304,7 @@ test("a test sends a real record at once and says that it is a test", async () =
   assert.equal(run.status, "done");
   assert.equal(run.is_test, true);
   const [{ data }] = offers.sent();
-  assert.equal(data.test, true);
+  assert.equal(data.live, false);
   assert.equal(data.data.job.status, "closed");
   assert.equal((await get(recruiter, `/automations/${offers.automation.id}`)).automation.last_run, null);
 });

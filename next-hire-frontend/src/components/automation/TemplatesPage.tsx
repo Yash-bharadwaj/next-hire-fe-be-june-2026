@@ -208,7 +208,7 @@ const TemplateOverview = ({ title, description, ...loaded }: OverviewProps) => {
             tone: TONES[kind],
           })),
           {
-            title: "Used by an automation",
+            title: "Used by an event binding",
             value: templates.filter(({ used_by }) => used_by.length > 0).length,
             icon: Workflow,
             tone: "green" as const,

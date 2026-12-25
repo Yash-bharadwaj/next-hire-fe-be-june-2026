@@ -160,7 +160,7 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
     <div className="space-y-4">
       <PageHeader
         title={saved ? saved.name : "Your own integration"}
-        description="Connect any system that has an API, and use it in your automations"
+        description="Connect any system that has an API, and use it in your event bindings"
         onBack={() => navigate(integrationUrls.list)}
         actions={
           <Button
@@ -251,7 +251,7 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
               <div className="flex shrink-0 items-center gap-1">
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => void handleTest(operation.key)}>
                   <Send />
-                  Test
+                  Run
                 </Button>
                 <IconButton
                   label={isOpen ? "Close" : "Open"}

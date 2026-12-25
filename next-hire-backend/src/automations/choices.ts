@@ -40,7 +40,7 @@ export const CHOICES = {
     { key: "app", label: "In the app" },
     { key: "time", label: "Time" },
     { key: "incoming", label: "Another system" },
-    { key: "test", label: "Test" },
+    { key: "test", label: "Manual" },
   ] satisfies Choices<EventSource>,
   units: [
     { key: "minutes", label: "minutes" },
@@ -53,7 +53,7 @@ export const CHOICES = {
     { key: "high", label: "High" },
   ] satisfies Choices<TaskAction["priority"]>,
   templates: [
-    { key: "email", label: "Email", description: "A subject and a text, sent by an automation" },
+    { key: "email", label: "Email", description: "A subject and a text, sent by an event binding" },
     { key: "document", label: "Document", description: "A page to print, download or attach to an email" },
     {
       key: "import",

@@ -12,6 +12,7 @@ import {
 import {
   getInterviews,
   getInterviewById,
+  getInterviewCalendar,
   createInterview,
   updateInterview,
   deleteInterview,
@@ -97,6 +98,9 @@ router.get("/stats", "interview.list", getInterviewStats);
 
 // Get single interview
 router.get("/:id", "interview.view", getInterviewById);
+
+// The interview as a file for a calendar
+router.get("/:id/calendar", "interview.view", interviewIdValidation, validate, getInterviewCalendar);
 
 // Create interview (recruiters only)
 router.post("/", "interview.schedule", createInterviewValidation, validate, createInterview);

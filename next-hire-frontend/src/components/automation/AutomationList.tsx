@@ -33,7 +33,7 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
   const handleSwitch = async (isOn: boolean) => {
     const done = await runAndConfirm(() => automationService.update(id, { is_active: isOn }), {
       success: isOn ? `${name} is on` : `${name} is off`,
-      failure: "Couldn't switch the automation",
+      failure: "Couldn't switch the event binding",
     });
     if (done) await onChanged();
   };
@@ -68,7 +68,7 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
       variant: "destructive",
     });
     if (!agreed) return;
-    const messages = { success: "Automation deleted", failure: "Couldn't delete the automation" };
+    const messages = { success: "Event binding deleted", failure: "Couldn't delete the event binding" };
     if (await runAndConfirm(() => automationService.remove(id), messages)) await onChanged();
   };
 
@@ -128,7 +128,7 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
               disabled={busy}
               onClick={handleShare}
             />
-            <IconButton label="Delete automation" icon={Trash2} danger loading={busy} onClick={handleDelete} />
+            <IconButton label="Delete event binding" icon={Trash2} danger loading={busy} onClick={handleDelete} />
           </>
         )}
       </div>
@@ -150,9 +150,14 @@ export const AutomationList = ({ automations, ...shared }: AutomationListProps) 
   });
   return (
     <SectionCard
-      title="Automations"
+      title="Event bindings"
       action={
-        <SearchInput value={search} onChange={setSearch} placeholder="Search automations..." className="w-44 sm:w-64" />
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search event bindings..."
+          className="w-44 sm:w-64"
+        />
       }
     >
       {matching.length ? (
@@ -162,7 +167,7 @@ export const AutomationList = ({ automations, ...shared }: AutomationListProps) 
           ))}
         </ul>
       ) : (
-        <EmptyState compact title="No automation matches your search" />
+        <EmptyState compact title="No event binding matches your search" />
       )}
     </SectionCard>
   );

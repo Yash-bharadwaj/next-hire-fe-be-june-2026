@@ -1,7 +1,5 @@
 import { Transaction } from "sequelize";
 import { Interview, Placement, sequelize, Submission, User } from "../models";
-import { runInBackground } from "../utils/background";
-import { sendEmail } from "../utils/email";
 import { logger } from "../utils/logger";
 
 const FINAL_STATUSES = ["offered", "hired", "rejected"];
@@ -17,27 +15,6 @@ const newMeetingLink = (submissionId: string, interviewType: string): string | u
   ["phone", "in_person"].includes(interviewType)
     ? undefined
     : `https://meet.jit.si/next-hire-${submissionId}-${Date.now()}`;
-
-/** Tells the candidate when and where the interview is. Never delays the reply. */
-export const emailInterviewToCandidate = (
-  interview: Interview,
-  { to, jobTitle, isNew }: { to?: string; jobTitle?: string; isNew: boolean },
-) => {
-  if (!to) return;
-  const when = `${new Date(interview.scheduled_at).toUTCString()}`;
-  const place = interview.meeting_link
-    ? ` Meeting link: ${interview.meeting_link}`
-    : interview.location
-      ? ` Location: ${interview.location}`
-      : "";
-  runInBackground("interview email", () =>
-    sendEmail({
-      to,
-      subject: isNew ? "Interview scheduled" : "Interview updated",
-      text: `Your interview for ${jobTitle} is at ${when}.${place}`,
-    }),
-  );
-};
 
 /**
  * Schedules a submission's interview, or moves the one already scheduled, and

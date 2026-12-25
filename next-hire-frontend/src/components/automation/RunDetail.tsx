@@ -72,14 +72,14 @@ export const RunDetail = ({ id }: { id: string }) => {
         badges={
           <>
             <StatusBadge kind="automationRun" value={run.status} />
-            {run.is_test && <ToneBadge tone="purple">Test</ToneBadge>}
+            {run.is_test && <ToneBadge tone="purple">Manual</ToneBadge>}
           </>
         }
         onBack={() => navigate(event ? automationUrls.event(event.id) : automationUrls.view("events"))}
         actions={
           run.automation && (
             <Button asChild variant="outline">
-              <Link to={automationUrls.edit(run.automation.id)}>Open automation</Link>
+              <Link to={automationUrls.edit(run.automation.id)}>Open event binding</Link>
             </Button>
           )
         }

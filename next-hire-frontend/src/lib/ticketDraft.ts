@@ -25,7 +25,7 @@ export const ticketAbout = (output: OutputDetail): TicketState => {
   const isExternal = kind === "webhook" || kind === "call";
   const last = attempts.at(-1);
   const lines = [
-    `Output ${number} of the automation "${run.automation.name}" failed.`,
+    `Output ${number} of the event binding "${run.automation.name}" failed.`,
     "",
     problem && `Problem: ${problem.title}.`,
     problem?.detail && `Details: ${problem.detail}`,

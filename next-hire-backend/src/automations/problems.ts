@@ -55,7 +55,7 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
   },
   gone: {
     title: "The receiver no longer accepts messages here",
-    advice: "Create a new webhook in the receiving system and use its address, or turn this automation off.",
+    advice: "Create a new webhook in the receiving system and use its address, or turn this event binding off.",
   },
   moved: {
     title: "The receiver has moved to another address",
@@ -67,15 +67,15 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
   },
   no_connection: {
     title: "The connection was deleted",
-    advice: "Choose another connection for this automation.",
+    advice: "Choose another connection for this event binding.",
   },
   no_operation: {
     title: "The connected system can't do this any more",
-    advice: "Someone changed the integration. Choose another action in this automation, then retry.",
+    advice: "Someone changed the integration. Choose another action in this event binding, then retry.",
   },
   value_missing: {
     title: "A value that the system needs is empty or not valid",
-    advice: "Nothing was sent. Write another text for it in the automation, then retry.",
+    advice: "Nothing was sent. Write another text for it in the event binding, then retry.",
   },
   sign_in_failed: {
     title: "Signing in at the system didn't work",
@@ -98,7 +98,7 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "The agent was not asked. Ask to be added to the record, or choose another permission for the agent.",
   },
   turned_off: {
-    title: "The automation was turned off before this was sent",
+    title: "The event binding was turned off before this was sent",
     advice: "Turn it on, then retry.",
   },
   no_person: {
@@ -120,13 +120,13 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
       "Amazon first sends only to addresses that were confirmed there. Ask an administrator to request sending to everyone, then retry.",
   },
   email_limit: {
-    title: "Your automations have sent as many emails as they can in one day",
+    title: "Your event bindings have sent as many emails as they can in one day",
     advice: "Nothing to do. We send it when there is room again.",
     passes: true,
   },
   no_template: {
     title: "The template or agent was deleted",
-    advice: "Choose another one for this automation, then retry.",
+    advice: "Choose another one for this event binding, then retry.",
   },
   to_approve: {
     title: "This waits for your yes",
@@ -153,7 +153,7 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
   },
   night: {
     title: "This waits for the morning",
-    advice: "Candidates get no automatic emails at night. You can change that in the automation.",
+    advice: "Candidates get no automatic emails at night. You can change that in the event binding.",
   },
   not_reached: {
     title: "An action before this one was not done",

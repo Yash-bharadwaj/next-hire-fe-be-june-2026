@@ -2,7 +2,8 @@ import { Response } from "express";
 import { answersInWords, askAgent, mayRun, readFor } from "../automations/agents";
 import { explain } from "../automations/problems";
 import { agentResultsOf } from "../automations/results";
-import { createFiller, isTimeZone } from "../automations/texts";
+import { createFiller } from "../automations/texts";
+import { zoneOf } from "../utils/timeZone";
 import { isModule, labelOf, MODULES, modulesOf, type ModuleKey } from "../automations/catalogue";
 import { bringIn, checkFile, readRecord } from "../automations/mappings/importer";
 import { suggestImport, suggestKey, suggestMapping } from "../automations/mappings/suggest";
@@ -151,8 +152,6 @@ export const addLogo = asyncHandler(async (req: AuthRequest, res: Response) => {
   res.status(201).json({ success: true, message: "Logo added", data: { logo: showLogo(logo) } });
 });
 
-const zoneOf = ({ body }: AuthRequest) => (isTimeZone(body.time_zone) ? body.time_zone : undefined);
-
 const fillWithNewest = async (req: AuthRequest, template: Pick<AutomationTemplate, "module" | "title" | "content">) => {
   const source = await sampleSource(req.user!.userId, template.module as ModuleKey, zoneOf(req));
   return { source, ...(await fillTemplate({ ...template, content: template.content as TemplateContent }, source)) };
@@ -285,7 +284,7 @@ export const previewTemplate = asyncHandler(async (req: AuthRequest, res: Respon
 /** Sends an email template to the person themselves. */
 export const sendTestTemplate = asyncHandler(async (req: AuthRequest, res: Response) => {
   const template = (await AutomationTemplate.findByPk(req.params.id))!;
-  if (template.kind !== "email") throw createError("Only an email can be sent as a test", 409);
+  if (template.kind !== "email") throw createError("Only email templates can be sent", 409);
   if (!canSendEmail()) throw createError("Emails are not set up yet. Ask an administrator to do so.", 409);
   const { document } = await fillWithNewest(req, template.toJSON());
   const { html, pictures } = await layOutEmail(document);
@@ -293,12 +292,15 @@ export const sendTestTemplate = asyncHandler(async (req: AuthRequest, res: Respo
   if (!me) throw createError("The email could not be sent. Try again later.", 502);
   const problem = await deliverEmail({
     to: me.email,
-    subject: `Test: ${document.title}`,
+    subject: document.title,
     text: toPlainText(document.blocks),
     html,
     attachments: pictures,
   });
   if (problem === "unverified") throw createError(PROBLEMS.email_unverified.title, 502);
   if (problem) throw createError("The email could not be sent. Try again later.", 502);
-  res.json({ success: true, message: `Sent to ${inboxOf(me.email)}. Not there? Look in spam.` });
+  res.json({
+    success: true,
+    message: `Email sent to ${inboxOf(me.email)}. If you don't see it, check your spam folder.`,
+  });
 });

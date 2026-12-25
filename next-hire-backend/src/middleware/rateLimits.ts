@@ -93,7 +93,7 @@ export const testLimiter = rateLimit({
   windowMs,
   max: envInt("TEST_RATE_LIMIT_MAX", 30),
   keyGenerator: (req) => `test:${(req as unknown as AuthRequest).user?.userId}`,
-  message: { success: false, message: "That's a lot of tests at once. Please wait 15 minutes and try again." },
+  message: { success: false, message: "Too many requests. Please wait 15 minutes and try again." },
 });
 
 /** The same allowance for AI work that comes with something else, such as the estimate on a new job. */

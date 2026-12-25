@@ -39,10 +39,10 @@ const EXPORTED: CsvColumn<OutputRow>[] = [
   { header: "Template", accessor: ({ template }) => template },
   { header: "Receiver", accessor: ({ receiver }) => receiver },
   { header: "Record", accessor: ({ run }) => run.record_label },
-  { header: "Automation", accessor: ({ run }) => run.automation.name },
+  { header: "Event binding", accessor: ({ run }) => run.automation.name },
   { header: "Status", accessor: ({ status }) => getStatusLabel("automationRun", status) },
   { header: "Problem", accessor: ({ problem }) => problem?.title },
-  { header: "Test", accessor: ({ run }) => (run.is_test ? "Yes" : "No") },
+  { header: "Manual", accessor: ({ run }) => (run.is_test ? "Yes" : "No") },
   { header: "Retries", accessor: ({ retries }) => retries },
   { header: "Created", accessor: ({ created_at }) => formatDateTime(created_at) },
   { header: "Finished", accessor: ({ finished_at }) => finished_at && formatDateTime(finished_at) },
@@ -115,7 +115,7 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
       renderCell: ({ status: how, run }) => (
         <span className="flex gap-1">
           <StatusBadge kind="automationRun" value={how} />
-          {run.is_test && <ToneBadge tone="purple">Test</ToneBadge>}
+          {run.is_test && <ToneBadge tone="purple">Manual</ToneBadge>}
         </span>
       ),
     },
@@ -129,7 +129,7 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
       filterable: false,
       format: ({ run }) => run.record_label,
     },
-    { field: "automation", headerName: "Automation", width: 180, format: ({ run }) => run.automation.name },
+    { field: "automation", headerName: "Event binding", width: 180, format: ({ run }) => run.automation.name },
     { field: "retries", headerName: "Retries", width: 80, sortable: false, filterable: false },
     {
       field: "ms",
@@ -194,7 +194,7 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
         empty={
           <EmptyState
             icon={FileOutput}
-            title={status || automation ? "Nothing here" : "No automation has done anything yet"}
+            title={status || automation ? "Nothing here" : "No event binding has done anything yet"}
             description={
               status || automation
                 ? "No output matches what you chose."

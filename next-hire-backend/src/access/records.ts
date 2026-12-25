@@ -169,7 +169,7 @@ export const calendarEvent: RecordKind<CalendarEvent> = {
 };
 
 export const automation: RecordKind<Automation> = {
-  label: "automation",
+  label: "event binding",
   param: "automation",
   sentAs: ["automation", "automations"],
   load: (where) => Automation.findAll({ where, attributes: ["id", "created_by", "is_shared"] }),

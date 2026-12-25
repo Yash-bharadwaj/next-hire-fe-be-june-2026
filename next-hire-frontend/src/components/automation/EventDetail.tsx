@@ -31,7 +31,7 @@ const RunCard = ({ run }: { run: Run }) => (
     action={
       <span className="flex gap-1">
         <StatusBadge kind="automationRun" value={run.status} />
-        {run.is_test && <ToneBadge tone="purple">Test</ToneBadge>}
+        {run.is_test && <ToneBadge tone="purple">Manual</ToneBadge>}
       </span>
     }
     contentClassName="space-y-4"
@@ -125,10 +125,10 @@ export const EventDetail = ({ id }: { id: string }) => {
       {runs.length > 0 ? (
         runs.map((run) => <RunCard key={run.id} run={run} />)
       ) : (
-        <SectionCard title="Automations" tone="blue">
+        <SectionCard title="Event bindings" tone="blue">
           <EmptyState
             icon={Zap}
-            title="No automation was waiting for this"
+            title="No event binding was waiting for this"
             description="So nothing was sent or made."
             action={
               canAutomate &&

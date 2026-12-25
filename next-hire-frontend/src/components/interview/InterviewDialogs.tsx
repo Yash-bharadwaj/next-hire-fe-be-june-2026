@@ -124,6 +124,9 @@ const InterviewFields = ({ form, onChange, isNew }: InterviewFieldsProps) => {
           rows={3}
         />
       </Field>
+      <p className="text-xs text-muted-foreground">
+        The candidate receives an email with a calendar invitation, and an update when the time or place changes.
+      </p>
     </>
   );
 };

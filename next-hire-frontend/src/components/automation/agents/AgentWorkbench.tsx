@@ -61,7 +61,7 @@ export const AgentWorkbench = ({
       return templateService.create({ kind, name, module: agent.module, title: heading, content });
     };
     const messages = {
-      success: saved?.is_active ? `${agent.name} is off` : `${agent.name} is on. An automation can start it now.`,
+      success: saved?.is_active ? `${agent.name} is off` : `${agent.name} is on. An event binding can start it now.`,
       failure: "Couldn't switch the agent",
     };
     if (await runAndConfirm(turn, messages)) await onChanged();

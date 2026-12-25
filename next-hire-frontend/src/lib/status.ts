@@ -164,13 +164,13 @@ export const STATUS = {
     skipped: ["Not done", "gray"],
     not_met: ["Conditions not met", "gray"],
     // An event that no automation was waiting for.
-    unused: ["No automation", "gray"],
+    unused: ["No event binding", "gray"],
   }),
   /** Integrations, templates, events and other things that are simply on or off. */
   connection: define({
     connected: ["Connected", "green"],
     attention: ["Needs attention", "red"],
-    untested: ["Not tested yet", "yellow"],
+    untested: ["Not used yet", "yellow"],
     off: ["Off", "gray"],
   }),
   setup: define({
