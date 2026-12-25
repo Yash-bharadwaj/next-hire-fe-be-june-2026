@@ -70,14 +70,14 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
         )}
         {/* One failure that was also the last run is already shown. */}
         {failed_runs > (last_run?.status === "failed" ? 1 : 0) && (
-          <Link to={automationUrls.activity(id, "failed")}>
+          <Link to={automationUrls.outputs({ automation: id, status: "failed" })}>
             <ToneBadge tone="red">{failed_runs} failed</ToneBadge>
           </Link>
         )}
       </div>
       <div className="flex gap-1">
         <Button asChild variant="ghost" size="sm">
-          <Link to={automationUrls.activity(id)}>
+          <Link to={automationUrls.events(id)}>
             <Activity />
             Activity
           </Link>

@@ -1,13 +1,22 @@
 import { Op, type ModelStatic, type Transaction } from "sequelize";
-import { Automation, AutomationEvent, AutomationRun, AutomationStep, Notification, sequelize } from "../models";
-import type { RunStatus } from "../models/Automation";
+import {
+  Automation,
+  AutomationCounter,
+  AutomationEvent,
+  AutomationRun,
+  AutomationStep,
+  Notification,
+  sequelize,
+} from "../models";
+import type { AutomationEventAttributes, RunStatus } from "../models/Automation";
 import { logger } from "../utils/logger";
 import { maySee } from "./access";
-import { notDone, perform, type Done, type PutOff } from "./actions";
+import { namesOf, notDone, perform, type Done, type PutOff } from "./actions";
 import { actAs } from "./actor";
-import { eventsIn, findEvent, isModule, labelOf, type ModuleKey } from "./catalogue";
-import { buildContext, checkConditions } from "./context";
+import { eventsIn, findEvent, isModule, labelOf, mainEvent, type ModuleKey } from "./catalogue";
+import { buildContext, checkConditions, withTiming } from "./context";
 import { canPass, isSkip } from "./problems";
+import type { SampleEvent } from "./sample";
 import { forEachDue, type TimedStart } from "./timers";
 import { TIME_UNITS, type Action, type AutomationContext } from "./types";
 
@@ -15,10 +24,10 @@ import { TIME_UNITS, type Action, type AutomationContext } from "./types";
  * How automation works, from change to action:
  *
  * 1. The recorder (recorder.ts) saves an event together with every change.
- * 2. `startRuns` finds the automations waiting for that event whose owner may
+ * 2. `startRuns` numbers the event, finds the automations waiting for that event whose owner may
  *    see the record, checks their conditions, and saves a run for each, with a
  *    step for every action. For events that time brings about, timers.ts finds
- *    the records and `startTimed` does the rest.
+ *    the records and `startTimed` does the rest, with an event of its own.
  * 3. `takeStep` does one action (actions.ts). A problem that can pass is tried again later,
  *    any other waits for a person. An action can also wait for a yes, for the
  *    morning, or for the answer to a webhook before it.
@@ -69,66 +78,118 @@ const claim = async (
   return taken === 1;
 };
 
-const saveRun = async (
+/** Gives out the next numbers, and tells the first of them. */
+const takeNumbers = async (name: AutomationCounter["name"], count: number, transaction: Transaction) => {
+  // Holds the row until the transaction ends, so nobody else gets the same.
+  await AutomationCounter.increment({ value: count }, { where: { name }, transaction });
+  const counter = await AutomationCounter.findByPk(name, { transaction, rejectOnEmpty: true });
+  return counter.value - count + 1;
+};
+
+/** A run of an automation with a step for each action, ready to be saved. */
+const planRun = async (
   automation: Automation,
-  { module, record_id, event_id }: { module: ModuleKey; record_id: string; event_id?: string },
+  { module, record_id }: { module: ModuleKey; record_id: string },
   context: AutomationContext,
-  transaction: Transaction,
+  isTest = false,
 ) => {
   const { checks, met } = checkConditions(module, automation, context);
-  const run = await AutomationRun.create(
-    {
-      automation_id: automation.id,
-      event_id,
-      event_type: automation.event_type,
-      record_id,
-      record_label: labelOf(module, context),
-      is_test: false,
-      status: met ? "waiting" : "not_met",
-      context,
-      checks,
-      finished_at: met ? null : new Date(),
-    },
-    { transaction },
-  );
-  if (met) await addSteps(run, automation, transaction);
+  const goesOn = met || isTest;
+  const run = AutomationRun.build({
+    automation_id: automation.id,
+    event_type: automation.event_type,
+    record_id,
+    record_label: labelOf(module, context),
+    is_test: isTest,
+    status: goesOn ? "waiting" : "not_met",
+    context,
+    checks,
+    finished_at: goesOn ? null : new Date(),
+  });
+  const names = goesOn
+    ? await Promise.all(automation.actions.map((action) => namesOf(action, { run, automation })))
+    : [];
+  return async (eventId: string, transaction: Transaction) => {
+    await run.set({ event_id: eventId }).save({ transaction });
+    if (goesOn) await addSteps(run, automation, names, transaction);
+    return run;
+  };
 };
 
 const startRuns = async (event: AutomationEvent) => {
   const { module, record_id, visible_to } = event;
   const chain = event.chain ?? [];
+  const events = isModule(module) ? await eventsIn(event) : [];
   const allowed: Automation[] = [];
-  if (isModule(module) && chain.length < LONGEST_CHAIN) {
-    const types = (await eventsIn(event)).map(({ type }) => type);
+  if (chain.length < LONGEST_CHAIN) {
     const automations = await Automation.findAll({
-      where: { event_type: types, is_active: true, active_since: { [Op.lte]: event.created_at } },
+      where: {
+        event_type: events.map(({ type }) => type),
+        is_active: true,
+        active_since: { [Op.lte]: event.created_at },
+      },
     });
     for (const automation of automations) {
-      if (chain.includes(automation.id)) continue;
+      if (chain.includes(automation.id) || !isModule(module)) continue;
       const owner = automation.created_by;
       const sees = visible_to ? visible_to.includes(owner) : await maySee(owner, module, record_id);
       if (sees) allowed.push(automation);
     }
   }
-  const context =
-    allowed.length > 0 && isModule(module)
-      ? await buildContext(module, record_id, event.snapshot, event.changes)
-      : undefined;
+  const context = isModule(module) ? await buildContext(module, record_id, event.snapshot, event.changes) : undefined;
+  const plans =
+    context && isModule(module)
+      ? await Promise.all(allowed.map((automation) => planRun(automation, { module, record_id }, context)))
+      : [];
 
   await sequelize.transaction(async (transaction) => {
-    for (const automation of allowed) {
-      if (!context || !isModule(module)) break;
-      await saveRun(automation, { module, record_id, event_id: event.id }, context, transaction);
-    }
-    await event.update({ status: "done", locked_until: null }, { transaction });
+    await event.update(
+      {
+        number: await takeNumbers("event", 1, transaction),
+        event_type: mainEvent(events)?.type,
+        record_label: context && isModule(module) ? labelOf(module, context) : null,
+        status: "done",
+        locked_until: null,
+      },
+      { transaction },
+    );
+    for (const save of plans) await save(event.id, transaction);
   });
 };
+
+type Started = Pick<AutomationEvent, "record_id" | "changes" | "snapshot"> & { module: ModuleKey };
+
+/** Saves an event that no change in the app brought about, and that one automation is there for. */
+const addEvent = async (
+  automation: Automation,
+  { module, record_id, changes, snapshot }: Started,
+  more: Pick<AutomationEventAttributes, "source" | "action" | "actor_id">,
+  context: AutomationContext,
+  transaction: Transaction,
+) =>
+  AutomationEvent.create(
+    {
+      ...more,
+      number: await takeNumbers("event", 1, transaction),
+      event_type: automation.event_type,
+      record_label: labelOf(module, context),
+      module,
+      record_id,
+      changes,
+      snapshot,
+      status: "done",
+    },
+    { transaction },
+  );
 
 const startTimed = async ({ automation, event, take }: TimedStart) => {
   const { module, record_id, snapshot, changes } = event;
   const context = await buildContext(module, record_id, snapshot, changes, automation.timing);
+  const save = await planRun(automation, event, context);
   await sequelize.transaction(async (transaction) => {
-    if (await take(transaction)) await saveRun(automation, event, context, transaction);
+    if (!(await take(transaction))) return;
+    const { id } = await addEvent(automation, event, { source: "time", action: "timed" }, context, transaction);
+    await save(id, transaction);
   });
 };
 
@@ -136,25 +197,28 @@ const awaitsAnswer = (action: Action) => action.kind === "webhook" && !!action.a
 
 const startOf = ({ wait }: Action) => new Date(Date.now() + (wait ? wait.amount * TIME_UNITS[wait.unit] : 0));
 
-const addSteps = (run: AutomationRun, automation: Automation, transaction?: Transaction, claimed = false) => {
-  const first = automation.actions.findIndex(awaitsAnswer);
-  return Promise.all(
-    automation.actions.map((action, position) =>
-      AutomationStep.create(
-        {
-          run_id: run.id,
-          position,
-          kind: action.kind,
-          action,
-          status: "waiting",
-          attempts: [],
-          // A test doesn't wait, except for an answer that later actions need.
-          next_attempt_at: first >= 0 && position > first ? null : claimed ? new Date() : startOf(action),
-          locked_until: claimed ? new Date(Date.now() + CLAIM_FOR) : null,
-        },
-        { transaction },
-      ),
-    ),
+type Names = Awaited<ReturnType<typeof namesOf>>;
+
+const addSteps = async (run: AutomationRun, automation: Automation, names: Names[], transaction: Transaction) => {
+  const { actions } = automation;
+  const first = actions.findIndex(awaitsAnswer);
+  const number = await takeNumbers("output", actions.length, transaction);
+  // A test is done here and now, so it waits for nothing but an answer that later actions need.
+  const startsAt = (action: Action) => (run.is_test ? new Date() : startOf(action));
+  await AutomationStep.bulkCreate(
+    actions.map((action, position) => ({
+      number: number + position,
+      run_id: run.id,
+      position,
+      kind: action.kind,
+      action,
+      ...names[position],
+      status: "waiting" as const,
+      attempts: [],
+      next_attempt_at: first >= 0 && position > first ? null : startsAt(action),
+      locked_until: run.is_test ? new Date(Date.now() + CLAIM_FOR) : null,
+    })),
+    { transaction },
   );
 };
 
@@ -191,13 +255,23 @@ const statusOf = (steps: AutomationStep[]): RunStatus => {
   return open ?? (steps.every((step) => step.status === "skipped") ? "skipped" : "done");
 };
 
-const updateRun = async (runId: string) => {
-  const status = statusOf(
-    await AutomationStep.findAll({ where: { run_id: runId }, attributes: ["status", "next_attempt_at"] }),
-  );
-  const isOver = status === "done" || status === "failed" || status === "skipped";
-  await AutomationRun.update({ status, finished_at: isOver ? new Date() : null }, { where: { id: runId } });
-};
+/** Sets the status of a run after one of its steps changed. */
+const updateRun = (runId: string) =>
+  sequelize.transaction(async (transaction) => {
+    // Steps can end at the same moment. One after the other, or the last to write may not know of the other.
+    await AutomationRun.findByPk(runId, { attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE });
+    const steps = await AutomationStep.findAll({
+      where: { run_id: runId },
+      attributes: ["status", "next_attempt_at"],
+      transaction,
+    });
+    const status = statusOf(steps);
+    const isOver = status === "done" || status === "failed" || status === "skipped";
+    await AutomationRun.update(
+      { status, finished_at: isOver ? new Date() : null },
+      { where: { id: runId }, transaction },
+    );
+  });
 
 const doAction = async (step: AutomationStep, run: AutomationRun): Promise<Done | PutOff> => {
   const automation = run.automation!;
@@ -280,6 +354,8 @@ const takeStep = async (step: AutomationStep) => {
     ],
   });
   if (!run?.automation) return;
+  // Someone may have changed the connection, or the job may have another recruiter by now.
+  await step.update(await namesOf(step.action, { run, automation: run.automation }));
   const failed = (error: Error) => {
     logger.error(`Automation step ${step.id} failed`, error);
     return notDone("internal");
@@ -378,26 +454,15 @@ export const stopEngine = () => {
   clearInterval(lookTimer);
 };
 
-/** Sends a test right away, whether or not the conditions are met, and never again by itself. */
-export const runTest = async (
-  automation: Automation,
-  event: Pick<AutomationEvent, "module" | "record_id" | "changes" | "snapshot">,
-) => {
-  const { module, record_id } = event;
-  if (!isModule(module)) throw new Error(`Unknown module ${module}`);
-  const context = await buildContext(module, record_id, event.snapshot, event.changes, automation.timing);
-  const { checks } = checkConditions(module, automation, context);
-  const run = await AutomationRun.create({
-    automation_id: automation.id,
-    event_type: automation.event_type,
-    record_id,
-    record_label: labelOf(module, context),
-    is_test: true,
-    status: "waiting",
-    context,
-    checks,
+/** Does everything right away, whether or not the conditions are met, and never again by itself. */
+export const runTest = async (automation: Automation, event: SampleEvent) => {
+  const context = withTiming(event.context, automation.timing);
+  const save = await planRun(automation, event, context, true);
+  const run = await sequelize.transaction(async (transaction) => {
+    const how = { source: "test", action: event.action, actor_id: automation.created_by } as const;
+    const { id } = await addEvent(automation, event, how, context, transaction);
+    return save(id, transaction);
   });
-  await addSteps(run, automation, undefined, true);
   // One round, and another for what each awaited answer lets start.
   for (let round = 0; round <= automation.actions.length; round++) {
     const ready = await AutomationStep.findAll({
@@ -419,6 +484,12 @@ export const decideStep = async (step: AutomationStep, run: AutomationRun, isYes
       { where: { id: step.id, status: "to_approve" }, transaction },
     );
     if (count === 0) return false;
+    // The bell told them once for each action that waits.
+    const notice = await Notification.findOne({
+      where: { user_id: run.automation!.created_by, module: "run", record_id: run.id },
+      transaction,
+    });
+    await notice?.destroy({ transaction });
     await step.reload({ transaction });
     await goOnAfter(step, run.is_test, transaction);
     return true;
@@ -430,31 +501,61 @@ export const decideStep = async (step: AutomationStep, run: AutomationRun, isYes
   return isDecided;
 };
 
+/** Changes steps that no server is busy with. False: there was nothing left to change. */
+const changeSteps = async (steps: AutomationStep[], changesOf: (step: AutomationStep) => Partial<AutomationStep>) => {
+  const counts = await Promise.all(
+    steps.map((step) =>
+      AutomationStep.update(changesOf(step), { where: { id: step.id, status: step.status, ...isFree() } }),
+    ),
+  );
+  if (counts.every(([count]) => count === 0)) return false;
+  await Promise.all([...new Set(steps.map(({ run_id }) => run_id))].map(updateRun));
+  wakeEngine();
+  return true;
+};
+
 /**
  * Does what failed again. A webhook sends the same message with the same number,
  * to the connection the automation uses now, and so does an email that a person
  * said yes to. Anything else is made anew. The waits start from the beginning.
  */
-export const retryRun = async (run: AutomationRun): Promise<boolean> => {
-  const steps = await AutomationStep.findAll({ where: { run_id: run.id, status: ["failed", "retrying"] } });
-  const counts = await Promise.all(
-    steps.map(({ id, action, position, kind, approved_at }) =>
-      AutomationStep.update(
-        {
-          ...(kind !== "webhook" && !approved_at && { request: null }),
-          status: "waiting",
-          tries: 0,
-          problem: null,
-          next_attempt_at: new Date(),
-          finished_at: null,
-          action: run.automation?.actions[position] ?? action,
-        },
-        { where: { id, status: ["failed", "retrying"], ...isFree() } },
-      ),
-    ),
+export const retrySteps = (steps: AutomationStep[], automation: Automation) =>
+  changeSteps(
+    steps.filter(({ status }) => status === "failed" || status === "retrying"),
+    ({ action, position, kind, approved_at }) => ({
+      ...(kind !== "webhook" && !approved_at && { request: null }),
+      status: "waiting",
+      tries: 0,
+      problem: null,
+      next_attempt_at: new Date(),
+      finished_at: null,
+      action: automation.actions[position] ?? action,
+    }),
   );
-  if (counts.every(([count]) => count === 0)) return false;
-  await updateRun(run.id);
-  wakeEngine();
-  return true;
+
+const isPlanned = ({ status, next_attempt_at }: AutomationStep) =>
+  (status === "waiting" || status === "retrying") && !!next_attempt_at;
+
+/** Does an action that waits for its time right away, also at night: a person decided so. */
+export const runStepNow = (step: AutomationStep) =>
+  changeSteps([step].filter(isPlanned), ({ action }) => ({
+    action: action.kind === "email" ? { ...action, at_night: true } : action,
+    problem: null,
+    next_attempt_at: new Date(),
+  }));
+
+/** Leaves out an action that waits, and those that need its answer. */
+export const cancelStep = async (step: AutomationStep, run: AutomationRun): Promise<boolean> => {
+  const isCancelled = await sequelize.transaction(async (transaction) => {
+    const [count] = await AutomationStep.update(
+      { status: "skipped", problem: { code: "cancelled" }, next_attempt_at: null, finished_at: new Date() },
+      { where: { id: step.id, status: ["waiting", "retrying"], ...isFree() }, transaction },
+    );
+    if (count === 0) return false;
+    await step.reload({ transaction });
+    await goOnAfter(step, run.is_test, transaction);
+    return true;
+  });
+  if (isCancelled) await updateRun(run.id);
+  return isCancelled;
 };

@@ -1,58 +1,40 @@
-import { useState, type ReactNode } from "react";
-import { ChevronRight, Eye } from "lucide-react";
+import { useState } from "react";
+import { Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { useAction } from "@/hooks/useAction";
 import { isAllowed } from "@/lib/access";
-import { automationUrls } from "@/lib/automations";
+import { automationUrls, capitalize, waitText } from "@/lib/automations";
 import { formatDateTime } from "@/lib/format";
-import {
-  automationService,
-  type Action,
-  type AutomationRunDetail,
-  type Catalogue,
-  type RunStep,
-  type StepPart,
+import type {
+  Action,
+  AutomationInput,
+  AutomationRunDetail,
+  Catalogue,
+  Output,
+  PagePart,
+  RunStep,
 } from "@/services/automationService";
+import { Attempts, prettyJson } from "./Attempts";
 import { CodeBox } from "./CodeBox";
+import { Decision } from "./Decision";
 import { FilledPlaces } from "./FilledPlaces";
+import { More } from "./More";
+import { OutputPage } from "./OutputPage";
 import { PageDialog } from "./PageDialog";
+import { PagePreview } from "./PagePreview";
 import { Station } from "./Station";
 
-const prettyJson = (text: string) => {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
+const SENDS: Partial<Record<RunStep["status"], string>> = {
+  to_approve: "What will be sent",
+  planned: "What would be sent",
 };
-
-/** Something that few people need, closed until they ask for it. */
-const More = ({ title, children }: { title: string; children: ReactNode }) => (
-  <Collapsible>
-    <CollapsibleTrigger className="group/more flex items-center gap-1 text-sm text-blue-700 hover:underline">
-      <ChevronRight className="size-4 transition-transform group-data-[state=open]/more:rotate-90" aria-hidden />
-      {title}
-    </CollapsibleTrigger>
-    <CollapsibleContent className="space-y-3 pt-2">{children}</CollapsibleContent>
-  </Collapsible>
-);
 
 /** Every attempt and exactly what was sent, for whoever runs the receiving system. */
 const TechnicalDetails = ({ step }: { step: RunStep }) => (
   <More title="Technical details">
-    {step.attempts.map(({ at, ms, status, answer, problem }) => (
-      <div key={at} className="space-y-1 rounded-md border p-3 text-sm">
-        <p>
-          {formatDateTime(at)}: {status ? `answered with ${status}` : "no answer"} after {(ms / 1000).toFixed(1)} s
-        </p>
-        {problem?.detail && !status && <p className="text-xs text-muted-foreground">{problem.detail}</p>}
-        {answer && <CodeBox label="The receiver's answer">{prettyJson(answer)}</CodeBox>}
-      </div>
-    ))}
+    <Attempts attempts={step.attempts} />
     {step.request && "url" in step.request && (
-      <CodeBox label={`${step.status === "to_approve" ? "What will be sent" : "What was sent"} to ${step.request.url}`}>
+      <CodeBox label={`${SENDS[step.status] ?? "What was sent"} to ${step.request.url}`}>
         {prettyJson(step.request.body)}
       </CodeBox>
     )}
@@ -60,19 +42,20 @@ const TechnicalDetails = ({ step }: { step: RunStep }) => (
 );
 
 /** Problems that are solved by changing the connection. */
-const CONNECTION_PROBLEMS = ["refused_key", "not_found", "unknown_address", "unsafe_address", "moved", "gone"];
+export const CONNECTION_PROBLEMS = ["refused_key", "not_found", "unknown_address", "unsafe_address", "moved", "gone"];
 
 /** How a step is called in each state. */
-const stepTitle = ({ status, action, request, connection_name, template_name }: RunStep): string => {
-  const person = (request && "title" in request && request.to) || "a person";
-  const receiver = connection_name ?? "a deleted connection";
-  const page = template_name ?? "The document";
+export const stepTitle = ({ status, action, receiver: name, template }: Output): string => {
+  const person = name ?? "a person";
+  const receiver = name ?? "a deleted connection";
+  const page = template ?? "The document";
   const titles: Record<Action["kind"], Record<RunStep["status"], string>> = {
     webhook: {
       done: `Webhook sent to ${receiver}`,
       failed: `Webhook to ${receiver} failed`,
       retrying: `Sending to ${receiver} again soon`,
-      waiting: `Sending to ${receiver}`,
+      waiting: `Webhook to ${receiver}`,
+      planned: `It would send a webhook to ${receiver}`,
       to_approve: `Webhook to ${receiver} is ready`,
       skipped: `Webhook to ${receiver} not sent`,
     },
@@ -80,7 +63,8 @@ const stepTitle = ({ status, action, request, connection_name, template_name }: 
       done: `Email sent to ${person}`,
       failed: "Email not sent",
       retrying: "Sending the email again soon",
-      waiting: "Sending an email",
+      waiting: name ? `Email to ${name}` : "Email",
+      planned: `It would send an email to ${person}`,
       to_approve: `Email to ${person} is ready`,
       skipped: "Email not sent",
     },
@@ -88,7 +72,8 @@ const stepTitle = ({ status, action, request, connection_name, template_name }: 
       done: `Task created for ${person}`,
       failed: "Task not created",
       retrying: "Creating the task again soon",
-      waiting: "Create a task",
+      waiting: name ? `Task for ${name}` : "Task",
+      planned: `It would create a task for ${person}`,
       to_approve: `Task for ${person} is ready`,
       skipped: "Task not created",
     },
@@ -96,7 +81,8 @@ const stepTitle = ({ status, action, request, connection_name, template_name }: 
       done: `${person} was notified`,
       failed: "Nobody was notified",
       retrying: "Notifying again soon",
-      waiting: "Notify a person",
+      waiting: name ? `Message to ${name}` : "Message",
+      planned: `It would notify ${person}`,
       to_approve: `Message to ${person} is ready`,
       skipped: "Nobody was notified",
     },
@@ -104,7 +90,8 @@ const stepTitle = ({ status, action, request, connection_name, template_name }: 
       done: `${page} was made`,
       failed: "Document not made",
       retrying: "Making the document again soon",
-      waiting: "Make a document",
+      waiting: template ?? "Document",
+      planned: template ? `It would make "${template}"` : "It would make a document",
       to_approve: `${page} is ready`,
       skipped: "Document not made",
     },
@@ -113,18 +100,24 @@ const stepTitle = ({ status, action, request, connection_name, template_name }: 
 };
 
 export interface PathProps {
-  run: AutomationRunDetail;
+  /** One that happened, or one that was only worked out. */
+  run: Pick<
+    AutomationRunDetail,
+    "event_type" | "event_label" | "record_label" | "is_test" | "status" | "created_at" | "context" | "checks" | "steps"
+  > &
+    Partial<Pick<AutomationRunDetail, "may" | "event">> & { automation?: { match?: AutomationInput["match"] } };
   catalogue: Catalogue;
   /** After the person said yes or no. Left out where they can't. */
   onDecided?: () => void;
 }
 
 /** What a message says, with its finished pages to open. */
-const SentMessage = ({ step, run, catalogue }: PathProps & { step: RunStep }) => {
-  const [open, setOpen] = useState<StepPart>();
+const SentMessage = ({ step, catalogue }: { step: RunStep; catalogue: Catalogue }) => {
+  const [open, setOpen] = useState<PagePart>();
   if (!step.request || !("title" in step.request)) return null;
-  const { request } = step;
+  const { request, pages } = step;
   const page = open && request[open];
+  const html = open && pages?.[open];
   return (
     <div className="space-y-2 rounded-md border bg-surface p-3 text-sm [overflow-wrap:anywhere]">
       <p className="font-medium text-foreground">{request.title}</p>
@@ -152,47 +145,38 @@ const SentMessage = ({ step, run, catalogue }: PathProps & { step: RunStep }) =>
       </div>
       {open && page && (
         <PageDialog
-          runId={run.id}
-          stepId={step.id}
-          part={open}
           title={page.title}
-          paper={page.paper}
-          catalogue={catalogue}
+          description={
+            html
+              ? "This is how it would look. Nothing was sent."
+              : page.paper
+                ? "Choose the paper, then print or download it."
+                : "This is what the person receives."
+          }
           onClose={() => setOpen(undefined)}
-        />
+        >
+          {html ? (
+            <PagePreview html={html} title={page.title} className="h-[60vh]" />
+          ) : (
+            <OutputPage outputId={step.id} part={open} title={page.title} paper={page.paper} catalogue={catalogue} />
+          )}
+        </PageDialog>
       )}
     </div>
   );
 };
 
-/** The person's yes or no to an action that was prepared. */
-const Decision = ({ step, run, onDecided }: { step: RunStep; run: AutomationRunDetail; onDecided: () => void }) => {
-  const { busy, run: act } = useAction();
-  const decide = async (approve: boolean) => {
-    const done = await act(() => automationService.decide(run.id, step.id, approve), {
-      success: approve ? "Approved" : "Nothing will be done",
-      failure: "Couldn't save your answer",
-    });
-    // Also when it failed: someone may have answered in another tab.
-    onDecided();
-    return done;
-  };
-  return (
-    <div className="flex flex-wrap gap-2">
-      <Button size="sm" disabled={busy} onClick={() => decide(true)}>
-        {step.problem?.code === "details_missing" ? "Send it as it is" : "Approve"}
-      </Button>
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => decide(false)}>
-        Say no
-      </Button>
-    </div>
-  );
+/** What would hold an action back when its time comes. */
+const HOLDS: Record<NonNullable<RunStep["waits_for"]>, string> = {
+  to_approve: "It would first wait for your yes.",
+  details_missing: "Some details are missing, so it would first ask you.",
+  night: "It is night now, so it would wait until the morning.",
 };
 
 /** One action of a run: how it went, what it sent, and what is left to do. */
 export const StepStation = ({ step, ...path }: PathProps & { step: RunStep }) => {
-  const { run, onDecided } = path;
-  const { status, problem, request, action, next_attempt_at } = step;
+  const { run, catalogue, onDecided } = path;
+  const { status, problem, request, action, next_attempt_at, waits_for } = step;
   const tries = step.attempts.length;
   const places = request?.places ?? [];
   const missing = places.filter(({ value }) => value === null).length;
@@ -209,11 +193,17 @@ export const StepStation = ({ step, ...path }: PathProps & { step: RunStep }) =>
           )}
         </div>
       )}
-      <SentMessage step={step} {...path} />
+      <SentMessage step={step} catalogue={catalogue} />
       {places.length > 0 && (
         <More title={missing ? `Details used (${missing} missing)` : "Details used"}>
           <FilledPlaces places={places} />
         </More>
+      )}
+      {status === "planned" && (action.wait || waits_for) && (
+        <p className="text-sm text-muted-foreground">
+          {action.wait && `${capitalize(waitText(action.wait))} after the event. `}
+          {waits_for && HOLDS[waits_for]}
+        </p>
       )}
       {status === "waiting" && (action.wait || problem) && next_attempt_at && (
         <p className="text-sm text-muted-foreground">Planned for {formatDateTime(next_attempt_at)}.</p>
@@ -228,8 +218,13 @@ export const StepStation = ({ step, ...path }: PathProps & { step: RunStep }) =>
       )}
       {status === "done" && tries > 1 && <p className="text-sm text-muted-foreground">It took {tries} attempts.</p>}
       {action.kind === "webhook" && (tries > 0 || request) && <TechnicalDetails step={step} />}
+      {step.number && (
+        <Link to={automationUrls.output(step.id)} className="text-sm text-blue-700 hover:underline">
+          Output {step.number}
+        </Link>
+      )}
       {status === "to_approve" && onDecided && isAllowed(run, "automation.manageRun") && (
-        <Decision step={step} run={run} onDecided={onDecided} />
+        <Decision step={step} onDecided={onDecided} />
       )}
     </Station>
   );

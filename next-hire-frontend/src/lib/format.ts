@@ -213,3 +213,19 @@ export const formatFileSize = (bytes?: number | null): string => {
 
 /** A number with its noun: "1 application", "2 applications". */
 export const formatCount = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+const LONGER: [unit: string, ms: number][] = [
+  ["day", 86_400_000],
+  ["hour", 3_600_000],
+  ["minute", 60_000],
+];
+
+/** How long something took: "0.4 s", "12 s", "3 minutes", "2 days". */
+export const formatElapsed = (ms?: number | null): string | null => {
+  if (ms === null || ms === undefined) return null;
+  const [unit, size] = LONGER.find(([, least]) => ms >= least) ?? [];
+  if (unit && size) return formatCount(Math.round(ms / size), unit);
+  if (ms < 50) return "< 0.1 s";
+  const seconds = ms / 1000;
+  return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)} s`;
+};

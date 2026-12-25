@@ -4,12 +4,20 @@ import type { FilledBlock, FilledDocument, Paper } from "../types";
 const SIGNS: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (text: string) => text.replace(/[&<>"']/g, (sign) => SIGNS[sign]);
 
+/** A very long word, such as a web address, can break in the middle. Otherwise it pushes the page off its paper. */
+const toBreakable = (text: string) =>
+  text
+    .split(/(\S{24})(?=[^\s\p{M}])/u)
+    .filter(Boolean)
+    .map(escape)
+    .join("<wbr>");
+
 /** Text as people wrote it: line breaks stay, and web addresses can be opened. */
 const toHtmlText = (text: string) =>
   text
     .split(/(https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)])/)
     .map((part, index) =>
-      index % 2 ? `<a href="${escape(part)}" style="color:#2f6f56">${escape(part)}</a>` : escape(part),
+      index % 2 ? `<a href="${escape(part)}" style="color:#2f6f56">${toBreakable(part)}</a>` : toBreakable(part),
     )
     .join("")
     .replace(/\r?\n/g, "<br>");
@@ -35,16 +43,19 @@ const toHtmlBlock = async (block: FilledBlock, codeSource: CodeSource): Promise<
       return `<table role="presentation" style="border-collapse:collapse;width:100%;margin:0 0 16px">${block.rows
         .map(
           ({ label, text }) =>
-            `<tr class="row"><td style="${CELL};width:35%;color:#5b6b65">${escape(label)}</td><td style="${CELL}">${toHtmlText(text)}</td></tr>`,
+            `<tr class="row"><td style="${CELL};width:35%;color:#5b6b65">${toBreakable(label)}</td><td style="${CELL}">${toHtmlText(text)}</td></tr>`,
         )
         .join("")}</table>`;
     case "bullets":
-      return `<ul style="margin:0 0 16px;padding-left:24px">${block.items.map((item) => `<li>${escape(item)}</li>`).join("")}</ul>`;
+      return `<ul style="margin:0 0 16px;padding-left:24px">${block.items.map((item) => `<li>${toBreakable(item)}</li>`).join("")}</ul>`;
     case "table":
       return `<table style="border-collapse:collapse;width:100%;margin:0 0 16px"><thead><tr>${block.columns
         .map((column) => `<th style="${CELL};color:#5b6b65;font-weight:600">${escape(column)}</th>`)
         .join("")}</tr></thead><tbody>${block.rows
-        .map((row) => `<tr class="row">${row.map((cell) => `<td style="${CELL}">${escape(cell)}</td>`).join("")}</tr>`)
+        .map(
+          (row) =>
+            `<tr class="row">${row.map((cell) => `<td style="${CELL}">${toBreakable(cell)}</td>`).join("")}</tr>`,
+        )
         .join("")}</tbody></table>`;
     case "code": {
       if (!block.text) return "";

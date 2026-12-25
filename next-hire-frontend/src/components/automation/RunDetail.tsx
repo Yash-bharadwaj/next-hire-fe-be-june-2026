@@ -51,7 +51,7 @@ export const RunDetail = ({ id }: { id: string }) => {
         error={failed.error}
         errorStatus={failed.errorStatus}
         onRetry={() => [query, catalogue].forEach(({ refresh }) => refresh())}
-        action={<Button onClick={() => navigate(automationUrls.activity())}>Back to activity</Button>}
+        action={<Button onClick={() => navigate(automationUrls.view("events"))}>Back to events</Button>}
       />
     );
   }
@@ -62,19 +62,20 @@ export const RunDetail = ({ id }: { id: string }) => {
     if (await act(() => automationService.retry(id), messages)) query.refresh();
   };
 
+  const { event } = run;
   const mayRetry = !run.is_test && isAllowed(run, "automation.manageRun");
   return (
     <div className="space-y-4">
       <PageHeader
-        title={run.event_label}
-        description={run.record_label}
+        title={run.automation?.name ?? run.event_label}
+        description={`${event?.number ? `Event ${event.number}: ` : ""}${run.event_label}, ${run.record_label}`}
         badges={
           <>
             <StatusBadge kind="automationRun" value={run.status} />
             {run.is_test && <ToneBadge tone="purple">Test</ToneBadge>}
           </>
         }
-        onBack={() => navigate(automationUrls.activity())}
+        onBack={() => navigate(event ? automationUrls.event(event.id) : automationUrls.view("events"))}
         actions={
           run.automation && (
             <Button asChild variant="outline">

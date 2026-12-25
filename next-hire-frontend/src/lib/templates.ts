@@ -99,7 +99,8 @@ const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** Our detail that most likely goes under a receiver's name: "employee.firstName" gets the first name. */
 const guessDetail = (name: string, fields: FieldInfo[]): string => {
-  const [last, before = ""] = name.split(".").reverse().map(plain);
+  const [written, before = ""] = name.split(".").reverse().map(plain);
+  const last = written.replace(/^e?mail(address)?$/, "email");
   const same = fields.filter((field) => plain(field.name) === last || plain(field.label) === last);
   const whole = fields.find(({ path }) => plain(path) === before + last || plain(path) === last);
   const found = whole ?? same[0];

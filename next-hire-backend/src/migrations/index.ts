@@ -11,6 +11,7 @@ import { sessionVersion } from "./0007-session-version";
 import { automations } from "./0008-automations";
 import { timedAutomations } from "./0009-timed-automations";
 import { automationTemplates } from "./0010-automation-templates";
+import { automationNumbers } from "./0011-automation-numbers";
 
 /**
  * Database changes, each applied once per database and in this order.
@@ -43,6 +44,7 @@ const migrations: Migration[] = [
   automations,
   timedAutomations,
   automationTemplates,
+  automationNumbers,
 ];
 
 const TABLE = "schema_migrations";

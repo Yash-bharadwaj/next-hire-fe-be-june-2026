@@ -3,6 +3,7 @@ export const RULE_NAMES = [
   "account.own",
   "automation.manage",
   "automation.manageConnection",
+  "automation.manageOutput",
   "automation.manageRun",
   "automation.manageTemplate",
   "candidate.delete",

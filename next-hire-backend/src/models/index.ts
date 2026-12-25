@@ -25,6 +25,7 @@ import { Ticket } from "./Ticket";
 import {
   Automation,
   AutomationConnection,
+  AutomationCounter,
   AutomationEvent,
   AutomationEventType,
   AutomationRun,
@@ -182,6 +183,7 @@ export function applyAssociations() {
 
   // Automations
   AutomationRun.belongsTo(Automation, { foreignKey: "automation_id", as: "automation" });
+  AutomationEvent.hasMany(AutomationRun, { foreignKey: "event_id", as: "runs" });
   AutomationRun.belongsTo(AutomationEvent, { foreignKey: "event_id", as: "event" });
   AutomationRun.hasMany(AutomationStep, { foreignKey: "run_id", as: "steps" });
   AutomationStep.belongsTo(AutomationRun, { foreignKey: "run_id", as: "run" });
@@ -212,6 +214,7 @@ export {
   Ticket,
   Automation,
   AutomationConnection,
+  AutomationCounter,
   AutomationEvent,
   AutomationEventType,
   AutomationRun,

@@ -31,11 +31,21 @@ const owner = {
   onDelete: "CASCADE",
 };
 
-/** Something that happened to a record, saved together with the change itself. */
+/** Where an event came from: a change in the app, a moment that came, or someone who tried an automation. */
+export type EventSource = "app" | "time" | "test";
+
+/** Something that happened to a record. A change in the app is saved together with its event. */
 export interface AutomationEventAttributes {
   id: string;
+  /** Its name for people. Given when the engine takes it up, so that saving a record never waits for it. */
+  number?: number | null;
+  source: EventSource;
+  /** The event in the catalogue that says best what happened. Never one that somebody defined, unless it is a test. */
+  event_type?: string | null;
+  record_label?: string | null;
   module: string;
-  action: "created" | "updated" | "deleted";
+  /** "timed": it only became time for the record. */
+  action: "created" | "updated" | "deleted" | "timed";
   record_id: string;
   /** What changed, as `{ status: { from, to } }`. Empty for a new or deleted record. */
   changes: RecordedChanges;
@@ -53,9 +63,13 @@ export interface AutomationEventAttributes {
 
 export class AutomationEvent extends Model<
   AutomationEventAttributes,
-  Optional<AutomationEventAttributes, "id" | "status">
+  Optional<AutomationEventAttributes, "id" | "status" | "source">
 > {
   declare id: string;
+  declare number: number | null;
+  declare source: EventSource;
+  declare event_type: string | null;
+  declare record_label: string | null;
   declare module: string;
   declare action: AutomationEventAttributes["action"];
   declare record_id: string;
@@ -67,11 +81,18 @@ export class AutomationEvent extends Model<
   declare status: AutomationEventAttributes["status"];
   declare locked_until: Date | null;
   declare readonly created_at: Date;
+
+  // Associations
+  declare runs?: AutomationRun[];
 }
 
 AutomationEvent.init(
   {
     id,
+    number: { type: DataTypes.INTEGER, allowNull: true },
+    source: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "app" },
+    event_type: { type: DataTypes.STRING(80), allowNull: true },
+    record_label: { type: DataTypes.STRING, allowNull: true },
     module: { type: DataTypes.STRING(40), allowNull: false },
     action: { type: DataTypes.STRING(20), allowNull: false },
     record_id: { type: DataTypes.UUID, allowNull: false },
@@ -88,8 +109,27 @@ AutomationEvent.init(
     modelName: "AutomationEvent",
     tableName: "automation_events",
     updatedAt: false,
-    indexes: [{ fields: ["status", "created_at"] }, { fields: ["record_id"] }],
+    indexes: [
+      { fields: ["status", "created_at"] },
+      { fields: ["record_id"] },
+      { unique: true, fields: ["number"] },
+      { fields: ["actor_id", "created_at"] },
+    ],
   },
+);
+
+/** The last number given to an event and to an output. */
+export class AutomationCounter extends Model<{ name: string; value: number }> {
+  declare name: "event" | "output";
+  declare value: number;
+}
+
+AutomationCounter.init(
+  {
+    name: { type: DataTypes.STRING(20), primaryKey: true },
+    value: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  },
+  { sequelize, modelName: "AutomationCounter", tableName: "automation_counters", timestamps: false },
 );
 
 /** An event someone defined themselves: a field that changes, optionally from or to one value. */
@@ -306,7 +346,7 @@ export type RunStatus = (typeof RUN_STATUSES)[number];
 export interface AutomationRunAttributes {
   id: string;
   automation_id: string;
-  /** Empty for a test, and when it was time that started the run. */
+  /** Empty only for runs from before every start had an event. */
   event_id?: string | null;
   event_type: string;
   record_id: string;
@@ -383,13 +423,18 @@ AutomationRun.init(
 /** "to_approve": waits for a person. "skipped": not done on purpose. */
 export type StepStatus = "waiting" | "retrying" | "to_approve" | "done" | "failed" | "skipped";
 
-/** One action of a run, with every attempt to do it. */
+/** One action of a run, with every attempt to do it. People see it as an output. */
 export interface AutomationStepAttributes {
   id: string;
+  /** Its name for people. */
+  number?: number | null;
   run_id: string;
   position: number;
   kind: ActionKind;
   action: Action;
+  /** The names of the person or connection it goes to and of its template, as they were at the time. */
+  receiver?: string | null;
+  template?: string | null;
   status: StepStatus;
   /** What was sent or made. A webhook sends exactly this again on every attempt. */
   request?: ActionRequest | null;
@@ -411,10 +456,13 @@ export class AutomationStep extends Model<
   Optional<AutomationStepAttributes, "id" | "tries">
 > {
   declare id: string;
+  declare number: number | null;
   declare run_id: string;
   declare position: number;
   declare kind: ActionKind;
   declare action: Action;
+  declare receiver: string | null;
+  declare template: string | null;
   declare status: StepStatus;
   declare request: ActionRequest | null;
   declare attempts: StepAttempt[];
@@ -433,6 +481,7 @@ export class AutomationStep extends Model<
 AutomationStep.init(
   {
     id,
+    number: { type: DataTypes.INTEGER, allowNull: true },
     run_id: {
       type: DataTypes.UUID,
       allowNull: false,
@@ -442,6 +491,8 @@ AutomationStep.init(
     position: { type: DataTypes.INTEGER, allowNull: false },
     kind: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "webhook" },
     action: { type: DataTypes.JSON, allowNull: false },
+    receiver: { type: DataTypes.STRING, allowNull: true },
+    template: { type: DataTypes.STRING, allowNull: true },
     status: { type: DataTypes.STRING(20), allowNull: false },
     request: { type: DataTypes.JSON, allowNull: true },
     attempts: { type: DataTypes.JSON, allowNull: false },
@@ -457,7 +508,7 @@ AutomationStep.init(
     modelName: "AutomationStep",
     tableName: "automation_steps",
     updatedAt: false,
-    indexes: [{ fields: ["run_id"] }, { fields: ["status", "next_attempt_at"] }],
+    indexes: [{ fields: ["run_id"] }, { fields: ["status", "next_attempt_at"] }, { unique: true, fields: ["number"] }],
   },
 );
 

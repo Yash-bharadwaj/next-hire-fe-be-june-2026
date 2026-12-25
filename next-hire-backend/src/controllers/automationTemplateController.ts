@@ -14,6 +14,7 @@ import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { Automation, AutomationTemplate } from "../models";
 import { canSendEmail, sendEmail } from "../utils/email";
+import { searchAny } from "../utils/listQuery";
 
 const usesTemplate = (action: Action, id: string) =>
   Object.entries(action).some(([key, value]) => /^(template|attachment|mapping)_id$/.test(key) && value === id);
@@ -32,8 +33,9 @@ const withUsers = async (userId: string, templates: AutomationTemplate[]) => {
 
 /** The person's templates, and examples to start a new one from. */
 export const listTemplates = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { search } = req.query;
   const templates = await AutomationTemplate.findAll({
-    where: { created_by: req.user!.userId },
+    where: { created_by: req.user!.userId, ...(search ? searchAny(search, ["name", "title"]) : {}) },
     order: [["name", "ASC"]],
   });
   res.json({

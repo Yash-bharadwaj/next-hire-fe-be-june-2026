@@ -1,38 +1,33 @@
 import { Check, X } from "lucide-react";
 import { capitalize, conditionText, findField, timedText, valueText } from "@/lib/automations";
-import type { AutomationRunDetail, CatalogueEvent } from "@/services/automationService";
+import type { CatalogueEvent } from "@/services/automationService";
+import { Changes } from "./Changes";
 import { Station } from "./Station";
 import { StepStation, type PathProps } from "./StepStation";
 
 /** What happened, with the time that was chosen: "1 day before an interview". */
-const runTitle = ({ event_label, context }: AutomationRunDetail, event?: CatalogueEvent) =>
+const runTitle = ({ event_label, context }: PathProps["run"], event?: CatalogueEvent) =>
   event?.time && context.timing ? capitalize(timedText(event.time, context.timing)) : event_label;
 
 /** The way of one event through an automation: what happened, what was checked, and what was done. */
 export const RunPath = (path: PathProps) => {
   const { run, catalogue } = path;
   const event = catalogue.events.find(({ type }) => type === run.event_type);
-  const module = event?.module;
-  const changes = Object.entries(run.context.changes);
+  const hasChanges = Object.keys(run.context.changes).length > 0;
   const unmet = run.checks.filter(({ met }) => !met).length;
   // A test goes on where a real event would stop.
   const isOverridden = run.is_test && unmet > 0 && (run.automation?.match === "all" || unmet === run.checks.length);
   return (
     <ol>
-      <Station state="done" title={runTitle(run, event)} at={run.event?.created_at ?? run.created_at}>
+      <Station
+        state="done"
+        title={runTitle(run, event)}
+        at={
+          run.steps.some(({ status }) => status === "planned") ? undefined : (run.event?.created_at ?? run.created_at)
+        }
+      >
         <p className="text-sm text-muted-foreground">{run.record_label}</p>
-        {changes.length > 0 && (
-          <ul className="space-y-1 text-sm text-muted-foreground">
-            {changes.map(([name, { from, to }]) => {
-              const field = findField(catalogue, `${module}.${name}`);
-              return (
-                <li key={name}>
-                  {field?.label ?? name}: {valueText(from, field)} → {valueText(to, field)}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        {hasChanges && <Changes catalogue={catalogue} module={event?.module} changes={run.context.changes} />}
       </Station>
       <Station
         state={run.status === "not_met" || isOverridden ? "not_met" : "done"}

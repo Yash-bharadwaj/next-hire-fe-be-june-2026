@@ -43,6 +43,8 @@ interface UseServerTableOptions {
   /** Page-level filters, such as the summary cards. Changing them returns to page 1. */
   params?: ListParams;
   enabled?: boolean;
+  /** For a list that changes by itself: how many milliseconds until it is loaded again, or false. */
+  refreshEvery?: number | false;
 }
 
 const SEARCH_DELAY_MS = 300;
@@ -91,6 +93,7 @@ export function useServerTable<T, Extra = unknown>({
   rowsKey,
   params = {},
   enabled = true,
+  refreshEvery = false,
 }: UseServerTableOptions) {
   const layout = useOpeningLayout();
   const [query, setQueryState] = useState<TableQuery>(() =>
@@ -126,6 +129,7 @@ export function useServerTable<T, Extra = unknown>({
     queryKey: ["list", endpoint, requestKey],
     queryFn: ({ signal }) => fetchPage<T, Extra>(endpoint, rowsKey, JSON.parse(requestKey), signal),
     enabled,
+    refetchInterval: refreshEvery,
     // Keep the current rows on screen while the next ones load.
     placeholderData: keepPreviousData,
   });

@@ -3,7 +3,9 @@ import { isJobOwner, isJobStaff } from "../utils/jobPermissions";
 import {
   automation,
   automationConnection,
+  automationEvent,
   automationEventType,
+  automationOutput,
   automationRun,
   automationTemplate,
   calendarEvent,
@@ -173,6 +175,14 @@ export const RULES = {
   "automation.manageConnection": on(automationConnection, { recruiter: (record, me) => record.created_by === me }),
   "automation.manageEventType": on(automationEventType, { recruiter: (record, me) => record.created_by === me }),
   "automation.manageTemplate": on(automationTemplate, { recruiter: (record, me) => record.created_by === me }),
+  "automation.manageOutput": on(automationOutput, {
+    recruiter: (record, me) => record.run?.automation?.created_by === me,
+  }),
+  // What someone did themselves, and what reached their automations.
+  "automationEvent.view": on(automationEvent, {
+    recruiter: (record, me) =>
+      record.actor_id === me || !!record.runs?.some(({ automation: by }) => by?.created_by === me),
+  }),
   "automation.manageRun": on(automationRun, { recruiter: (record, me) => record.automation?.created_by === me }),
 } as const satisfies Record<string, Audience>;
 

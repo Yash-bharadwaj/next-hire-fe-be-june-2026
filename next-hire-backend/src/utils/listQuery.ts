@@ -1,5 +1,6 @@
 import { col, fn, Includeable, Model, ModelStatic, Op, Order, Utils, WhereOptions } from "sequelize";
 import { createError } from "../middleware/errorHandler";
+import type { Conditions } from "../types/records";
 import { likeOp } from "./searchOperators";
 
 // One contract for every table/list endpoint:
@@ -17,6 +18,8 @@ export interface ListField {
   filterable?: boolean;
   /** Turns stored values (e.g. user ids) into readable filter labels. */
   labels?: (values: string[]) => Promise<Map<string, string>>;
+  /** For a value that is worked out instead of stored: what can be chosen, and the records that have one of them. */
+  workedOut?: { options: { value: string; label: string }[]; where: (values: string[]) => Conditions };
 }
 
 export type ListFields = Record<string, ListField>;
@@ -64,6 +67,12 @@ export const searchAny = (term: unknown, paths: string[]) => ({
     })),
 });
 
+/** The same for records with a number: "42", "#42" and "Event 42" find that one too. */
+export const searchNumbered = (term: unknown, numberPath: string, paths: string[]) => {
+  const number = /^(?:#|(?:event|output) )?(\d{1,9})$/i.exec(String(term).trim())?.[1];
+  return number ? { [Op.or]: [{ [numberPath]: Number(number) }, searchAny(number, paths)] } : searchAny(term, paths);
+};
+
 /** Page and size of a list request, always whole, positive and within the limit. */
 export const parsePaging = (query: Record<string, unknown>, defaultLimit = 20) => {
   const page = toPositiveInt(query.page, 1);
@@ -92,7 +101,7 @@ export const parseListQuery = (
     .map(([name, values]) => {
       const field = Object.prototype.hasOwnProperty.call(fields, name) ? fields[name] : undefined;
       if (!field || field.filterable === false) throw createError(`Cannot filter by ${name}`, 400);
-      return { [whereKey(field.path)]: { [Op.in]: values } };
+      return field.workedOut?.where(values) ?? { [whereKey(field.path)]: { [Op.in]: values } };
     });
 
   return {
@@ -130,6 +139,8 @@ export const getFacetOptions = async (
 ): Promise<{ value: string; label: string }[]> => {
   const field = Object.prototype.hasOwnProperty.call(fields, facet) ? fields[facet] : undefined;
   if (!field || field.filterable === false) throw createError(`Cannot filter by ${facet}`, 400);
+
+  if (field.workedOut) return field.workedOut.options;
 
   const source = field.path.includes(".") ? field.path : `${model.name}.${field.path}`;
   const rows = (await model.findAll({

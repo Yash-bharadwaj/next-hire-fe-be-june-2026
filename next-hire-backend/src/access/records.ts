@@ -2,8 +2,10 @@ import { Op, type WhereOptions } from "sequelize";
 import {
   Automation,
   AutomationConnection,
+  AutomationEvent,
   AutomationEventType,
   AutomationRun,
+  AutomationStep,
   AutomationTemplate,
   BusinessPartner,
   CalendarEvent,
@@ -203,6 +205,44 @@ export const automationRun: RecordKind<AutomationRun> = {
       where,
       attributes: ["id"],
       include: [{ model: Automation, as: "automation", attributes: ["id", "created_by"] }],
+    }),
+};
+
+export const automationOutput: RecordKind<AutomationStep> = {
+  label: "output",
+  param: "output",
+  sentAs: ["output", "outputs"],
+  load: (where) =>
+    AutomationStep.findAll({
+      where,
+      attributes: ["id"],
+      include: [
+        {
+          model: AutomationRun,
+          as: "run",
+          attributes: ["id"],
+          include: [{ model: Automation, as: "automation", attributes: ["id", "created_by"] }],
+        },
+      ],
+    }),
+};
+
+export const automationEvent: RecordKind<AutomationEvent> = {
+  label: "event",
+  param: "automationEvent",
+  sentAs: ["automationEvent", "automationEvents"],
+  load: (where) =>
+    AutomationEvent.findAll({
+      where,
+      attributes: ["id", "actor_id"],
+      include: [
+        {
+          model: AutomationRun,
+          as: "runs",
+          attributes: ["id"],
+          include: [{ model: Automation, as: "automation", attributes: ["id", "created_by"] }],
+        },
+      ],
     }),
 };
 

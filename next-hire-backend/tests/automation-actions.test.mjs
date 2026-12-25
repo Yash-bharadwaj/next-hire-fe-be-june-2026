@@ -7,7 +7,7 @@ const DAY = 24 * HOUR;
 
 const { mails, settings: mailSettings } = await startMailServer();
 
-const { call, get, newAccount, runSql, recruiter, candidate } = await startServer({
+const { call, get, newAccount, runSql, runsOf, recruiter, candidate } = await startServer({
   AUTOMATION_RETRY_MS: "50,50",
   AUTOMATION_EMAILS_PER_DAY: "4",
   AUTOMATION_NIGHT: "off",
@@ -33,7 +33,7 @@ const automate = async (event_type, actions, more = {}, token = recruiter) => {
   const { automation } = await get(token, "/automations", {
     json: { name: `On ${event_type}`, event_type, is_active: true, actions, ...more },
   });
-  const runs = async () => (await get(token, `/automation-runs?automation_id=${automation.id}`)).runs;
+  const runs = () => runsOf(token, automation.id);
   return {
     ...automation,
     runs,
@@ -212,7 +212,7 @@ test("before an interview it runs once, and again when the interview moves", asy
   const run = await automation.run("done");
   assert.match(run.steps[0].request.title, /^Prepare Soon at \w+,? \d+ \w+ \d{4}.* \d\d:\d\d .*(GMT\+5:30|IST)$/);
   await settle();
-  const labels = async () => (await automation.runs()).map(({ record_label }) => record_label);
+  const labels = async () => (await automation.runs()).map(({ event }) => event.record_label);
   assert.equal((await labels()).filter((label) => label.endsWith("Soon")).length, 1);
   assert(!(await labels()).some((label) => label.endsWith("Far")));
   assert.deepEqual(await theirs.runs(), []);
@@ -243,7 +243,7 @@ test("after a time of silence it runs once, but not for what was silent long bef
   await settle();
   const runs = await automation.runs();
   assert.deepEqual(
-    runs.map(({ record_label }) => record_label.split(", ").at(-1)),
+    runs.map(({ event }) => event.record_label.split(", ").at(-1)),
     ["Quiet"],
   );
   await automation.off();
@@ -262,7 +262,7 @@ test("a job that gets no submissions counts from the last one", async () => {
   await automation.run("done");
   await settle();
   assert.deepEqual(
-    (await automation.runs()).map(({ record_id }) => record_id),
+    (await automation.runs()).map(({ event }) => event.record_id),
     [quiet.id],
   );
   await automation.off();
