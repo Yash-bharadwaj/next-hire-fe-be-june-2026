@@ -33,6 +33,8 @@ export const TemplateSelect = ({
 }: TemplateSelectProps) => {
   const fitting = fittingTemplates(templates, kind, event);
   const isKnown = fitting.some(({ id }) => id === value);
+  // The page of the agents has ready-made ones to begin with.
+  const makeNew = kind === "agent" ? templateUrls.list(kind) : templateUrls.create(kind);
   return (
     <Field
       label={label}
@@ -41,11 +43,7 @@ export const TemplateSelect = ({
       labelAction={
         <Button asChild variant="link" size="sm" className="h-auto p-0 leading-none">
           {/* In a new tab, so that what is being written here stays. */}
-          <a
-            href={isKnown ? templateUrls.edit(kind, value!) : templateUrls.create(kind)}
-            target="_blank"
-            rel="noopener"
-          >
+          <a href={isKnown ? templateUrls.edit(kind, value!) : makeNew} target="_blank" rel="noopener">
             {isKnown ? "Open" : "Make one"}
           </a>
         </Button>

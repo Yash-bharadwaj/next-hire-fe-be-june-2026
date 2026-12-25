@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import { loggedUrl } from "../utils/loggedUrl";
 import { logger } from "../utils/logger";
 
 export interface AppError extends Error {
@@ -38,7 +39,7 @@ export const errorHandler = (err: AppError, req: Request, res: Response, _next: 
   }
 
   // A refused or mistyped request is normal; only our own failures are errors.
-  logger.log(statusCode >= 500 ? "error" : "warn", `${statusCode} ${req.method} ${req.originalUrl}: ${err.message}`, {
+  logger.log(statusCode >= 500 ? "error" : "warn", `${statusCode} ${req.method} ${loggedUrl(req)}: ${err.message}`, {
     stack: statusCode >= 500 ? err.stack : undefined,
     ip: req.ip,
     userAgent: req.get("User-Agent"),

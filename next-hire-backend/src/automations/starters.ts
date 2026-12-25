@@ -36,7 +36,7 @@ export const STARTERS: Starter[] = [
           key: "score",
           label: "Score",
           type: "number",
-          hint: "0 to 100, where 70 means all required skills are there",
+          hint: "0 to 100. Below 70 when a required skill is missing",
         },
         { key: "reasons", label: "Reasons", type: "text", hint: "Three short sentences" },
         { key: "missing", label: "What is missing", type: "text", hint: "Empty when nothing is" },
@@ -65,7 +65,7 @@ export const STARTERS: Starter[] = [
     title: "",
     content: {
       instructions:
-        "Introduce the candidate to the client who has this job. Be factual and positive, without exaggeration. Leave out contact details, salary and anything private.",
+        "Introduce the candidate to the client who has this job. Be factual and positive, without exaggeration. Leave out contact details, salary and anything private, and say nothing about interviews or how far the application is.",
       readings: JOB_AND_CAREER,
       answers: [
         { key: "headline", label: "Headline", type: "text", hint: "One line, up to 12 words" },

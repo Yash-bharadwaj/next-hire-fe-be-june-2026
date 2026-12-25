@@ -13,6 +13,7 @@ import {
   toStoredText,
   unknownDetail,
   unusedIdeas,
+  withAction,
   withAgent,
   withEvent,
 } from "@/lib/automations";
@@ -281,6 +282,17 @@ describe("AI agents", () => {
       { key: "fit_2", label: "Fit (2)", path: "fit" },
       { key: "summary", label: "Summary", path: "summary" },
     ]);
+  });
+
+  it("lets the notice after a new agent say what the agent found", () => {
+    const notice: Action = { kind: "notice", to: "me", title: "Screened" };
+    const chosen = withAgent(empty, agent, []);
+    expect(withAction([empty, notice], 0, chosen, [agent])[1]).toEqual({
+      ...notice,
+      title: "Screened: {{answer.fit}}",
+    });
+    // Another choice later leaves the text as the person has it.
+    expect(withAction([chosen, notice], 0, chosen, [agent])[1]).toEqual(notice);
   });
 
   it("knows which emails tell a candidate what an AI wrote", () => {

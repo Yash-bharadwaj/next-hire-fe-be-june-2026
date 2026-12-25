@@ -84,7 +84,13 @@ export const startServer = async (settings = {}) => {
     ...settings,
   };
   execFileSync(process.execPath, [TS_NODE, "-T", "src/scripts/seedDemoData.ts"], { cwd: root, env, stdio: "pipe" });
-  const server = spawn(process.execPath, [TS_NODE, "-T", "src/server.ts"], { cwd: root, env, stdio: "ignore" });
+  const server = spawn(process.execPath, [TS_NODE, "-T", "src/server.ts"], {
+    cwd: root,
+    env,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  let log = "";
+  server.stdout.on("data", (part) => (log += part));
   after(async () => {
     const stopped = new Promise((resolve) => server.once("exit", resolve));
     // A server that ended before has nothing left to wait for.
@@ -169,7 +175,7 @@ export const startServer = async (settings = {}) => {
       runs.filter(({ automation }) => automation.id === automationId).map((run) => ({ ...run, event })),
     );
   };
-  return { origin, call, get, login, newAccount, runSql, runsOf, recruiter, candidate, vendor };
+  return { origin, log: () => log, call, get, login, newAccount, runSql, runsOf, recruiter, candidate, vendor };
 };
 
 /** A mail server that keeps what it gets, and the settings with which the app uses it. */

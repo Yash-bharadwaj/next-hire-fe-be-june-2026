@@ -497,6 +497,7 @@ test("the country and its money follow from the location, and nothing is made up
     jobIn("Pune"),
     jobIn("Austin, TX"),
     jobIn("Bonn, X", { land: "DE", money: "CHF" }),
+    jobIn("Mumbai, India", { pay: null }),
   ];
   const { theirs } = await readFile(file);
   const fields = {
@@ -527,6 +528,7 @@ test("the country and its money follow from the location, and nothing is made up
       [null, "USD"],
       [null, "USD"],
       ["Germany", "CHF"],
+      ["India", "INR"],
     ],
   );
   assert(rows[1].filled_in.some((one) => one.endsWith(": USD")));

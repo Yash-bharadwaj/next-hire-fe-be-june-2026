@@ -77,7 +77,8 @@ const withCountry = async (values: Record<string, unknown>) => {
   return {
     ...values,
     ...(found && { country: found.name }),
-    ...(isPaid && !values.salary_currency && { salary_currency: found?.currency ?? "USD" }),
+    // Also without a salary, so that one that is added later starts with the right money.
+    ...((isPaid || found) && !values.salary_currency && { salary_currency: found?.currency ?? "USD" }),
   };
 };
 
