@@ -90,6 +90,11 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "Nothing to do yet. If it keeps happening, check the person's email address.",
     passes: true,
   },
+  email_unverified: {
+    title: "The email service may not send to this address yet",
+    advice:
+      "Amazon first sends only to addresses that were confirmed there. Ask an administrator to request sending to everyone, then retry.",
+  },
   email_limit: {
     title: "Your automations have sent as many emails as they can in one day",
     advice: "Nothing to do. We send it when there is room again.",

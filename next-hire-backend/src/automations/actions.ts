@@ -8,7 +8,7 @@ import {
   Notification,
   Task,
 } from "../models";
-import { canSendEmail, sendEmail } from "../utils/email";
+import { canSendEmail, deliverEmail, type EmailProblem } from "../utils/email";
 import { mayDo } from "./access";
 import { answersInWords, askAgent, readFor } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
@@ -367,6 +367,11 @@ const prepareEmail = async (action: EmailAction, receiver: string, work: Work): 
   };
 };
 
+const EMAIL_PROBLEMS: Record<EmailProblem, ProblemCode> = {
+  failed: "email_failed",
+  unverified: "email_unverified",
+};
+
 const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> => {
   const { step, run, automation } = work;
   if (!canSendEmail() && !work.isRehearsal) return notDone("email_off");
@@ -392,7 +397,7 @@ const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> =>
   const { title, text = "", document, attachment } = request;
   const { html, pictures } = document ? await layOutEmail(document, stop) : { html: undefined, pictures: [] };
   const start = Date.now();
-  const wasSent = await sendEmail({
+  const problem = await deliverEmail({
     to: person.email,
     subject: title.replace(/\s+/g, " "),
     text: stop ? `${text}\n\n--\n${stop.text} Stop these emails: ${stop.url}` : text,
@@ -413,7 +418,7 @@ const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> =>
     ],
   });
   const attempt = { at: new Date(start).toISOString(), ms: Date.now() - start };
-  return wasSent ? { attempt, request } : { attempt: { ...attempt, problem: { code: "email_failed" } }, request };
+  return { attempt: problem ? { ...attempt, problem: { code: EMAIL_PROBLEMS[problem] } } : attempt, request };
 };
 
 /** Lets an AI agent read the record. What it says is kept, and is there for the actions after it. */
