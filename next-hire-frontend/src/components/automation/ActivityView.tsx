@@ -1,4 +1,4 @@
-import { CheckCircle, MinusCircle, RotateCw, TriangleAlert, Workflow } from "lucide-react";
+import { CheckCircle, Hand, MinusCircle, RotateCw, TriangleAlert, Workflow } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AllowedRowsButton } from "@/components/shared/AllowedRowsButton";
 import { RemovableChip } from "@/components/shared/RemovableChip";
@@ -17,6 +17,7 @@ import { getStatusLabel } from "@/lib/status";
 import { automationService, type AutomationRun, type Catalogue, type RunStatus } from "@/services/automationService";
 
 const CARDS: (Omit<StatCardData, "value" | "title"> & { id: RunStatus })[] = [
+  { id: "to_approve", icon: Hand, tone: "purple" },
   { id: "failed", icon: TriangleAlert, tone: "red" },
   { id: "retrying", icon: RotateCw, tone: "amber" },
   { id: "done", icon: CheckCircle, tone: "green" },

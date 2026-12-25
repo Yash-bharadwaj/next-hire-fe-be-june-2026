@@ -97,6 +97,14 @@ const findPerson = async (to: Person, { run, automation }: Work): Promise<KnownP
 
 const asTest = (title: string, { run }: Work) => (run.is_test ? `Test: ${title}` : title);
 
+/** "Answer: Employee number" for a kept part of an answer. Other places already have a name. */
+const placeName = (name: string, { actions }: Automation) => {
+  const kept = actions
+    .flatMap((action) => (action.kind === "webhook" ? (action.keep ?? []) : []))
+    .find(({ key }) => name === `answer.${key}`);
+  return kept ? `Answer: ${kept.label}` : name;
+};
+
 const textsOf = (action: { title?: string; text?: string }, work: Work) => {
   const { run, automation, module } = work;
   const { fill, places } = createFiller(module, run.context, timeZoneOf(automation));
@@ -104,7 +112,7 @@ const textsOf = (action: { title?: string; text?: string }, work: Work) => {
     // A text made only of details that are empty would leave nothing to show.
     title: asTest(fill(action.title ?? "") || automation.name, work),
     text: action.text ? fill(action.text) : undefined,
-    places: places(),
+    places: places().map(({ name, value }) => ({ name: placeName(name, automation), value })),
   };
 };
 

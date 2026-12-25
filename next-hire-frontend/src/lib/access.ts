@@ -4,6 +4,7 @@ export const RULE_NAMES = [
   "automation.manage",
   "automation.manageConnection",
   "automation.manageRun",
+  "automation.manageTemplate",
   "candidate.delete",
   "candidate.manageOwnPool",
   "candidate.ownProfile",

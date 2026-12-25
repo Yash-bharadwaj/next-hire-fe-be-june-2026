@@ -7,12 +7,19 @@ import type {
   Catalogue,
   CatalogueEvent,
   CatalogueField,
+  Choice,
   Condition,
   Connection,
   Timing,
   Wait,
+  WebhookAction,
 } from "@/services/automationService";
 import type { TeamMember } from "@/services/recruiterService";
+import type { Template, TemplateKind } from "@/services/templateService";
+
+/** The lines of a menu that the server sent, for a dropdown. */
+export const toOptions = <Key extends string>(choices: Choice<Key>[]) =>
+  choices.map(({ key, label }) => ({ value: key, label }));
 
 /** Choices that already have a name elsewhere in the app get the same one here. */
 const CHOICE_KINDS: Record<string, StatusKind> = {
@@ -58,9 +65,29 @@ export const findEvent = (catalogue: Catalogue, type: string) => catalogue.event
 export const moduleLabel = (catalogue: Catalogue, key: string) =>
   catalogue.modules.find((module) => module.key === key)?.label ?? humanize(key);
 
-/** Every field that comes along with an event: its record's own, and those of what it belongs to. */
+/** Every field that comes along with a record: its own, and those of what it belongs to. */
+export const recordFields = (catalogue: Catalogue, moduleKey: string): FieldInfo[] =>
+  catalogue.modules.find(({ key }) => key === moduleKey)?.comes_with.flatMap((key) => fieldsOf(catalogue, key)) ?? [];
+
 export const eventFields = (catalogue: Catalogue, event?: CatalogueEvent): FieldInfo[] =>
-  event ? event.modules.flatMap((module) => fieldsOf(catalogue, module)) : [];
+  event ? recordFields(catalogue, event.module) : [];
+
+/** What the actions before this one keep of an answer, which its texts can use like any other detail. */
+export const answerFields = (actions: Action[], index: number): FieldInfo[] =>
+  actions
+    .slice(0, index)
+    .flatMap((action) => (action.kind === "webhook" && action.awaits_answer ? (action.keep ?? []) : []))
+    .map(({ key, label }) => ({
+      name: key,
+      label,
+      type: "text",
+      path: `answer.${key}`,
+      fullLabel: `Answer: ${label || "…"}`,
+    }));
+
+/** The templates of one kind that an event can fill. */
+export const fittingTemplates = (templates: Template[], kind: TemplateKind, event?: CatalogueEvent) =>
+  templates.filter((template) => template.kind === kind && event?.modules.includes(template.module));
 
 export const findField = (catalogue: Catalogue, path: string) =>
   fieldsOf(catalogue, path.split(".")[0]).find((field) => field.path === path);
@@ -140,16 +167,13 @@ export const personText = (to: string, team: TeamMember[]): string => {
   return formatPersonName(team.find(({ id }) => id === to)) ?? "a colleague";
 };
 
-export const ACTION_NAMES: Record<ActionKind, string> = {
-  email: "Send an email",
-  task: "Create a task",
-  notice: "Notify a person",
-  webhook: "Send a webhook",
-};
+/** "Send an email" */
+export const actionLabel = (catalogue: Catalogue, kind: ActionKind) =>
+  catalogue.choices.actions.find(({ key }) => key === kind)?.label ?? humanize(kind);
 
 /** "create a task for me" */
 const actionText = (action: Action, { connections, team }: Names): string => {
-  const later = action.wait ? ` after ${waitText(action.wait)}` : "";
+  const later = `${action.wait ? ` after ${waitText(action.wait)}` : ""}${action.approve ? " once you say yes" : ""}`;
   switch (action.kind) {
     case "webhook": {
       const receiver = connections.find(({ id }) => id === action.connection_id)?.name;
@@ -161,6 +185,8 @@ const actionText = (action: Action, { connections, team }: Names): string => {
       return `create a task for ${personText(action.to, team)}${later}`;
     case "notice":
       return `notify ${personText(action.to, team)}${later}`;
+    case "document":
+      return `make a document${later}`;
   }
 };
 
@@ -220,21 +246,49 @@ export const toStoredText = (text: string, fields: FieldInfo[]): string =>
     return field ? `{{${field.path}}}` : whole;
   });
 
+/** The first detail in a text that isn't there to fill it, in words. */
+export const unknownDetail = (text: string, fields: FieldInfo[], where = "This event"): string | undefined => {
+  const unknown = [...text.matchAll(PLACE)].find(([, path]) => !fields.some((field) => field.path === path));
+  return unknown && `${where} has no detail "${unknown[1]}". Take it out of the text.`;
+};
+
+const webhookGap = ({ connection_id, mapping_id, awaits_answer, keep = [] }: WebhookAction, fits: Fits) => {
+  if (!connection_id) return "Choose where to send the webhook";
+  if (mapping_id && !fits(mapping_id, "mapping")) return "Choose a mapping that fits this event";
+  const isOpen = awaits_answer && keep.some(({ label, path }) => !label.trim() || !path.trim());
+  return isOpen ? "Finish the detail to keep of the answer, or remove it" : undefined;
+};
+
+/** Whether a template is still there, and gets all its details from the event. */
+type Fits = (id: string, kind: TemplateKind) => boolean;
+
 /** What an action still needs, or undefined when it is complete. */
-const actionGap = (action: Action, fields: FieldInfo[]): string | undefined => {
+const actionGap = (action: Action, fields: FieldInfo[], fits: Fits): string | undefined => {
   if (action.wait && !(action.wait.amount >= 1)) return "Enter how long the action has to wait";
-  if (action.kind === "webhook") return action.connection_id ? undefined : "Choose where to send the webhook";
+  if (action.kind === "webhook") return webhookGap(action, fits);
+  if (action.kind === "document") {
+    return fits(action.template_id, "document") ? undefined : "Choose the document to make";
+  }
   if (!action.to) return "Choose who the action is for";
+  if (action.kind === "email") {
+    if (action.attachment_id && !fits(action.attachment_id, "document"))
+      return "Choose a document that fits this event";
+    if (action.template_id) {
+      return fits(action.template_id, "email") ? undefined : "Choose an email that fits this event";
+    }
+  }
   const what = { email: "email a subject", task: "task a name", notice: "notice a message" }[action.kind];
-  if (!action.title.trim()) return `Give the ${what}`;
-  if (action.kind === "email" && !action.text.trim()) return "Write the email";
-  const texts = [action.title, action.kind === "notice" ? "" : (action.text ?? "")].join(" ");
-  const unknown = [...texts.matchAll(PLACE)].find(([, path]) => !fields.some((field) => field.path === path));
-  return unknown && `This event has no detail "${unknown[1]}". Take it out of the text.`;
+  if (!action.title?.trim()) return `Give the ${what}`;
+  if (action.kind === "email" && !action.text?.trim()) return "Write the email";
+  return unknownDetail([action.title, action.kind === "notice" ? "" : (action.text ?? "")].join(" "), fields);
 };
 
 /** What keeps an automation from being saved, or undefined when it is complete. */
-export const findGap = (catalogue: Catalogue, automation: AutomationInput): string | undefined => {
+export const findGap = (
+  catalogue: Catalogue,
+  automation: AutomationInput,
+  templates: Template[],
+): string | undefined => {
   const event = findEvent(catalogue, automation.event_type);
   if (!event) return "Choose what starts the automation";
   if (event.time) {
@@ -248,7 +302,10 @@ export const findGap = (catalogue: Catalogue, automation: AutomationInput): stri
   if (open) return open.field ? "Finish the condition, or remove it" : "Choose what the condition looks at";
   if (automation.actions.length === 0) return "Choose what has to happen";
   const fields = eventFields(catalogue, event);
-  return automation.actions.map((action) => actionGap(action, fields)).find(Boolean);
+  const fits: Fits = (id, kind) => fittingTemplates(templates, kind, event).some((template) => template.id === id);
+  return automation.actions
+    .map((action, index) => actionGap(action, [...fields, ...answerFields(automation.actions, index)], fits))
+    .find(Boolean);
 };
 
 /** Who an action can be for. An event without a job has no recruiter. */
@@ -267,6 +324,7 @@ export const withEvent = (catalogue: Catalogue, automation: AutomationInput, eve
     timing: event?.time?.usual ?? null,
     conditions: automation.conditions.filter(({ field }) => !field || paths.has(field)),
     actions: automation.actions.map((action) => {
+      if (action.kind === "document") return action;
       if (action.kind === "webhook") return { ...action, include: action.include?.filter((path) => paths.has(path)) };
       return canBeFor(action.to, event) ? action : { ...action, to: "me" };
     }),
@@ -284,6 +342,8 @@ export const newAction = (kind: ActionKind, event?: CatalogueEvent): Action => {
       return { kind, to: "me", title: "", priority: "medium" };
     case "notice":
       return { kind, to: "me", title: "" };
+    case "document":
+      return { kind, template_id: "" };
   }
 };
 
@@ -310,6 +370,7 @@ const RECORD_PAGES: Record<string, (id: string) => string> = {
   client: (id) => `/dashboard/business-partners/${id}`,
   task: () => "/dashboard/calendar",
   ticket: () => "/dashboard/tickets",
+  run: (id) => automationUrls.run(id),
 };
 
 /** The page of a record that an automation was about. */
@@ -328,4 +389,15 @@ export const automationUrls = {
   activity: (automation?: string, status?: string) =>
     `${SETTINGS}?tab=event-manager&view=activity${automation ? `&automation=${automation}` : ""}${status ? `&status=${status}` : ""}`,
   run: (id: string) => `${SETTINGS}?tab=event-manager&run=${id}`,
+};
+
+/** The addresses of the templates: mappings have a page of their own. */
+export const templateUrls = {
+  list: (kind: TemplateKind) =>
+    kind === "mapping" ? `${SETTINGS}?tab=mapping-builder` : "/dashboard/communication-manager",
+  edit: (kind: TemplateKind, id: string) =>
+    kind === "mapping" ? `${SETTINGS}?tab=mapping-builder&template=${id}` : `${templateUrls.list(kind)}?template=${id}`,
+  /** Empty, or as a copy of an example or another template. */
+  create: (kind: TemplateKind, from: { starter?: string; copy?: string } = {}) =>
+    `${templateUrls.edit(kind, "new")}&${new URLSearchParams({ kind, ...from })}`,
 };

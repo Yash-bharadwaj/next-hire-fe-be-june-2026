@@ -10,8 +10,10 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
     case "done":
       return (
         <Banner tone="success" title={run.is_test ? "The test worked" : "Everything worked"}>
-          {run.steps.some(({ action }) => action.kind !== "webhook")
-            ? "Every action was done."
+          {run.steps.some(({ action, status }) => action.kind !== "webhook" || status !== "done")
+            ? run.steps.every(({ status }) => status === "done")
+              ? "Every action was done."
+              : "Some actions were left out on purpose. The path below says why."
             : run.steps.length > 1
               ? "All receivers accepted their webhook."
               : "The receiver accepted the webhook."}
@@ -35,6 +37,18 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
         </Banner>
       );
     }
+    case "to_approve":
+      return (
+        <Banner tone="warning" title={problem?.title ?? "This waits for your yes"}>
+          <p>{problem?.advice}</p>
+        </Banner>
+      );
+    case "skipped":
+      return (
+        <Banner title={problem?.title ?? "Nothing was done"}>
+          <p>{problem?.advice}</p>
+        </Banner>
+      );
     case "not_met":
       return (
         <Banner title="Nothing was done">
@@ -42,10 +56,12 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
         </Banner>
       );
     default: {
-      const planned = run.steps.find(({ status, action }) => status === "waiting" && action.wait)?.next_attempt_at;
-      return planned ? (
-        <Banner title={`Waiting until ${formatDateTime(planned)}`}>
-          <p>The automation was told to wait before its next action.</p>
+      const planned = run.steps.find(
+        (step) => step.status === "waiting" && step.next_attempt_at && (step.action.wait || step.problem),
+      );
+      return planned?.next_attempt_at ? (
+        <Banner title={`Waiting until ${formatDateTime(planned.next_attempt_at)}`}>
+          <p>{planned.problem?.advice ?? "The automation was told to wait before its next action."}</p>
         </Banner>
       ) : (
         <Banner title="Working on it">This page updates by itself.</Banner>

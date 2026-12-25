@@ -283,6 +283,7 @@ test("a webhook uses the receiver's names, and what follows uses its answer", as
   );
   assert.equal(run.steps[0].request.places.find(({ name }) => name === "until").value, null);
   assert.equal(run.steps[1].request.title, "Employee 4711 is in payroll");
+  assert.deepEqual(run.steps[1].request.places, [{ name: "Answer: Employee number", value: "4711" }]);
   const { run: trial } = await get(recruiter, `/automations/${automation.id}/test`, { method: "POST" });
   assert.equal(trial.steps[1].request.title, "Test: Employee 4711 is in payroll");
   assert.equal(received.at(-1).headers["webhook-test"], "true");
@@ -290,9 +291,10 @@ test("a webhook uses the receiver's names, and what follows uses its answer", as
 
   // Without an answer the task waits. A retry that works lets it go on, a test gives up.
   const broken = await automate("submission.created", actions(await connect("/down")));
-  await apply(await newJob({ title: "Down job" }));
+  await apply(await newJob({ title: "Down job", application_deadline: "2099-03-04" }));
   const failed = await broken.run("failed");
   assert.deepEqual([failed.steps[0].status, failed.steps[1].status], ["failed", "waiting"]);
+  assert.equal(received.find(({ path }) => path === "/down").body.until, "2099-03-04");
   const { run: failedTrial } = await get(recruiter, `/automations/${broken.id}/test`, { method: "POST" });
   assert.deepEqual([failedTrial.status, failedTrial.steps[1].problem.code], ["failed", "not_reached"]);
   isUp = true;
@@ -320,6 +322,14 @@ test("previews show the newest record, and every example works", async () => {
     const created = await call(recruiter, "/automation-templates", { json: { ...starter, name } });
     assert.equal(created.status, 201, name);
   }
+});
+
+test("a test of an email goes to the person who wrote it", async () => {
+  mails.length = 0;
+  const { id } = await template("email", "job", "About {{job.title}}", { blocks: [{ type: "text", text: "Hi" }] });
+  await get(recruiter, `/automation-templates/${id}/test`, { json: { time_zone: NOON } });
+  assert.equal(mails.length, 1);
+  assert.match(plain(mails[0]), /Subject: Test: About \w/);
 });
 
 test("a template that can't work is refused with a reason", async () => {

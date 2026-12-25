@@ -1,6 +1,6 @@
 import { Field } from "@/components/shared/Field";
 import { OptionSelect } from "@/components/shared/OptionSelect";
-import type { TimedEvent, Timing } from "@/services/automationService";
+import type { Choice, TimedEvent, TimeUnit, Timing } from "@/services/automationService";
 import { AmountInput } from "./AmountInput";
 
 type When = "before" | "on" | "after";
@@ -8,15 +8,18 @@ type When = "before" | "on" | "after";
 interface TimingFieldsProps {
   time: TimedEvent;
   timing: Timing;
+  /** Every unit there is. The event decides which of them fit. */
+  allUnits: Choice<TimeUnit>[];
   onChange: (timing: Timing) => void;
 }
 
 /** When a timed event happens: "1 day" "before", or "for 3 days". */
-export const TimingFields = ({ time, timing, onChange }: TimingFieldsProps) => {
+export const TimingFields = ({ time, timing, allUnits, onChange }: TimingFieldsProps) => {
+  const units = allUnits.filter(({ key }) => time.units.includes(key));
   if (time.kind === "silence") {
     return (
       <Field label="For how long" required hint="Starts counting for each record when you turn the automation on.">
-        <AmountInput value={timing} onChange={(wait) => onChange({ ...timing, ...wait })} units={time.units} />
+        <AmountInput value={timing} onChange={(wait) => onChange({ ...timing, ...wait })} units={units} />
       </Field>
     );
   }
@@ -44,7 +47,7 @@ export const TimingFields = ({ time, timing, onChange }: TimingFieldsProps) => {
           required
           hint={when === "before" ? "If there is less time left, it runs right away." : undefined}
         >
-          <AmountInput value={timing} onChange={(wait) => onChange({ ...timing, ...wait })} units={time.units} />
+          <AmountInput value={timing} onChange={(wait) => onChange({ ...timing, ...wait })} units={units} />
         </Field>
       )}
     </div>

@@ -112,7 +112,7 @@ export const sendTestTemplate = asyncHandler(async (req: AuthRequest, res: Respo
   const template = (await AutomationTemplate.findByPk(req.params.id))!;
   if (template.kind !== "email") throw createError("Only an email can be sent as a test", 409);
   if (!canSendEmail()) throw createError("Emails are not set up yet. Ask an administrator to do so.", 409);
-  const { document } = await fillWithNewest(req, template);
+  const { document } = await fillWithNewest(req, template.toJSON());
   const me = await findTeamMember(req.user!.userId);
   const wasSent =
     me &&

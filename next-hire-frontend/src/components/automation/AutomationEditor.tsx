@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Bell, ListTodo, Mail, Plus, Send, Trash2, Webhook, type LucideIcon } from "lucide-react";
+import { Bell, FileText, ListTodo, Mail, Plus, Send, Trash2, Webhook, type LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Field } from "@/components/shared/Field";
@@ -14,9 +14,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { useCatalogue, useConnections } from "@/hooks/useAutomations";
+import { useCatalogue, useConnections, useTemplates } from "@/hooks/useAutomations";
 import {
-  ACTION_NAMES,
+  actionLabel,
+  answerFields,
   automationUrls,
   eventFields,
   eventText,
@@ -24,8 +25,10 @@ import {
   findGap,
   newAction,
   suggestName,
+  toOptions,
   withEvent,
 } from "@/lib/automations";
+import { removeAt, replaceAt } from "@/lib/lists";
 import {
   automationService,
   type Action,
@@ -37,6 +40,7 @@ import {
   type Condition,
   type Connection,
 } from "@/services/automationService";
+import type { Template } from "@/services/templateService";
 import { ActionFields } from "./ActionFields";
 import { AutomationSentence } from "./AutomationSentence";
 import { ConditionRow } from "./ConditionRow";
@@ -47,15 +51,13 @@ import { TimingFields } from "./TimingFields";
 
 const MAX_CONDITIONS = 10;
 const MAX_ACTIONS = 5;
-const ACTION_KINDS: { kind: ActionKind; icon: LucideIcon }[] = [
-  { kind: "email", icon: Mail },
-  { kind: "task", icon: ListTodo },
-  { kind: "notice", icon: Bell },
-  { kind: "webhook", icon: Webhook },
-];
-
-const replaceAt = <T,>(list: T[], index: number, entry: T) => list.map((old, i) => (i === index ? entry : old));
-const removeAt = <T,>(list: T[], index: number) => list.filter((_, i) => i !== index);
+const ACTION_ICONS: Record<ActionKind, LucideIcon> = {
+  email: Mail,
+  task: ListTodo,
+  notice: Bell,
+  document: FileText,
+  webhook: Webhook,
+};
 
 const PartTitle = ({ word, children }: { word: string; children: ReactNode }) => (
   <span className="flex items-center gap-2">
@@ -71,6 +73,7 @@ interface AutomationFormProps {
   startEvent?: string;
   catalogue: Catalogue;
   connections: Connection[];
+  templates: Template[];
   onCatalogueChanged: () => Promise<void>;
   onConnectionsChanged: () => void;
 }
@@ -80,6 +83,7 @@ const AutomationForm = ({
   startEvent = "",
   catalogue,
   connections,
+  templates,
   onCatalogueChanged,
   onConnectionsChanged,
 }: AutomationFormProps) => {
@@ -107,6 +111,7 @@ const AutomationForm = ({
 
   const event = findEvent(catalogue, form.event_type);
   const fields = eventFields(catalogue, event);
+  const takenKeys = answerFields(form.actions, form.actions.length).map(({ name }) => name);
   const suggestedName = suggestName(catalogue, form);
 
   const store = async (is_active: boolean) => {
@@ -119,7 +124,7 @@ const AutomationForm = ({
   };
 
   const isComplete = () => {
-    const gap = findGap(catalogue, form);
+    const gap = findGap(catalogue, form, templates);
     if (gap) toast.error(gap);
     return !gap;
   };
@@ -137,7 +142,8 @@ const AutomationForm = ({
     if (!isComplete()) return;
     setTestRun(undefined);
     const run = await testing.run(async () => automationService.test((await store(form.is_active)).id), {
-      success: "Saved and tested",
+      // Anything else is explained under "Test result".
+      success: ({ status }) => (status === "done" ? "Saved, and the test worked" : "Saved"),
       failure: "Couldn't run the test",
     });
     if (run) setTestRun(run);
@@ -164,7 +170,7 @@ const AutomationForm = ({
                     setModule(next);
                     setForm((known) => ({ ...known, event_type: "" }));
                   }}
-                  options={catalogue.modules.map(({ key, label }) => ({ value: key, label }))}
+                  options={toOptions(catalogue.modules)}
                   placeholder="Choose what it is about"
                 />
               </Field>
@@ -196,7 +202,12 @@ const AutomationForm = ({
             </div>
             {event?.time && form.timing && (
               <div className="mt-4">
-                <TimingFields time={event.time} timing={form.timing} onChange={(timing) => change({ timing })} />
+                <TimingFields
+                  time={event.time}
+                  timing={form.timing}
+                  allUnits={catalogue.choices.units}
+                  onChange={(timing) => change({ timing })}
+                />
               </div>
             )}
           </SectionCard>
@@ -215,10 +226,7 @@ const AutomationForm = ({
               <OptionSelect
                 value={form.match}
                 onChange={(match) => change({ match })}
-                options={[
-                  { value: "all", label: "All of these are true" },
-                  { value: "any", label: "At least one of these is true" },
-                ]}
+                options={toOptions(catalogue.choices.matches)}
                 aria-label="How many conditions have to be met"
               />
             )}
@@ -247,7 +255,7 @@ const AutomationForm = ({
             <SectionCard
               key={index}
               tone="blue"
-              title={<PartTitle word="Then">{ACTION_NAMES[action.kind].toLowerCase()}</PartTitle>}
+              title={<PartTitle word="Then">{actionLabel(catalogue, action.kind).toLowerCase()}</PartTitle>}
               action={
                 <IconButton
                   label="Remove action"
@@ -262,6 +270,9 @@ const AutomationForm = ({
                 event={event}
                 catalogue={catalogue}
                 connections={connections}
+                templates={templates}
+                fields={[...fields, ...answerFields(form.actions, index)]}
+                takenKeys={takenKeys}
                 onChange={(next) => setActions(replaceAt(form.actions, index, next))}
                 onConnectionAdded={onConnectionsChanged}
               />
@@ -275,20 +286,23 @@ const AutomationForm = ({
                   {form.actions.length ? "do something else" : "do this"}
                 </PartTitle>
               }
-              contentClassName="grid grid-cols-2 gap-2 sm:grid-cols-4"
+              contentClassName="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5"
             >
-              {ACTION_KINDS.map(({ kind, icon: Icon }) => (
-                <Button
-                  key={kind}
-                  variant="outline"
-                  className="h-auto flex-col gap-2 py-4"
-                  disabled={!event}
-                  onClick={() => setActions([...form.actions, newAction(kind, event)])}
-                >
-                  <Icon />
-                  {ACTION_NAMES[kind]}
-                </Button>
-              ))}
+              {catalogue.choices.actions.map(({ key, label }) => {
+                const Icon = ACTION_ICONS[key];
+                return (
+                  <Button
+                    key={key}
+                    variant="outline"
+                    className="h-auto flex-col gap-2 whitespace-normal py-4"
+                    disabled={!event}
+                    onClick={() => setActions([...form.actions, newAction(key, event)])}
+                  >
+                    <Icon />
+                    {label}
+                  </Button>
+                );
+              })}
             </SectionCard>
           )}
         </div>
@@ -358,6 +372,7 @@ export const AutomationEditor = ({ id, startEvent }: { id: string; startEvent?: 
   const navigate = useNavigate();
   const catalogue = useCatalogue();
   const connections = useConnections();
+  const templates = useTemplates();
   const automation = useApiQuery({
     key: ["automations", "one", id],
     load: () => automationService.get(id),
@@ -365,7 +380,8 @@ export const AutomationEditor = ({ id, startEvent }: { id: string; startEvent?: 
     failureMessage: "Couldn't load the automation",
     missingShownByPage: true,
   });
-  const parts = isNew ? [catalogue, connections] : [catalogue, connections, automation];
+  const shared = [catalogue, connections, templates];
+  const parts = isNew ? shared : [...shared, automation];
 
   const failed = parts.find(({ missing }) => missing);
   if (failed) {
@@ -379,7 +395,7 @@ export const AutomationEditor = ({ id, startEvent }: { id: string; startEvent?: 
       />
     );
   }
-  if (!catalogue.data || !connections.data || (!isNew && !automation.data)) {
+  if (!catalogue.data || !connections.data || !templates.data || (!isNew && !automation.data)) {
     return <FormSkeleton label="Loading automation" />;
   }
   return (
@@ -388,6 +404,7 @@ export const AutomationEditor = ({ id, startEvent }: { id: string; startEvent?: 
       startEvent={startEvent}
       catalogue={catalogue.data}
       connections={connections.data}
+      templates={templates.data.templates}
       onCatalogueChanged={catalogue.refresh}
       onConnectionsChanged={connections.refresh}
     />

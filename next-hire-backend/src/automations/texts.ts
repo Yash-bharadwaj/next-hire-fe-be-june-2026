@@ -65,10 +65,13 @@ export const createFiller = (module: ModuleKey, context: AutomationContext, time
           return value;
         })
         .trim(),
-    /** For a text that is nothing but one detail: that detail as it is stored, so a number stays a number. */
+    /** For a text that is nothing but one detail: that detail as data, so a number stays a number. */
     valueOf: (text: string): unknown => {
       const path = ONLY_A_PLACE.exec(text)?.[1];
-      return path ? raw(path) : undefined;
+      if (!path) return undefined;
+      const value = raw(path);
+      const isDay = value !== null && findField(module, path)?.type === "date" && !WITH_TIME.has(path);
+      return isDay ? new Date(String(value)).toISOString().slice(0, 10) : value;
     },
     places: (): FilledPlace[] =>
       [...filled].map(([path, value]) => ({ name: nameOf(module, path), value: value || null })),

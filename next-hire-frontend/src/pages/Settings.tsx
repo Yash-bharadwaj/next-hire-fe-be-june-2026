@@ -435,6 +435,7 @@ const Settings = () => {
   // Connected to the server, unlike the other tabs.
   if (currentTab === "event-binding") return <EventBinding />;
   if (currentTab === "event-manager") return <EventManager />;
+  if (currentTab === "mapping-builder") return <MappingBuilder />;
 
   return (
     <SamplePage>
@@ -450,7 +451,6 @@ const Settings = () => {
           setWebhookUrl={setWebhookUrl}
         />
       )}
-      {currentTab === "mapping-builder" && <MappingBuilder />}
       {currentTab === "ai-workbench" && (
         <div className="space-y-4">
           <PageHeader title="AI Workbench" description="The AI agents that work for you, and how they are doing" />

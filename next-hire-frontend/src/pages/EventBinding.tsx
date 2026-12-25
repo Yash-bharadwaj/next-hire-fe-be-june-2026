@@ -13,16 +13,13 @@ import { useAutomations, useCatalogue, useConnections, useRunStats } from "@/hoo
 import { automationUrls, findEvent } from "@/lib/automations";
 import type { Automation, Catalogue } from "@/services/automationService";
 
-/** Where many people start. */
-const FIRST_IDEAS = ["interview.time", "submission.waiting", "submission.created", "submission.hired", "job.quiet"];
-
 const NoAutomations = ({ catalogue }: { catalogue: Catalogue }) => (
   <SectionCard title="Automations">
     <EmptyState
       icon={Workflow}
       title="Let the app do something by itself"
       description="Pick an event to start with. You choose the conditions and what has to happen on the next page."
-      action={FIRST_IDEAS.map((type) => (
+      action={catalogue.first_ideas.map((type) => (
         <Button key={type} asChild variant="outline" size="sm">
           <Link to={automationUrls.create(type)}>{findEvent(catalogue, type)?.label}</Link>
         </Button>
