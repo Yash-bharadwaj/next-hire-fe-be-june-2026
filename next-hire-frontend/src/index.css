@@ -183,7 +183,7 @@
  * to be written the same way to win.
  */
 [data-sonner-toaster] {
-  --width: 380px;
+  --width: 440px;
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
