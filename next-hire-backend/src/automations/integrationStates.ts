@@ -111,7 +111,7 @@ const describeIncoming = async (created_by: string): Promise<Account[]> => {
     include: [{ model: AutomationTemplate, as: "template", required: true }],
   });
   return Promise.all(
-    addresses.map(async ({ id, is_active, template }) => {
+    addresses.map(async ({ id, is_active, next_fetch_at, last_fetch, template }) => {
       const messages = await IncomingMessage.findAll({
         where: { address_id: id },
         attributes: ["added", "updated", "unchanged", "created_at"],
@@ -122,15 +122,19 @@ const describeIncoming = async (created_by: string): Promise<Account[]> => {
       const isUsed = ({ added, updated, unchanged }: IncomingMessage) => added + updated + unchanged > 0;
       const recent = messages.filter(({ created_at }) => created_at.getTime() >= since);
       const worked = recent.filter(isUsed).length;
-      const isOn = is_active && template!.is_active;
+      const isOn = (is_active || !!next_fetch_at) && template!.is_active;
+      const isLastUsed = messages.length > 0 && isUsed(messages[0]);
+      const problem =
+        (next_fetch_at && last_fetch?.problem) ||
+        (messages.length && !isLastUsed ? { code: "nothing_used" as const } : undefined);
       return {
         id: template!.id,
         name: template!.name,
         address: null,
-        state: !isOn ? "off" : !messages.length ? "untested" : isUsed(messages[0]) ? "connected" : "attention",
-        problem: isOn && messages.length && !isUsed(messages[0]) ? explain({ code: "nothing_used" })! : null,
+        state: !isOn ? "off" : problem ? "attention" : messages.length || last_fetch ? "connected" : "untested",
+        problem: (isOn && explain(problem)) || null,
         is_paused: false,
-        last_used: messages[0]?.created_at ?? null,
+        last_used: latest(messages[0]?.created_at, last_fetch?.at),
         worked,
         failed: recent.length - worked,
         used_by: [],

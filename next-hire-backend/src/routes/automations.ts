@@ -22,10 +22,14 @@ import {
   updateConnection,
 } from "../controllers/automationController";
 import {
-  getAddress,
+  fetchOnce,
+  getFirst,
+  getIncoming,
+  openFirst,
   receiveData,
   replaceAddressKey,
   saveAddress,
+  savePlan,
   tick,
 } from "../controllers/automationIncomingController";
 import { getEvent, listEvents, listSampleRecords, simulateEvent } from "../controllers/automationEventController";
@@ -58,6 +62,7 @@ import {
 } from "../controllers/automationTemplateController";
 import { getEmailChoice, saveEmailChoice } from "../controllers/emailChoiceController";
 import {
+  getExample,
   getIntegrations,
   suggestValues,
   testOneConnection,
@@ -90,6 +95,7 @@ connectionRoutes.post("/:id/pause", "automation.manageConnection", byId, pauseCo
 connectionRoutes.post("/:id/resume", "automation.manageConnection", byId, resumeOneConnection);
 
 connectionRoutes.post("/:id/suggest", "automation.manageConnection", byId, suggestValues);
+connectionRoutes.post("/:id/example", "automation.manageConnection", byId, testLimiter, getExample);
 connectionRoutes.post("/:id/test", "automation.manageConnection", byId, testLimiter, testOneConnection);
 
 /** What the app can be connected to, and how that is doing. */
@@ -131,6 +137,8 @@ templateRoutes.post("/read-file", "automation.use", readTheirFile);
 templateRoutes.put("/hourly-cost", "automation.use", saveHourlyCost);
 templateRoutes.get("/logos", "automation.use", listLogos);
 templateRoutes.post("/logos", "automation.use", addLogo);
+templateRoutes.get("/first-message", "automation.use", getFirst);
+templateRoutes.post("/first-message", "automation.use", openFirst);
 templateRoutes.get("/:id", "automation.manageTemplate", byId, getTemplate);
 templateRoutes.put("/:id", "automation.manageTemplate", byId, updateTemplate);
 templateRoutes.delete("/:id", "automation.manageTemplate", byId, deleteTemplate);
@@ -138,9 +146,11 @@ templateRoutes.get("/:id/versions", "automation.manageTemplate", byId, listVersi
 templateRoutes.post("/:id/test", "automation.manageTemplate", byId, sendTestTemplate);
 templateRoutes.post("/:id/import-check", "automation.manageTemplate", byId, checkImport);
 templateRoutes.post("/:id/import", "automation.manageTemplate", byId, importFile);
-templateRoutes.get("/:id/incoming", "automation.manageTemplate", byId, getAddress);
+templateRoutes.get("/:id/incoming", "automation.manageTemplate", byId, getIncoming);
 templateRoutes.put("/:id/incoming", "automation.manageTemplate", byId, saveAddress);
 templateRoutes.post("/:id/incoming/key", "automation.manageTemplate", byId, replaceAddressKey);
+templateRoutes.put("/:id/fetch", "automation.manageTemplate", byId, savePlan);
+templateRoutes.post("/:id/fetch", "automation.manageTemplate", byId, testLimiter, fetchOnce);
 
 /** Where other systems send their data to. The address itself holds the proof. */
 export const incomingRoutes = accessRouter();

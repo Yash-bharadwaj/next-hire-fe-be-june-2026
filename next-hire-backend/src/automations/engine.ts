@@ -20,6 +20,7 @@ import { eventsIn, findEvent, isModule, labelOf, mainEvent, type ModuleKey } fro
 import { buildContext, checkConditions, withTiming } from "./context";
 import { canPass, isSkip } from "./problems";
 import type { SampleEvent } from "./sample";
+import { fetchDue } from "./fetching";
 import { forEachDue, type TimedStart } from "./timers";
 import { awaitsAnswer, connectionIdOf, TIME_UNITS, type Action, type AutomationContext } from "./types";
 
@@ -418,14 +419,22 @@ let lookTimer: NodeJS.Timeout | undefined;
 let lastCleanUp = 0;
 let lastLookAtTime = 0;
 
+const workUntilDone = async () => {
+  do isWokenAgain = false;
+  while ((await workOnce()) || isWokenAgain);
+};
+
 const lookForWork = async () => {
   try {
     if (Date.now() - lastLookAtTime > LOOK_AT_TIME_EVERY) {
       lastLookAtTime = Date.now();
       await forEachDue(startTimed);
     }
-    do isWokenAgain = false;
-    while ((await workOnce()) || isWokenAgain);
+    // The others don't wait for a slow system. What it brings starts automations too.
+    const fetching = fetchDue();
+    await workUntilDone();
+    await fetching;
+    await workUntilDone();
     if (Date.now() - lastCleanUp > DAY) {
       lastCleanUp = Date.now();
       await removeOld();

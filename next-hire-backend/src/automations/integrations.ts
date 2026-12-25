@@ -129,7 +129,8 @@ export const INTEGRATIONS: Integration[] = [
     description: "Post in a channel when something happens here.",
     by: "address",
     steps: [
-      'In Teams, open the menu "…" of the channel and choose "Workflows".',
+      "Use the Teams of a work or school account. A personal one can't get messages from other apps.",
+      'Open the menu "…" of the channel and choose "Workflows".',
       'Choose "Send webhook alerts to a channel" and save it.',
       "Copy the address that Teams shows, and paste it here. Each channel has its own address.",
     ],

@@ -35,6 +35,7 @@ import {
   AutomationTimer,
   AutomationVersion,
   ImportedRecord,
+  FirstMessage,
   IncomingAddress,
   IncomingMessage,
 } from "./Automation";
@@ -230,6 +231,7 @@ export {
   AutomationTimer,
   AutomationVersion,
   ImportedRecord,
+  FirstMessage,
   IncomingAddress,
   IncomingMessage,
   Notification,

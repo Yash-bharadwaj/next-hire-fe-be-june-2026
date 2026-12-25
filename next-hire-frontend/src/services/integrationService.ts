@@ -70,6 +70,9 @@ export const integrationService = {
   testOperation: async (id: string, operation: string, values: Record<string, string>) =>
     (await read(apiClient.post<{ test: TestResult }>(`/automation-connections/${id}/test`, { operation, values })))
       .test,
+  /** Asks the connected system, and gives its whole answer. */
+  getExample: async (id: string, operation: string, values: Record<string, string>) =>
+    (await read(apiClient.post<{ text: string }>(`/automation-connections/${id}/example`, { operation, values }))).text,
   /** The details of a record that most likely go in each field. */
   suggest: async (id: string, operation: string, module: string) =>
     (

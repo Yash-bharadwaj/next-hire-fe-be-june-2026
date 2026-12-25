@@ -193,6 +193,14 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "Nothing to do. We ask again when there is room.",
     passes: true,
   },
+  no_unique_id: {
+    title: "The mapping has no unique ID",
+    advice: "Choose the unique ID in the source, at the top of the mapping, so that no record is added twice.",
+  },
+  no_records: {
+    title: "The answer had no records that could be read",
+    advice: "Open the mapping, get a new example from the system, and check where its records are.",
+  },
   nothing_used: {
     title: "The last message had no record that could be used",
     advice: "Open the mapping to see why, and link the fields again if the sender changed them.",

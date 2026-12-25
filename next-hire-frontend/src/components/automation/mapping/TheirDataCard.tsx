@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, FileJson } from "lucide-react";
+import { Field } from "@/components/shared/Field";
 import { IconButton } from "@/components/shared/IconButton";
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { Button } from "@/components/ui/button";
 import { formatCount } from "@/lib/format";
 import { listName } from "@/lib/mappings";
-import type { TheirFile, Theirs } from "@/services/templateService";
+import type { FetchPlan, TheirFile, Theirs } from "@/services/templateService";
+import { FirstMessage } from "./FirstMessage";
+import { SystemExample } from "./SystemExample";
 import { TheirFileInput } from "./TheirFileInput";
 
 /** The list a select can't hold, because it has no value for an empty text. */
@@ -16,6 +19,15 @@ const EXAMPLES = {
   import: '{ "position": { "name": "Java Developer" }, "contractType": "FT" }',
   mapping: '{ "employee": { "first_name": "Asha" } }',
 };
+
+const PLACES = [
+  { value: "file" as const, label: "A file, or pasted text" },
+  { value: "system" as const, label: "A connected system" },
+  { value: "message" as const, label: "The first message it sends" },
+];
+
+/** Where an example came from. */
+export type Origin = { from: "file" | "message" } | { from: "system"; plan: FetchPlan };
 
 interface TheirDataCardProps {
   kind: "import" | "mapping";
@@ -29,12 +41,30 @@ interface TheirDataCardProps {
   onText: (text: string) => Promise<boolean>;
   onList: (list: string) => void;
   busy: boolean;
+  /** Where the example came from, so that the records can go on coming from there. */
+  onOrigin?: (origin: Origin) => void;
 }
 
 /** The other side's data: where it is added, and what was found in it. */
-export const TheirDataCard = ({ kind, theirs, file, index, onIndex, onText, onList, busy }: TheirDataCardProps) => {
+export const TheirDataCard = ({
+  kind,
+  theirs,
+  file,
+  index,
+  onIndex,
+  onText,
+  onList,
+  busy,
+  onOrigin,
+}: TheirDataCardProps) => {
   const [isReplacing, setIsReplacing] = useState(false);
+  const [from, setFrom] = useState<(typeof PLACES)[number]["value"]>("file");
   const isImport = kind === "import";
+  const handleText = async (text: string, origin: Origin = { from: "file" }) => {
+    if (!(await onText(text))) return;
+    setIsReplacing(false);
+    onOrigin?.(origin);
+  };
   const count = file?.records.length ?? 0;
   const isAdding = !theirs || isReplacing;
   return (
@@ -45,7 +75,7 @@ export const TheirDataCard = ({ kind, theirs, file, index, onIndex, onText, onLi
       action={
         theirs && (
           <Button variant="outline" size="sm" onClick={() => setIsReplacing(!isReplacing)}>
-            {isReplacing ? "Keep this one" : "Use another file"}
+            {isReplacing ? "Keep this one" : "Use another example"}
           </Button>
         )
       }
@@ -54,17 +84,26 @@ export const TheirDataCard = ({ kind, theirs, file, index, onIndex, onText, onLi
         <>
           <p className="text-sm text-muted-foreground">
             {isImport
-              ? "Add the JSON or schema of the other organisation or website. Known fields are linked to the target for you."
+              ? "Add an example of the data of the other organisation or website. Known fields are linked to the target for you."
               : "Add the JSON or schema that the other system expects, or write its field names yourself below."}
           </p>
-          <TheirFileInput
-            busy={busy}
-            buttonText="Read it"
-            placeholder={EXAMPLES[kind]}
-            onText={async (text) => {
-              if (await onText(text)) setIsReplacing(false);
-            }}
-          />
+          {isImport && (
+            <Field label="Get an example from" className="sm:max-w-xs">
+              <OptionSelect value={from} onChange={setFrom} options={PLACES} />
+            </Field>
+          )}
+          {from === "file" && (
+            <TheirFileInput
+              busy={busy}
+              buttonText="Read it"
+              placeholder={EXAMPLES[kind]}
+              onText={(text) => void handleText(text)}
+            />
+          )}
+          {from === "system" && (
+            <SystemExample busy={busy} onText={(text, plan) => void handleText(text, { from, plan })} />
+          )}
+          {from === "message" && <FirstMessage busy={busy} onText={(text) => void handleText(text, { from })} />}
         </>
       )}
       {theirs && !isReplacing && (

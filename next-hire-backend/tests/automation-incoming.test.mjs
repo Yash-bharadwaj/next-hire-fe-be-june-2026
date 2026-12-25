@@ -78,7 +78,7 @@ test("another system adds and changes jobs by itself", async () => {
   const { rows } = { rows: (await get(recruiter, "/recruiter/jobs?search=Chef")).jobs };
   assert.equal(rows.length, 1);
 
-  const { messages } = (await get(recruiter, path)).address;
+  const { messages } = await get(recruiter, path);
   assert.deepEqual(
     messages.map(({ added, updated, unchanged }) => [added, updated, unchanged]),
     [
@@ -209,4 +209,119 @@ test("the log never holds the secret end of an address", async () => {
   assert.deepEqual(await Promise.all(refused), [400, 404, 404]);
   await until("the log", () => log().includes("404 POST /api/v1/Incoming//…"));
   assert(!log().includes(key));
+});
+
+test("new records are fetched from a connected system by itself", async () => {
+  const asked = [];
+  let answer = [200, { jobs: [THEIR_JOB, { ...THEIR_JOB, ref: "A-2", name: "Baker" }] }];
+  const system = createServer((request, reply) => {
+    asked.push(request.url);
+    reply.writeHead(answer[0]).end(JSON.stringify(answer[1]));
+  });
+  await new Promise((resolve) => system.listen(0, "127.0.0.1", resolve));
+  after(() => system.close());
+  const { connection } = await get(recruiter, "/automation-connections", {
+    json: {
+      integration: "own",
+      name: "Job system",
+      url: `http://127.0.0.1:${system.address().port}`,
+      sign_in: { type: "none" },
+      operations: [
+        {
+          key: "list",
+          name: "List jobs",
+          method: "GET",
+          path: "/jobs",
+          fields: [{ in: "query", name: "since", label: "Newer than" }],
+        },
+      ],
+    },
+  });
+
+  // Its answer is the example that the mapping is made of.
+  const { text } = await get(recruiter, `/automation-connections/${connection.id}/example`, {
+    json: { operation: "list" },
+  });
+  const { theirs } = await get(recruiter, "/automation-templates/read-file", {
+    json: { kind: "import", module: "job", text },
+  });
+  assert.equal(theirs.list, "jobs");
+  const content = {
+    theirs,
+    fields: ["title:name", "description:text", "company_name:firm", "location:city", "job_type:kind"],
+  };
+  content.fields = content.fields.map((one) => one.split(":")).map(([name, path]) => ({ name, text: `{{${path}}}` }));
+  const template = { kind: "import", module: "job", name: "Fetched", content };
+  const { id } = (await get(recruiter, "/automation-templates", { json: template })).template;
+  const path = `/automation-templates/${id}`;
+  const plan = {
+    connection_id: connection.id,
+    operation: "list",
+    values: { "query.since": "{{fetch.last}}" },
+    every: "15",
+    is_active: true,
+  };
+  assert.equal((await call(recruiter, `${path}/fetch`, put(plan))).status, 409, "there is no unique ID");
+  await get(recruiter, path, put({ ...template, content: { ...content, key: "ref" } }));
+  assert.equal((await call(recruiter, `${path}/fetch`, put({ ...plan, every: "1" }))).status, 400);
+  assert.equal(
+    (await call(recruiter, `${path}/fetch`, put({ ...plan, values: { "query.since": "{{job.title}}" } }))).status,
+    400,
+  );
+
+  await get(recruiter, `${path}/fetch`, put(plan));
+  const shown = () => get(recruiter, `${path}/incoming`);
+  const first = await until("the first fetch", async () => (await shown()).fetch.last);
+  assert.deepEqual([first.added, first.problem], [2, null], JSON.stringify((await shown()).messages));
+  assert.equal(asked.at(-1), "/jobs", "nothing was fetched before");
+  assert.equal((await shown()).address.is_active, false, "nobody else may send");
+
+  const again = async () => (await get(recruiter, `${path}/fetch`, post)).result;
+  assert.deepEqual([(await again()).added, (await shown()).messages.length], [0, 1]);
+  assert.equal(asked.at(-1), `/jobs?since=${encodeURIComponent(first.at)}`);
+  answer = [200, { jobs: [] }];
+  assert.deepEqual([(await again()).problem, (await shown()).messages.length], [null, 1]);
+  answer = [401, {}];
+  const { worked_at } = (await shown()).fetch.last;
+  const refused = await again();
+  assert.deepEqual([refused.problem.code, refused.worked_at], ["refused_key", worked_at]);
+  const { integrations } = await get(recruiter, "/integrations");
+  const card = integrations.find(({ key }) => key === "incoming").accounts.find((one) => one.id === id);
+  assert.deepEqual([card.state, card.problem.code], ["attention", "refused_key"]);
+
+  const inUse = await call(recruiter, `/automation-connections/${connection.id}`, { method: "DELETE" });
+  assert.equal(inUse.status, 409);
+  assert.match(inUse.body.message, /Fetched/);
+  const outsider = await newAccount("recruiter");
+  assert.equal((await call(outsider.token, `${path}/fetch`, put(plan))).status, 403);
+
+  // The time comes round by itself, on one server only.
+  answer = [200, { jobs: [{ ...THEIR_JOB, ref: "A-3", name: "Waiter" }] }];
+  const count = asked.length;
+  await runSql(
+    `UPDATE incoming_addresses SET next_fetch_at = '2026-01-01 00:00:00.000 +00:00' WHERE template_id = '${id}'`,
+  );
+  await until("the next fetch", async () => (await shown()).fetch.last.added === 1);
+  assert.equal(asked.length, count + 1);
+  await get(recruiter, `${path}/fetch`, put({ ...plan, is_active: false }));
+  assert.equal((await shown()).fetch.is_active, false);
+});
+
+test("an address waits for a first message, and the mapping goes on with it", async () => {
+  const PATH = "/automation-templates/first-message";
+  const { url } = await get(recruiter, PATH, post);
+  assert.equal((await get(recruiter, PATH)).text, null);
+  assert.equal((await send(url, { ...THEIR_JOB, ref: "F-1" })).status, 200);
+  assert.deepEqual(JSON.parse((await get(recruiter, PATH)).text), { ...THEIR_JOB, ref: "F-1" });
+
+  const { id } = await newMapping();
+  const { address } = await get(recruiter, `/automation-templates/${id}/incoming`, put({ from_first: true }));
+  assert.equal(address.url, url);
+  assert.equal((await send(url, { ...THEIR_JOB, ref: "F-2" })).data.added, 1);
+  assert.equal((await get(recruiter, PATH)).url, null);
+
+  const old = await get(recruiter, PATH, post);
+  const next = await get(recruiter, PATH, post);
+  assert.notEqual(old.url, next.url);
+  assert.equal((await send(old.url, {})).status, 404, "a new one closes the one before");
 });

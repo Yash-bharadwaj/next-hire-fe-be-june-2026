@@ -175,11 +175,31 @@ export interface AgentTrial {
   problem?: RunProblem;
 }
 
-/** Where another system can send its data to. */
-export interface IncomingAddress {
-  url: string;
-  is_active: boolean;
-  /** The last of what arrived. */
+/** What to ask a connected system for again and again. `every` is in minutes. */
+export interface FetchPlan {
+  connection_id: string;
+  operation: string;
+  values: Record<string, string>;
+  every: number;
+}
+
+interface FetchCounts {
+  added: number;
+  updated: number;
+  unchanged: number;
+}
+
+/** How data gets into a mapping: sent to an address of ours, or fetched by us. */
+export interface Incoming {
+  address: { url: string; is_active: boolean } | null;
+  fetch:
+    | (FetchPlan & {
+        is_active: boolean;
+        next_at: string | null;
+        last: (FetchCounts & { at: string; problem: RunProblem | null }) | null;
+      })
+    | null;
+  /** The last of what came. */
   messages: {
     id: string;
     created_at: string;
@@ -283,12 +303,21 @@ export const templateService = {
   tryAgent: (agent: TemplateInput) =>
     read(apiClient.post<AgentTrial>(`${URL}/preview`, { ...agent, ...hereAndNow() }, 60_000)),
 
-  getAddress: async (id: string) =>
-    (await read(apiClient.get<{ address: IncomingAddress | null }>(`${URL}/${id}/incoming`))).address,
-  switchAddress: async (id: string, is_active: boolean) =>
-    (await read(apiClient.put<{ address: IncomingAddress }>(`${URL}/${id}/incoming`, { is_active }))).address,
-  replaceAddress: async (id: string) =>
-    (await read(apiClient.post<{ address: IncomingAddress }>(`${URL}/${id}/incoming/key`))).address,
+  getIncoming: (id: string) => read(apiClient.get<Incoming>(`${URL}/${id}/incoming`)),
+  switchAddress: (id: string, is_active: boolean) =>
+    read(apiClient.put<Incoming>(`${URL}/${id}/incoming`, { is_active })),
+  replaceAddress: (id: string) => read(apiClient.post<Incoming>(`${URL}/${id}/incoming/key`)),
+  saveFetch: (id: string, plan: FetchPlan & { is_active: boolean }) =>
+    read(apiClient.put<Incoming>(`${URL}/${id}/fetch`, plan)),
+  /** Asks the connected system now, and takes in what is new. */
+  fetchNow: async (id: string) =>
+    (await read(apiClient.post<{ result: FetchCounts & { problem: RunProblem | null } }>(`${URL}/${id}/fetch`))).result,
+
+  /** The address that waits for a first message, and that message once it is there. */
+  getFirst: () => read(apiClient.get<{ url: string | null; text: string | null }>(`${URL}/first-message`)),
+  openFirst: () => read(apiClient.post<{ url: string; text: null }>(`${URL}/first-message`)),
+  /** Lets a saved mapping go on at that address. */
+  takeOverFirst: (id: string) => read(apiClient.put<Incoming>(`${URL}/${id}/incoming`, { from_first: true })),
 
   /** What our details say for the person's newest record. */
   sample: (module: string) =>

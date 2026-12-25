@@ -7,6 +7,7 @@ import { EVENTS, RECORD_LISTS, MODULES, modulesOf, toDefinition, type ModuleKey 
 import { PERMISSIONS, READINGS } from "../automations/agents";
 import { describeConnection as showConnection, readConnection } from "../automations/connectionInput";
 import { resumeConnection, runTest } from "../automations/engine";
+import { fetchingThrough } from "../automations/fetching";
 import { explain } from "../automations/problems";
 import { CHANGEABLE, optionsOf } from "../automations/changeable";
 import { CHOICES } from "../automations/choices";
@@ -244,7 +245,10 @@ export const updateConnection = asyncHandler(async (req: AuthRequest, res: Respo
   if (operations && req.body.operations !== undefined) {
     const isGone = (action: CallAction | WebhookAction) =>
       action.kind === "call" && !operations.some(({ key }) => key === action.operation);
-    const using = await usersOf(connection, isGone);
+    const using = [
+      ...(await usersOf(connection, isGone)),
+      ...(await fetchingThrough(connection, (key) => !operations.some((one) => one.key === key))),
+    ];
     if (using.length > 0) {
       const names = using.map(({ name }) => name).join(", ");
       throw createError(`An action that you removed is still used by: ${names}. Change those first.`, 409);
@@ -284,7 +288,7 @@ export const resumeOneConnection = asyncHandler(async (req: AuthRequest, res: Re
 
 export const deleteConnection = asyncHandler(async (req: AuthRequest, res: Response) => {
   const connection = (await AutomationConnection.findByPk(req.params.id))!;
-  const using = await usersOf(connection, () => true);
+  const using = [...(await usersOf(connection, () => true)), ...(await fetchingThrough(connection))];
   if (using.length > 0) {
     throw createError(`Still used by: ${using.map(({ name }) => name).join(", ")}. Change those first.`, 409);
   }

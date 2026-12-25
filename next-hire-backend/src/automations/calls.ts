@@ -147,7 +147,7 @@ const mayHaveArrived = ({ status, problem }: SendResult["attempt"]) =>
 export const sendCall = async (
   connection: AutomationConnection,
   { method, url, body, headers }: Omit<Call, "places">,
-  { id, needsAnswer = false }: { id: string; needsAnswer?: boolean },
+  { id, ...wanted }: { id: string; needsAnswer?: boolean; longest?: number },
 ): Promise<SendResult & { cause?: RunProblem }> => {
   const send = async (): Promise<SendResult> => {
     const pass = await signInAt(connection);
@@ -159,7 +159,7 @@ export const sendCall = async (
         body: body || undefined,
         headers: { ...headers, ...(!REPEATABLE.includes(method) && { "idempotency-key": id }), ...pass.headers },
       },
-      { needsAnswer },
+      wanted,
     );
   };
   let result = await send();

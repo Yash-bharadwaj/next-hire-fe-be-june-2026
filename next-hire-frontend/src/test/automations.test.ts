@@ -107,6 +107,7 @@ const catalogue: Catalogue = {
     paper_sizes: [{ key: "A4", label: "A4" }],
     paper_directions: [{ key: "portrait", label: "Upright" }],
     changes: [],
+    fetch_every: [],
     answers: [],
     agent_areas: [],
     agent_types: [],

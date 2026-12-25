@@ -3,7 +3,8 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 interface ActionMessages<T> {
-  success: string | ((result: T) => string);
+  /** Left out where the page itself shows the result. */
+  success?: string | ((result: T) => string);
   /** Shown when the server gives no reason. */
   failure: string;
 }
@@ -21,7 +22,7 @@ export function useAction() {
       setBusy(true);
       try {
         const result = await work();
-        toast.success(typeof success === "string" ? success : success(result));
+        if (success) toast.success(typeof success === "string" ? success : success(result));
         return result;
       } catch (err) {
         toast.error(getErrorMessage(err, failure));

@@ -1,13 +1,11 @@
 import { toast } from "sonner";
-import { Field } from "@/components/shared/Field";
-import { OptionSelect } from "@/components/shared/OptionSelect";
-import { Button } from "@/components/ui/button";
-import { integrationUrls, type FieldInfo } from "@/lib/automations";
+import type { FieldInfo } from "@/lib/automations";
 import { getErrorMessage } from "@/lib/errors";
 import type { CallAction, CatalogueEvent, Connection } from "@/services/automationService";
 import { integrationService } from "@/services/integrationService";
 import { AnswerFields } from "./AnswerFields";
 import { OperationInputs } from "./integrations/OperationInputs";
+import { OperationPicker } from "./integrations/OperationPicker";
 
 interface CallFieldsProps {
   action: CallAction;
@@ -22,8 +20,7 @@ interface CallFieldsProps {
 
 /** Which integration to use, what it does there, and with which values. */
 export const CallFields = ({ action, connections, fields, event, takenKeys, onChange }: CallFieldsProps) => {
-  const usable = connections.filter(({ operations }) => operations.length > 0);
-  const connection = usable.find(({ id }) => id === action.connection_id);
+  const connection = connections.find(({ id }) => id === action.connection_id);
   const operation = connection?.operations.find(({ key }) => key === action.operation);
 
   const choose = async (connection: Connection, key: string) => {
@@ -47,40 +44,12 @@ export const CallFields = ({ action, connections, fields, event, takenKeys, onCh
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Integration"
-          required
-          labelAction={
-            <Button asChild variant="link" size="sm" className="h-auto p-0 leading-none">
-              {/* In a new tab, so that what is being written here stays. */}
-              <a href={integrationUrls.list} target="_blank" rel="noopener">
-                Connect one
-              </a>
-            </Button>
-          }
-        >
-          <OptionSelect
-            value={connection?.id ?? ""}
-            onChange={(id) => {
-              const chosen = usable.find((one) => one.id === id)!;
-              void choose(chosen, chosen.operations.length === 1 ? chosen.operations[0].key : "");
-            }}
-            options={usable.map(({ id, name }) => ({ value: id, label: name }))}
-            disabled={!usable.length}
-            placeholder={usable.length ? "Choose one" : "Nothing is connected yet"}
-          />
-        </Field>
-        <Field label="What to do" required>
-          <OptionSelect
-            value={operation?.key ?? ""}
-            onChange={(key) => void choose(connection!, key)}
-            options={(connection?.operations ?? []).map(({ key, name }) => ({ value: key, label: name }))}
-            disabled={!connection}
-            placeholder="Choose what to do"
-          />
-        </Field>
-      </div>
+      <OperationPicker
+        connections={connections}
+        connectionId={action.connection_id}
+        operationKey={action.operation}
+        onChoose={(chosen, key) => void choose(chosen, key)}
+      />
       {operation && (
         <>
           <OperationInputs

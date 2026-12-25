@@ -104,6 +104,13 @@ export const CHOICES = {
     { key: "communicator", label: "Communicator" },
   ] satisfies Choices<string>,
   changes: CHANGES,
+  /** How often new records are fetched. The key is in minutes. */
+  fetch_every: [
+    { key: "15", label: "Every 15 minutes" },
+    { key: "60", label: "Every hour" },
+    { key: "360", label: "Every 6 hours" },
+    { key: "1440", label: "Once a day" },
+  ] satisfies Choices<string>,
   blocks: [
     { key: "text", label: "Text" },
     { key: "heading", label: "Heading" },

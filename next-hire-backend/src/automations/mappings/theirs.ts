@@ -160,6 +160,12 @@ export const recordsOf = (json: Json, list: string): FlatRecord[] => {
   return records.map(flatten);
 };
 
+/** Whether it is an answer with nothing in it, as when there is nothing new. */
+export const isEmptyList = (json: Json, list: string): boolean => {
+  const found = list ? inside(json, list) : json;
+  return Array.isArray(found) && found.length === 0;
+};
+
 /** Whether the records are in a list, or the whole file is one: a job can have lists of its own, such as skills. */
 const usualList = (json: Json, lists: RecordList[]): string => {
   if (Array.isArray(json)) return "[]";

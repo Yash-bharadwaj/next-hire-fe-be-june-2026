@@ -126,6 +126,8 @@ export interface Catalogue {
     paper_directions: Choice<Paper["direction"]>[];
     /** What a mapping can do with a value on its way. */
     changes: Choice[];
+    /** How often new records can be fetched. The key is in minutes. */
+    fetch_every: Choice[];
     /** What an AI agent can answer with. */
     answers: Choice<AgentAnswer["type"]>[];
     /** The parts of the business that AI agents help with, each with the record that a new one reads. */

@@ -2,7 +2,21 @@ import { timingSafeEqual } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Request, Response } from "express";
 import { wakeEngine } from "../automations/engine";
-import { describeAddress, receive, receiveTest, replaceKey, switchAddress } from "../automations/incoming";
+import { fetchNow, saveFetch } from "../automations/fetching";
+import {
+  addressAt,
+  describeIncoming,
+  findFirst,
+  incomingOf,
+  receive,
+  receiveFirst,
+  receiveTest,
+  replaceKey,
+  switchAddress,
+  takeOverFirst,
+  waitForFirst,
+} from "../automations/incoming";
+import { explain } from "../automations/problems";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { AutomationTemplate } from "../models";
@@ -15,28 +29,65 @@ const importOf = async ({ params }: AuthRequest) => {
   return template;
 };
 
-const showAddress = async (req: AuthRequest) => {
+/** Where others reach this server with their data. */
+const baseOf = (req: AuthRequest) => {
   const api = req.baseUrl.slice(0, req.baseUrl.lastIndexOf("/"));
-  return describeAddress(req.params.id, `${req.protocol}://${req.get("host")}${api}/incoming`);
+  return `${req.protocol}://${req.get("host")}${api}/incoming`;
 };
 
-export const getAddress = asyncHandler(async (req: AuthRequest, res: Response) => {
+const show = (req: AuthRequest) => describeIncoming(req.params.id, baseOf(req));
+
+export const getIncoming = asyncHandler(async (req: AuthRequest, res: Response) => {
   await importOf(req);
-  res.json({ success: true, data: { address: await showAddress(req) } });
+  res.json({ success: true, data: await show(req) });
 });
 
 export const saveAddress = asyncHandler(async (req: AuthRequest, res: Response) => {
-  await switchAddress(await importOf(req), req.body.is_active === true);
-  res.json({ success: true, message: "Address saved", data: { address: await showAddress(req) } });
+  const template = await importOf(req);
+  await (req.body.from_first === true ? takeOverFirst(template) : switchAddress(template, req.body.is_active === true));
+  res.json({ success: true, message: "Address saved", data: await show(req) });
 });
 
 export const replaceAddressKey = asyncHandler(async (req: AuthRequest, res: Response) => {
   await replaceKey(await importOf(req));
-  res.json({ success: true, message: "New address made", data: { address: await showAddress(req) } });
+  res.json({ success: true, message: "New address made", data: await show(req) });
+});
+
+/** What to ask a connected system for, how often, and whether that is on. */
+export const savePlan = asyncHandler(async (req: AuthRequest, res: Response) => {
+  await saveFetch(await importOf(req), req.body);
+  void wakeEngine();
+  res.json({ success: true, message: "Saved", data: await show(req) });
+});
+
+export const fetchOnce = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const template = await importOf(req);
+  const result = await fetchNow(await incomingOf(template), template);
+  res.json({ success: true, data: { result: { ...result, problem: explain(result.problem) ?? null } } });
+});
+
+/** An address for the first message of a system that has no mapping yet. */
+export const openFirst = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const first = await waitForFirst(req.user!.userId);
+  res.status(201).json({ success: true, data: { url: addressAt(baseOf(req), first), text: null } });
+});
+
+export const getFirst = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const first = await findFirst(req.user!.userId);
+  res.json({
+    success: true,
+    data: first ? { url: addressAt(baseOf(req), first), text: first.text } : { url: null, text: null },
+  });
 });
 
 /** Tells the other system what became of each record, and with 422 that none could be used. */
 export const receiveData = asyncHandler(async (req: Request, res: Response) => {
+  if (await receiveFirst(req.params.key, req.body)) {
+    return res.json({
+      success: true,
+      message: "This arrived as an example. Now link its fields in the Mapping Builder.",
+    });
+  }
   if (req.get("webhook-test") === "true") {
     await receiveTest(req.params.key);
     return res.json({ success: true, message: "The test arrived. Nothing was added." });

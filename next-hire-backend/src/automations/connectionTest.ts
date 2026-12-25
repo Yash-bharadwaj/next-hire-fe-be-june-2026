@@ -9,7 +9,7 @@ import { findTeamMember } from "./people";
 import { explain } from "./problems";
 import { sampleEvent } from "./sample";
 import { decrypt, signatureHeaders } from "./secrets";
-import { sendWebhook, type SendResult } from "./sendWebhook";
+import { MAX_RECORDS_ANSWER, sendWebhook, type SendResult } from "./sendWebhook";
 import { signInAt, withQuery } from "./signIn";
 import type { Operation, ProblemCode, RunProblem, StepAttempt } from "./types";
 
@@ -123,9 +123,13 @@ export const testOperation = async (
   values: Record<string, string>,
 ) => {
   const call = prepareCall(connection, operation, values, AS_TYPED);
-  if ("problem" in call) return describeTest(notTried(call.problem).attempt);
+  if ("problem" in call) return { ...describeTest(notTried(call.problem).attempt), whole: "" };
   const { method, url, body } = call;
-  const { fullAnswer = "", ...result } = await sendCall(connection, call, { id: randomUUID(), needsAnswer: true });
+  const { fullAnswer = "", ...result } = await sendCall(connection, call, {
+    id: randomUUID(),
+    needsAnswer: true,
+    longest: MAX_RECORDS_ANSWER,
+  });
   const learned = result.attempt.problem ? [] : pathsIn(fullAnswer);
   if (learned.length && connection.operations) {
     const operations = connection.operations.map((one) =>
@@ -133,7 +137,12 @@ export const testOperation = async (
     );
     await connection.update({ operations });
   }
-  return { ...(await conclude(connection, result)), sent: `${method} ${url}${body ? `\n\n${body}` : ""}`, learned };
+  return {
+    ...(await conclude(connection, result)),
+    sent: `${method} ${url}${body ? `\n\n${body}` : ""}`,
+    learned,
+    whole: fullAnswer,
+  };
 };
 
 const timed = async (work: () => Promise<Partial<StepAttempt>>): Promise<StepAttempt> => {

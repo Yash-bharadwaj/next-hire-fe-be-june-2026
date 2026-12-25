@@ -358,7 +358,27 @@ ImportedRecord.init(
   },
 );
 
-/** An address where another system sends its data to, which goes through an incoming mapping. */
+/** What is asked of a connected system again and again, to take in what it answers. */
+export interface FetchPlan {
+  connection_id: string;
+  operation: string;
+  values: Record<string, string>;
+  /** Minutes from one time to the next. */
+  every: number;
+}
+
+/** How the newest one went. */
+export interface FetchResult {
+  at: string;
+  /** When the newest one that worked began. The next one can ask for what is newer. */
+  worked_at?: string;
+  problem?: RunProblem;
+  added: number;
+  updated: number;
+  unchanged: number;
+}
+
+/** How another system's data gets into an incoming mapping: sent to an address of ours, or fetched by us. */
 export interface IncomingAddressAttributes {
   id: string;
   template_id: string;
@@ -366,7 +386,12 @@ export interface IncomingAddressAttributes {
   /** The secret end of the address: encrypted to show it to its owner, and hashed to find it. */
   key: string;
   key_hash: string;
+  /** Whether others can send to the address. */
   is_active: boolean;
+  fetch?: FetchPlan | null;
+  /** Empty when nothing is fetched by itself. */
+  next_fetch_at?: Date | null;
+  last_fetch?: FetchResult | null;
 }
 
 export class IncomingAddress extends Model<IncomingAddressAttributes, Optional<IncomingAddressAttributes, "id">> {
@@ -376,6 +401,9 @@ export class IncomingAddress extends Model<IncomingAddressAttributes, Optional<I
   declare key: string;
   declare key_hash: string;
   declare is_active: boolean;
+  declare fetch: FetchPlan | null;
+  declare next_fetch_at: Date | null;
+  declare last_fetch: FetchResult | null;
 
   // Associations
   declare template?: AutomationTemplate;
@@ -395,11 +423,54 @@ IncomingAddress.init(
     key: { type: DataTypes.TEXT, allowNull: false },
     key_hash: { type: DataTypes.STRING(64), allowNull: false },
     is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    fetch: { type: DataTypes.JSON, allowNull: true },
+    next_fetch_at: { type: DataTypes.DATE, allowNull: true },
+    last_fetch: { type: DataTypes.JSON, allowNull: true },
   },
   {
     sequelize,
     modelName: "IncomingAddress",
     tableName: "incoming_addresses",
+    indexes: [{ unique: true, fields: ["key_hash"] }],
+  },
+);
+
+/**
+ * An address without a mapping yet. Its first message is kept, so that the
+ * person can link its fields. The mapping made of it takes the address over.
+ */
+export interface FirstMessageAttributes {
+  id: string;
+  /** Everyone has one at a time. */
+  created_by: string;
+  key: string;
+  key_hash: string;
+  /** The message as it came, in JSON. Empty until then. */
+  text?: string | null;
+  created_at?: Date;
+}
+
+export class FirstMessage extends Model<FirstMessageAttributes, Optional<FirstMessageAttributes, "id">> {
+  declare id: string;
+  declare created_by: string;
+  declare key: string;
+  declare key_hash: string;
+  declare text: string | null;
+  declare readonly created_at: Date;
+}
+
+FirstMessage.init(
+  {
+    id,
+    created_by: { ...owner, unique: true },
+    key: { type: DataTypes.TEXT, allowNull: false },
+    key_hash: { type: DataTypes.STRING(64), allowNull: false },
+    text: { type: DataTypes.TEXT, allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: "FirstMessage",
+    tableName: "first_messages",
     indexes: [{ unique: true, fields: ["key_hash"] }],
   },
 );

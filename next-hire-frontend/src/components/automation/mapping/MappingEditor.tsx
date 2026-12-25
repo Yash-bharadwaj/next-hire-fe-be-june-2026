@@ -22,11 +22,12 @@ import { templateService, type Template, type TemplateInput, type TheirFile } fr
 import { CodeBox } from "../CodeBox";
 import { VersionsCard } from "../VersionsCard";
 import { BringInPage } from "./BringInPage";
-import { IncomingCard } from "./IncomingCard";
+import { IncomingCards } from "./IncomingCards";
 import { LinkBoard } from "./LinkBoard";
 import type { Result } from "./TargetRow";
-import { TheirDataCard } from "./TheirDataCard";
+import { TheirDataCard, type Origin } from "./TheirDataCard";
 
+const COMES_IN = "Saved. See below how new records come in.";
 /** In a menu, for no field at all. */
 const NONE = "none";
 
@@ -75,6 +76,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
   const [index, setIndex] = useState(0);
   const [isReading, setIsReading] = useState(false);
   const [isBringingIn, setIsBringingIn] = useState(false);
+  const [origin, setOrigin] = useState<Origin>();
   const saving = useAction();
 
   const { module, content } = form;
@@ -142,21 +144,29 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
     await read(file.text, { ...empty, content: {} }, content.theirs?.list);
   };
 
+  /** Its example came from a system that can also give the next records. */
+  const goesOn = !savedId && !!origin && origin.from !== "file";
+
   const store = async () => {
     const input = tidy(form);
     const saved = await (savedId ? templateService.update(savedId, input) : templateService.create(input));
+    // Known first, so that saving again after a problem below doesn't make a second one.
     setSavedId(saved.id);
+    if (origin?.from === "message") await templateService.takeOverFirst(saved.id);
+    if (origin?.from === "system") await templateService.saveFetch(saved.id, { ...origin.plan, is_active: false });
+    setOrigin(undefined);
     await onSaved();
     return saved;
   };
 
-  const handleSave = async (then: () => void) => {
+  const handleSave = async (then: (id: string) => void, success = "Saved") => {
     const gap = mappingGap(catalogue, form) ?? (form.name.trim() ? undefined : `Give the ${kindName} a name`);
     if (gap) {
       toast.error(gap);
       return;
     }
-    if (await saving.run(store, { success: "Saved", failure: `Couldn't save the ${kindName}` })) then();
+    const saved = await saving.run(store, { success, failure: `Couldn't save the ${kindName}` });
+    if (saved) then(saved.id);
   };
 
   if (isBringingIn && savedId) {
@@ -195,7 +205,12 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
             <Button
               disabled={saving.busy}
               loading={saving.busy}
-              onClick={() => handleSave(() => navigate(templateUrls.list(kind)))}
+              onClick={() =>
+                // How the next records come is chosen below, so the mapping stays open for that.
+                goesOn
+                  ? handleSave((id) => navigate(templateUrls.edit(kind, id), { replace: true }), COMES_IN)
+                  : handleSave(() => navigate(templateUrls.list(kind)))
+              }
             >
               Save
             </Button>
@@ -260,6 +275,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
         busy={isReading}
         onText={(text) => read(text, form)}
         onList={(list) => file && read(file.text, form, list)}
+        onOrigin={setOrigin}
       />
       {preview.error && <Banner tone="warning" title={getErrorMessage(preview.error, "Couldn't show the result")} />}
       {sample.missing && <Banner tone="warning" title={sample.error} />}
@@ -280,7 +296,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
           </CodeBox>
         </SectionCard>
       )}
-      {isImport && savedId && <IncomingCard templateId={savedId} />}
+      {isImport && savedId && <IncomingCards templateId={savedId} catalogue={catalogue} />}
       {template && (
         <VersionsCard
           queryKey={["automations", "versions", template.id]}

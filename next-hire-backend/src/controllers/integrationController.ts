@@ -15,15 +15,28 @@ export const getIntegrations = asyncHandler(async (req: AuthRequest, res: Respon
   res.json({ success: true, data: { categories: INTEGRATION_CATEGORIES, integrations } });
 });
 
+const readTry = (connection: AutomationConnection, key: unknown, values: unknown) => {
+  const operation = findOperation(connection, key);
+  if (!operation) throw createError("Choose what to try", 400);
+  return [operation, readValues(operation, values, (text) => text.slice(0, 5000))] as const;
+};
+
+/** Asks a connected system for real, and gives its whole answer as an example for a mapping. */
+export const getExample = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const connection = (await AutomationConnection.findByPk(req.params.id))!;
+  const { operation, values } = req.body ?? {};
+  const { whole, problem } = await testOperation(connection, ...readTry(connection, operation, values));
+  if (problem) throw createError(`${problem.title}. ${problem.advice}`, 409);
+  res.json({ success: true, data: { text: whole } });
+});
+
 /** A test that fails is still a good answer: it says what is wrong. */
 export const testOneConnection = asyncHandler(async (req: AuthRequest, res: Response) => {
   const connection = (await AutomationConnection.findByPk(req.params.id))!;
   const { operation: key, values, event_type: event } = req.body ?? {};
   if (operationsOf(connection).length > 0) {
-    const operation = findOperation(connection, key);
-    if (!operation) throw createError("Choose what to try", 400);
-    const typed = readValues(operation, values, (text) => text.slice(0, 5000));
-    return res.json({ success: true, data: { test: await testOperation(connection, operation, typed) } });
+    const { whole: _whole, ...test } = await testOperation(connection, ...readTry(connection, key, values));
+    return res.json({ success: true, data: { test } });
   }
   res.json({ success: true, data: { test: await testConnection(connection, event ? String(event) : undefined) } });
 });

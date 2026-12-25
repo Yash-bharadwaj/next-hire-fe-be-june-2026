@@ -141,6 +141,8 @@ const EXPECTED = [
      POST /automation-templates
      POST /automation-templates/preview
      POST /automation-templates/read-file
+     GET /automation-templates/first-message
+     POST /automation-templates/first-message
      POST /automation-templates/sample
      PUT /automation-templates/hourly-cost
      GET /integrations
@@ -261,9 +263,12 @@ const EXPECTED = [
      GET /automation-templates/:id/incoming
      PUT /automation-templates/:id/incoming
      POST /automation-templates/:id/incoming/key
+     PUT /automation-templates/:id/fetch
+     POST /automation-templates/:id/fetch
      POST /automation-connections/:id/pause
      POST /automation-connections/:id/resume
      POST /automation-connections/:id/suggest
+     POST /automation-connections/:id/example
      POST /automation-connections/:id/test`,
   ],
   [

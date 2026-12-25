@@ -9,6 +9,8 @@ const TIMEOUT_MS = 15_000;
 const MAX_ANSWER = 4_000;
 /** Enough for the details that later actions use. */
 const MAX_FULL_ANSWER = 200_000;
+/** For an answer that is a list of records. */
+export const MAX_RECORDS_ANSWER = 5_000_000;
 
 /** Addresses that lead back into our own network, to the machine itself or to nobody in particular. */
 const PRIVATE = new BlockList();
@@ -128,9 +130,9 @@ export interface Outgoing {
 export const sendRequest = async (
   address: string,
   { method, headers, body }: Outgoing,
-  { needsAnswer = false } = {},
+  { needsAnswer = false, longest = MAX_FULL_ANSWER }: { needsAnswer?: boolean; longest?: number } = {},
 ): Promise<SendResult> => {
-  const longest = needsAnswer ? MAX_FULL_ANSWER : MAX_ANSWER;
+  const most = needsAnswer ? longest : MAX_ANSWER;
   const at = new Date();
   const finish = (rest: Partial<StepAttempt>, retryAfter?: number): SendResult => ({
     attempt: { at: at.toISOString(), ms: Date.now() - at.getTime(), ...rest },
@@ -177,7 +179,7 @@ export const sendRequest = async (
           reply.setEncoding("utf8");
           reply.on("data", (part: string) => {
             answer += part;
-            if (answer.length < longest) return;
+            if (answer.length < most) return;
             done();
             reply.destroy();
           });

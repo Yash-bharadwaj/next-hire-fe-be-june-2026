@@ -145,3 +145,9 @@ export const listName = (path: string) => {
   if (path === "") return "The whole file is one";
   return path === "[]" ? "The file is a list" : `The list "${path}"`;
 };
+
+/** "2 added, 1 updated", or nothing when no record was used. */
+export const inCounts = ({ added, updated, unchanged }: { added: number; updated: number; unchanged: number }) =>
+  [added && `${added} added`, updated && `${updated} updated`, unchanged && `${unchanged} unchanged`]
+    .filter(Boolean)
+    .join(", ");
