@@ -110,7 +110,12 @@ export const ConnectionDialog = ({ integration, connection, onSaved, onClose }: 
     >
       {integration && !connection && <StepList steps={integration.steps} />}
       <Field label="Name" required>
-        <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Zapier" maxLength={120} />
+        <Input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={integration?.name ?? "Zapier"}
+          maxLength={120}
+        />
       </Field>
       {!integration?.address?.fixed && (
         <Field

@@ -5,8 +5,6 @@ import { FileDropzone } from "@/components/shared/FileDropzone";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-const LARGEST_FILE = 5_000_000;
-
 interface TheirFileInputProps {
   /** Told the text of the file, once it is chosen or pasted. */
   onText: (text: string) => void;
@@ -15,17 +13,31 @@ interface TheirFileInputProps {
   /** What a pasted text is for, such as "Read it". */
   buttonText: string;
   placeholder?: string;
+  /** The kinds of file, such as ".json,application/json". */
+  accept?: string;
+  /** What the kinds are called. */
+  kinds?: string;
+  /** In MB. */
+  largest?: number;
 }
 
-/** A JSON file of another system: dropped, chosen or pasted. */
-export const TheirFileInput = ({ onText, busy, buttonText, placeholder }: TheirFileInputProps) => {
+/** A file of another system: dropped, chosen or pasted. */
+export const TheirFileInput = ({
+  onText,
+  busy,
+  buttonText,
+  placeholder,
+  accept = ".json,application/json",
+  kinds = "JSON or JSON Schema",
+  largest = 5,
+}: TheirFileInputProps) => {
   const [file, setFile] = useState<File | null>(null);
   const [pasted, setPasted] = useState("");
 
   const handleFile = async (chosen: File | null) => {
     if (!chosen) return;
-    if (chosen.size > LARGEST_FILE) {
-      toast.error("This file is too big. Up to 5 MB fits.");
+    if (chosen.size > largest * 1_000_000) {
+      toast.error(`This file is too big. Up to ${largest} MB fits.`);
       return;
     }
     setFile(chosen);
@@ -42,8 +54,8 @@ export const TheirFileInput = ({ onText, busy, buttonText, placeholder }: TheirF
         <FileDropzone
           file={file}
           onChange={handleFile}
-          accept=".json,application/json"
-          hint="JSON or JSON Schema, up to 5 MB"
+          accept={accept}
+          hint={`${kinds}, up to ${largest} MB`}
           busy={busy && !!file}
           className="flex-1"
         />

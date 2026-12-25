@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 import type { FieldInfo } from "@/lib/automations";
 import { getErrorMessage } from "@/lib/errors";
-import type { CallAction, CatalogueEvent, Connection } from "@/services/automationService";
+import type { CallAction, CatalogueEvent, Connection, WebhookAction } from "@/services/automationService";
 import { integrationService } from "@/services/integrationService";
 import { AnswerFields } from "./AnswerFields";
 import { OperationInputs } from "./integrations/OperationInputs";
@@ -15,7 +15,8 @@ interface CallFieldsProps {
   event?: CatalogueEvent;
   /** The details of answers that the automation already keeps. */
   takenKeys: string[];
-  onChange: (action: CallAction) => void;
+  /** Becomes a webhook for a system that only takes messages about events. */
+  onChange: (action: CallAction | WebhookAction) => void;
 }
 
 /** Which integration to use, what it does there, and with which values. */
@@ -49,6 +50,10 @@ export const CallFields = ({ action, connections, fields, event, takenKeys, onCh
         connectionId={action.connection_id}
         operationKey={action.operation}
         onChoose={(chosen, key) => void choose(chosen, key)}
+        onEvents={({ id }) => {
+          const { operation: _operation, values: _values, ...kept } = action;
+          onChange({ ...kept, kind: "webhook", connection_id: id, include: [] });
+        }}
       />
       {operation && (
         <>

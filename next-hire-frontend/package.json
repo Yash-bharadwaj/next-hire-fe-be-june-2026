@@ -59,7 +59,8 @@
     "sonner": "^1.5.0",
     "tailwind-merge": "^2.5.2",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "yaml": "^2.9.1"
   },
   "overrides": {
     "@radix-ui/react-focus-scope": "1.1.7"

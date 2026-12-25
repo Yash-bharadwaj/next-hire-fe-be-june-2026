@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { FormSkeleton } from "@/components/Skeletons";
 import { Field } from "@/components/shared/Field";
+import { OptionSelect } from "@/components/shared/OptionSelect";
 import { IconButton } from "@/components/shared/IconButton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SectionCard } from "@/components/shared/SectionCard";
@@ -16,11 +17,14 @@ import { useAction } from "@/hooks/useAction";
 import { useConnections } from "@/hooks/useAutomations";
 import { integrationUrls } from "@/lib/automations";
 import { readExample } from "@/lib/curl";
+import { readDescription, type SystemDescription } from "@/lib/openapi";
 import { getErrorMessage } from "@/lib/errors";
 import { removeAt, replaceAt } from "@/lib/lists";
 import { automationService, type Connection } from "@/services/automationService";
 import type { Operation, SignIn } from "@/services/connectionTypes";
+import { TheirFileInput } from "../mapping/TheirFileInput";
 import { OperationForm } from "./OperationForm";
+import { OperationsDialog } from "./OperationsDialog";
 import { SignInFields } from "./SignInFields";
 import { isSignInComplete } from "./signIns";
 import { TestDialog } from "./TestDialog";
@@ -29,6 +33,11 @@ const TEST = "It really does this in the other system, with the values that you 
 const EXAMPLE = `curl -X POST https://api.example.com/v1/employees \\
   -H "Authorization: Bearer YOUR_TOKEN" \\
   -d '{"first_name": "Asha", "email": "asha@example.com"}'`;
+
+const STARTS = [
+  { value: "example" as const, label: "One example (curl)" },
+  { value: "file" as const, label: "Its API file (OpenAPI or Swagger)" },
+];
 
 /** A key for an action that no other has. It never changes, so automations that use the action keep working. */
 const freeKey = (operations: Operation[]) => {
@@ -58,7 +67,10 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
   const [secret, setSecret] = useState("");
   const [operations, setOperations] = useState<Operation[]>(connection?.operations ?? []);
   const [openKey, setOpenKey] = useState(connection?.operations[0]?.key);
+  const [start, setStart] = useState<(typeof STARTS)[number]["value"]>("example");
   const [example, setExample] = useState("");
+  const [description, setDescription] = useState<SystemDescription>();
+  const reading = useAction();
   const [testing, setTesting] = useState<Operation>();
   const { busy, run } = useAction();
   const isStored = !!saved?.has_secret && saved.sign_in?.type === signIn.type;
@@ -86,6 +98,26 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
     } catch (error) {
       toast.error(getErrorMessage(error, "Couldn't read this example"));
     }
+  };
+
+  const handleFile = async (text: string) => {
+    const found = await reading.run(() => readDescription(text), { failure: "Couldn't read this file" });
+    if (found) setDescription(found);
+  };
+
+  const handleChosen = (chosen: Operation[], found: SystemDescription) => {
+    // An address or a way to sign in that is here already may be the person's own.
+    if (!url.trim()) setUrl(found.address);
+    if (!name.trim()) setName(found.name);
+    if (signIn.type === "none") setSignIn(found.signIn);
+    let known = operations;
+    for (const operation of chosen) known = [...known, { ...operation, key: freeKey(known) }];
+    setOperations(known);
+    setOpenKey(undefined);
+    setDescription(undefined);
+    const isOpen = signIn.type === "none" && found.signIn.type === "none";
+    const next = isOpen ? "" : " Now fill in how to sign in.";
+    toast.success(`Added.${found.address || url.trim() ? next : " Now enter the address of the system."}`);
   };
 
   const store = async () => {
@@ -141,23 +173,45 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
           </Button>
         }
       />
-      <SectionCard title="Start from an example" tone="purple" contentClassName="space-y-3">
-        <Field
-          label="Example from the documentation of the system"
-          hint='Look there for "curl". The address, the way to sign in and the fields are filled in for you.'
-        >
-          <Textarea
-            rows={4}
-            className="font-mono text-xs"
-            value={example}
-            onChange={({ target }) => setExample(target.value)}
-            placeholder={EXAMPLE}
-            spellCheck={false}
-          />
+      <SectionCard title="Fill it in for me" tone="purple" contentClassName="space-y-3">
+        <Field label="Start from" className="sm:max-w-xs">
+          <OptionSelect value={start} onChange={setStart} options={STARTS} />
         </Field>
-        <Button variant="outline" size="sm" disabled={!example.trim()} onClick={handleExample}>
-          Read it
-        </Button>
+        {start === "example" ? (
+          <>
+            <Field
+              label="Example from the documentation of the system"
+              hint='Look there for "curl". The address, the way to sign in and the fields are filled in for you.'
+            >
+              <Textarea
+                rows={4}
+                className="font-mono text-xs"
+                value={example}
+                onChange={({ target }) => setExample(target.value)}
+                placeholder={EXAMPLE}
+                spellCheck={false}
+              />
+            </Field>
+            <Button variant="outline" size="sm" disabled={!example.trim()} onClick={handleExample}>
+              Read it
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Many systems offer one in their documentation, often called openapi.json, openapi.yaml or swagger.json.
+              You choose what to add from everything in it.
+            </p>
+            <TheirFileInput
+              onText={(text) => void handleFile(text)}
+              busy={reading.busy}
+              buttonText="Read it"
+              accept=".json,.yaml,.yml,application/json"
+              kinds="JSON or YAML"
+              largest={20}
+            />
+          </>
+        )}
       </SectionCard>
       <SectionCard title="The system" tone="blue" contentClassName="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -225,6 +279,14 @@ const SystemForm = ({ connection, onSaved }: { connection?: Connection; onSaved:
         <Plus />
         Add what it can do
       </Button>
+      {description && (
+        <OperationsDialog
+          description={description}
+          known={operations}
+          onChoose={(chosen) => handleChosen(chosen, description)}
+          onClose={() => setDescription(undefined)}
+        />
+      )}
       {testing && saved && (
         <TestDialog
           test={TEST}

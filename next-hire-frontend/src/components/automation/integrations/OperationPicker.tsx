@@ -10,11 +10,21 @@ interface OperationPickerProps {
   operationKey: string;
   /** The chosen integration, with the key of what to do there. Empty while that is open. */
   onChoose: (connection: Connection, operationKey: string) => void;
+  /** Offers those too that only take messages about events, such as Make. Told when one is chosen. */
+  onEvents?: (connection: Connection) => void;
 }
 
 /** Which integration to use, and what to do there. */
-export const OperationPicker = ({ connections, connectionId, operationKey, onChoose }: OperationPickerProps) => {
-  const usable = connections.filter(({ operations }) => operations.length > 0);
+export const OperationPicker = ({
+  connections,
+  connectionId,
+  operationKey,
+  onChoose,
+  onEvents,
+}: OperationPickerProps) => {
+  const usable = connections.filter(
+    ({ operations, takes_events }) => operations.length > 0 || (onEvents && takes_events),
+  );
   const connection = usable.find(({ id }) => id === connectionId);
   const operation = connection?.operations.find(({ key }) => key === operationKey);
   return (
@@ -35,7 +45,8 @@ export const OperationPicker = ({ connections, connectionId, operationKey, onCho
           value={connection?.id ?? ""}
           onChange={(id) => {
             const chosen = usable.find((one) => one.id === id)!;
-            onChoose(chosen, chosen.operations.length === 1 ? chosen.operations[0].key : "");
+            if (!chosen.operations.length) onEvents?.(chosen);
+            else onChoose(chosen, chosen.operations.length === 1 ? chosen.operations[0].key : "");
           }}
           options={usable.map(({ id, name }) => ({ value: id, label: name }))}
           disabled={!usable.length}

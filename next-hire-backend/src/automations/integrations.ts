@@ -291,15 +291,16 @@ export const INTEGRATIONS: Integration[] = [
     by: "address",
     steps: [
       'In Make, start a scenario with the module "Webhooks" and choose "Custom webhook".',
-      "Add a webhook, and copy its address.",
-      "Paste the address here. Make learns the details from the test message.",
+      'Choose "Create a webhook", save it, and copy its address.',
+      'Paste the address here. In Make press "Run once", and then send a test from here, so that Make learns the details.',
+      "At the end switch the scenario on in Make, so that it runs by itself.",
     ],
     address: {
       label: "Make address",
       placeholder: "https://hook.eu1.make.com/…",
       host: /^hook\.([a-z0-9-]+\.)?(make|integromat)\.com$/,
     },
-    test: `${SENDS_TEST} A scenario that is on will run.`,
+    test: `${SENDS_TEST} In Make, press "Run once" first to see it. A scenario that is on will run.`,
   },
   {
     key: "n8n",

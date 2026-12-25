@@ -39,7 +39,7 @@ const METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 /** They say how the message travels, which the app does itself. */
 const NOT_NEEDED =
   /^(accept|content-.*|user-agent|host|connection|cookie|cache-control|pragma|origin|referer|sec-.*|te)$/i;
-const IS_KEY = /(^|[-_])(api[-_]?key|key|token|secret|auth)$/i;
+export const IS_KEY = /(^|[-_])(api[-_]?key|key|token|secret|auth)$/i;
 /** "$TOKEN", "<your key>" and "YOUR_KEY" stand for a key, and aren't one. */
 const isPlaceholder = (key: string) => /[<>{}$]|your|xxx|\*\*\*|token$/i.test(key);
 
@@ -177,7 +177,7 @@ const VERBS: Record<Method, string> = {
   DELETE: "Delete",
 };
 
-const nameFor = (method: Method, path: string) => {
+export const nameFor = (method: Method, path: string) => {
   const last = path
     .split("/")
     .filter((part) => part && !/[{}]/.test(part))
