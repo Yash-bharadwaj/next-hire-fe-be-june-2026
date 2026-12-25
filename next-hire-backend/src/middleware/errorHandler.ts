@@ -5,6 +5,8 @@ import { logger } from "../utils/logger";
 export interface AppError extends Error {
   statusCode?: number;
   isOperational?: boolean;
+  /** What the database itself said. */
+  original?: { code?: string };
 }
 
 export const errorHandler = (err: AppError, req: Request, res: Response, _next: NextFunction): void => {
@@ -20,6 +22,12 @@ export const errorHandler = (err: AppError, req: Request, res: Response, _next: 
   if (err.name === "SequelizeUniqueConstraintError") {
     statusCode = 409;
     message = "Resource already exists";
+  }
+
+  // An ID or number in the address that isn't one. SQLite takes them all, Postgres refuses them.
+  if (err.name === "SequelizeDatabaseError" && err.original?.code === "22P02") {
+    statusCode = 400;
+    message = "The link isn't valid. Open the page from the menu.";
   }
 
   // JWT errors

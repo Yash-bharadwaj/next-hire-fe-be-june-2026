@@ -77,12 +77,12 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
       ) : (
         <div className="space-y-3">
           {connections
-            .filter(({ paused_at }) => paused_at)
+            .filter(({ paused_at, paused_by }) => paused_at && paused_by)
             .map((connection) => (
               <Banner
                 key={connection.id}
                 tone="warning"
-                title={`${connection.name} is paused${connection.paused_by ? `: ${connection.paused_by.title}` : ""}`}
+                title={`${connection.name} is paused: ${connection.paused_by!.title}`}
                 action={
                   <Button variant="outline" size="sm" onClick={() => handleResume(connection)}>
                     <Play />
@@ -125,6 +125,9 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
                 cell: (connection) =>
                   isAllowed(connection, "automation.manageConnection") && (
                     <div className="flex justify-end gap-1">
+                      {connection.paused_at && (
+                        <IconButton label="Turn on again" icon={Play} onClick={() => handleResume(connection)} />
+                      )}
                       <IconButton
                         label="Edit connection"
                         icon={Pencil}

@@ -563,6 +563,10 @@ const RECORD_PAGES: Record<string, (id: string) => string> = {
   connection: () => automationUrls.list,
 };
 
+/** For a menu. Something that goes through a paused one waits, so that is said. */
+export const connectionLabel = ({ name, paused_at }: Pick<Connection, "name" | "paused_at">) =>
+  paused_at ? `${name} (paused)` : name;
+
 /** The connection that an action goes through. */
 export const connectionIdOf = (action: Action): string | undefined =>
   action.kind === "webhook" || action.kind === "call" ? action.connection_id : undefined;

@@ -1,7 +1,7 @@
 import { Field } from "@/components/shared/Field";
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import { Button } from "@/components/ui/button";
-import { integrationUrls } from "@/lib/automations";
+import { connectionLabel, integrationUrls } from "@/lib/automations";
 import type { Connection } from "@/services/automationService";
 
 interface OperationPickerProps {
@@ -48,7 +48,7 @@ export const OperationPicker = ({
             if (!chosen.operations.length) onEvents?.(chosen);
             else onChoose(chosen, chosen.operations.length === 1 ? chosen.operations[0].key : "");
           }}
-          options={usable.map(({ id, name }) => ({ value: id, label: name }))}
+          options={usable.map((one) => ({ value: one.id, label: connectionLabel(one) }))}
           disabled={!usable.length}
           placeholder={usable.length ? "Choose one" : "Nothing is connected yet"}
         />

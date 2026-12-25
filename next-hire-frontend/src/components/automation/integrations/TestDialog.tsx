@@ -114,64 +114,72 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
           <DialogTitle>Test {name}</DialogTitle>
           <DialogDescription>{test}</DialogDescription>
         </DialogHeader>
-        {operations.length > 1 && (
-          <Field label="What to try">
-            <OptionSelect
-              value={operationKey ?? ""}
-              onChange={(key) => {
-                setOperationKey(key);
-                setValues({});
-                setResult(undefined);
-              }}
-              options={operations.map(({ key, name }) => ({ value: key, label: name }))}
-            />
-          </Field>
-        )}
-        {operation && <OperationInputs operation={operation} values={values} onChange={setValues} fields={[]} />}
-        {id && !operation && (
-          <Field
-            label="What to send"
-            hint={
-              event === SHORT
-                ? "Choose an event to let the other system learn its details."
-                : "It holds your newest record of this kind, without private details."
-            }
-          >
-            <OptionSelect
-              value={event}
-              onChange={setEvent}
-              options={[
-                { value: SHORT, label: "A short test message" },
-                ...events.map(({ type, label }) => ({ value: type, label })),
-              ]}
-            />
-          </Field>
-        )}
-        {busy && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-            <Spinner /> Waiting for the answer…
-          </p>
-        )}
-        {result && <Result {...result} />}
-        <DialogFooter>
-          {result && !result.problem && id && (
-            <Button variant="outline" asChild>
-              <Link to="/dashboard/settings?tab=event-binding">Use it in an automation</Link>
-            </Button>
+        <form
+          className="grid min-w-0 gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!open && !busy) void handleTest();
+          }}
+        >
+          {operations.length > 1 && (
+            <Field label="What to try">
+              <OptionSelect
+                value={operationKey ?? ""}
+                onChange={(key) => {
+                  setOperationKey(key);
+                  setValues({});
+                  setResult(undefined);
+                }}
+                options={operations.map(({ key, name }) => ({ value: key, label: name }))}
+              />
+            </Field>
           )}
-          {result?.problem && onEdit && (
-            <Button variant="outline" onClick={onEdit}>
-              Change the address or key
-            </Button>
+          {operation && <OperationInputs operation={operation} values={values} onChange={setValues} fields={[]} />}
+          {id && !operation && (
+            <Field
+              label="What to send"
+              hint={
+                event === SHORT
+                  ? "Choose an event to let the other system learn its details."
+                  : "It holds your newest record of this kind, without private details."
+              }
+            >
+              <OptionSelect
+                value={event}
+                onChange={setEvent}
+                options={[
+                  { value: SHORT, label: "A short test message" },
+                  ...events.map(({ type, label }) => ({ value: type, label })),
+                ]}
+              />
+            </Field>
           )}
-          <Button variant="outline" onClick={onClose}>
-            Done
-          </Button>
-          <Button onClick={handleTest} loading={busy} disabled={!!open}>
-            <Send />
-            {result ? "Test again" : "Send test"}
-          </Button>
-        </DialogFooter>
+          {busy && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+              <Spinner /> Waiting for the answer…
+            </p>
+          )}
+          {result && <Result {...result} />}
+          <DialogFooter>
+            {result && !result.problem && id && (
+              <Button variant="outline" asChild>
+                <Link to="/dashboard/settings?tab=event-binding">Use it in an automation</Link>
+              </Button>
+            )}
+            {result?.problem && onEdit && (
+              <Button type="button" variant="outline" onClick={onEdit}>
+                Change the address or key
+              </Button>
+            )}
+            <Button type="button" variant="outline" onClick={onClose}>
+              Done
+            </Button>
+            <Button type="submit" loading={busy} disabled={!!open}>
+              <Send />
+              {result ? "Test again" : "Send test"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

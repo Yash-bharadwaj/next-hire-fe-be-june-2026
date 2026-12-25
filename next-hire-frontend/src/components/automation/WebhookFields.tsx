@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import { Field } from "@/components/shared/Field";
 import { IconButton } from "@/components/shared/IconButton";
 import { OptionSelect } from "@/components/shared/OptionSelect";
-import type { FieldInfo } from "@/lib/automations";
+import { connectionLabel, type FieldInfo } from "@/lib/automations";
 import type { CatalogueEvent, Connection, WebhookAction } from "@/services/automationService";
 import type { Template } from "@/services/templateService";
 import { AnswerFields } from "./AnswerFields";
@@ -45,7 +45,7 @@ export const WebhookFields = ({
           <OptionSelect
             value={action.connection_id}
             onChange={(connection_id) => onChange({ ...action, connection_id })}
-            options={connections.map(({ id, name }) => ({ value: id, label: name }))}
+            options={connections.map((one) => ({ value: one.id, label: connectionLabel(one) }))}
             placeholder="Choose a connection"
             disabled={!connections.length}
           />
