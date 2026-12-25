@@ -39,7 +39,7 @@ export const TheirDataCard = ({ kind, theirs, file, index, onIndex, onText, onLi
   const isAdding = !theirs || isReplacing;
   return (
     <SectionCard
-      title={isImport ? "Their data" : "What they expect"}
+      title={isImport ? "Source data" : "Target data"}
       tone="purple"
       contentClassName="space-y-4"
       action={
@@ -54,8 +54,8 @@ export const TheirDataCard = ({ kind, theirs, file, index, onIndex, onText, onLi
         <>
           <p className="text-sm text-muted-foreground">
             {isImport
-              ? "Add an example or the schema that the other organisation or website gave you. What we recognise is linked for you."
-              : "Add an example or the schema of what the other system expects, or write its names yourself below."}
+              ? "Add the JSON or schema of the other organisation or website. Known fields are linked to the target for you."
+              : "Add the JSON or schema that the other system expects, or write its field names yourself below."}
           </p>
           <TheirFileInput
             busy={busy}
@@ -72,9 +72,9 @@ export const TheirDataCard = ({ kind, theirs, file, index, onIndex, onText, onLi
           <p className="flex items-center gap-2 text-foreground">
             <FileJson className="size-4 shrink-0 text-purple-600" aria-hidden />
             {formatCount(theirs.fields.length, "field")}
-            {file?.kind === "schema" && " in their schema"}
+            {file?.kind === "schema" && " in the schema"}
             {file?.kind === "example" && `, ${formatCount(file.count, "record")}`}
-            {!!file?.left_out && `. ${file.left_out} can't be filled by us`}
+            {!!file?.left_out && `. ${file.left_out} can't be filled`}
           </p>
           {isImport && !!file?.lists.length && (
             <div className="flex items-center gap-2">

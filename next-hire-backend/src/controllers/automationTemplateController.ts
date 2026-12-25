@@ -96,7 +96,7 @@ export const readTheirFile = asyncHandler(async (req: AuthRequest, res: Response
   const { theirs, ...file } = readTheirs(text, typeof list === "string" ? list : undefined);
   if (kind === "import") {
     const target = findTarget(module);
-    if (!target) throw createError("Their data can't become this", 400);
+    if (!target) throw createError("The source can't become this", 400);
     res.json({
       success: true,
       data: { ...file, theirs, fields: suggestImport(target, theirs), key: suggestKey(theirs) ?? null },

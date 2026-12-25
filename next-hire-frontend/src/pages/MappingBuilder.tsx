@@ -4,7 +4,7 @@ import { TemplatesPage } from "@/components/automation/TemplatesPage";
 const MappingBuilder = () => (
   <TemplatesPage
     title="Mapping Builder"
-    description="Link the fields of another organisation or website to yours"
+    description="Link the fields of a source to those of a target"
     noun="mapping"
     kinds={["import", "mapping"]}
   />

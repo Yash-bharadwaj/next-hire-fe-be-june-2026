@@ -152,11 +152,11 @@ const planRows = async (template: AutomationTemplate, text: unknown) => {
     // A candidate is the same person whichever file they are in.
     const theirs = content.key ? valueAt(record, content.key) : (values.email ?? null);
     const key = theirs === null ? undefined : String(theirs).trim().toLowerCase().slice(0, 250) || undefined;
-    if (content.key && !key) problems.push({ label: "Their number", text: `There is nothing under "${content.key}"` });
+    if (content.key && !key) problems.push({ label: "Unique ID", text: `There is nothing under "${content.key}"` });
     if (key) {
       row.key = String(theirs).trim();
       const earlier = seen.get(key);
-      if (earlier) problems.push({ label: "Their number", text: `Record ${earlier} of this file has the same one` });
+      if (earlier) problems.push({ label: "Unique ID", text: `Record ${earlier} of this file has the same one` });
       else seen.set(key, row.row);
       row.known = known.get(key);
       row.record = row.known && ((await model.findByPk(row.known.record_id)) ?? undefined);

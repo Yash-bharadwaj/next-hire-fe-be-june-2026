@@ -170,7 +170,7 @@ test("the preview shows our record, and what is wrong with it", async () => {
   const field = async (mapped, record) => shownBy(await preview([mapped], { ...records[0], ...record }))[mapped.name];
   assert.match(
     await field({ name: "job_type", text: "{{contractType}}" }, { contractType: "XK" }),
-    /isn't one of ours/,
+    /isn't one of the target's choices/,
   );
   const values = [{ from: "xk", to: "contract" }];
   assert.equal(await field({ name: "job_type", text: "{{contractType}}", values }, { contractType: "XK" }), "Contract");
@@ -306,14 +306,14 @@ test("a mapping that can't work is refused with a reason", async () => {
   const refused = (content, module = "job") =>
     refusal("", { kind: "import", module, name: "Wrong", content: { theirs, fields, ...content } });
   assert.match(await refused({ fields: [] }), /1 to 60 fields/);
-  assert.match(await refused({ theirs: undefined }), /example of their data/);
+  assert.match(await refused({ theirs: undefined }), /Add the source/);
   assert.match(await refused({ fields: [{ name: "created_by", text: "x" }] }), /no field "created_by"/);
   assert.match(await refused({ fields: [{ name: "title", text: "{{nope}}" }] }), /no field "nope"/);
   assert.match(await refused({ fields: [{ name: "title", text: "" }] }), /Say what goes into "Title"/);
   assert.match(await refused({ fields: [fields[0], fields[0]] }), /twice/);
   assert.match(await refused({ fields: [{ ...fields[0], change: "explode" }] }), /how to change it/);
   assert.match(await refused({ key: "nope" }), /no field "nope"/);
-  assert.match(await refused({}, "ticket"), /what their data becomes/);
+  assert.match(await refused({}, "ticket"), /Choose the target/);
 });
 
 test("our details go out under their names, with their words", async () => {

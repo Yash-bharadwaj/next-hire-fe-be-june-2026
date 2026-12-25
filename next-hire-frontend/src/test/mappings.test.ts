@@ -75,7 +75,7 @@ describe("mappings", () => {
   });
 
   it("say what is still missing", () => {
-    expect(mappingGap(catalogue, empty)).toContain("example");
+    expect(mappingGap(catalogue, empty)).toContain("source");
     const incoming = withFile(empty, file);
     expect(mappingGap(catalogue, incoming)).toBeUndefined();
     const withFields = (fields: TemplateInput["content"]["fields"]) => ({
