@@ -51,6 +51,8 @@ interface DataGridProps<Row extends GridRow> {
   /** Buttons for what can be done with the selected rows. Rows can be selected only when this is given. */
   bulkActions?: (selectedRows: Row[]) => React.ReactNode;
   initialFilters?: Record<string, string[]>;
+  /** More buttons above the table, such as an export. */
+  tools?: React.ReactNode;
   /**
    * From useServerTable. When set, `rows` is one page and the server does the
    * paging, sorting, filtering and search. Without it the grid does all of
@@ -114,6 +116,7 @@ export const DataGrid = <Row extends GridRow>({
   bulkActions,
   initialFilters = NO_FILTERS,
   server,
+  tools,
 }: DataGridProps<Row>) => {
   const savedLayouts = useSavedLayouts();
   const [rowHeight, setRowHeight] = useRowHeight();
@@ -256,6 +259,7 @@ export const DataGrid = <Row extends GridRow>({
         </SelectionBar>
       ) : (
         <DataGridToolbar
+          tools={tools}
           search={search}
           onSearch={(value) => setQuery({ search: value })}
           filterCount={countFilters(filters)}

@@ -11,7 +11,7 @@ import { automationUrls, waitText } from "@/lib/automations";
 import { runBulk } from "@/lib/bulk";
 import { formatDateTime } from "@/lib/format";
 import { outputService, type OutputRow } from "@/services/automationActivityService";
-import { canRunNow } from "./outputActions";
+import { cancelQuestion, canRunNow } from "./outputActions";
 import { ServerGrid } from "./ServerGrid";
 
 /** Why an output isn't done yet. */
@@ -44,14 +44,7 @@ export const QueueView = ({ refreshEvery }: { refreshEvery: number | false }) =>
   };
 
   const handleCancel = async (outputs: OutputRow[]) => {
-    const agreed = await confirm({
-      title: outputs.length === 1 ? `Cancel output ${outputs[0].number}?` : `Cancel ${outputs.length} outputs?`,
-      description: "It will not be done, and neither will actions that need its answer. This can't be undone.",
-      confirmText: "Cancel it",
-      cancelText: "Keep it",
-      variant: "destructive",
-    });
-    if (!agreed) return;
+    if (!(await confirm(cancelQuestion(outputs)))) return;
     await runBulk(outputs, ({ id }) => outputService.cancel(id), {
       noun: "output",
       verb: "cancelled",
@@ -95,7 +88,7 @@ export const QueueView = ({ refreshEvery }: { refreshEvery: number | false }) =>
       sticky: "right",
       renderCell: (output) =>
         isAllowed(output, "automation.manageOutput") && (
-          <div className="flex gap-1">
+          <div className="-my-1.5 flex gap-1">
             {canRunNow(output) && <IconButton label="Run now" icon={Play} onClick={() => handleRunNow([output])} />}
             <IconButton label="Cancel" icon={X} danger onClick={() => handleCancel([output])} />
           </div>

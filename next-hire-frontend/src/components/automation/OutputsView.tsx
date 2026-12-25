@@ -120,16 +120,16 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
       ),
     },
     { field: "format", serverField: "kind", headerName: "Format", width: 120 },
-    { field: "template", headerName: "Template", width: 160 },
-    { field: "receiver", headerName: "Receiver", width: 170 },
+    { field: "template", headerName: "Template", width: 150 },
+    { field: "receiver", headerName: "Receiver", width: 140 },
     {
       field: "record_label",
       headerName: "Record",
-      width: 200,
+      width: 180,
       filterable: false,
       format: ({ run }) => run.record_label,
     },
-    { field: "automation", headerName: "Automation", width: 200, format: ({ run }) => run.automation.name },
+    { field: "automation", headerName: "Automation", width: 180, format: ({ run }) => run.automation.name },
     { field: "retries", headerName: "Retries", width: 80, sortable: false, filterable: false },
     {
       field: "ms",
@@ -154,7 +154,7 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
       filterable: false,
       sticky: "right",
       renderCell: (output) => (
-        <div className="flex gap-1">
+        <div className="-my-1.5 flex gap-1">
           {output.kind === "document" && output.status === "done" && <PrintButton output={output} />}
           {canRetry(output) && isAllowed(output, "automation.manageOutput") && (
             <IconButton label="Retry" icon={RotateCw} onClick={() => handleRetry([output])} />
@@ -178,16 +178,12 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
             navigate(automationUrls.outputs({ automation, status: card.id === status ? undefined : card.id })),
         }))}
       />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {automation && <AutomationChip id={automation} onRemove={() => navigate(automationUrls.outputs({ status }))} />}
-        <div className="ml-auto">
-          <ExportMenu name="Outputs" fileName="outputs" columns={EXPORTED} fetchRows={table.fetchAll} />
-        </div>
-      </div>
+      {automation && <AutomationChip id={automation} onRemove={() => navigate(automationUrls.outputs({ status }))} />}
       <ServerGrid
         table={table}
         columns={columns}
         label="Loading outputs"
+        tools={<ExportMenu name="Outputs" fileName="outputs" columns={EXPORTED} fetchRows={table.fetchAll} />}
         onRowClick={({ id }) => navigate(automationUrls.output(id))}
         bulkActions={(selected) => (
           <AllowedRowsButton rows={selected.filter(canRetry)} rule="automation.manageOutput" onClick={handleRetry}>

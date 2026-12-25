@@ -1,4 +1,4 @@
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatElapsed } from "@/lib/format";
 import type { RunStep } from "@/services/automationService";
 import { CodeBox } from "./CodeBox";
 
@@ -17,8 +17,8 @@ export const Attempts = ({ attempts }: Pick<RunStep, "attempts">) => (
     {attempts.map(({ at, ms, status, answer, problem }) => (
       <div key={at} className="space-y-1 rounded-md border p-3 text-sm">
         <p>
-          {formatDateTime(at)}: {status ? `answered with ${status}` : problem ? problem.title : "done"} after{" "}
-          {(ms / 1000).toFixed(1)} s
+          {formatDateTime(at)}: {status ? `answered with ${status}` : problem ? problem.title : "done"} in{" "}
+          {formatElapsed(ms)}
         </p>
         {problem?.detail && !status && <p className="text-xs text-muted-foreground">{problem.detail}</p>}
         {answer && <CodeBox label="The receiver's answer">{prettyJson(answer)}</CodeBox>}

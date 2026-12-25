@@ -175,10 +175,7 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
             options={(records.data ?? []).map(({ id, label }) => ({ value: id, label }))}
             value={record?.id}
             selectedLabel={record?.label}
-            onChange={(id) => {
-              setRecord(records.data?.find((known) => known.id === id));
-              setValues([]);
-            }}
+            onChange={(id) => setRecord(records.data?.find((known) => known.id === id))}
             onSearch={setSearch}
             loading={records.isLoading}
             disabled={!module}

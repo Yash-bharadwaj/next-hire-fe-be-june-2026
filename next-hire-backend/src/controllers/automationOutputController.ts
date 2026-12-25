@@ -60,7 +60,7 @@ export const listOutputs = asyncHandler(async (req: AuthRequest, res: Response) 
   const { search, facet, automation_id, status, queue } = req.query;
   const { page, limit, offset, order, filterConditions } = parseListQuery(
     { ...(queue && { sort_by: "next_attempt_at", sort_order: "ASC" }), ...req.query },
-    { fields },
+    { fields, defaultSort: "number" },
   );
   const where = {
     [Op.and]: [

@@ -225,6 +225,7 @@ export const formatElapsed = (ms?: number | null): string | null => {
   if (ms === null || ms === undefined) return null;
   const [unit, size] = LONGER.find(([, least]) => ms >= least) ?? [];
   if (unit && size) return formatCount(Math.round(ms / size), unit);
+  if (ms < 50) return "< 0.1 s";
   const seconds = ms / 1000;
   return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)} s`;
 };

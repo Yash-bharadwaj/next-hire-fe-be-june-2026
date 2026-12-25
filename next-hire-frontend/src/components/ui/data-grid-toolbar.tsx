@@ -24,6 +24,8 @@ interface DataGridToolbarProps extends TableLayoutsMenuProps {
   onToggleColumn: (field: string) => void;
   rowHeight: RowHeight;
   onRowHeight: (rowHeight: RowHeight) => void;
+  /** More buttons, such as an export. */
+  tools?: React.ReactNode;
 }
 
 /** The bar above a table: search, columns, row height and saved layouts. */
@@ -37,6 +39,7 @@ export const DataGridToolbar = ({
   onToggleColumn,
   rowHeight,
   onRowHeight,
+  tools,
   ...layouts
 }: DataGridToolbarProps) => (
   <div className={BAR}>
@@ -48,7 +51,7 @@ export const DataGridToolbar = ({
       </Button>
     )}
 
-    <div className="ml-auto flex items-center gap-2">
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
       <IconButton
         label={rowHeight === "compact" ? "Taller rows" : "Compact rows"}
         icon={rowHeight === "compact" ? Rows3 : Rows4}
@@ -80,6 +83,7 @@ export const DataGridToolbar = ({
         </DropdownMenuContent>
       </DropdownMenu>
       <TableLayoutsMenu {...layouts} />
+      {tools}
     </div>
   </div>
 );

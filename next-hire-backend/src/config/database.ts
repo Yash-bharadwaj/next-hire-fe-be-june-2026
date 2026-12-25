@@ -22,6 +22,20 @@ const impatientSqlite = () => {
       super(file, mode, callback);
       this.configure("busyTimeout", 10);
     }
+
+    /**
+     * Sequelize asks for the types of the columns first, and doesn't notice when
+     * that gives up: dates would then stay texts. So this one asks again itself.
+     */
+    all(sql: string, ...rest: unknown[]) {
+      const callback = rest.at(-1);
+      const ask = (left: number) =>
+        super.all(sql, (error: (Error & { code?: string }) | null, rows: unknown[]) => {
+          if (error?.code === "SQLITE_BUSY" && left > 0) setTimeout(ask, 10, left - 1);
+          else (callback as (error: Error | null, rows: unknown[]) => void)(error, rows);
+        });
+      return sql.startsWith("PRAGMA table_info") ? ask(500) : super.all(sql, ...rest);
+    }
   }
   return { ...sqlite, Database };
 };

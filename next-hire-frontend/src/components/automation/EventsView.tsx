@@ -25,9 +25,17 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
   });
 
   const columns: DataGridColumn<HappenedEvent>[] = [
-    { field: "number", headerName: "No.", width: 80, filterable: false, link: ({ id }) => automationUrls.event(id) },
+    { field: "number", headerName: "No.", width: 70, filterable: false, link: ({ id }) => automationUrls.event(id) },
     { field: "event_label", serverField: "event_type", headerName: "What happened", width: 200 },
-    { field: "record_label", headerName: "Record", width: 220, filterable: false },
+    {
+      field: "created_at",
+      headerName: "Time",
+      width: 170,
+      filterable: false,
+      format: ({ created_at }) => formatDateTime(created_at),
+    },
+    { field: "record_label", headerName: "Record", width: 200, filterable: false },
+    { field: "cause", headerName: "Caused by", width: 150, sortable: false, filterable: false },
     {
       field: "status",
       headerName: "Status",
@@ -45,7 +53,6 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
       filterable: false,
       format: ({ runs }) => runs.map(({ automation }) => automation.name).join(", "),
     },
-    { field: "cause", headerName: "Caused by", width: 170, sortable: false, filterable: false },
     {
       field: "source",
       headerName: "Source",
@@ -55,13 +62,6 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
           {catalogue.choices.sources.find(({ key }) => key === source)?.label ?? source}
         </ToneBadge>
       ),
-    },
-    {
-      field: "created_at",
-      headerName: "Time",
-      width: 170,
-      filterable: false,
-      format: ({ created_at }) => formatDateTime(created_at),
     },
     {
       field: "ms",

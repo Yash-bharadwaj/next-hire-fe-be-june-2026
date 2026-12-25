@@ -41,10 +41,12 @@ export const automationNumbers: Migration = {
     await AutomationEvent.sync();
     await AutomationStep.sync();
     // What an event was about is known where it started something.
-    await sequelize.query(
-      `UPDATE automation_events SET record_label = (
-         SELECT MAX(record_label) FROM automation_runs WHERE event_id = automation_events.id
-       ) WHERE record_label IS NULL`,
-    );
+    for (const column of ["event_type", "record_label"]) {
+      await sequelize.query(
+        `UPDATE automation_events SET ${column} = (
+           SELECT MAX(${column}) FROM automation_runs WHERE event_id = automation_events.id
+         ) WHERE ${column} IS NULL`,
+      );
+    }
   },
 };

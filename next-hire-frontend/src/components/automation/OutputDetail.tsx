@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { useConfirm } from "@/hooks/use-confirm";
 import { useCatalogue } from "@/hooks/useAutomations";
 import { isAllowed } from "@/lib/access";
 import { automationUrls } from "@/lib/automations";
@@ -22,7 +23,7 @@ import { Attempts, prettyJson } from "./Attempts";
 import { CodeBox } from "./CodeBox";
 import { Decision } from "./Decision";
 import { FilledPlaces } from "./FilledPlaces";
-import { canRetry, canRunNow, isWaiting } from "./outputActions";
+import { cancelQuestion, canRetry, canRunNow, isWaiting } from "./outputActions";
 import { OutputPage } from "./OutputPage";
 import { REFRESH_EVERY } from "./RefreshToggle";
 import { CONNECTION_PROBLEMS, stepTitle } from "./StepStation";
@@ -31,7 +32,7 @@ const TABS = [
   { id: "overview", label: "Overview" },
   { id: "data", label: "Data" },
   { id: "mapping", label: "Mapping" },
-  { id: "output", label: "Finished output" },
+  { id: "output", label: "Result" },
 ];
 
 const toneOf = ({ status }: Detail) => (status === "failed" ? "error" : status === "skipped" ? "info" : "warning");
@@ -82,6 +83,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { busy, run: act } = useAction();
+  const confirm = useConfirm();
   const catalogue = useCatalogue();
   const query = useApiQuery({
     key: ["automations", "output", id],
@@ -108,12 +110,17 @@ export const OutputDetail = ({ id }: { id: string }) => {
   if (!output || !catalogue.data) return <DetailSkeleton label="Loading the output" />;
 
   const { run, request, problem, status } = output;
-  const tab = TABS.find((known) => known.id === params.get("part"))?.id ?? "overview";
+  // Whoever has to say yes or no needs to read it first.
+  const opening = status === "to_approve" ? "output" : "overview";
+  const tab = TABS.find((known) => known.id === params.get("part"))?.id ?? opening;
   const showTab = (part: string) => setParams((known) => ({ ...Object.fromEntries(known), part }), { replace: true });
 
   const change = async (work: (id: string) => Promise<unknown>, success: string, failure: string) => {
     await act(() => work(id), { success, failure });
     query.refresh();
+  };
+  const handleCancel = async () => {
+    if (await confirm(cancelQuestion([output]))) await change(outputService.cancel, "Cancelled", "Couldn't cancel it");
   };
   const mayChange = isAllowed(output, "automation.manageOutput");
 
@@ -142,11 +149,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
                 </Button>
               )}
               {isWaiting(output) && (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => change(outputService.cancel, "Cancelled", "Couldn't cancel it")}
-                >
+                <Button variant="outline" disabled={busy} onClick={handleCancel}>
                   <X />
                   Cancel
                 </Button>
@@ -236,7 +239,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
           </SectionCard>
         </TabsContent>
         <TabsContent value="output">
-          <SectionCard title="Finished output">
+          <SectionCard title="Result">
             <Finished output={output} catalogue={catalogue.data} />
           </SectionCard>
         </TabsContent>

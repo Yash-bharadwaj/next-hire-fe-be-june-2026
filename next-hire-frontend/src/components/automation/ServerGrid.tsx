@@ -12,6 +12,8 @@ interface ServerGridProps<Row extends { id: string }> {
   label: string;
   onRowClick?: (row: Row) => void;
   bulkActions?: (rows: Row[]) => ReactNode;
+  /** More buttons above the table. */
+  tools?: ReactNode;
   /** Shown instead of the table when there is nothing at all. */
   empty: ReactNode;
 }
@@ -23,6 +25,7 @@ export const ServerGrid = <Row extends { id: string }>({
   label,
   onRowClick,
   bulkActions,
+  tools,
   empty,
 }: ServerGridProps<Row>) => (
   <Card>
@@ -32,7 +35,14 @@ export const ServerGrid = <Row extends { id: string }>({
       ) : loading && !rows.length && !isFiltered ? (
         <TableSkeleton label={label} />
       ) : totalItems > 0 || loading || isFiltered ? (
-        <DataGrid rows={rows} columns={columns} server={server} onRowClick={onRowClick} bulkActions={bulkActions} />
+        <DataGrid
+          rows={rows}
+          columns={columns}
+          server={server}
+          onRowClick={onRowClick}
+          bulkActions={bulkActions}
+          tools={tools}
+        />
       ) : (
         empty
       )}
