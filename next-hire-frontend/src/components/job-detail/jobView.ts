@@ -34,11 +34,10 @@ export const averageHourlyRate = (job: Job): string | null => {
   return amount === null ? null : formatCurrency(amount, job.salary_currency || undefined);
 };
 
-/** What the job says about money, as the first line of its profitability: a year of the rate it names. */
+/** A year of the bill rate that a contract job names, as the first line of its profitability. */
 export const firstRate = (job: JobPay) => {
-  const rate = averageHourlyAmount(job);
-  if (!rate) return null;
-  return { isRevenue: job.job_type === "contract", rate, hours: WORK_HOURS_PER_YEAR };
+  const rate = job.job_type === "contract" ? averageHourlyAmount(job) : null;
+  return rate ? { rate, hours: WORK_HOURS_PER_YEAR } : null;
 };
 
 /** The job as this page words it: names, ranges and fallbacks worked out. */

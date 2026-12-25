@@ -76,7 +76,7 @@ const LINES: Record<HourlySection, Line[]> = {
   revenue: [
     { label: "Bill Rate", key: "billRate", hourly: true },
     { label: "Overtime", key: "overTime", hourly: true },
-    { label: "Incentives", key: "incentives" },
+    { label: "Fees and Incentives", key: "incentives" },
   ],
   direct_cost: [
     { label: "Pay Rate", key: "payRate", hourly: true },
@@ -197,7 +197,7 @@ const MarginCard = ({ title, icon: Icon, tone, from, minus, total, share }: Marg
 interface JobProfitabilityPanelProps {
   /** Lives in the page, so that changes survive a visit to another tab. */
   state: ReturnType<typeof useJobProfitability>;
-  /** Its rate or salary is offered as a start while nothing is entered. */
+  /** Says how to start while nothing is entered: with the bill rate of a contract, or the fee for a hire. */
   job?: Parameters<typeof firstRate>[0];
 }
 
@@ -212,12 +212,8 @@ export const JobProfitabilityPanel = ({ state, job }: JobProfitabilityPanelProps
   const start = job && firstRate(job);
   const isEmpty =
     !totals.totalRevenue && !totals.totalDirectCost && !totals.totalOverheads && !totals.totalOneTimeCosts;
-  const fillIn = ({ isRevenue, rate, hours }: NonNullable<typeof start>) =>
-    updateDraft((draft) =>
-      isRevenue
-        ? { ...draft, revenue: { ...draft.revenue, billRate: { rate, hours } } }
-        : { ...draft, direct_cost: { ...draft.direct_cost, payRate: { rate, hours } } },
-    );
+  const fillIn = (billRate: NonNullable<typeof start>) =>
+    updateDraft((draft) => ({ ...draft, revenue: { ...draft.revenue, billRate } }));
 
   const renderLine = (section: HourlySection, tone: PanelTone) =>
     function LineRow({ label, key, hourly }: Line) {
@@ -283,8 +279,14 @@ export const JobProfitabilityPanel = ({ state, job }: JobProfitabilityPanelProps
             </Button>
           }
         >
-          The job names {start.isRevenue ? "a bill rate" : "a salary"} of about {money(start.rate)} an hour. Start with
-          it for a working year, then change what differs.
+          The job names a bill rate of about {money(start.rate)} an hour. Start with it for a working year, then add
+          what the work costs you.
+        </Banner>
+      )}
+      {isEmpty && job && job.job_type !== "contract" && (
+        <Banner title="Nothing is entered yet">
+          The client pays the salary of this hire. Enter your fee under Fees and Incentives, then add what the hire
+          costs you.
         </Banner>
       )}
 

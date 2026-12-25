@@ -204,7 +204,7 @@ const SubmissionDetail = () => {
             )}
           </>
         }
-        onBack={goBack}
+        onBack={() => void profitability.leave(goBack)}
         actions={
           canManage ? (
             <RecruiterActions submission={submission} scoring={scoring} onScore={handleScore} onOpen={setOpenDialog} />

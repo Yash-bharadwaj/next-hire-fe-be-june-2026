@@ -67,7 +67,7 @@ const PlacementDetail = () => {
         recordId={placement.placement_id}
         title={placement.job?.title || "Placement"}
         description={[getCandidateName(placement), placement.job?.company_name].filter(Boolean).join(" • ")}
-        onBack={goBack}
+        onBack={() => void profitability.leave(goBack)}
         badges={
           <>
             <StatusBadge kind="placement" value={placement.status} />

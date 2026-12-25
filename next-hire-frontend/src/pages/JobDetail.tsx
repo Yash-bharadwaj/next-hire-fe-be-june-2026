@@ -241,7 +241,7 @@ const JobDetail = () => {
         recordId={job.job_id || `#${String(currentJob.id ?? "").slice(0, 8)}`}
         title={currentJob.jobTitle}
         description={currentJob.experience}
-        onBack={goBack}
+        onBack={() => void profitabilityState.leave(goBack)}
         badges={
           <>
             <StatusBadge kind="job" value={job.status} />

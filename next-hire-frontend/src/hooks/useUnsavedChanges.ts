@@ -12,16 +12,13 @@ const pageOfClick = (event: MouseEvent): string | undefined => {
 };
 
 /**
- * Looks after a form that isn't saved yet: the browser asks before the page is
- * closed, and the app asks before a link leads somewhere else. Buttons that
- * leave the page do so through `leave`.
+ * While something isn't saved yet, the browser asks before the page is closed,
+ * and the app asks before a link leads somewhere else. Buttons that leave the
+ * page do so through the function this returns.
  */
-export const useUnsavedChanges = (form: unknown) => {
+export const useAskBeforeLeaving = (isChanged: boolean) => {
   const confirm = useConfirm();
   const navigate = useNavigate();
-  const now = JSON.stringify(form);
-  const [saved, setSaved] = useState(now);
-  const isChanged = now !== saved;
 
   useEffect(() => {
     if (!isChanged) return;
@@ -60,5 +57,13 @@ export const useUnsavedChanges = (form: unknown) => {
     return () => document.removeEventListener("click", askFirst, true);
   }, [isChanged, leave, navigate]);
 
+  return leave;
+};
+
+/** Looks after a form that isn't saved yet, compared with how it was when it opened. */
+export const useUnsavedChanges = (form: unknown) => {
+  const now = JSON.stringify(form);
+  const [saved, setSaved] = useState(now);
+  const leave = useAskBeforeLeaving(now !== saved);
   return { leave, markSaved: () => setSaved(now) };
 };

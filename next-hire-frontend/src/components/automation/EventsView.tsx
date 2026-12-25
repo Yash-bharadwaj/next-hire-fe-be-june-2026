@@ -35,7 +35,7 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
       whole: true,
       format: ({ created_at }) => formatDateTime(created_at),
     },
-    { field: "record_label", headerName: "Record", width: 200, filterable: false },
+    { field: "record_label", headerName: "Record", width: 280, filterable: false },
     { field: "cause", headerName: "Triggered By", width: 150, sortable: false, filterable: false },
     {
       field: "status",
@@ -45,7 +45,7 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
       filterLabel: (value) => getStatusLabel("automationRun", value),
       renderCell: ({ status }) => <StatusBadge kind="automationRun" value={status} />,
     },
-    { field: "outputs", headerName: "Outputs", width: 90, sortable: false, filterable: false },
+    { field: "outputs", headerName: "Outputs", width: 80, sortable: false, filterable: false },
     {
       field: "runs",
       headerName: "Events",
