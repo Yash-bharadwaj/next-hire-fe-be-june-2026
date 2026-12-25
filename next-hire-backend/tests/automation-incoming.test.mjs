@@ -5,7 +5,7 @@ import { startServer } from "./helpers.mjs";
 
 /** Data that other systems send here by themselves, receivers that break, and the clock. */
 const CLOCK_KEY = "only-for-tests";
-const { origin, call, get, newAccount, runSql, runsOf, recruiter, candidate } = await startServer({
+const { origin, call, get, log, newAccount, runSql, runsOf, recruiter, candidate } = await startServer({
   AUTOMATION_ALLOW_PRIVATE_ADDRESSES: "true",
   AUTOMATION_RETRY_MS: "50",
   AUTOMATION_CLOCK_KEY: CLOCK_KEY,
@@ -189,4 +189,18 @@ test("the clock only answers to its key", async () => {
     (await fetch(`${origin}/api/v1/automation-clock`, { method: "POST", headers: key && { "x-clock-key": key } }))
       .status;
   assert.deepEqual([await tick(), await tick("wrong-for-tests"), await tick(CLOCK_KEY)], [404, 404, 200]);
+});
+
+test("the log never holds the secret end of an address", async () => {
+  const key = "a-secret-key-for-tests";
+  const refused = [{ body: "{ no json" }, { body: "{}" }].map(({ body }) =>
+    fetch(`${origin}/api/v1/incoming/${key}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    }).then(({ status }) => status),
+  );
+  assert.deepEqual(await Promise.all(refused), [400, 404]);
+  await until("the log", () => log().includes("404 POST /api/v1/incoming/…"));
+  assert(!log().includes(key));
 });

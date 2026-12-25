@@ -53,5 +53,6 @@ export const useTemplates = () =>
     key: ["automations", "templates"],
     load: templateService.list,
     failureMessage: "Couldn't load the templates",
+    refreshOnReturn: true,
     missingShownByPage: true,
   });

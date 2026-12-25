@@ -9,6 +9,7 @@ import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 
 import { sequelize } from "./models";
+import { loggedUrl } from "./utils/loggedUrl";
 import { logger } from "./utils/logger";
 import { errorHandler } from "./middleware/errorHandler";
 import { notFoundHandler } from "./middleware/notFoundHandler";
@@ -82,8 +83,7 @@ app.use(
   }),
 );
 app.use(compression() as unknown as RequestHandler);
-// The end of such an address is a secret, which doesn't belong in a log.
-morgan.token("url", (req) => (req as express.Request).originalUrl.replace(/(\/incoming\/)[^/?]+/, "$1…"));
+morgan.token("url", (req) => loggedUrl(req as express.Request));
 app.use(
   morgan("combined", {
     stream: { write: (message) => logger.info(message.trim()) },

@@ -1,5 +1,6 @@
 import { formatCount, formatDateTime, formatDay, formatPersonName } from "@/lib/format";
 import { getStatusLabel, humanize, type StatusKind } from "@/lib/status";
+import { replaceAt } from "@/lib/lists";
 import type {
   Action,
   ActionKind,
@@ -102,6 +103,21 @@ export const withAgent = (action: AgentAction, agent: Template | undefined, take
     return { key, label: key === path ? label : `${label} (${key.split("_").at(-1)})`, path };
   });
   return { ...action, agent_id: agent?.id ?? "", keep };
+};
+
+/** The actions after a change of one. The notice after a new agent says what the agent found, unless it does already. */
+export const withAction = (actions: Action[], index: number, next: Action, templates: Template[]): Action[] => {
+  const before = actions[index];
+  const changed = replaceAt(actions, index, next);
+  const notice = actions[index + 1];
+  if (next.kind !== "agent" || before.kind !== "agent" || before.agent_id) return changed;
+  if (notice?.kind !== "notice" || !notice.title || notice.title.includes("{{answer.")) return changed;
+  const answers = templates.find(({ id }) => id === next.agent_id)?.content.answers ?? [];
+  // A few words fit in a notice, a longer text doesn't.
+  const short = next.keep.filter(({ path }) => answers.some(({ key, type }) => key === path && type !== "text"));
+  if (!short.length) return changed;
+  const found = short.slice(0, 2).map(({ key }) => `{{answer.${key}}}`);
+  return replaceAt(changed, index + 1, { ...notice, title: `${notice.title}: ${found.join(", ")}` });
 };
 
 /** Whether an email tells a candidate what an AI wrote. Those always wait for a yes. */
@@ -264,7 +280,17 @@ export const automationParts = (
     conditions: conditions
       .map((condition) => conditionText(catalogue, condition))
       .join(match === "any" ? " or " : " and "),
-    actions: joinWithAnd([...new Set(actions.map((action) => actionText(catalogue, action, names)))]),
+    actions: joinWithAnd([
+      ...new Set(
+        actions.map((action, index) =>
+          actionText(
+            catalogue,
+            isAiEmail(action, actions.slice(0, index)) ? { ...action, approve: true } : action,
+            names,
+          ),
+        ),
+      ),
+    ]),
   };
 };
 

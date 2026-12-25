@@ -42,6 +42,7 @@ import {
   toOptions,
   withEvent,
   uncapitalize,
+  withAction,
 } from "@/lib/automations";
 import { removeAt, replaceAt } from "@/lib/lists";
 import {
@@ -296,7 +297,7 @@ const AutomationForm = ({
                 fields={[...fields, ...answerFields(form.actions, index)]}
                 takenKeys={takenKeys}
                 asksFirst={isAiEmail(action, form.actions.slice(0, index))}
-                onChange={(next) => setActions(replaceAt(form.actions, index, next))}
+                onChange={(next) => setActions(withAction(form.actions, index, next, templates))}
                 onConnectionAdded={onConnectionsChanged}
                 automationId={savedId}
               />

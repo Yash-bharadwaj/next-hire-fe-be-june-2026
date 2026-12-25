@@ -16,6 +16,8 @@ interface UseApiQueryOptions<T> {
   refreshEvery?: (data: T | undefined) => number | false;
   /** For what a form starts with: always the newest, never what was seen before. */
   forgets?: boolean;
+  /** For what people may have made in another tab: loaded again when they come back to this one. */
+  refreshOnReturn?: boolean;
 }
 
 /** Loads one thing from the server, remembers it, and reports a failure once. */
@@ -27,12 +29,14 @@ export function useApiQuery<T>({
   missingShownByPage = false,
   refreshEvery,
   forgets = false,
+  refreshOnReturn = false,
 }: UseApiQueryOptions<T>) {
   const query = useQuery<T>({
     queryKey: key,
     queryFn: load,
     enabled,
     ...(forgets && { gcTime: 0, staleTime: 0, refetchOnWindowFocus: false }),
+    ...(refreshOnReturn && { refetchOnWindowFocus: "always" as const }),
     refetchInterval: refreshEvery && ((running) => refreshEvery(running.state.data)),
   });
   const { refetch } = query;
