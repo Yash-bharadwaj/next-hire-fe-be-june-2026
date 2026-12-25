@@ -1,6 +1,17 @@
 import { Response } from "express";
 import { Op } from "sequelize";
-import { Candidate, CandidateSkill, Experience, Job, Submission, Interview, Placement, Task } from "../models";
+import {
+  Automation,
+  AutomationRun,
+  Candidate,
+  CandidateSkill,
+  Experience,
+  Job,
+  Submission,
+  Interview,
+  Placement,
+  Task,
+} from "../models";
 import { sequelize } from "../config/database";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
@@ -271,15 +282,41 @@ const getVendorStats = async (userId: string) => {
 };
 
 interface Activity {
-  type: "submission" | "application";
-  submission_id: string;
+  type: "submission" | "application" | "automation";
+  submission_id?: string;
+  /** The newest failed run of an automation. */
+  run_id?: string;
   action: string;
   candidate?: string;
+  /** What the automation was about. */
+  record?: string;
   job?: string;
   company?: string;
-  status: string;
+  status?: string;
   timestamp?: Date;
 }
+
+/** One entry for each automation of this person that failed, with its newest failure. */
+const failedAutomations = async (userId: string, limit: number): Promise<Activity[]> => {
+  const runs = await AutomationRun.findAll({
+    where: { status: "failed", is_test: false },
+    attributes: ["id", "automation_id", "record_label", "finished_at"],
+    include: [{ model: Automation, as: "automation", attributes: ["name"], where: { created_by: userId } }],
+    order: [["finished_at", "DESC"]],
+    limit,
+  });
+  const newest = runs.filter((run, index) => {
+    const first = runs.findIndex(({ automation_id }) => automation_id === run.automation_id);
+    return first === index;
+  });
+  return newest.map((run) => ({
+    type: "automation",
+    run_id: run.id,
+    action: `Automation failed: ${run.automation?.name}`,
+    record: run.record_label,
+    timestamp: run.finished_at ?? undefined,
+  }));
+};
 
 // Get recent activity feed
 export const getRecentActivity = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -310,7 +347,7 @@ export const getRecentActivity = asyncHandler(async (req: AuthRequest, res: Resp
       limit: Number(limit),
     });
 
-    activities = submissions.map((submission) => ({
+    const fromSubmissions = submissions.map((submission): Activity => ({
       type: "submission",
       submission_id: submission.id,
       action:
@@ -322,6 +359,9 @@ export const getRecentActivity = asyncHandler(async (req: AuthRequest, res: Resp
       status: submission.status,
       timestamp: submission.updated_at,
     }));
+    activities = [...fromSubmissions, ...(await failedAutomations(userId!, Number(limit)))]
+      .sort((a, b) => Number(b.timestamp) - Number(a.timestamp))
+      .slice(0, Number(limit));
   } else if (userRole === "candidate") {
     // Get candidate's recent submissions
     const candidate = await Candidate.findOne({ where: { user_id: userId } });

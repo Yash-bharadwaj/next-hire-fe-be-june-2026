@@ -210,6 +210,10 @@ test("after the last attempt it says what is wrong, and Retry sends it again", a
   const down = await automate("job.created", { path: "/down" });
   await newJob();
   const failed = await down.run("failed");
+  const { activities } = await get(recruiter, "/dashboard/activity?limit=50");
+  assert(activities.some(({ run_id }) => run_id === failed.id));
+  const { activities: others } = await get(stranger.token, "/dashboard/activity?limit=50");
+  assert(!others.some(({ run_id }) => run_id === failed.id));
   assert.equal(failed.steps[0].attempts.length, 3);
   assert.equal(failed.steps[0].problem.code, "server_error");
   assert(failed.steps[0].problem.title && failed.steps[0].problem.advice);
