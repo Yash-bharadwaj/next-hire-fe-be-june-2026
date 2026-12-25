@@ -8,6 +8,7 @@ import { textSearchIndexes } from "./0004-text-search-indexes";
 import { countryNames } from "./0005-country-names";
 import { savedJobs } from "./0006-saved-jobs";
 import { sessionVersion } from "./0007-session-version";
+import { automations } from "./0008-automations";
 
 /**
  * Database changes, each applied once per database and in this order.
@@ -37,6 +38,7 @@ const migrations: Migration[] = [
   countryNames,
   savedJobs,
   sessionVersion,
+  automations,
 ];
 
 const TABLE = "schema_migrations";

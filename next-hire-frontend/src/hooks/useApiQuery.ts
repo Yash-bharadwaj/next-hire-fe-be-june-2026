@@ -12,6 +12,8 @@ interface UseApiQueryOptions<T> {
   failureMessage: string;
   /** The page itself shows that this is missing, so a message on top would only say it twice. */
   missingShownByPage?: boolean;
+  /** For something that changes by itself: how many milliseconds until it is loaded again, or false. */
+  refreshEvery?: (data: T | undefined) => number | false;
 }
 
 /** Loads one thing from the server, remembers it, and reports a failure once. */
@@ -21,8 +23,14 @@ export function useApiQuery<T>({
   enabled = true,
   failureMessage,
   missingShownByPage = false,
+  refreshEvery,
 }: UseApiQueryOptions<T>) {
-  const query = useQuery({ queryKey: key, queryFn: load, enabled });
+  const query = useQuery<T>({
+    queryKey: key,
+    queryFn: load,
+    enabled,
+    refetchInterval: refreshEvery && ((running) => refreshEvery(running.state.data)),
+  });
   const { refetch } = query;
   const error = query.error ? getErrorMessage(query.error, failureMessage) : null;
 

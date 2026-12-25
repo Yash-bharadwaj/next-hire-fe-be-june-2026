@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/shared/PageHeader";
+import { SamplePage } from "@/components/shared/SamplePage";
 import { sampleToast } from "@/lib/sampleToast";
 import { formatCurrency } from "@/lib/format";
 import { FilterSelect } from "@/components/shared/FilterBar";
@@ -431,8 +432,12 @@ const Settings = () => {
     });
   };
 
+  // Connected to the server, unlike the other tabs.
+  if (currentTab === "event-binding") return <EventBinding />;
+  if (currentTab === "event-manager") return <EventManager />;
+
   return (
-    <div className="space-y-8">
+    <SamplePage>
       {currentTab === "users" && <UserManagement />}
       {currentTab === "permissions" && <Permissions />}
       {currentTab === "roles" && <Roles />}
@@ -445,8 +450,6 @@ const Settings = () => {
           setWebhookUrl={setWebhookUrl}
         />
       )}
-      {currentTab === "event-binding" && <EventBinding />}
-      {currentTab === "event-manager" && <EventManager />}
       {currentTab === "mapping-builder" && <MappingBuilder />}
       {currentTab === "ai-workbench" && (
         <div className="space-y-4">
@@ -998,7 +1001,7 @@ const Settings = () => {
           </Dialog>
         </div>
       )}
-    </div>
+    </SamplePage>
   );
 };
 

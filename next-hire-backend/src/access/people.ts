@@ -1,7 +1,7 @@
 import { Op } from "sequelize";
 import { User } from "../models";
 import { createError } from "../middleware/errorHandler";
-import { isUuid } from "./records";
+import { isUuid } from "../utils/uuid";
 
 /** Refuses a request that puts a candidate, a vendor or nobody known on a record. Empty values clear a field. */
 export const assertRecruiters = async (ids: unknown[]): Promise<void> => {

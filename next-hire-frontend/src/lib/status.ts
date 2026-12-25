@@ -154,6 +154,14 @@ export const STATUS = {
     resolved: ["Resolved", "green"],
     closed: ["Closed", "gray"],
   }),
+  /** One event going through an automation. */
+  automationRun: define({
+    waiting: ["Waiting", "blue"],
+    retrying: ["Trying again", "yellow"],
+    done: ["Done", "green"],
+    failed: ["Failed", "red"],
+    not_met: ["Conditions not met", "gray"],
+  }),
   /** Integrations, templates, events and other things that are simply on or off. */
   setup: define({
     active: ["Active", "green"],

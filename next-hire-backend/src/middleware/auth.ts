@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import type { RecordRule } from "../access/records";
 import { RULES, type Audience, type RuleName } from "../access/rules";
 import { assertRecruiters } from "../access/people";
+import { actAs } from "../automations/actor";
 import { User } from "../models";
 import { verifyToken, JWTPayload } from "../utils/jwt";
 import { createError } from "./errorHandler";
@@ -59,7 +60,7 @@ export const requireAccess = (rule: RuleName) => {
       if (!roles.includes(user.role)) throw createError("Insufficient permissions", 403);
       if (isRecordRule) await audience.assertAllowed({ userId: user.id, role: user.role }, namedRecord(req, audience));
       if (req.method !== "GET") await assertRecruiters(PEOPLE_FIELDS.map((field) => req.body?.[field]));
-      next();
+      actAs(user.id, next);
     } catch (error) {
       next(error);
     }

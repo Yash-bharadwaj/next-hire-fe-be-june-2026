@@ -1,0 +1,93 @@
+import { MODULES, findField, plainFields, type ModuleKey } from "./catalogue";
+import type { AutomationContext, Condition, FieldType, RecordedChanges } from "./types";
+
+/** The record's own fields as they were, with those of what it belongs to as they are now. */
+export const buildContext = async (
+  module: ModuleKey,
+  recordId: string,
+  snapshot: Record<string, unknown>,
+  changes: RecordedChanges,
+): Promise<AutomationContext> => {
+  const parts: Record<string, Record<string, unknown>> = { [module]: { id: recordId, ...snapshot } };
+
+  const addParents = async (key: ModuleKey, id: string): Promise<void> => {
+    const parents = Object.entries(MODULES[key].parents) as [ModuleKey, string][];
+    if (parents.length === 0) return;
+    const links = await MODULES[key].model.findByPk(id, { attributes: parents.map(([, column]) => column) });
+    await Promise.all(
+      parents.map(async ([parent, column]) => {
+        const parentId = links?.get(column) as string | undefined;
+        const record = parentId && (await MODULES[parent].model.findByPk(parentId));
+        if (!record) return;
+        parts[parent] = { id: parentId, ...plainFields(parent, (name) => record.get(name)) };
+        await addParents(parent, parentId);
+      }),
+    );
+  };
+  await addParents(module, recordId);
+  return { ...parts, changes } as AutomationContext;
+};
+
+/** Leaves out the private fields that weren't asked for, also among the changes. */
+export const withoutPrivate = (module: ModuleKey, context: AutomationContext, include: string[] = []) => {
+  const maySend = (path: string) => !findField(module, path)?.isPrivate || include.includes(path);
+  const { changes, ...parts } = context;
+  return {
+    ...Object.fromEntries(
+      Object.entries(parts).map(([key, fields]) => [
+        key,
+        Object.fromEntries(Object.entries(fields).filter(([name]) => maySend(`${key}.${name}`))),
+      ]),
+    ),
+    changes: Object.fromEntries(Object.entries(changes).filter(([name]) => maySend(`${module}.${name}`))),
+  };
+};
+
+const isEmpty = (value: unknown) =>
+  value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
+const lower = (value: unknown) => String(value).trim().toLowerCase();
+
+const isMet = ({ operator, value }: Condition, actual: unknown, type: FieldType = "text"): boolean => {
+  if (operator === "is_empty") return isEmpty(actual);
+  if (operator === "is_not_empty") return !isEmpty(actual);
+  // Nothing known is "not" everything, but neither more, less, before nor after.
+  if (isEmpty(actual)) return operator === "is_not" || operator === "not_contains";
+
+  const contains = () =>
+    Array.isArray(actual)
+      ? actual.some((entry) => lower(entry) === lower(value))
+      : lower(actual).includes(lower(value));
+  const compare = () =>
+    type === "date" ? Date.parse(String(actual)) - Date.parse(String(value)) : Number(actual) - Number(value);
+  switch (operator) {
+    case "is":
+      return type === "number" ? Number(actual) === Number(value) : lower(actual) === lower(value);
+    case "is_not":
+      return type === "number" ? Number(actual) !== Number(value) : lower(actual) !== lower(value);
+    case "contains":
+      return contains();
+    case "not_contains":
+      return !contains();
+    case "more_than":
+    case "after":
+      return compare() > 0;
+    case "less_than":
+    case "before":
+      return compare() < 0;
+  }
+};
+
+/** Looks at every condition, also after the first that fails, so that a run can show them all. */
+export const checkConditions = (
+  module: ModuleKey,
+  { conditions, match }: { conditions: Condition[]; match: "all" | "any" },
+  context: AutomationContext,
+) => {
+  const checks = conditions.map((condition) => {
+    const [part, name] = condition.field.split(".");
+    const actual = context[part]?.[name] ?? null;
+    return { condition, actual, met: isMet(condition, actual, findField(module, condition.field)?.type) };
+  });
+  const met = checks.length === 0 || (match === "any" ? checks.some((check) => check.met) : checks.every((c) => c.met));
+  return { checks, met };
+};

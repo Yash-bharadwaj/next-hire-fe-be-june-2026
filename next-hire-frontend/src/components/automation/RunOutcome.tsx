@@ -1,0 +1,43 @@
+import type { ReactNode } from "react";
+import { Banner } from "@/components/shared/Banner";
+import { formatDateTime } from "@/lib/format";
+import type { AutomationRunDetail } from "@/services/automationService";
+
+/** How a run went and what to do now, in one or two sentences. */
+export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?: ReactNode }) => {
+  const problem = run.steps.find(({ status }) => status === run.status)?.problem;
+  switch (run.status) {
+    case "done":
+      return (
+        <Banner tone="success" title={run.is_test ? "The test worked" : "Everything worked"}>
+          {run.steps.length > 1 ? "All receivers accepted their webhook." : "The receiver accepted the webhook."}
+        </Banner>
+      );
+    case "failed":
+      return (
+        <Banner tone="error" title={problem?.title ?? "It didn't work"} action={action}>
+          <p>{problem?.advice}</p>
+        </Banner>
+      );
+    case "retrying": {
+      const next = run.steps.find(({ next_attempt_at }) => next_attempt_at)?.next_attempt_at;
+      return (
+        <Banner tone="warning" title={problem?.title ?? "It didn't work yet"} action={action}>
+          <p>
+            {next
+              ? `You don't have to do anything. We will try again at ${formatDateTime(next)}.`
+              : "We will try again soon."}
+          </p>
+        </Banner>
+      );
+    }
+    case "not_met":
+      return (
+        <Banner title="Nothing was sent">
+          <p>The conditions were not met, so the automation stopped there. This is not an error.</p>
+        </Banner>
+      );
+    default:
+      return <Banner title="Working on it">This page updates by itself.</Banner>;
+  }
+};

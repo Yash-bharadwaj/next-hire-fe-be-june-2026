@@ -119,7 +119,15 @@ const EXPECTED = [
      GET /recruiter/jobs/stats
      POST /recruiter/tasks
      GET /recruiter/tasks
-     GET /submissions`,
+     GET /submissions
+     GET /automations/catalogue
+     GET /automations
+     POST /automations
+     GET /automation-connections
+     POST /automation-connections
+     POST /automation-event-types
+     GET /automation-runs
+     GET /automation-runs/stats`,
   ],
   [
     TEAM,
@@ -204,7 +212,17 @@ const EXPECTED = [
      DELETE /placements/:id/notes/:noteId
      POST /placements/:id/attachments
      PUT /calendar-events/:eventId
-     DELETE /calendar-events/:eventId`,
+     DELETE /calendar-events/:eventId
+     GET /automations/:id
+     PUT /automations/:id
+     DELETE /automations/:id
+     POST /automations/:id/test
+     PUT /automation-connections/:id
+     DELETE /automation-connections/:id
+     POST /automation-connections/:id/signing-secret
+     DELETE /automation-event-types/:id
+     GET /automation-runs/:id
+     POST /automation-runs/:id/retry`,
   ],
   [
     "admin owner",
@@ -334,6 +352,21 @@ const newRecords = async () => {
     return (await get(recruiter, `${path}/notes`, { json: open })).notes_history.at(-1).id;
   };
 
+  const { connection } = await get(recruiter, "/automation-connections", {
+    json: { name: FOR_THE_OWNER, url: "https://example.invalid/hook" },
+  });
+  const { automation } = await get(recruiter, "/automations", {
+    json: {
+      name: FOR_THE_OWNER,
+      event_type: "ticket.created",
+      actions: [{ kind: "webhook", connection_id: connection.id }],
+    },
+  });
+  const { eventType } = await get(recruiter, "/automation-event-types", {
+    json: { name: FOR_THE_OWNER, module: "job", field: "priority", to_value: "high" },
+  });
+  const { run } = await get(recruiter, `/automations/${automation.id}/test`, { method: "POST" });
+
   const resume = new FormData();
   resume.append("resume", new Blob(["%PDF-1.4 resume"], { type: "application/pdf" }), "resume.pdf");
   await get(candidate, "/candidate/resume/upload", { form: resume });
@@ -348,6 +381,10 @@ const newRecords = async () => {
   const submissionFor = (name) => (isVendor(name) ? sent : applied);
   /** By how the address starts: the record in it, and a note on that record. */
   const inAddress = {
+    "/automation-connections": { id: () => connection.id },
+    "/automation-event-types": { id: () => eventType.id },
+    "/automation-runs": { id: () => run.id },
+    "/automations": { id: () => automation.id },
     "/business-partners": { id: () => client.id, note: await note(`/business-partners/${client.id}`) },
     "/candidate-search": { id: () => added.id },
     "/candidate/resumes": { id: () => resumeId },

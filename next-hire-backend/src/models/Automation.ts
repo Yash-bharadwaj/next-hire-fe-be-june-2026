@@ -1,0 +1,386 @@
+import { DataTypes, Model, Optional } from "sequelize";
+import { sequelize } from "../config/database";
+import type {
+  Action,
+  AutomationContext,
+  Condition,
+  RecordedChanges,
+  RunProblem,
+  StepAttempt,
+} from "../automations/types";
+import { User } from "./User";
+
+/*
+ * The tables of event automation. How they work together is described in
+ * automations/engine.ts.
+ *
+ * Statuses are plain text here, checked in the code: adding one to a Postgres
+ * enum needs a database change that can't run inside a transaction.
+ */
+
+const id = { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true };
+const owner = {
+  type: DataTypes.UUID,
+  allowNull: false,
+  references: { model: User, key: "id" },
+  onDelete: "CASCADE",
+};
+
+/** Something that happened to a record, saved together with the change itself. */
+export interface AutomationEventAttributes {
+  id: string;
+  module: string;
+  action: "created" | "updated" | "deleted";
+  record_id: string;
+  /** What changed, as `{ status: { from, to } }`. Empty for a new or deleted record. */
+  changes: RecordedChanges;
+  /** The record's own fields right after the change. */
+  snapshot: Record<string, unknown>;
+  actor_id?: string | null;
+  /** Only for a deletion: who could see the record, because later nobody can check. */
+  visible_to?: string[] | null;
+  status: "new" | "done";
+  locked_until?: Date | null;
+  created_at?: Date;
+}
+
+export class AutomationEvent extends Model<
+  AutomationEventAttributes,
+  Optional<AutomationEventAttributes, "id" | "status">
+> {
+  declare id: string;
+  declare module: string;
+  declare action: AutomationEventAttributes["action"];
+  declare record_id: string;
+  declare changes: RecordedChanges;
+  declare snapshot: Record<string, unknown>;
+  declare actor_id: string | null;
+  declare visible_to: string[] | null;
+  declare status: AutomationEventAttributes["status"];
+  declare locked_until: Date | null;
+  declare readonly created_at: Date;
+}
+
+AutomationEvent.init(
+  {
+    id,
+    module: { type: DataTypes.STRING(40), allowNull: false },
+    action: { type: DataTypes.STRING(20), allowNull: false },
+    record_id: { type: DataTypes.UUID, allowNull: false },
+    changes: { type: DataTypes.JSON, allowNull: false },
+    snapshot: { type: DataTypes.JSON, allowNull: false },
+    actor_id: { type: DataTypes.UUID, allowNull: true },
+    visible_to: { type: DataTypes.JSON, allowNull: true },
+    status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "new" },
+    locked_until: { type: DataTypes.DATE, allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: "AutomationEvent",
+    tableName: "automation_events",
+    updatedAt: false,
+    indexes: [{ fields: ["status", "created_at"] }, { fields: ["record_id"] }],
+  },
+);
+
+/** An event someone defined themselves: a field that changes, optionally from or to one value. */
+export interface AutomationEventTypeAttributes {
+  id: string;
+  created_by: string;
+  name: string;
+  module: string;
+  field: string;
+  from_value?: string | null;
+  to_value?: string | null;
+  created_at?: Date;
+}
+
+export class AutomationEventType extends Model<
+  AutomationEventTypeAttributes,
+  Optional<AutomationEventTypeAttributes, "id">
+> {
+  declare id: string;
+  declare created_by: string;
+  declare name: string;
+  declare module: string;
+  declare field: string;
+  declare from_value: string | null;
+  declare to_value: string | null;
+  declare readonly created_at: Date;
+}
+
+AutomationEventType.init(
+  {
+    id,
+    created_by: owner,
+    name: { type: DataTypes.STRING(120), allowNull: false },
+    module: { type: DataTypes.STRING(40), allowNull: false },
+    field: { type: DataTypes.STRING(80), allowNull: false },
+    from_value: { type: DataTypes.STRING(500), allowNull: true },
+    to_value: { type: DataTypes.STRING(500), allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: "AutomationEventType",
+    tableName: "automation_event_types",
+    updatedAt: false,
+    indexes: [{ fields: ["created_by"] }, { fields: ["module"] }],
+  },
+);
+
+/** Where webhooks go: an address with its secrets. Several automations can use one. */
+export interface AutomationConnectionAttributes {
+  id: string;
+  created_by: string;
+  name: string;
+  url: string;
+  /** Encrypted, like the header value. Neither is ever sent to the app again. */
+  signing_secret: string;
+  auth_header_name?: string | null;
+  auth_header_value?: string | null;
+  created_at?: Date;
+  updated_at?: Date;
+}
+
+export class AutomationConnection extends Model<
+  AutomationConnectionAttributes,
+  Optional<AutomationConnectionAttributes, "id">
+> {
+  declare id: string;
+  declare created_by: string;
+  declare name: string;
+  declare url: string;
+  declare signing_secret: string;
+  declare auth_header_name: string | null;
+  declare auth_header_value: string | null;
+  declare readonly created_at: Date;
+  declare readonly updated_at: Date;
+
+  /** Leaves out the secrets, whichever route sends this. */
+  public toJSON() {
+    const { signing_secret: _secret, auth_header_value, ...rest } = this.get({ plain: true });
+    return { ...rest, has_auth_header: !!auth_header_value };
+  }
+}
+
+AutomationConnection.init(
+  {
+    id,
+    created_by: owner,
+    name: { type: DataTypes.STRING(120), allowNull: false },
+    url: { type: DataTypes.TEXT, allowNull: false },
+    signing_secret: { type: DataTypes.TEXT, allowNull: false },
+    auth_header_name: { type: DataTypes.STRING(120), allowNull: true },
+    auth_header_value: { type: DataTypes.TEXT, allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: "AutomationConnection",
+    tableName: "automation_connections",
+    indexes: [{ fields: ["created_by"] }],
+  },
+);
+
+/** "When this happens, if these conditions are met, then do these actions." */
+export interface AutomationAttributes {
+  id: string;
+  created_by: string;
+  name: string;
+  event_type: string;
+  /** Whether every condition has to be met, or one of them. */
+  match: "all" | "any";
+  conditions: Condition[];
+  actions: Action[];
+  is_active: boolean;
+  /** Events from before this moment don't start it. */
+  active_since?: Date | null;
+  created_at?: Date;
+  updated_at?: Date;
+}
+
+export class Automation extends Model<AutomationAttributes, Optional<AutomationAttributes, "id">> {
+  declare id: string;
+  declare created_by: string;
+  declare name: string;
+  declare event_type: string;
+  declare match: AutomationAttributes["match"];
+  declare conditions: Condition[];
+  declare actions: Action[];
+  declare is_active: boolean;
+  declare active_since: Date | null;
+  declare readonly created_at: Date;
+  declare readonly updated_at: Date;
+}
+
+Automation.init(
+  {
+    id,
+    created_by: owner,
+    name: { type: DataTypes.STRING(120), allowNull: false },
+    event_type: { type: DataTypes.STRING(80), allowNull: false },
+    match: { type: DataTypes.STRING(10), allowNull: false, defaultValue: "all" },
+    conditions: { type: DataTypes.JSON, allowNull: false },
+    actions: { type: DataTypes.JSON, allowNull: false },
+    is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    active_since: { type: DataTypes.DATE, allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: "Automation",
+    tableName: "automations",
+    indexes: [{ fields: ["created_by"] }, { fields: ["event_type", "is_active"] }],
+  },
+);
+
+export const RUN_STATUSES = ["waiting", "retrying", "done", "failed", "not_met"] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+
+/** One event going through one automation. */
+export interface AutomationRunAttributes {
+  id: string;
+  automation_id: string;
+  /** Empty for a test. */
+  event_id?: string | null;
+  event_type: string;
+  record_id: string;
+  record_label: string;
+  is_test: boolean;
+  status: RunStatus;
+  /** The data the conditions looked at and the actions send from. */
+  context: AutomationContext;
+  /** Each condition with what it found, to show why a run stopped. */
+  checks: { condition: Condition; actual: unknown; met: boolean }[];
+  finished_at?: Date | null;
+  created_at?: Date;
+}
+
+export class AutomationRun extends Model<AutomationRunAttributes, Optional<AutomationRunAttributes, "id">> {
+  declare id: string;
+  declare automation_id: string;
+  declare event_id: string | null;
+  declare event_type: string;
+  declare record_id: string;
+  declare record_label: string;
+  declare is_test: boolean;
+  declare status: RunStatus;
+  declare context: AutomationContext;
+  declare checks: AutomationRunAttributes["checks"];
+  declare finished_at: Date | null;
+  declare readonly created_at: Date;
+
+  // Associations
+  declare automation?: Automation;
+  declare event?: AutomationEvent | null;
+  declare steps?: AutomationStep[];
+}
+
+AutomationRun.init(
+  {
+    id,
+    automation_id: {
+      type: DataTypes.UUID,
+      allowNull: false,
+      references: { model: Automation, key: "id" },
+      onDelete: "CASCADE",
+    },
+    event_id: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: { model: AutomationEvent, key: "id" },
+      onDelete: "CASCADE",
+    },
+    event_type: { type: DataTypes.STRING(80), allowNull: false },
+    record_id: { type: DataTypes.UUID, allowNull: false },
+    record_label: { type: DataTypes.STRING, allowNull: false },
+    is_test: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    status: { type: DataTypes.STRING(20), allowNull: false },
+    context: { type: DataTypes.JSON, allowNull: false },
+    checks: { type: DataTypes.JSON, allowNull: false },
+    finished_at: { type: DataTypes.DATE, allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: "AutomationRun",
+    tableName: "automation_runs",
+    updatedAt: false,
+    indexes: [
+      // The same event can't start an automation twice.
+      { unique: true, fields: ["automation_id", "event_id"] },
+      { fields: ["automation_id", "created_at"] },
+      { fields: ["record_id"] },
+      { fields: ["event_id"] },
+    ],
+  },
+);
+
+export type StepStatus = "waiting" | "retrying" | "done" | "failed";
+
+/** One action of a run, with every attempt to do it. */
+export interface AutomationStepAttributes {
+  id: string;
+  run_id: string;
+  position: number;
+  action: Action;
+  status: StepStatus;
+  /** What was sent, kept so that every attempt sends exactly the same. */
+  request?: { url: string; body: string } | null;
+  attempts: StepAttempt[];
+  /** Attempts since the start, or since someone pressed Retry. Decides how long to wait. */
+  tries: number;
+  problem?: RunProblem | null;
+  next_attempt_at?: Date | null;
+  locked_until?: Date | null;
+  finished_at?: Date | null;
+  created_at?: Date;
+}
+
+export class AutomationStep extends Model<
+  AutomationStepAttributes,
+  Optional<AutomationStepAttributes, "id" | "tries">
+> {
+  declare id: string;
+  declare run_id: string;
+  declare position: number;
+  declare action: Action;
+  declare status: StepStatus;
+  declare request: { url: string; body: string } | null;
+  declare attempts: StepAttempt[];
+  declare tries: number;
+  declare problem: RunProblem | null;
+  declare next_attempt_at: Date | null;
+  declare locked_until: Date | null;
+  declare finished_at: Date | null;
+  declare readonly created_at: Date;
+
+  // Associations
+  declare run?: AutomationRun;
+}
+
+AutomationStep.init(
+  {
+    id,
+    run_id: {
+      type: DataTypes.UUID,
+      allowNull: false,
+      references: { model: AutomationRun, key: "id" },
+      onDelete: "CASCADE",
+    },
+    position: { type: DataTypes.INTEGER, allowNull: false },
+    action: { type: DataTypes.JSON, allowNull: false },
+    status: { type: DataTypes.STRING(20), allowNull: false },
+    request: { type: DataTypes.JSON, allowNull: true },
+    attempts: { type: DataTypes.JSON, allowNull: false },
+    tries: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    problem: { type: DataTypes.JSON, allowNull: true },
+    next_attempt_at: { type: DataTypes.DATE, allowNull: true },
+    locked_until: { type: DataTypes.DATE, allowNull: true },
+    finished_at: { type: DataTypes.DATE, allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: "AutomationStep",
+    tableName: "automation_steps",
+    updatedAt: false,
+    indexes: [{ fields: ["run_id"] }, { fields: ["status", "next_attempt_at"] }],
+  },
+);
