@@ -9,6 +9,7 @@ import { countryNames } from "./0005-country-names";
 import { savedJobs } from "./0006-saved-jobs";
 import { sessionVersion } from "./0007-session-version";
 import { automations } from "./0008-automations";
+import { timedAutomations } from "./0009-timed-automations";
 
 /**
  * Database changes, each applied once per database and in this order.
@@ -39,6 +40,7 @@ const migrations: Migration[] = [
   savedJobs,
   sessionVersion,
   automations,
+  timedAutomations,
 ];
 
 const TABLE = "schema_migrations";

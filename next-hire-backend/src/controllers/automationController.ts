@@ -1,6 +1,8 @@
+import { isDeepStrictEqual } from "node:util";
 import { Response } from "express";
 import { col, fn, Op } from "sequelize";
 import { maySee } from "../automations/access";
+import { canEmailCandidate } from "../automations/actions";
 import { EVENTS, findEvent, MODULES, modulesOf, plainFields, toDefinition } from "../automations/catalogue";
 import { retryRun, runTest } from "../automations/engine";
 import { explain } from "../automations/problems";
@@ -19,6 +21,7 @@ import {
 } from "../models";
 import { RUN_STATUSES } from "../models/Automation";
 import type { CountRow } from "../types/records";
+import { canSendEmail } from "../utils/email";
 import { buildPagination, getFacetOptions, type ListFields, parseListQuery, searchAny } from "../utils/listQuery";
 
 /** All that the editor offers: events, the fields conditions can use, and how to compare them. */
@@ -31,7 +34,12 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
     success: true,
     data: {
       modules: Object.values(MODULES).map(({ key, label, fields }) => ({ key, label, fields })),
-      events: [...EVENTS, ...own.map(toDefinition)].map((event) => ({ ...event, modules: modulesOf(event.module) })),
+      events: [...EVENTS, ...own.map(toDefinition)].map((event) => ({
+        ...event,
+        modules: modulesOf(event.module),
+        can_email_candidate: canEmailCandidate(event.module),
+      })),
+      can_send_email: canSendEmail(),
       operators: Object.entries(OPERATORS).map(([key, operator]) => ({ key, ...operator })),
     },
   });
@@ -99,10 +107,13 @@ export const updateAutomation = asyncHandler(async (req: AuthRequest, res: Respo
   const { is_active } = req.body;
   const values = await readAutomation({ ...automation.toJSON(), ...req.body }, req.user!.userId);
   const isActive = typeof is_active === "boolean" ? is_active : automation.is_active;
+  // Another event or time starts from now as well, not with what came up before.
+  const isAnotherStart =
+    values.event_type !== automation.event_type || !isDeepStrictEqual(values.timing, automation.timing);
   await automation.update({
     ...values,
     is_active: isActive,
-    active_since: isActive && !automation.is_active ? new Date() : automation.active_since,
+    active_since: isActive && (!automation.is_active || isAnotherStart) ? new Date() : automation.active_since,
   });
   res.json({ success: true, message: "Automation saved", data: { automation } });
 });
@@ -199,7 +210,9 @@ export const updateConnection = asyncHandler(async (req: AuthRequest, res: Respo
 export const deleteConnection = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
   const automations = await Automation.findAll({ where: { created_by: req.user!.userId } });
-  const using = automations.filter(({ actions }) => actions.some((action) => action.connection_id === id));
+  const using = automations.filter(({ actions }) =>
+    actions.some((action) => action.kind === "webhook" && action.connection_id === id),
+  );
   if (using.length > 0) {
     throw createError(`Still used by: ${using.map(({ name }) => name).join(", ")}. Change those first.`, 409);
   }
@@ -302,14 +315,14 @@ const loadRun = async (id: string) => {
     steps?: AutomationStep[];
   };
   const names = await AutomationConnection.findAll({
-    where: { id: steps.map(({ action }) => action.connection_id) },
+    where: { id: steps.flatMap(({ action }) => (action.kind === "webhook" ? action.connection_id : [])) },
     attributes: ["id", "name"],
   });
   return {
     ...rest,
     steps: steps.map((step) => ({
       ...(step instanceof AutomationStep ? step.toJSON() : step),
-      connection_name: names.find((connection) => connection.id === step.action.connection_id)?.name,
+      connection_name: names.find(({ id }) => step.action.kind === "webhook" && id === step.action.connection_id)?.name,
       problem: explain(step.problem),
       attempts: step.attempts.map((attempt) => ({ ...attempt, problem: explain(attempt.problem) })),
     })),

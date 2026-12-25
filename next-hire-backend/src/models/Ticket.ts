@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
+import { statusChangedAt, trackStatusChanges } from "./statusChangedAt";
 import { User } from "./User";
 import { nextRecordNumber } from "../utils/recordNumbers";
 
@@ -16,6 +17,7 @@ export interface TicketAttributes {
   category: string;
   reporter_id: string;
   assignee_id?: string;
+  status_changed_at?: Date | null;
   created_at?: Date;
   updated_at?: Date;
 }
@@ -36,6 +38,7 @@ export class Ticket extends Model<TicketAttributes, TicketCreationAttributes> im
   public reporter_id!: string;
   public assignee_id?: string;
 
+  public status_changed_at?: Date | null;
   public readonly created_at!: Date;
   public readonly updated_at!: Date;
 
@@ -98,6 +101,7 @@ Ticket.init(
       },
       onDelete: "SET NULL",
     },
+    status_changed_at: statusChangedAt,
   },
   {
     sequelize,
@@ -115,3 +119,5 @@ Ticket.init(
     indexes: [{ fields: ["reporter_id"] }, { fields: ["assignee_id"] }, { fields: ["status"] }],
   },
 );
+
+trackStatusChanges(Ticket);

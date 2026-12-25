@@ -1,8 +1,12 @@
 import { createError } from "../middleware/errorHandler";
+import { isUuid } from "../utils/uuid";
 import { AutomationConnection, AutomationEventType } from "../models";
-import { findEvent, findField, isModule, MODULES, type ModuleKey } from "./catalogue";
+import { canEmailCandidate } from "./actions";
+import { findEvent, findField, isModule, modulesOf, ownFields, type ModuleKey, type TimedEvent } from "./catalogue";
+import { findTeamMember } from "./people";
 import { urlProblem } from "./sendWebhook";
-import { OPERATORS, type Action, type Condition, type Operator } from "./types";
+import { fieldsIn, isTimeZone } from "./texts";
+import { OPERATORS, type Action, type Condition, type Operator, type Person, type Timing } from "./types";
 
 const MAX_CONDITIONS = 10;
 const MAX_ACTIONS = 5;
@@ -42,8 +46,7 @@ const readCondition = (module: ModuleKey, value: unknown): Condition => {
   return { field: path, operator, value: given as string | number | boolean };
 };
 
-const readAction = async (module: ModuleKey, value: unknown, owner: string): Promise<Action> => {
-  if (!isObject(value) || value.kind !== "webhook") return refuse("Choose what the automation has to do");
+const readWebhook = async (module: ModuleKey, value: Record<string, unknown>, owner: string): Promise<Action> => {
   const connection = await AutomationConnection.findOne({
     where: { id: String(value.connection_id), created_by: owner },
     attributes: ["id"],
@@ -53,6 +56,95 @@ const readAction = async (module: ModuleKey, value: unknown, owner: string): Pro
   const unknown = include.find((path) => !findField(module, path)?.isPrivate);
   if (unknown) refuse(`This event has no private field "${unknown}"`);
   return { kind: "webhook", connection_id: connection.id, include: [...new Set(include)] };
+};
+
+const readPerson = async (module: ModuleKey, value: unknown): Promise<Person> => {
+  if (value === "me") return value;
+  if (value === "recruiter") {
+    return modulesOf(module).includes("job") ? value : refuse("This event has no job, so it has no recruiter");
+  }
+  if (!isUuid(value) || !(await findTeamMember(value))) return refuse("Choose who this is for");
+  return value;
+};
+
+/** A text of an action. The fields it mentions have to come with the event. */
+const readText = (module: ModuleKey, value: unknown, name: string, longest: number): string => {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) refuse(`${name} is empty`);
+  if (text.length > longest) refuse(`${name} can have up to ${longest} characters`);
+  const unknown = fieldsIn(text).find((path) => !findField(module, path));
+  if (unknown) refuse(`This event has no field "${unknown}"`);
+  return text;
+};
+
+const PRIORITIES = ["low", "medium", "high"] as const;
+const MAX_DAYS = 365;
+
+const readKind = async (module: ModuleKey, value: Record<string, unknown>, owner: string): Promise<Action> => {
+  switch (value.kind) {
+    case "webhook":
+      return readWebhook(module, value, owner);
+    case "task": {
+      const days = value.due_in_days;
+      const isWhole = typeof days === "number" && Number.isInteger(days) && days >= 0 && days <= MAX_DAYS;
+      if (days !== undefined && days !== null && !isWhole) refuse(`A task can be due in 0 to ${MAX_DAYS} days`);
+      return {
+        kind: "task",
+        to: await readPerson(module, value.to),
+        title: readText(module, value.title, "The task", 200),
+        ...(value.text ? { text: readText(module, value.text, "The description", 2000) } : {}),
+        priority: PRIORITIES.find((priority) => priority === value.priority) ?? "medium",
+        ...(isWhole && { due_in_days: days }),
+      };
+    }
+    case "notice":
+      return {
+        kind: "notice",
+        to: await readPerson(module, value.to),
+        title: readText(module, value.title, "The message", 300),
+      };
+    case "email": {
+      const isToCandidate = value.to === "candidate";
+      if (isToCandidate && !canEmailCandidate(module)) refuse("This event can't send an email to a candidate");
+      return {
+        kind: "email",
+        to: isToCandidate ? "candidate" : await readPerson(module, value.to),
+        title: readText(module, value.title, "The subject", 200),
+        text: readText(module, value.text, "The email", 5000),
+      };
+    }
+    default:
+      return refuse("Choose what the automation has to do");
+  }
+};
+
+const TIMES = ["minutes", "hours", "days"] as const;
+const LONGEST: Record<Timing["unit"], number> = { minutes: 1440, hours: 720, days: MAX_DAYS };
+
+const readAmount = (value: unknown, unit: Timing["unit"], least: number): number => {
+  const amount = typeof value === "number" ? value : NaN;
+  if (!Number.isInteger(amount) || amount < least || amount > LONGEST[unit]) {
+    refuse(`Enter a whole number from ${least} to ${LONGEST[unit]} ${unit}`);
+  }
+  return amount;
+};
+
+const readAction = async (module: ModuleKey, value: unknown, owner: string): Promise<Action> => {
+  if (!isObject(value)) return refuse("Choose what the automation has to do");
+  const action = await readKind(module, value, owner);
+  if (!isObject(value.wait)) return action;
+  const { amount, unit } = value.wait;
+  const known = TIMES.find((one) => one === unit) ?? refuse("Choose minutes, hours or days");
+  return { ...action, wait: { amount: readAmount(amount, known, 1), unit: known } };
+};
+
+const readTiming = ({ kind, units }: TimedEvent, value: unknown): Timing => {
+  if (!isObject(value)) return refuse("Choose when it has to happen");
+  const unit = units.find((known) => known === value.unit) ?? refuse("Choose minutes, hours or days");
+  const direction = kind === "date" && value.direction === "before" ? "before" : "after";
+  // "0 days after" is the day itself, which only a date has.
+  const least = kind === "date" && direction === "after" ? 0 : 1;
+  return { amount: readAmount(value.amount, unit, least), unit, direction };
 };
 
 /** An event this person may use: one from the list, or one they defined. */
@@ -67,8 +159,7 @@ const findOwnEvent = async (type: string, owner: string) => {
 export const readEventType = (body: Record<string, unknown>) => {
   const module = String(body.module);
   if (!isModule(module)) return refuse("Choose what the event is about");
-  const field =
-    MODULES[module].fields.find(({ name }) => name === body.field) ?? refuse("Choose the field that changes");
+  const field = ownFields(module).find(({ name }) => name === body.field) ?? refuse("Choose the field that changes");
   if (field.type === "list") refuse(`${field.label} can't start an event`);
   const readValue = (value: unknown) => {
     const text = String(value ?? "").trim();
@@ -98,6 +189,8 @@ export const readAutomation = async (body: Record<string, unknown>, owner: strin
   return {
     name: readName(body.name),
     event_type: event.type,
+    timing: event.time ? readTiming(event.time, body.timing) : null,
+    time_zone: isTimeZone(body.time_zone) ? body.time_zone : null,
     match: body.match === "any" ? ("any" as const) : ("all" as const),
     conditions: conditions.map((condition) => readCondition(event.module, condition)),
     actions: await Promise.all(actions.map((action) => readAction(event.module, action, owner))),

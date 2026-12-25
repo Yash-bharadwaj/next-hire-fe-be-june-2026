@@ -7,6 +7,7 @@ import {
   CandidateSkill,
   Education,
   Experience,
+  Notification,
   SavedJob,
   Submission,
   Ticket,
@@ -49,6 +50,7 @@ export const deleteCandidateRecords = async (candidate: Candidate): Promise<void
     // Earlier events and what automations sent hold their details too.
     await AutomationRun.destroy({ where: { record_id: candidate.id }, transaction });
     await AutomationEvent.destroy({ where: { record_id: candidate.id }, transaction });
+    await Notification.destroy({ where: { record_id: candidate.id }, transaction });
     await candidate.destroy({ transaction });
     await User.destroy({ where: { id: candidate.user_id }, transaction });
   });

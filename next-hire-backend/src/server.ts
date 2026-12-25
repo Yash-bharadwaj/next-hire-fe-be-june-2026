@@ -170,6 +170,8 @@ process.on("uncaughtException", (err: Error) => {
 // Graceful shutdown
 process.on("SIGTERM", async () => {
   logger.info("SIGTERM received. Shutting down gracefully...");
+  // Whatever is still busy by then is picked up after the restart.
+  setTimeout(() => process.exit(0), 10_000).unref();
   stopEngine();
   await sequelize.close();
   process.exit(0);

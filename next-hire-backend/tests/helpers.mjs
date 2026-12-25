@@ -105,6 +105,8 @@ export const startServer = async (settings = {}) => {
   /** Sends a request as the owner of `token` (null: nobody) and gives back the status and the answer. */
   const call = async (token, path, { method, json, form } = {}) => {
     const reply = await fetch(`${origin}/api/v1${path}`, {
+      // So that a request that gets stuck fails under its own name.
+      signal: AbortSignal.timeout(60_000),
       method: method ?? (json || form ? "POST" : "GET"),
       headers: {
         ...(token && { authorization: `Bearer ${token}` }),

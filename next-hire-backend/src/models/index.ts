@@ -29,7 +29,9 @@ import {
   AutomationEventType,
   AutomationRun,
   AutomationStep,
+  AutomationTimer,
 } from "./Automation";
+import { Notification } from "./Notification";
 
 let associationsApplied = false;
 
@@ -213,5 +215,7 @@ export {
   AutomationEventType,
   AutomationRun,
   AutomationStep,
+  AutomationTimer,
+  Notification,
   sequelize,
 };

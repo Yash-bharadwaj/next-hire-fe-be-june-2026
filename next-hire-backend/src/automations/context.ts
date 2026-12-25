@@ -1,5 +1,5 @@
 import { MODULES, findField, plainFields, type ModuleKey } from "./catalogue";
-import type { AutomationContext, Condition, FieldType, RecordedChanges } from "./types";
+import type { AutomationContext, Condition, FieldType, RecordedChanges, Timing } from "./types";
 
 /** The record's own fields as they were, with those of what it belongs to as they are now. */
 export const buildContext = async (
@@ -7,8 +7,11 @@ export const buildContext = async (
   recordId: string,
   snapshot: Record<string, unknown>,
   changes: RecordedChanges,
+  timing?: Timing | null,
 ): Promise<AutomationContext> => {
-  const parts: Record<string, Record<string, unknown>> = { [module]: { id: recordId, ...snapshot } };
+  const parts: Record<string, Record<string, unknown>> = {
+    [module]: { id: recordId, ...snapshot, ...(await MODULES[module].readElsewhere?.(recordId)) },
+  };
 
   const addParents = async (key: ModuleKey, id: string): Promise<void> => {
     const parents = Object.entries(MODULES[key].parents) as [ModuleKey, string][];
@@ -19,13 +22,17 @@ export const buildContext = async (
         const parentId = links?.get(column) as string | undefined;
         const record = parentId && (await MODULES[parent].model.findByPk(parentId));
         if (!record) return;
-        parts[parent] = { id: parentId, ...plainFields(parent, (name) => record.get(name)) };
+        parts[parent] = {
+          id: parentId,
+          ...plainFields(parent, (name) => record.get(name)),
+          ...(await MODULES[parent].readElsewhere?.(parentId)),
+        };
         await addParents(parent, parentId);
       }),
     );
   };
   await addParents(module, recordId);
-  return { ...parts, changes } as AutomationContext;
+  return { ...parts, ...(timing && { timing }), changes } as AutomationContext;
 };
 
 /** Leaves out the private fields that weren't asked for, also among the changes. */
