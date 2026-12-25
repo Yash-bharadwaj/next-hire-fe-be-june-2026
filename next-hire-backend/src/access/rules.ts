@@ -1,6 +1,9 @@
 import type { BusinessPartner, CalendarEvent } from "../models";
 import { isJobOwner, isJobStaff } from "../utils/jobPermissions";
 import {
+  automation,
+  automationConnection,
+  automationRun,
   calendarEvent,
   candidate,
   client,
@@ -160,6 +163,12 @@ export const RULES = {
     admin: () => true,
   }),
   "settings.payRatePrompt": RECRUITER,
+
+  // Automations. What one may react to and send follows the rules above, for its owner.
+  "automation.use": RECRUITER,
+  "automation.manage": on(automation, { recruiter: (record, me) => record.created_by === me }),
+  "automation.manageConnection": on(automationConnection, { recruiter: (record, me) => record.created_by === me }),
+  "automation.manageRun": on(automationRun, { recruiter: (record, me) => record.automation?.created_by === me }),
 } as const satisfies Record<string, Audience>;
 
 export type RuleName = keyof typeof RULES;

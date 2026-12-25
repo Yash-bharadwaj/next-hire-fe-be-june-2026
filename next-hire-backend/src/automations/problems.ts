@@ -1,0 +1,93 @@
+import type { ProblemCode, RunProblem } from "./types";
+
+interface Explanation {
+  /** What happened, after "The receiver" or as a sentence of its own. */
+  title: string;
+  /** What to do about it. */
+  advice: string;
+  /** Whether the same message can succeed later without anyone changing something. */
+  passes?: boolean;
+}
+
+/** Every way an action can fail, in words for the person who has to fix it. */
+export const PROBLEMS: Record<ProblemCode, Explanation> = {
+  timeout: {
+    title: "The receiver took too long to answer",
+    advice: "Nothing to do yet. If it keeps happening, ask the receiver to answer first and do its work afterwards.",
+    passes: true,
+  },
+  unreachable: {
+    title: "The receiver could not be reached",
+    advice: "Nothing to do yet. If it keeps happening, check that the receiving system is running.",
+    passes: true,
+  },
+  server_error: {
+    title: "The receiver had a problem of its own",
+    advice: "Nothing to do yet. If it keeps happening, tell the people who run the receiving system.",
+    passes: true,
+  },
+  too_many: {
+    title: "The receiver asked us to slow down",
+    advice: "Nothing to do. We send it again when the receiver allows it.",
+    passes: true,
+  },
+  unknown_address: {
+    title: "The web address does not exist",
+    advice: "Check the address in the connection for a typing mistake, then retry.",
+  },
+  unsafe_address: {
+    title: "This address is not on the public internet",
+    advice: "Use a public address that starts with https://, then retry.",
+  },
+  bad_certificate: {
+    title: "The receiver's security certificate is not valid",
+    advice: "Ask the people who run the receiving system to renew its certificate, then retry.",
+  },
+  refused_key: {
+    title: "The receiver refused our key",
+    advice: "Update the key in the connection, then retry.",
+  },
+  not_found: {
+    title: "The receiver has nothing at this address",
+    advice: "Copy the webhook address from the receiving system again, update the connection, then retry.",
+  },
+  gone: {
+    title: "The receiver no longer accepts messages here",
+    advice: "Create a new webhook in the receiving system and use its address, or turn this automation off.",
+  },
+  moved: {
+    title: "The receiver has moved to another address",
+    advice: "Put the new address in the connection, then retry.",
+  },
+  rejected: {
+    title: "The receiver did not accept the data",
+    advice: "Open the technical details to see what it expected.",
+  },
+  no_connection: {
+    title: "The connection was deleted",
+    advice: "Choose another connection for this automation.",
+  },
+  no_access: {
+    title: "You no longer have access to this record",
+    advice: "Nothing was sent. Ask to be added to the record again if you need it.",
+  },
+  turned_off: {
+    title: "The automation was turned off before this was sent",
+    advice: "Turn it on, then retry.",
+  },
+  internal: {
+    title: "Something went wrong on our side",
+    advice: "Nothing to do yet. If it keeps happening, open a ticket.",
+    passes: true,
+  },
+};
+
+export const canPass = ({ code }: RunProblem) => !!PROBLEMS[code].passes;
+
+export const explain = (problem?: RunProblem | null) =>
+  problem && {
+    code: problem.code,
+    title: PROBLEMS[problem.code].title,
+    advice: PROBLEMS[problem.code].advice,
+    detail: problem.detail,
+  };

@@ -1,5 +1,8 @@
 import { Op, type WhereOptions } from "sequelize";
 import {
+  Automation,
+  AutomationConnection,
+  AutomationRun,
   BusinessPartner,
   CalendarEvent,
   Candidate,
@@ -161,6 +164,32 @@ export const calendarEvent: RecordKind<CalendarEvent> = {
   param: "event",
   sentAs: ["event", "events"],
   load: (where) => CalendarEvent.findAll({ where, attributes: ["id", "created_by"] }),
+};
+
+export const automation: RecordKind<Automation> = {
+  label: "automation",
+  param: "automation",
+  sentAs: ["automation", "automations"],
+  load: (where) => Automation.findAll({ where, attributes: ["id", "created_by"] }),
+};
+
+export const automationConnection: RecordKind<AutomationConnection> = {
+  label: "connection",
+  param: "connection",
+  sentAs: ["connection", "connections"],
+  load: (where) => AutomationConnection.findAll({ where, attributes: ["id", "created_by"] }),
+};
+
+export const automationRun: RecordKind<AutomationRun> = {
+  label: "run",
+  param: "run",
+  sentAs: ["run", "runs"],
+  load: (where) =>
+    AutomationRun.findAll({
+      where,
+      attributes: ["id"],
+      include: [{ model: Automation, as: "automation", attributes: ["id", "created_by"] }],
+    }),
 };
 
 /** One rule about one kind of record: which roles, and for each of them which records. */

@@ -1,4 +1,4 @@
-import { Sequelize } from "sequelize";
+import { Sequelize, Transaction } from "sequelize";
 import dotenv from "dotenv";
 import { logger } from "../utils/logger";
 
@@ -44,6 +44,9 @@ const sequelize = new Sequelize(
         dialect: "sqlite",
         storage: process.env.SQLITE_FILE || "./database.sqlite",
         logging: (msg) => logger.debug(msg),
+        // Waits for its turn to write from the start. A transaction that reads
+        // first and then writes is refused at once when another is writing.
+        transactionType: Transaction.TYPES.IMMEDIATE,
         define: {
           timestamps: true,
           underscored: true,

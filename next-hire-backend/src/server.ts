@@ -16,6 +16,8 @@ import { apiLimiter } from "./middleware/rateLimits";
 import { isValidLocalLink } from "./services/storageService";
 import { assertJwtConfig } from "./utils/jwt";
 import { findMissingColumns, runMigrations } from "./migrations";
+import { startEngine, stopEngine } from "./automations/engine";
+import { startRecording } from "./automations/recorder";
 
 // Routes
 import { API } from "./routes";
@@ -138,6 +140,9 @@ const startServer = async () => {
       }
     }
 
+    startRecording();
+    startEngine();
+
     // Start server
     app.listen(PORT, () => {
       logger.info(`Server is running on port ${PORT}`);
@@ -165,6 +170,7 @@ process.on("uncaughtException", (err: Error) => {
 // Graceful shutdown
 process.on("SIGTERM", async () => {
   logger.info("SIGTERM received. Shutting down gracefully...");
+  stopEngine();
   await sequelize.close();
   process.exit(0);
 });

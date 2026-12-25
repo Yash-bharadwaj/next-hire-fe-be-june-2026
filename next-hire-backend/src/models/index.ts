@@ -22,6 +22,7 @@ import { JobProfitability } from "./JobProfitability";
 import { AppSetting } from "./AppSetting";
 import { CalendarEvent } from "./CalendarEvent";
 import { Ticket } from "./Ticket";
+import { Automation, AutomationConnection, AutomationEvent, AutomationRun, AutomationStep } from "./Automation";
 
 let associationsApplied = false;
 
@@ -168,6 +169,12 @@ export function applyAssociations() {
     foreignKey: "created_by",
     as: "creator",
   });
+
+  // Automations
+  AutomationRun.belongsTo(Automation, { foreignKey: "automation_id", as: "automation" });
+  AutomationRun.belongsTo(AutomationEvent, { foreignKey: "event_id", as: "event" });
+  AutomationRun.hasMany(AutomationStep, { foreignKey: "run_id", as: "steps" });
+  AutomationStep.belongsTo(AutomationRun, { foreignKey: "run_id", as: "run" });
 }
 
 // Export models & sequelize
@@ -193,5 +200,10 @@ export {
   AppSetting,
   CalendarEvent,
   Ticket,
+  Automation,
+  AutomationConnection,
+  AutomationEvent,
+  AutomationRun,
+  AutomationStep,
   sequelize,
 };
