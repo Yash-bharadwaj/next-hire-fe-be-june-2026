@@ -1,32 +1,19 @@
-import { CheckCircle, Plus, Power, TriangleAlert, Workflow } from "lucide-react";
+import { Clock, Plus, Power, TriangleAlert, Workflow } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AutomationEditor } from "@/components/automation/AutomationEditor";
 import { AutomationList } from "@/components/automation/AutomationList";
 import { ConnectionsCard } from "@/components/automation/ConnectionsCard";
+import { IdeasCard } from "@/components/automation/IdeasCard";
+import { SharedCard } from "@/components/automation/SharedCard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { EmptyState, ErrorState } from "@/components/shared/States";
 import { RowsSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
-import { useAutomations, useCatalogue, useConnections, useOutputStats } from "@/hooks/useAutomations";
-import { automationUrls, findEvent } from "@/lib/automations";
-import type { Automation, Catalogue } from "@/services/automationService";
-
-const NoAutomations = ({ catalogue }: { catalogue: Catalogue }) => (
-  <SectionCard title="Automations">
-    <EmptyState
-      icon={Workflow}
-      title="Let the app do something by itself"
-      description="Pick an event to start with. You choose the conditions and what has to happen on the next page."
-      action={catalogue.first_ideas.map((type) => (
-        <Button key={type} asChild variant="outline" size="sm">
-          <Link to={automationUrls.create(type)}>{findEvent(catalogue, type)?.label}</Link>
-        </Button>
-      ))}
-    />
-  </SectionCard>
-);
+import { useAutomations, useCatalogue, useConnections } from "@/hooks/useAutomations";
+import { automationUrls, savedText, unusedIdeas } from "@/lib/automations";
+import type { Automation, AutomationResults } from "@/services/automationService";
 
 const NONE: Automation[] = [];
 
@@ -34,10 +21,10 @@ const Bindings = () => {
   const automations = useAutomations();
   const catalogue = useCatalogue();
   const connections = useConnections();
-  const { data: stats, loading: statsLoading, missing: noStats } = useOutputStats();
   const parts = [automations, catalogue, connections];
   const failed = parts.find(({ missing }) => missing);
   const list = automations.data ?? NONE;
+  const sumOf = (name: keyof AutomationResults) => list.reduce((sum, { results }) => sum + results[name], 0);
 
   return (
     <div className="space-y-4">
@@ -54,21 +41,33 @@ const Bindings = () => {
         }
       />
       <StatCardGrid
-        loading={automations.loading || statsLoading}
-        missing={automations.missing || noStats}
+        loading={automations.loading}
+        missing={automations.missing}
         cards={[
-          { title: "Automations", value: list.length, icon: Workflow, tone: "blue" },
-          { title: "Turned on", value: list.filter((one) => one.is_active).length, icon: Power, tone: "green" },
           {
-            title: "Done",
-            value: stats?.done,
-            icon: CheckCircle,
+            title: "Turned on",
+            value: list.filter((one) => one.is_active).length,
+            hint: `of ${list.length}`,
+            icon: Power,
+            tone: "green",
+          },
+          {
+            title: "Ran in the last 30 days",
+            value: sumOf("ran"),
+            icon: Workflow,
+            tone: "blue",
+            to: automationUrls.view("events"),
+          },
+          {
+            title: "Work saved in the last 30 days",
+            value: savedText(sumOf("saved_minutes")),
+            hint: "our estimate",
+            icon: Clock,
             tone: "emerald",
-            to: automationUrls.outputs({ status: "done" }),
           },
           {
             title: "Failed",
-            value: stats?.failed,
+            value: sumOf("failed"),
             icon: TriangleAlert,
             tone: "red",
             to: automationUrls.outputs({ status: "failed" }),
@@ -89,7 +88,20 @@ const Bindings = () => {
           onChanged={automations.refresh}
         />
       ) : (
-        <NoAutomations catalogue={catalogue.data} />
+        <SectionCard title="Automations">
+          <EmptyState
+            compact
+            icon={Workflow}
+            title="Let the app do something by itself"
+            description="Start with a ready-made one below, or make your own."
+          />
+        </SectionCard>
+      )}
+      {automations.data && catalogue.data && (
+        <>
+          <SharedCard catalogue={catalogue.data} onTaken={automations.refresh} />
+          <IdeasCard ideas={unusedIdeas(catalogue.data, list)} catalogue={catalogue.data} />
+        </>
       )}
       <ConnectionsCard automations={list} />
     </div>
@@ -101,7 +113,8 @@ const EventBinding = () => {
   const [params] = useSearchParams();
   const id = params.get("automation");
   if (!id) return <Bindings />;
-  return <AutomationEditor key={id} id={id} startEvent={params.get("event") ?? undefined} />;
+  const from = { event: params.get("event") ?? undefined, idea: params.get("idea") ?? undefined };
+  return <AutomationEditor key={params.toString()} id={id} from={from} />;
 };
 
 export default EventBinding;

@@ -26,7 +26,7 @@ import { FilledPlaces } from "./FilledPlaces";
 import { cancelQuestion, canRetry, canRunNow, isWaiting } from "./outputActions";
 import { OutputPage } from "./OutputPage";
 import { REFRESH_EVERY } from "./RefreshToggle";
-import { CONNECTION_PROBLEMS, stepTitle } from "./StepStation";
+import { ChangedValue, CONNECTION_PROBLEMS, stepTitle } from "./StepStation";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -54,6 +54,7 @@ const Finished = ({ output: { id, request }, catalogue }: { output: RunStep; cat
     return <EmptyState compact title="Nothing was made yet" description="It is made when its time comes." />;
   }
   if ("body" in request) return <CodeBox label={`The data for ${request.url}`}>{prettyJson(request.body)}</CodeBox>;
+  if ("change" in request) return <ChangedValue {...request.change} catalogue={catalogue} />;
   const parts = (["document", "attachment"] as const satisfies PagePart[]).flatMap((part) => {
     const page = request[part];
     return page ? [{ part, page }] : [];
@@ -128,7 +129,7 @@ export const OutputDetail = ({ id }: { id: string }) => {
     <div className="space-y-4">
       <PageHeader
         title={`Output ${output.number ?? ""}`}
-        description={stepTitle(output)}
+        description={stepTitle(output, output.run.is_test)}
         badges={
           <>
             <StatusBadge kind="automationRun" value={status} />

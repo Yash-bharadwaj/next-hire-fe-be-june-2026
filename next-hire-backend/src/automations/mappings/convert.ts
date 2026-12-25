@@ -20,6 +20,11 @@ const ALSO: Record<string, string[]> = {
   rotating_shift: ["rotating", "rotational"],
   available: ["open to work", "looking"],
   not_available: ["unavailable", "not looking"],
+  year: ["yearly", "annual", "annually", "annum", "per year", "per annum", "pa", "p.a."],
+  month: ["monthly", "per month", "pm"],
+  week: ["weekly", "per week"],
+  day: ["daily", "per day"],
+  hour: ["hourly", "per hour", "hr"],
 };
 
 const YES = ["true", "yes", "y", "1", "remote", "fully remote"];
@@ -34,6 +39,9 @@ type Converted = { value: unknown } | { problem: string };
 
 const asText = (value: NonNullable<TheirValue>) => (Array.isArray(value) ? value.join(", ") : String(value)).trim();
 
+/** "+05:30", "GMT+0530" or "IST" after a time. */
+const ZONE = /(?<=\d:\d\d.*)\s*(\b[A-Z]{2,4}|Z)?([+-]\d{2}:?\d{2})?(\s*\(.*\))?$/;
+
 const convertDate = (text: string): Converted => {
   // Seconds or milliseconds since 1970, which is how many systems keep a moment.
   const moment = /^\d{10}$/.test(text) ? Number(text) * 1000 : /^\d{13}$/.test(text) ? Number(text) : undefined;
@@ -46,16 +54,16 @@ const convertDate = (text: string): Converted => {
     if (clear && clear !== text) return convertDate(clear);
     return { problem: `"${text}" can be read in two ways. Say under "Change it" if the day or the month comes first` };
   }
-  const [, year, month, day] = /^(\d{4})-(\d{2})-(\d{2})/.exec(text) ?? [];
-  const read = new Date(text);
+  const [day] = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/.exec(text) ?? [];
+  // All our dates are days, and the day that was written counts, whatever the time or time zone after it.
+  const read = new Date(day ? `${day}T00:00:00Z` : text.replace(ZONE, ""));
   const isReal = !Number.isNaN(read.getTime());
+  if (isReal && !day)
+    return { value: new Date(Date.UTC(read.getFullYear(), read.getMonth(), read.getDate())).toISOString() };
   // The 31st of June would quietly become the 1st of July.
-  const isInCalendar = !year || new Date(`${year}-${month}-${day}T00:00:00Z`).toISOString?.().slice(8, 10) === day;
-  if (!isReal || !isInCalendar) return { problem: `"${text}" isn't a date we can read` };
-  // A day in words, such as "5 December 2026", is that day everywhere.
-  const isOnlyDay = !year && !/\d:\d/.test(text);
-  const value = isOnlyDay ? new Date(Date.UTC(read.getFullYear(), read.getMonth(), read.getDate())) : read;
-  return { value: value.toISOString() };
+  return isReal && read.toISOString().startsWith(day!)
+    ? { value: read.toISOString() }
+    : { problem: `"${text}" isn't a date we can read` };
 };
 
 /** A value of theirs as our field holds it, or why that doesn't work. */

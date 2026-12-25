@@ -3,10 +3,12 @@ import { getStatusLabel, humanize, type StatusKind } from "@/lib/status";
 import type {
   Action,
   ActionKind,
+  Automation,
   AutomationInput,
   Catalogue,
   CatalogueEvent,
   CatalogueField,
+  ChangeAction,
   Choice,
   Condition,
   Connection,
@@ -87,7 +89,9 @@ export const answerFields = (actions: Action[], index: number): FieldInfo[] =>
 
 /** The templates of one kind that an event can fill. */
 export const fittingTemplates = (templates: Template[], kind: TemplateKind, event?: CatalogueEvent) =>
-  templates.filter((template) => template.kind === kind && event?.modules.includes(template.module));
+  templates.filter(
+    (template) => template.kind === kind && template.is_active && event?.modules.includes(template.module),
+  );
 
 export const findField = (catalogue: Catalogue, path: string) =>
   fieldsOf(catalogue, path.split(".")[0]).find((field) => field.path === path);
@@ -171,13 +175,24 @@ export const personText = (to: string, team: TeamMember[]): string => {
 export const actionLabel = (catalogue: Catalogue, kind: ActionKind) =>
   catalogue.choices.actions.find(({ key }) => key === kind)?.label ?? humanize(kind);
 
+/** "Submission: Status", also of a field that isn't chosen yet. */
+export const fieldLabel = (catalogue: Catalogue, path: string) => findField(catalogue, path)?.fullLabel ?? "…";
+
+/** "set Submission: Status to First Round" */
+const changeText = (catalogue: Catalogue, { field, value }: ChangeAction) =>
+  `set ${fieldLabel(catalogue, field)} to ${value ? choiceLabel(field, value) : "…"}`;
+
+/** What an action can change on the records that come with an event. */
+export const changeableBy = (catalogue: Catalogue, event?: CatalogueEvent) =>
+  catalogue.changeable.filter(({ field }) => event?.modules.includes(field.split(".")[0]));
+
 /** "create a task for me" */
-const actionText = (action: Action, { connections, team }: Names): string => {
+const actionText = (catalogue: Catalogue, action: Action, { connections, team }: Names): string => {
   const later = `${action.wait ? ` after ${waitText(action.wait)}` : ""}${action.approve ? " once you say yes" : ""}`;
   switch (action.kind) {
     case "webhook": {
       const receiver = connections.find(({ id }) => id === action.connection_id)?.name;
-      return `send a webhook to ${receiver ?? "…"}${later}`;
+      return `send a webhook to ${receiver ?? "another system"}${later}`;
     }
     case "email":
       return `send an email to ${personText(action.to, team)}${later}`;
@@ -187,6 +202,8 @@ const actionText = (action: Action, { connections, team }: Names): string => {
       return `notify ${personText(action.to, team)}${later}`;
     case "document":
       return `make a document${later}`;
+    case "change":
+      return `${changeText(catalogue, action)}${later}`;
   }
 };
 
@@ -215,7 +232,7 @@ export const automationParts = (
     conditions: conditions
       .map((condition) => conditionText(catalogue, condition))
       .join(match === "any" ? " or " : " and "),
-    actions: joinWithAnd([...new Set(actions.map((action) => actionText(action, names)))]),
+    actions: joinWithAnd([...new Set(actions.map((action) => actionText(catalogue, action, names)))]),
   };
 };
 
@@ -227,8 +244,44 @@ export const suggestName = (
   const event = findEvent(catalogue, event_type);
   if (!event) return "";
   const start = event.time ? capitalize(timedText(event.time, timing)) : event.label;
-  const kinds = [...new Set(actions.map(({ kind }) => kind))];
+  const kinds = [...new Set(actions.map((action) => (action.kind === "change" ? "new value" : action.kind)))];
   return [start, joinWithAnd(kinds)].filter(Boolean).join(": ").slice(0, 120);
+};
+
+/** What a new automation starts with. */
+export const newAutomation = (
+  catalogue: Catalogue,
+  { event = "", idea: key }: { event?: string; idea?: string },
+): AutomationInput => {
+  const idea = catalogue.ideas.find((one) => one.key === key);
+  const event_type = idea?.event_type ?? event;
+  return {
+    name: idea?.name ?? "",
+    event_type,
+    timing: idea?.timing ?? findEvent(catalogue, event_type)?.time?.usual ?? null,
+    match: "all",
+    conditions: idea?.conditions ?? [],
+    actions: idea?.actions ?? [],
+    is_active: false,
+  };
+};
+
+/** The ready-made ones that nothing of the person's does yet. */
+export const unusedIdeas = ({ ideas }: Catalogue, automations: Automation[]) =>
+  ideas.filter(
+    (idea) =>
+      !automations.some(
+        ({ event_type, actions }) =>
+          event_type === idea.event_type && actions.some(({ kind }) => kind === idea.actions[0].kind),
+      ),
+  );
+
+/** "About 40 minutes", "About 3.5 hours" */
+export const savedText = (minutes: number): string => {
+  if (!minutes) return "None yet";
+  if (minutes < 60) return `About ${formatCount(minutes, "minute")}`;
+  const hours = Math.round(minutes / 6) / 10;
+  return `About ${hours >= 10 ? Math.round(hours) : hours} ${hours === 1 ? "hour" : "hours"}`;
 };
 
 const PLACE = /\{\{\s*([\w.]+)\s*\}\}/g;
@@ -268,6 +321,10 @@ const actionGap = (action: Action, fields: FieldInfo[], fits: Fits): string | un
   if (action.kind === "webhook") return webhookGap(action, fits);
   if (action.kind === "document") {
     return fits(action.template_id, "document") ? undefined : "Choose the document to make";
+  }
+  if (action.kind === "change") {
+    if (!action.field) return "Choose what has to change";
+    return action.value ? undefined : "Choose the new value";
   }
   if (!action.to) return "Choose who the action is for";
   if (action.kind === "email") {
@@ -323,10 +380,11 @@ export const withEvent = (catalogue: Catalogue, automation: AutomationInput, eve
     event_type,
     timing: event?.time?.usual ?? null,
     conditions: automation.conditions.filter(({ field }) => !field || paths.has(field)),
-    actions: automation.actions.map((action) => {
-      if (action.kind === "document") return action;
-      if (action.kind === "webhook") return { ...action, include: action.include?.filter((path) => paths.has(path)) };
-      return canBeFor(action.to, event) ? action : { ...action, to: "me" };
+    actions: automation.actions.flatMap((action): Action[] => {
+      if (action.kind === "document") return [action];
+      if (action.kind === "change") return paths.has(action.field) ? [action] : [];
+      if (action.kind === "webhook") return [{ ...action, include: action.include?.filter((path) => paths.has(path)) }];
+      return [canBeFor(action.to, event) ? action : { ...action, to: "me" }];
     }),
   };
 };
@@ -344,6 +402,8 @@ export const newAction = (kind: ActionKind, event?: CatalogueEvent): Action => {
       return { kind, to: "me", title: "" };
     case "document":
       return { kind, template_id: "" };
+    case "change":
+      return { kind, field: "", value: "" };
   }
 };
 
@@ -390,8 +450,9 @@ const withParams = (url: string, params: Record<string, string | undefined>) => 
 export const automationUrls = {
   list: `${SETTINGS}?tab=event-binding`,
   edit: (id: string) => `${SETTINGS}?tab=event-binding&automation=${id}`,
-  /** Without an event, the person still has to choose one. */
-  create: (event?: string) => withParams(`${SETTINGS}?tab=event-binding&automation=new`, { event }),
+  /** Empty, with an event, or filled in from a ready-made one. */
+  create: (from: { event?: string; idea?: string } = {}) =>
+    withParams(`${SETTINGS}?tab=event-binding&automation=new`, from),
   /** One of the tabs of the Event Manager. */
   view: (view: ManagerView) => (view === "events" ? MANAGER : withParams(MANAGER, { view })),
   events: (automation?: string) => withParams(MANAGER, { automation }),

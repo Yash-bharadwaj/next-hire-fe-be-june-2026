@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Eye } from "lucide-react";
+import { ArrowRight, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { isAllowed } from "@/lib/access";
-import { automationUrls, capitalize, waitText } from "@/lib/automations";
+import { automationUrls, capitalize, choiceLabel, fieldLabel, waitText } from "@/lib/automations";
 import { formatDateTime } from "@/lib/format";
+import { humanize } from "@/lib/status";
 import type {
   Action,
   AutomationInput,
@@ -44,11 +45,12 @@ const TechnicalDetails = ({ step }: { step: RunStep }) => (
 /** Problems that are solved by changing the connection. */
 export const CONNECTION_PROBLEMS = ["refused_key", "not_found", "unknown_address", "unsafe_address", "moved", "gone"];
 
-/** How a step is called in each state. */
-export const stepTitle = ({ status, action, receiver: name, template }: Output): string => {
+/** How a step is called in each state. A test leaves records as they are. */
+export const stepTitle = ({ status, action, receiver: name, template }: Output, isTest: boolean): string => {
   const person = name ?? "a person";
   const receiver = name ?? "a deleted connection";
   const page = template ?? "The document";
+  const changed = action.kind === "change" ? humanize(action.field.split(".")[1]) : "";
   const titles: Record<Action["kind"], Record<RunStep["status"], string>> = {
     webhook: {
       done: `Webhook sent to ${receiver}`,
@@ -95,8 +97,17 @@ export const stepTitle = ({ status, action, receiver: name, template }: Output):
       to_approve: `${page} is ready`,
       skipped: "Document not made",
     },
+    change: {
+      done: `${changed} changed`,
+      failed: `${changed} not changed`,
+      retrying: `Changing the ${changed.toLowerCase()} again soon`,
+      waiting: `Change of the ${changed.toLowerCase()}`,
+      planned: `It would change the ${changed.toLowerCase()}`,
+      to_approve: `Change of the ${changed.toLowerCase()} is ready`,
+      skipped: `${changed} not changed`,
+    },
   };
-  return titles[action.kind][status];
+  return titles[action.kind][isTest && action.kind === "change" && status === "done" ? "planned" : status];
 };
 
 export interface PathProps {
@@ -111,9 +122,30 @@ export interface PathProps {
   onDecided?: () => void;
 }
 
+/** "Submission: Status: Pipeline → First Round" */
+export const ChangedValue = ({
+  field,
+  from,
+  to,
+  catalogue,
+}: {
+  field: string;
+  from: string;
+  to: string;
+  catalogue: Catalogue;
+}) => (
+  <p className="flex flex-wrap items-center gap-2 rounded-md border bg-surface p-3 text-sm">
+    <span className="font-medium text-foreground">{fieldLabel(catalogue, field)}</span>
+    <span className="text-muted-foreground">{from ? choiceLabel(field, from) : "Empty"}</span>
+    <ArrowRight className="size-4 text-muted-foreground" aria-label="becomes" />
+    <span className="text-foreground">{choiceLabel(field, to)}</span>
+  </p>
+);
+
 /** What a message says, with its finished pages to open. */
 const SentMessage = ({ step, catalogue }: { step: RunStep; catalogue: Catalogue }) => {
   const [open, setOpen] = useState<PagePart>();
+  if (step.request && "change" in step.request) return <ChangedValue {...step.request.change} catalogue={catalogue} />;
   if (!step.request || !("title" in step.request)) return null;
   const { request, pages } = step;
   const page = open && request[open];
@@ -181,7 +213,7 @@ export const StepStation = ({ step, ...path }: PathProps & { step: RunStep }) =>
   const places = request?.places ?? [];
   const missing = places.filter(({ value }) => value === null).length;
   return (
-    <Station state={status} title={stepTitle(step)} at={step.finished_at}>
+    <Station state={status} title={stepTitle(step, run.is_test)} at={step.finished_at}>
       {problem && status !== "done" && (
         <div className="space-y-1 text-sm">
           <p className="text-foreground">{problem.title}.</p>

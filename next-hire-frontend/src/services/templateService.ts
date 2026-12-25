@@ -1,5 +1,6 @@
 import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
+import type { Version } from "@/services/automationService";
 import { apiClient, type ApiResponse } from "@/lib/api";
 
 /** An "import" is a mapping for data that comes in, a "mapping" is one for data that goes out. */
@@ -65,6 +66,8 @@ export interface TemplateContent {
   theirs?: Theirs;
   /** Coming in: their field that tells records apart. */
   key?: string;
+  /** The id of a picture at the top of an email or document. */
+  logo?: string;
   /** The rest is only for documents. */
   header?: string;
   footer?: string;
@@ -86,6 +89,15 @@ export interface Template extends TemplateInput, WithAccess {
   updated_at: string;
   /** The names of the automations that use it. */
   used_by: string[];
+  /** One that is off can't be chosen any more. */
+  is_active: boolean;
+  version: number;
+}
+
+export interface Logo {
+  id: string;
+  /** The picture itself, for an <img>. */
+  url: string;
 }
 
 /** An example to start from. */
@@ -138,6 +150,12 @@ export interface ImportedField {
   is_missing?: boolean;
 }
 
+export interface ImportInput {
+  text: string;
+  /** Also replaces what somebody changed here since the last file. */
+  replace_edits?: boolean;
+}
+
 export interface ImportRow {
   /** Where it is in the file, from 1. */
   row: number;
@@ -147,6 +165,10 @@ export interface ImportRow {
   problems: { label: string; text: string }[];
   /** Our fields that get another value. */
   changes: string[];
+  /** Our fields that somebody changed here since, so they stay as they are. */
+  kept: string[];
+  /** What is used where the source had nothing, such as "Location: Remote". */
+  filled_in: string[];
   record_id?: string;
 }
 
@@ -164,7 +186,14 @@ export const templateService = {
   create: async (input: TemplateInput) => (await read(apiClient.post<{ template: Template }>(URL, input))).template,
   update: async (id: string, input: TemplateInput) =>
     (await read(apiClient.put<{ template: Template }>(`${URL}/${id}`, input))).template,
+  switch: (id: string, is_active: boolean) => read(apiClient.put(`${URL}/${id}`, { is_active })),
   remove: (id: string) => apiClient.delete(`${URL}/${id}`),
+  listVersions: async (id: string) =>
+    (await read(apiClient.get<{ versions: Version<TemplateInput>[] }>(`${URL}/${id}/versions`))).versions,
+
+  listLogos: async () => (await read(apiClient.get<{ logos: Logo[] }>(`${URL}/logos`))).logos,
+  /** Takes a JPEG as a data URL. */
+  addLogo: async (data: string) => (await read(apiClient.post<{ logo: Logo }>(`${URL}/logos`, { data }))).logo,
 
   /** What someone is writing, filled with their newest record. Nothing is saved. */
   preview: (template: TemplateInput) =>
@@ -195,8 +224,8 @@ export const templateService = {
   previewImport: (template: TemplateInput, record?: TheirRecord) =>
     read(apiClient.post<{ fields: ImportedField[] }>(`${URL}/preview`, { ...template, record })),
   /** What a file would add and change. Nothing is saved. */
-  checkImport: async (id: string, text: string) =>
-    (await read(apiClient.post<{ rows: ImportRow[] }>(`${URL}/${id}/import-check`, { text }, 60_000))).rows,
-  importFile: async (id: string, text: string) =>
-    (await read(apiClient.post<{ rows: ImportRow[] }>(`${URL}/${id}/import`, { text }, 180_000))).rows,
+  checkImport: async (id: string, file: ImportInput) =>
+    (await read(apiClient.post<{ rows: ImportRow[] }>(`${URL}/${id}/import-check`, file, 60_000))).rows,
+  importFile: async (id: string, file: ImportInput) =>
+    (await read(apiClient.post<{ rows: ImportRow[] }>(`${URL}/${id}/import`, file, 180_000))).rows,
 };

@@ -218,7 +218,7 @@ test("after the last attempt it says what is wrong, and Retry sends it again", a
   assert.equal(failed.steps[0].problem.code, "server_error");
   assert(failed.steps[0].problem.title && failed.steps[0].problem.advice);
   assert.equal(failed.steps[0].attempts[0].answer, "broken");
-  assert.equal((await get(recruiter, `/automations/${down.automation.id}`)).automation.failed_runs, 1);
+  assert.equal((await get(recruiter, `/automations/${down.automation.id}`)).automation.results.failed, 1);
 
   isDown = false;
   await get(recruiter, `/automation-runs/${failed.id}/retry`, post);

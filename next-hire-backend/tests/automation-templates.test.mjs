@@ -210,7 +210,7 @@ test("an email from a template has a layout, a PDF, a QR code and a link to stop
   const mail = plain(mails[0]);
   assert.match(mail, /^Subject: About Mail job/im);
   assert.match(mail, /filename="?Offer for Mail job\.pdf/);
-  assert.match(mail, /src="cid:code-1"/);
+  assert.match(mail, /src="cid:picture-1"/);
   assert.match(mail, /List-Unsubscribe:\s+<https:\/\/app\.example\.com\/stop-emails\//);
 
   // The link works without signing in, and only as it was sent.

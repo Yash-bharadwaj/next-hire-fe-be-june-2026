@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, FileInput, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Banner } from "@/components/shared/Banner";
+import { CheckField } from "@/components/shared/CheckField";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatCardGrid } from "@/components/shared/StatCard";
@@ -35,9 +36,16 @@ const PAGES: Record<string, { list: string; one: (id: string) => string }> = {
   candidate: { list: "/dashboard/candidates", one: (id) => `/dashboard/candidates/${id}` },
 };
 
-const detailOf = ({ status, problems, changes }: ImportRow) => {
-  if (status === "problem") return problems.map(({ label, text }) => `${label}: ${text}`).join(". ");
-  return changes.length ? `Changes: ${changes.join(", ")}` : "";
+const detailOf = ({ status, problems, changes, kept, filled_in }: ImportRow) => {
+  if (status === "problem")
+    return problems.map(({ label, text }) => (text.startsWith(label) ? text : `${label}: ${text}`)).join(". ");
+  return [
+    changes.length && `Changes: ${changes.join(", ")}`,
+    kept.length && `Changed here, so it stays: ${kept.join(", ")}`,
+    filled_in.length && `Not in the source, so the mapping's text is used: ${filled_in.join(", ")}`,
+  ]
+    .filter(Boolean)
+    .join(". ");
 };
 
 interface BringInPageProps {
@@ -59,17 +67,19 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
   const [problem, setProblem] = useState<string>();
   const [isChecking, setIsChecking] = useState(!!given);
   const [isDone, setIsDone] = useState(false);
+  const [replaces, setReplaces] = useState(false);
   const bringing = useAction();
   const noun = moduleLabel(catalogue, module).toLowerCase();
   const page = PAGES[module];
 
   const check = useCallback(
-    async (next: string) => {
+    async (next: string, replace_edits = false) => {
       setIsChecking(true);
       setProblem(undefined);
       try {
-        setRows(await templateService.checkImport(id, next));
+        setRows(await templateService.checkImport(id, { text: next, replace_edits }));
         setText(next);
+        setReplaces(replace_edits);
         setIsDone(false);
       } catch (error) {
         setProblem(getErrorMessage(error, "Couldn't read this file"));
@@ -89,7 +99,7 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
 
   const handleBringIn = async () => {
     if (!text) return;
-    const done = await bringing.run(() => templateService.importFile(id, text), {
+    const done = await bringing.run(() => templateService.importFile(id, { text, replace_edits: replaces }), {
       success: (result) =>
         `${formatCount(result.filter(({ status }) => status === "new").length, noun)} added, ${result.filter(({ status }) => status === "changed").length} updated`,
       failure: "Couldn't bring this in",
@@ -162,7 +172,7 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
           <TableSkeleton label="Checking the file" />
         ) : (
           <SectionCard title="Source file" tone="purple">
-            <TheirFileInput onText={check} busy={isChecking} buttonText="Check it" />
+            <TheirFileInput onText={(next) => check(next)} busy={isChecking} buttonText="Check it" />
           </SectionCard>
         ))}
       {rows && (
@@ -182,6 +192,17 @@ export const BringInPage = ({ template, catalogue, text: given, onBack, onEdit }
                   ? "Check the list. Records with a problem are left out, the others can come in."
                   : "Check the list, then bring it in."}
               </p>
+            </Banner>
+          )}
+          {!isDone && text && (replaces || rows.some(({ kept }) => kept.length > 0)) && (
+            <Banner title="Somebody changed some of these here since the last file">
+              <CheckField
+                className="mt-1"
+                label="Replace those changes with what the file says"
+                checked={replaces}
+                disabled={isChecking}
+                onChange={(isOn) => check(text, isOn)}
+              />
             </Banner>
           )}
           {countOf("problem") > 0 && (

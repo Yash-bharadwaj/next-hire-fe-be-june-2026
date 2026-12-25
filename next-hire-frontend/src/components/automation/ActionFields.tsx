@@ -5,11 +5,13 @@ import { OptionSelect } from "@/components/shared/OptionSelect";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
-import { peopleOptions, toOptions, type FieldInfo } from "@/lib/automations";
+import { useAutomations } from "@/hooks/useAutomations";
+import { changeableBy, choiceLabel, fieldLabel, peopleOptions, toOptions, type FieldInfo } from "@/lib/automations";
 import type {
   Action,
   Catalogue,
   CatalogueEvent,
+  ChangeAction,
   Connection,
   DocumentAction,
   EmailAction,
@@ -192,15 +194,78 @@ const DocumentFields = ({ action, event, templates, onChange }: PartProps<Docume
   />
 );
 
+const ChangeFields = ({ action, event, catalogue, onChange }: PartProps<ChangeAction>) => {
+  const choices = changeableBy(catalogue, event);
+  const chosen = choices.find(({ field }) => field === action.field);
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="What" required>
+          <OptionSelect
+            value={chosen ? action.field : ""}
+            onChange={(field) => onChange({ ...action, field, value: "", approve: undefined })}
+            options={choices.map(({ field }) => ({ value: field, label: fieldLabel(catalogue, field) }))}
+            placeholder="Choose what has to change"
+          />
+        </Field>
+        <Field label="New value" required>
+          <OptionSelect
+            value={action.value}
+            onChange={(value) =>
+              onChange({ ...action, value, approve: chosen?.final.includes(value) || action.approve })
+            }
+            options={(chosen?.options ?? []).map((value) => ({ value, label: choiceLabel(action.field, value) }))}
+            disabled={!chosen}
+            placeholder="Choose the new value"
+          />
+        </Field>
+      </div>
+      {chosen?.final.includes(action.value) && !action.approve && (
+        <Banner tone="warning" title="Nobody can take this back">
+          <p>Turn on "Ask me before it is done", so that you see each one first.</p>
+        </Banner>
+      )}
+    </>
+  );
+};
+
+/** Says so when the candidate would get two emails about the same thing. */
+const DoubleEmail = ({ event, automationId }: { event?: CatalogueEvent; automationId?: string }) => {
+  const { data: automations = [] } = useAutomations();
+  const other = automations?.find(
+    ({ id, is_active, event_type, actions }) =>
+      id !== automationId &&
+      is_active &&
+      event_type === event?.type &&
+      actions.some((action) => action.kind === "email" && action.to === "candidate"),
+  );
+  if (!event?.alreadyEmailed && !other) return null;
+  return (
+    <Banner tone="warning" title="The candidate would get two emails">
+      {event?.alreadyEmailed && <p>{event.alreadyEmailed}</p>}
+      {other && <p>Your automation "{other.name}" emails the candidate at the same event.</p>}
+    </Banner>
+  );
+};
+
 interface ActionFieldsProps extends PartProps<Action> {
   connections: Connection[];
   /** The details of answers that the automation already keeps. */
   takenKeys: string[];
   onConnectionAdded: () => void;
+  /** The automation it belongs to, once that is saved. */
+  automationId?: string;
 }
 
 /** Everything about one action: what it does, for whom, and when. */
-export const ActionFields = ({ action, connections, takenKeys, onConnectionAdded, ...shared }: ActionFieldsProps) => {
+export const ActionFields = ({
+  action,
+  connections,
+  takenKeys,
+  onConnectionAdded,
+  automationId,
+  ...shared
+}: ActionFieldsProps) => {
   const { catalogue, event, templates, fields, onChange } = shared;
   return (
     <div className="space-y-4">
@@ -216,6 +281,10 @@ export const ActionFields = ({ action, connections, takenKeys, onConnectionAdded
           onConnectionAdded={onConnectionAdded}
         />
       )}
+      {action.kind === "email" && action.to === "candidate" && (
+        <DoubleEmail event={event} automationId={automationId} />
+      )}
+      {action.kind === "change" && <ChangeFields {...shared} action={action} />}
       {action.kind === "email" && <EmailFields {...shared} action={action} />}
       {action.kind === "task" && <TaskFields {...shared} action={action} />}
       {action.kind === "notice" && <NoticeFields {...shared} action={action} />}

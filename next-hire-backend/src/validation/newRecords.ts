@@ -1,5 +1,14 @@
 import { body } from "express-validator";
 
+const isGiven = (value: unknown) => value !== undefined && value !== null && value !== "";
+
+const assertInOrder = (least: unknown, most: unknown, what: string) => {
+  if (isGiven(least) && isGiven(most) && Number(least) > Number(most)) {
+    throw new Error(`The maximum ${what} is below the minimum`);
+  }
+  return true;
+};
+
 /** What a new record needs, however it arrives: from a form, or from a file of another system. */
 export const newJobRules = [
   body("title")
@@ -28,6 +37,8 @@ export const newJobRules = [
   body("job_type").isIn(["full_time", "part_time", "contract", "temporary"]).withMessage("Valid job type is required"),
   body("salary_min").optional({ values: "null" }).isFloat({ min: 0 }).withMessage("Minimum salary must be positive"),
   body("salary_max").optional({ values: "null" }).isFloat({ min: 0 }).withMessage("Maximum salary must be positive"),
+  body("salary_max").custom((most, { req }) => assertInOrder(req.body.salary_min, most, "salary")),
+  body("experience_max").custom((most, { req }) => assertInOrder(req.body.experience_min, most, "experience")),
   body("bill_rate_min")
     .optional({ values: "null" })
     .isFloat({ min: 0 })

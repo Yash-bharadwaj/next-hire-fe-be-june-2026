@@ -1,6 +1,7 @@
 import { param } from "express-validator";
 import { accessRouter } from "../access/accessRouter";
 import {
+  copyOneAutomation,
   createAutomation,
   createConnection,
   createEventType,
@@ -11,6 +12,8 @@ import {
   getCatalogue,
   listAutomations,
   listConnections,
+  listSharedAutomations,
+  listVersions,
   replaceSigningSecret,
   testAutomation,
   updateAutomation,
@@ -29,12 +32,14 @@ import {
 } from "../controllers/automationOutputController";
 import { getRun, retryAutomationRun } from "../controllers/automationRunController";
 import {
+  addLogo,
   checkImport,
   createTemplate,
   deleteTemplate,
   getSample,
   getTemplate,
   importFile,
+  listLogos,
   listTemplates,
   previewTemplate,
   readTheirFile,
@@ -50,9 +55,12 @@ export const automationRoutes = accessRouter();
 automationRoutes.get("/catalogue", "automation.use", getCatalogue);
 automationRoutes.get("/", "automation.use", listAutomations);
 automationRoutes.post("/", "automation.use", createAutomation);
+automationRoutes.get("/shared", "automation.use", listSharedAutomations);
 automationRoutes.get("/:id", "automation.manage", byId, getAutomation);
 automationRoutes.put("/:id", "automation.manage", byId, updateAutomation);
 automationRoutes.delete("/:id", "automation.manage", byId, deleteAutomation);
+automationRoutes.get("/:id/versions", "automation.manage", byId, listVersions);
+automationRoutes.post("/:id/copy", "automation.copy", byId, copyOneAutomation);
 automationRoutes.post("/:id/test", "automation.manage", byId, testAutomation);
 
 export const connectionRoutes = accessRouter();
@@ -93,9 +101,12 @@ templateRoutes.post("/", "automation.use", createTemplate);
 templateRoutes.post("/preview", "automation.use", previewTemplate);
 templateRoutes.post("/sample", "automation.use", getSample);
 templateRoutes.post("/read-file", "automation.use", readTheirFile);
+templateRoutes.get("/logos", "automation.use", listLogos);
+templateRoutes.post("/logos", "automation.use", addLogo);
 templateRoutes.get("/:id", "automation.manageTemplate", byId, getTemplate);
 templateRoutes.put("/:id", "automation.manageTemplate", byId, updateTemplate);
 templateRoutes.delete("/:id", "automation.manageTemplate", byId, deleteTemplate);
+templateRoutes.get("/:id/versions", "automation.manageTemplate", byId, listVersions);
 templateRoutes.post("/:id/test", "automation.manageTemplate", byId, sendTestTemplate);
 templateRoutes.post("/:id/import-check", "automation.manageTemplate", byId, checkImport);
 templateRoutes.post("/:id/import", "automation.manageTemplate", byId, importFile);

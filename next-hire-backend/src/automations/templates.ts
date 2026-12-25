@@ -96,6 +96,7 @@ export const fillTemplate = async (
     blocks: await Promise.all(content.blocks.map(fillBlock)),
     ...(content.footer && { footer: fill(content.footer) }),
     ...(content.paper && { paper: content.paper }),
+    ...(content.logo && { logo: content.logo }),
   };
   return { document, places: [...filler.places(), ...lists] };
 };

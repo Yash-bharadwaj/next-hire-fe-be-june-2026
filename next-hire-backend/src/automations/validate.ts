@@ -1,6 +1,6 @@
 import { createError } from "../middleware/errorHandler";
 import { isUuid } from "../utils/uuid";
-import { AutomationConnection, AutomationEventType } from "../models";
+import { AutomationConnection, AutomationEventType, AutomationPicture } from "../models";
 import { TEMPLATE_KINDS, type AutomationTemplateAttributes } from "../models/Automation";
 import { canEmailCandidate } from "./actions";
 import {
@@ -14,6 +14,7 @@ import {
   type ModuleKey,
   type TimedEvent,
 } from "./catalogue";
+import { findChangeable, optionsOf } from "./changeable";
 import { findTeamMember } from "./people";
 import { urlProblem } from "./sendWebhook";
 import { findTemplate, isMappingName } from "./templates";
@@ -148,6 +149,7 @@ const readTemplateId = async (
 ) => {
   const template = isUuid(value) ? await findTemplate(value, owner, kind) : null;
   if (!template) return refuse(kind === "mapping" ? "Choose a mapping" : "Choose a template");
+  if (!template.is_active) refuse(`"${template.name}" is turned off. Turn it on, or choose another.`);
   if (!modulesOf(module).includes(template.module as ModuleKey)) {
     refuse(`"${template.name}" needs details that don't come with this event`);
   }
@@ -220,6 +222,15 @@ const readKind = async (value: Record<string, unknown>, setting: Setting): Promi
         priority: PRIORITIES.find((priority) => priority === value.priority) ?? "medium",
         ...(isWhole && { due_in_days: days }),
       };
+    }
+    case "change": {
+      const field = String(value.field);
+      const changeable = findChangeable(field);
+      if (!changeable || !modulesOf(module).includes(field.split(".")[0] as ModuleKey)) {
+        return refuse("Choose what has to change");
+      }
+      const to = optionsOf(changeable).find((option) => option === value.value) ?? refuse("Choose the new value");
+      return { kind: "change", field, value: to };
     }
     case "notice":
       return {
@@ -386,12 +397,18 @@ const readPaper = (value: unknown): Paper => {
   };
 };
 
-const readContent = (kind: "email" | "document", module: ModuleKey, value: unknown): TemplateContent => {
-  const { blocks, header, footer, paper } = isObject(value) ? value : {};
+const readLogoId = async (value: unknown) => {
+  if (!value) return {};
+  const isKnown = isUuid(value) && (await AutomationPicture.count({ where: { id: value } }));
+  return isKnown ? { logo: value } : refuse("The logo is not there any more. Add it again.");
+};
+
+const readContent = async (kind: "email" | "document", module: ModuleKey, value: unknown): Promise<TemplateContent> => {
+  const { blocks, header, footer, paper, logo } = isObject(value) ? value : {};
   if (!Array.isArray(blocks) || blocks.length === 0 || blocks.length > MAX_BLOCKS) {
     return refuse(`A template needs 1 to ${MAX_BLOCKS} parts`);
   }
-  const content = { blocks: blocks.map((block) => readBlock(module, block)) };
+  const content = { blocks: blocks.map((block) => readBlock(module, block)), ...(await readLogoId(logo)) };
   if (kind === "email") return content;
   return {
     ...content,
@@ -506,7 +523,7 @@ const readImport = (module: ModuleKey, value: unknown): MappingContent => {
 };
 
 /** Checks the content of a template, also of one that isn't saved yet. */
-export const readTemplate = (body: Record<string, unknown>) => {
+export const readTemplate = async (body: Record<string, unknown>) => {
   const kind = TEMPLATE_KINDS.find((known) => known === body.kind) ?? refuse("Choose what kind of template it is");
   const module = String(body.module);
   if (!isModule(module)) return refuse("Choose what the template is about");
@@ -516,7 +533,7 @@ export const readTemplate = (body: Record<string, unknown>) => {
     kind,
     module,
     title: readText({ module }, body.title, kind === "email" ? "The subject" : "The title", 200),
-    content: readContent(kind, module, body.content),
+    content: await readContent(kind, module, body.content),
   };
 };
 

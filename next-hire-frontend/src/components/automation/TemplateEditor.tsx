@@ -14,7 +14,7 @@ import { useAction } from "@/hooks/useAction";
 import { recordFields, templateUrls, toOptions } from "@/lib/automations";
 import { moveBy, removeAt, replaceAt } from "@/lib/lists";
 import { newBlock, templateGap } from "@/lib/templates";
-import type { Catalogue } from "@/services/automationService";
+import type { Catalogue, Version } from "@/services/automationService";
 import {
   templateService,
   type Block,
@@ -24,7 +24,9 @@ import {
 } from "@/services/templateService";
 import { BlockFields } from "./BlockFields";
 import { DetailText } from "./DetailText";
+import { LogoField } from "./LogoField";
 import { TemplatePreview } from "./TemplatePreview";
+import { VersionsCard } from "./VersionsCard";
 
 const MAX_BLOCKS = 60;
 
@@ -182,6 +184,11 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
     });
   };
 
+  const handleBringBack = ({ number, content: { name, title, content } }: Version<TemplateInput>) => {
+    change({ name, title, content });
+    toast.success(`Version ${number} is back in the editor. Save to use it.`);
+  };
+
   const isBusy = saving.busy || testing.busy;
   const shared = { template: form, catalogue, onChange: setContent };
   return (
@@ -253,12 +260,20 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
               fields={recordFields(catalogue, module)}
               maxLength={200}
             />
+            <LogoField value={form.content.logo} onChange={(logo) => setContent({ ...form.content, logo })} />
           </SectionCard>
           <Blocks {...shared} />
           <PageFields {...shared} />
         </div>
         <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
           <TemplatePreview template={form} catalogue={catalogue} />
+          {template && (
+            <VersionsCard
+              queryKey={["automations", "versions", template.id]}
+              load={() => templateService.listVersions(template.id)}
+              onBringBack={handleBringBack}
+            />
+          )}
         </div>
       </div>
     </div>

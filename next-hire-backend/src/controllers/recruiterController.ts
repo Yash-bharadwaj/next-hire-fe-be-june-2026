@@ -1,4 +1,5 @@
 import { createJobFor } from "../services/newRecords";
+import { withSubmissionStatus, withTaskStatus } from "../services/statusChanges";
 import { Response } from "express";
 import { literal, Op } from "sequelize";
 import {
@@ -1018,28 +1019,8 @@ export const updateSubmissionStatus = asyncHandler(async (req: AuthenticatedRequ
     throw createError("Submission not found", 404);
   }
 
-  const statusHistory = submission.status_history || [];
-  if (status !== submission.status) {
-    statusHistory.push({
-      from: submission.status,
-      to: status,
-      by: userId,
-      at: new Date().toISOString(),
-      notes: notes || undefined,
-    });
-  }
-
   const updatedSubmission = await sequelize.transaction(async (transaction) => {
-    await submission.update(
-      {
-        status,
-        notes: notes || submission.notes,
-        status_history: statusHistory,
-        reviewed_by: userId!,
-        reviewed_at: new Date(),
-      },
-      { transaction },
-    );
+    await submission.update(withSubmissionStatus(submission, status, userId!, notes), { transaction });
     if (status === "offered" || status === "hired") {
       await syncPlacement(submission, status, userId!, transaction);
     }
@@ -1240,8 +1221,7 @@ export const updateTask = asyncHandler(async (req: AuthenticatedRequest, res: Re
     due_date: due_date !== undefined ? due_date : task.due_date,
     planned_completion_date:
       planned_completion_date !== undefined ? planned_completion_date : task.planned_completion_date,
-    status: status !== undefined ? status : task.status,
-    completed_at: status === "completed" ? new Date() : status !== undefined ? null : task.completed_at,
+    ...(status !== undefined && withTaskStatus(status)),
   });
 
   const updatedTask = await Task.findByPk(taskId, {
@@ -1282,7 +1262,7 @@ export const updateTaskStatus = asyncHandler(async (req: AuthenticatedRequest, r
     throw createError("Task not found", 404);
   }
 
-  const updatedTask = await task.update({ status });
+  const updatedTask = await task.update(withTaskStatus(status));
 
   res.json({
     success: true,

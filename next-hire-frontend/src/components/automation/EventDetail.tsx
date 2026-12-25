@@ -44,7 +44,7 @@ const RunCard = ({ run }: { run: Run }) => (
               Output {step.number}
             </Link>
             <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
-              {stepTitle(step)}
+              {stepTitle(step, run.is_test)}
               {step.problem && step.status !== "done" && (
                 <span className="block text-xs text-muted-foreground">{step.problem.title}</span>
               )}
@@ -134,7 +134,7 @@ export const EventDetail = ({ id }: { id: string }) => {
               canAutomate &&
               event_type && (
                 <Button asChild variant="outline" size="sm">
-                  <Link to={automationUrls.create(event_type)}>Automate it from now on</Link>
+                  <Link to={automationUrls.create({ event: event_type })}>Automate it from now on</Link>
                 </Button>
               )
             }

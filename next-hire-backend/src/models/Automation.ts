@@ -31,6 +31,8 @@ const owner = {
   onDelete: "CASCADE",
 };
 
+const version = { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 };
+
 /** Where an event came from: a change in the app, a moment that came, or someone who tried an automation. */
 export type EventSource = "app" | "time" | "test";
 
@@ -243,13 +245,16 @@ export interface AutomationTemplateAttributes {
   /** The subject of an email or the title of a document. Empty for a mapping. */
   title: string;
   content: TemplateContent | MappingContent;
+  /** One that is off can't be chosen any more. */
+  is_active: boolean;
+  version: number;
   created_at?: Date;
   updated_at?: Date;
 }
 
 export class AutomationTemplate extends Model<
   AutomationTemplateAttributes,
-  Optional<AutomationTemplateAttributes, "id">
+  Optional<AutomationTemplateAttributes, "id" | "is_active" | "version">
 > {
   declare id: string;
   declare created_by: string;
@@ -258,6 +263,8 @@ export class AutomationTemplate extends Model<
   declare module: string;
   declare title: string;
   declare content: TemplateContent | MappingContent;
+  declare is_active: boolean;
+  declare version: number;
   declare readonly created_at: Date;
   declare readonly updated_at: Date;
 }
@@ -271,6 +278,8 @@ AutomationTemplate.init(
     module: { type: DataTypes.STRING(40), allowNull: false },
     title: { type: DataTypes.STRING(250), allowNull: false },
     content: { type: DataTypes.JSON, allowNull: false },
+    is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    version,
   },
   {
     sequelize,
@@ -287,6 +296,8 @@ interface ImportedRecordAttributes {
   /** What tells their records apart, in small letters. */
   their_key: string;
   record_id: string;
+  /** What the last file said, to tell what somebody changed here since. Empty for the ones from before this was kept. */
+  brought_in?: Record<string, unknown> | null;
 }
 
 export class ImportedRecord extends Model<ImportedRecordAttributes, Optional<ImportedRecordAttributes, "id">> {
@@ -294,6 +305,7 @@ export class ImportedRecord extends Model<ImportedRecordAttributes, Optional<Imp
   declare template_id: string;
   declare their_key: string;
   declare record_id: string;
+  declare brought_in: Record<string, unknown> | null;
 }
 
 ImportedRecord.init(
@@ -307,6 +319,7 @@ ImportedRecord.init(
     },
     their_key: { type: DataTypes.STRING(250), allowNull: false },
     record_id: { type: DataTypes.UUID, allowNull: false },
+    brought_in: { type: DataTypes.JSON, allowNull: true },
   },
   {
     sequelize,
@@ -333,11 +346,20 @@ export interface AutomationAttributes {
   is_active: boolean;
   /** Events from before this moment don't start it. */
   active_since?: Date | null;
+  version: number;
+  /** Colleagues can take a copy. See automations/sharing.ts. */
+  is_shared: boolean;
+  /** The colleague's automation that this is a copy of, and which version of it. */
+  copied_from?: string | null;
+  copied_version?: number | null;
   created_at?: Date;
   updated_at?: Date;
 }
 
-export class Automation extends Model<AutomationAttributes, Optional<AutomationAttributes, "id">> {
+export class Automation extends Model<
+  AutomationAttributes,
+  Optional<AutomationAttributes, "id" | "version" | "is_shared">
+> {
   declare id: string;
   declare created_by: string;
   declare name: string;
@@ -349,6 +371,10 @@ export class Automation extends Model<AutomationAttributes, Optional<AutomationA
   declare time_zone: string | null;
   declare is_active: boolean;
   declare active_since: Date | null;
+  declare version: number;
+  declare is_shared: boolean;
+  declare copied_from: string | null;
+  declare copied_version: number | null;
   declare readonly created_at: Date;
   declare readonly updated_at: Date;
 }
@@ -366,12 +392,105 @@ Automation.init(
     time_zone: { type: DataTypes.STRING(64), allowNull: true },
     is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     active_since: { type: DataTypes.DATE, allowNull: true },
+    version,
+    is_shared: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    copied_from: { type: DataTypes.UUID, allowNull: true },
+    copied_version: { type: DataTypes.INTEGER, allowNull: true },
   },
   {
     sequelize,
     modelName: "Automation",
     tableName: "automations",
     indexes: [{ fields: ["created_by"] }, { fields: ["event_type", "is_active"] }],
+  },
+);
+
+/** One change of an automation or template: who made it, when, and how it was afterwards. */
+export interface VersionAttributes {
+  id: string;
+  item_kind: "automation" | "template";
+  item_id: string;
+  number: number;
+  what: "created" | "changed" | "turned_on" | "turned_off";
+  /** Which parts changed, such as "conditions". */
+  parts: string[];
+  content: Record<string, unknown>;
+  /** Empty when nobody knows, or when the account is gone. */
+  changed_by?: string | null;
+  created_at?: Date;
+}
+
+export class AutomationVersion extends Model<VersionAttributes, Optional<VersionAttributes, "id">> {
+  declare id: string;
+  declare item_kind: VersionAttributes["item_kind"];
+  declare item_id: string;
+  declare number: number;
+  declare what: VersionAttributes["what"];
+  declare parts: string[];
+  declare content: Record<string, unknown>;
+  declare changed_by: string | null;
+  declare readonly created_at: Date;
+}
+
+const maybeOwner = { ...owner, allowNull: true, onDelete: "SET NULL" };
+
+AutomationVersion.init(
+  {
+    id,
+    item_kind: { type: DataTypes.STRING(20), allowNull: false },
+    item_id: { type: DataTypes.UUID, allowNull: false },
+    number: { type: DataTypes.INTEGER, allowNull: false },
+    what: { type: DataTypes.STRING(20), allowNull: false },
+    parts: { type: DataTypes.JSON, allowNull: false },
+    content: { type: DataTypes.JSON, allowNull: false },
+    changed_by: maybeOwner,
+  },
+  {
+    sequelize,
+    modelName: "AutomationVersion",
+    tableName: "automation_versions",
+    updatedAt: false,
+    indexes: [{ fields: ["item_id", "created_at"] }],
+  },
+);
+
+/** A logo for templates. It never changes, and stays when its owner leaves, because copies can use it. */
+export interface PictureAttributes {
+  id: string;
+  created_by?: string | null;
+  /** A JPEG in base64. */
+  data: string;
+  hash: string;
+  width: number;
+  height: number;
+  created_at?: Date;
+}
+
+export class AutomationPicture extends Model<PictureAttributes, Optional<PictureAttributes, "id">> {
+  declare id: string;
+  declare created_by: string | null;
+  declare data: string;
+  declare hash: string;
+  declare width: number;
+  declare height: number;
+  declare readonly created_at: Date;
+}
+
+AutomationPicture.init(
+  {
+    id,
+    created_by: maybeOwner,
+    data: { type: DataTypes.TEXT, allowNull: false },
+    hash: { type: DataTypes.STRING(64), allowNull: false },
+    width: { type: DataTypes.INTEGER, allowNull: false },
+    height: { type: DataTypes.INTEGER, allowNull: false },
+  },
+  {
+    sequelize,
+    modelName: "AutomationPicture",
+    tableName: "automation_pictures",
+    updatedAt: false,
+    indexes: [{ unique: true, fields: ["created_by", "hash"] }],
   },
 );
 

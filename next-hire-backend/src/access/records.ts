@@ -172,7 +172,7 @@ export const automation: RecordKind<Automation> = {
   label: "automation",
   param: "automation",
   sentAs: ["automation", "automations"],
-  load: (where) => Automation.findAll({ where, attributes: ["id", "created_by"] }),
+  load: (where) => Automation.findAll({ where, attributes: ["id", "created_by", "is_shared"] }),
 };
 
 export const automationConnection: RecordKind<AutomationConnection> = {

@@ -7,6 +7,8 @@ export const CHANGES: { key: Change; label: string; description: string }[] = [
   { key: "last_number", label: "Last number", description: "90000-130000 becomes 130000" },
   { key: "before_comma", label: "Part before the comma", description: "Pune, India becomes Pune" },
   { key: "after_comma", label: "Part after the comma", description: "Pune, India becomes India" },
+  { key: "first_word", label: "First word", description: "Asha Devi Rao becomes Asha" },
+  { key: "other_words", label: "All after the first word", description: "Asha Devi Rao becomes Devi Rao" },
   { key: "day_first", label: "Date with the day first", description: "05/12/2026 is the 5th of December" },
   { key: "month_first", label: "Date with the month first", description: "05/12/2026 is the 12th of May" },
   { key: "upper", label: "Capital letters", description: "usd becomes USD" },
@@ -94,6 +96,10 @@ const applyToText = (given: string, change: Change): string | number | null => {
       return parts[0];
     case "after_comma":
       return parts.length > 1 ? parts.at(-1)! : null;
+    case "first_word":
+      return text.trim().split(/\s+/)[0];
+    case "other_words":
+      return text.trim().split(/\s+/).slice(1).join(" ") || null;
     case "day_first":
       return readDate(text, true);
     case "month_first":

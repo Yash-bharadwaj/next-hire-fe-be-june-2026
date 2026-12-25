@@ -12,7 +12,9 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
         <Banner tone="success" title={run.is_test ? "The test worked" : "Everything worked"}>
           {run.steps.some(({ action, status }) => action.kind !== "webhook" || status !== "done")
             ? run.steps.every(({ status }) => status === "done")
-              ? "Every action was done."
+              ? run.is_test
+                ? "Every action works. No record was changed."
+                : "Every action was done."
               : "Some actions were left out on purpose. The path below says why."
             : run.steps.length > 1
               ? "All receivers accepted their webhook."

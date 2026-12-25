@@ -104,10 +104,18 @@ export interface DocumentAction extends AnyAction {
   template_id: string;
 }
 
+/** Gives a field of the record, or of what it belongs to, another value. See changeable.ts. */
+export interface ChangeAction extends AnyAction {
+  kind: "change";
+  /** "submission.status" */
+  field: string;
+  value: string;
+}
+
 export const TIME_UNITS: Record<Timing["unit"], number> = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 
 /** What an automation does. AI agents become a further kind of this. */
-export type Action = WebhookAction | TaskAction | NoticeAction | EmailAction | DocumentAction;
+export type Action = WebhookAction | TaskAction | NoticeAction | EmailAction | DocumentAction | ChangeAction;
 export type ActionKind = Action["kind"];
 
 /** One place of a template or mapping, with what filled it. Null: the record has no such detail. */
@@ -137,6 +145,8 @@ export interface TemplateContent {
   header?: string;
   footer?: string;
   paper?: Paper;
+  /** The id of a picture at the top. */
+  logo?: string;
 }
 
 /** What can be done with a value on its way to a field. See CHANGES in mappings/changes.ts. */
@@ -148,6 +158,8 @@ export type Change =
   | "last_number"
   | "before_comma"
   | "after_comma"
+  | "first_word"
+  | "other_words"
   | "day_first"
   | "month_first";
 
@@ -209,6 +221,7 @@ export interface FilledDocument extends Omit<TemplateContent, "blocks"> {
 export type ActionRequest = { places?: FilledPlace[] } & (
   | { url: string; body: string }
   | { to?: string; title: string; text?: string; document?: FilledDocument; attachment?: FilledDocument }
+  | { change: { field: string; from: string; to: string } }
 );
 
 export type ProblemCode =
@@ -239,6 +252,9 @@ export type ProblemCode =
   | "opted_out"
   | "night"
   | "not_reached"
+  | "no_record"
+  | "already_so"
+  | "not_possible"
   | "internal";
 
 export interface RunProblem {
