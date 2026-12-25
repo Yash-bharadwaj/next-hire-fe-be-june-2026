@@ -26,8 +26,14 @@ const DAY = 86_400_000;
 /** More than anyone's agent does in that time. See AUTOMATION_AI_PER_DAY. */
 const MOST_ROWS = 10_000;
 
+/** Answered before the app counted what the AI uses, or by a model without a known price. */
+const hasUnknownCost = ({ status, attempts }: AutomationStep) => {
+  const used = attempts.flatMap(({ ai }) => ai ?? []);
+  return used.some(({ cost }) => cost === null) || (status === "done" && used.length === 0);
+};
+
 /** How an agent did in the days that runs are kept. Tests don't count. */
-export const agentResultsOf = async ({ id, created_by, content }: AutomationTemplate) => {
+export const agentResultsOf = async ({ id, created_by, content }: AutomationTemplate, hourlyCost: number | null) => {
   const rows = await AutomationStep.findAll({
     where: { kind: "agent", status: ["done", "failed"], action: { agent_id: id } },
     attributes: ["status", "finished_at", "attempts"],
@@ -46,8 +52,9 @@ export const agentResultsOf = async ({ id, created_by, content }: AutomationTemp
   });
   const answered = rows.filter(({ status }) => status === "done");
   const times = answered.flatMap(({ attempts }) => attempts.at(-1)?.ms ?? []);
-  const { minutes_saved = MINUTES.get("agent") ?? 0, hourly_cost } = (content as AgentContent).parameters ?? {};
+  const { minutes_saved = MINUTES.get("agent") ?? 0 } = (content as AgentContent).parameters ?? {};
   const saved_minutes = answered.length * minutes_saved;
+  const costs = rows.flatMap(({ attempts }) => attempts.flatMap(({ ai }) => ai ?? [])).map(({ cost }) => cost);
   const today = Math.floor(Date.now() / DAY);
   const by_day = Array.from({ length: DAYS_KEPT }, () => 0);
   for (const { finished_at } of rows) {
@@ -60,8 +67,12 @@ export const agentResultsOf = async ({ id, created_by, content }: AutomationTemp
     average_ms: times.length ? Math.round(times.reduce((sum, ms) => sum + ms, 0) / times.length) : null,
     last_used: rows[0]?.finished_at ?? null,
     saved_minutes,
-    /** Only when the owner said what an hour costs. */
-    saved_cost: hourly_cost === undefined ? null : (saved_minutes / 60) * hourly_cost,
+    /** What that time is worth. Only when the owner said what an hour costs. */
+    saved_cost: hourlyCost === null ? null : (saved_minutes / 60) * hourlyCost,
+    /** What the AI cost, by the prices of Google. */
+    ai_cost: costs.reduce<number>((sum, cost) => sum + (cost ?? 0), 0),
+    /** Tasks that this leaves out. */
+    without_cost: rows.filter(hasUnknownCost).length,
     /** What it did on each day, today last. */
     by_day,
   };

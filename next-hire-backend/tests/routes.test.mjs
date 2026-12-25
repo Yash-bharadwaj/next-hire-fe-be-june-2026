@@ -142,6 +142,7 @@ const EXPECTED = [
      POST /automation-templates/preview
      POST /automation-templates/read-file
      POST /automation-templates/sample
+     PUT /automation-templates/hourly-cost
      GET /automation-templates/logos
      POST /automation-templates/logos`,
   ],

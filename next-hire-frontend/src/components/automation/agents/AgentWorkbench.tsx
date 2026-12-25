@@ -15,6 +15,7 @@ import { AgentDetailsDialog } from "./AgentDetailsDialog";
 import { AgentDialog } from "./AgentDialog";
 import { aboutAgent, areaOf, savedAgent, type Agent } from "./agentLook";
 import { AreaCards } from "./AreaCards";
+import { HourlyCost } from "./HourlyCost";
 
 /** The parts of the business that have a card even without agents. */
 const ALWAYS_SHOWN = 6;
@@ -23,7 +24,15 @@ const ALWAYS_SHOWN = 6;
 type Open = { what: "details"; agent: Agent } | { what: "form"; agent?: Agent };
 
 /** All AI agents: the person's own, and the ready-made ones that they can turn on. */
-export const AgentWorkbench = ({ title, description, catalogue, templates, starters, onChanged }: OverviewProps) => {
+export const AgentWorkbench = ({
+  title,
+  description,
+  catalogue,
+  templates,
+  starters,
+  hourlyCost,
+  onChanged,
+}: OverviewProps) => {
   const [area, setArea] = useState(ALL);
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<Open>();
@@ -60,7 +69,11 @@ export const AgentWorkbench = ({ title, description, catalogue, templates, start
 
   return (
     <div className="space-y-4">
-      <PageHeader title={title} description={description} />
+      <PageHeader
+        title={title}
+        description={description}
+        actions={<HourlyCost cost={hourlyCost} onSaved={onChanged} />}
+      />
       {!catalogue.can_use_ai && <AiIsOff />}
       <AreaCards areas={areas.filter((one, index) => index < ALWAYS_SHOWN || one.agents.length > 0)} />
 

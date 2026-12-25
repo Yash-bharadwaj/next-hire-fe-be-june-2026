@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatCurrency, formatDuration, formatElapsed, formatTimeAgo } from "@/lib/format";
+import { formatCount, formatDuration, formatElapsed, formatExactCurrency, formatTimeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { aboutAgent, lookOf, numbersOf, percent, savedAgent, type Agent } from "./agentLook";
 
@@ -82,13 +82,25 @@ export const AgentDetailsDialog = ({ agent, moduleName, onClose }: AgentDetailsD
                   color="text-indigo-600"
                 />
                 <Figure
-                  label="Cost Savings (estimate)"
-                  value={savedCost === null ? "–" : formatCurrency(savedCost)}
+                  label="AI Cost"
+                  value={numbers.aiCost === 0 && numbers.withoutCost > 0 ? "–" : formatExactCurrency(numbers.aiCost)}
+                  color="text-red-600"
+                />
+                <Figure
+                  label="Cost Savings (after AI cost)"
+                  value={savedCost === null ? "–" : formatExactCurrency(savedCost)}
                   color="text-green-600"
                 />
               </div>
             </Section>
           </div>
+          <p className="text-xs text-muted-foreground">
+            The AI cost is what Google charges by its price list for the text that the agent read and wrote. Tests with
+            "Try it" aren't counted.
+            {numbers.withoutCost > 0 &&
+              ` It leaves out ${formatCount(numbers.withoutCost, "task")} whose cost isn't known.`}
+            {savedCost === null && " To see what you save, set your cost per hour at the top of the page."}
+          </p>
           <Section title="Module">
             <p className="text-muted-foreground">{moduleName}</p>
           </Section>

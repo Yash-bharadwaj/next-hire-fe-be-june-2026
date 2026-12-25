@@ -587,20 +587,21 @@ const PARAMETERS: Record<keyof AgentParameters, { least: number; most: number }>
   temperature: { least: 0, most: 2 },
   max_tokens: { least: 100, most: MOST_TOKENS },
   minutes_saved: { least: 0, most: 1440 },
-  hourly_cost: { least: 0, most: 100_000 },
 };
 
 const readParameters = (value: unknown): AgentParameters => {
   if (value === undefined || value === null) return {};
   if (!isObject(value)) return refuse('Write the parameters like this: {"temperature": 0.7}');
-  for (const [name, given] of Object.entries(value)) {
+  // Every agent had its own at first. Now there is one for all of them: see results.ts.
+  const { hourly_cost: _old, ...parameters } = value;
+  for (const [name, given] of Object.entries(parameters)) {
     const limits = Object.entries(PARAMETERS).find(([known]) => known === name)?.[1];
     if (!limits) return refuse(`There is no parameter "${name}". You can use: ${Object.keys(PARAMETERS).join(", ")}`);
     if (typeof given !== "number" || given < limits.least || given > limits.most) {
       refuse(`"${name}" has to be a number from ${limits.least} to ${limits.most}`);
     }
   }
-  return value;
+  return parameters;
 };
 
 /** What the agent is for, and what its owner has to be allowed. All of it can be left out. */

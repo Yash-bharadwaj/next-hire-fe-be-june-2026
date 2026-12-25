@@ -26,6 +26,7 @@ import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { mayUseAi } from "../middleware/rateLimits";
 import { Automation, AutomationPicture, AutomationTemplate } from "../models";
+import { getHourlyCostOf, saveHourlyCostOf } from "../services/settingsService";
 import { canSendEmail, deliverEmail, inboxOf } from "../utils/email";
 import { searchAny } from "../utils/listQuery";
 
@@ -40,12 +41,12 @@ const automationsOf = (userId: string) =>
   Automation.findAll({ where: { created_by: userId }, attributes: ["id", "name", "actions", "is_active"] });
 
 const withUsers = async (userId: string, templates: AutomationTemplate[]) => {
-  const automations = await automationsOf(userId);
+  const [automations, hourlyCost] = await Promise.all([automationsOf(userId), getHourlyCostOf(userId)]);
   return Promise.all(
     templates.map(async (template) => ({
       ...template.toJSON(),
       used_by: usersOf(automations, template.id),
-      ...(template.kind === "agent" && { results: await agentResultsOf(template) }),
+      ...(template.kind === "agent" && { results: await agentResultsOf(template, hourlyCost) }),
     })),
   );
 };
@@ -59,8 +60,24 @@ export const listTemplates = asyncHandler(async (req: AuthRequest, res: Response
   });
   res.json({
     success: true,
-    data: { templates: await withUsers(req.user!.userId, templates), starters: STARTERS },
+    data: {
+      templates: await withUsers(req.user!.userId, templates),
+      starters: STARTERS,
+      hourly_cost: await getHourlyCostOf(req.user!.userId),
+    },
   });
+});
+
+const HIGHEST_HOURLY_COST = 10_000;
+
+/** What an hour of work costs, with which all agents count what they save. Null takes it away. */
+export const saveHourlyCost = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { hourly_cost: cost } = req.body;
+  if (cost !== null && !(typeof cost === "number" && cost > 0 && cost <= HIGHEST_HOURLY_COST)) {
+    throw createError(`The cost per hour has to be more than 0, up to ${HIGHEST_HOURLY_COST}`, 400);
+  }
+  await saveHourlyCostOf(req.user!.userId, cost);
+  res.json({ success: true, message: "Cost per hour saved", data: { hourly_cost: cost } });
 });
 
 export const getTemplate = asyncHandler(async (req: AuthRequest, res: Response) => {

@@ -20,7 +20,7 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { isAllowed } from "@/lib/access";
 import { modulePermissions, moduleReadings, templateUrls, toOptions } from "@/lib/automations";
-import { agentFormGap, readParameters } from "@/lib/agents";
+import { agentFormGap, readParameters, USUAL_MINUTES } from "@/lib/agents";
 import type { Catalogue } from "@/services/automationService";
 import { templateService, type TemplateContent, type TemplateInput } from "@/services/templateService";
 import { areaOf, savedAgent, type Agent } from "./agentLook";
@@ -44,7 +44,10 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
   const [name, setName] = useState(agent?.name ?? "");
   const [module, setModule] = useState(agent?.module ?? "");
   const [content, setContent] = useState<TemplateContent>(agent?.content ?? {});
-  const [parameters, setParameters] = useState(content.parameters ? JSON.stringify(content.parameters) : "");
+  // These two have places of their own.
+  const { minutes_saved, hourly_cost: _old, ...others } = agent?.content.parameters ?? {};
+  const [minutes, setMinutes] = useState(minutes_saved === undefined ? "" : String(minutes_saved));
+  const [parameters, setParameters] = useState(Object.keys(others).length ? JSON.stringify(others) : "");
   // Automations rely on the record that an agent reads, so that one stays.
   const areas = catalogue.choices.agent_areas.filter((one) => !agent || one.module === agent.module);
   const area = content.area ?? (agent ? (areaOf(catalogue, agent)?.key ?? "") : "");
@@ -66,7 +69,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
         readings: moduleReadings(catalogue, module).map(({ key }) => key),
         answers: [{ key: "answer", label: "Answer", type: "text" }],
         ...content,
-        parameters: readParameters(parameters),
+        parameters: { ...readParameters(parameters), ...(minutes.trim() && { minutes_saved: Number(minutes) }) },
       },
     };
     const stored = await run(() => (saved ? templateService.update(saved.id, input) : templateService.create(input)), {
@@ -177,13 +180,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
               rows={agent ? 5 : 4}
             />
           </Field>
-          <Field
-            label={agent ? "Parameters (JSON)" : "Parameters (Optional)"}
-            hint={
-              agent &&
-              "To see what it saves, add how many minutes it saves you each time, and your cost for an hour: minutes_saved and hourly_cost."
-            }
-          >
+          <Field label={agent ? "Parameters (JSON)" : "Parameters (Optional)"}>
             <Textarea
               value={parameters}
               onChange={({ target }) => setParameters(target.value)}
@@ -192,6 +189,21 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
               spellCheck={false}
             />
           </Field>
+          {agent && (
+            <Field
+              label="Minutes saved per task"
+              hint="How long you would take for the same work. The cost savings are counted with it."
+            >
+              <Input
+                type="number"
+                min={0}
+                max={1440}
+                value={minutes}
+                onChange={({ target }) => setMinutes(target.value)}
+                placeholder={`${USUAL_MINUTES}`}
+              />
+            </Field>
+          )}
           <DialogFooter className="gap-2">
             {saved && (
               <div className="flex flex-wrap items-center gap-1 sm:mr-auto">

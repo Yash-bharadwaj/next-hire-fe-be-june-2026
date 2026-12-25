@@ -33,6 +33,17 @@ export const getPayRatePromptOf = async (userId: string) =>
 
 export const savePayRatePromptOf = (userId: string, prompt: string) => setSetting(ownPromptKey(userId), prompt, userId);
 
+/** What an hour of work costs this person's company, for what automations save. Null until they say. */
+const hourlyCostKey = (userId: string) => `automation_hourly_cost:${userId}`;
+
+export const getHourlyCostOf = async (userId: string): Promise<number | null> => {
+  const saved = await getSetting(hourlyCostKey(userId), "");
+  return saved ? Number(saved) : null;
+};
+
+export const saveHourlyCostOf = (userId: string, cost: number | null) =>
+  setSetting(hourlyCostKey(userId), cost === null ? "" : String(cost), userId);
+
 /** Replaces {{placeholder}} tokens in a template with the given values. */
 export function fillTemplate(template: string, values: Record<string, string>): string {
   return template.replace(/{{\s*(\w+)\s*}}/g, (match, key) =>

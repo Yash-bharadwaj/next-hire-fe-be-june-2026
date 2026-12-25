@@ -91,6 +91,17 @@ export const formatCurrency = (amount: number, currency: string = "USD"): string
     maximumFractionDigits: 0,
   }).format(amount);
 
+/** "$1,240", "$12.40", "$0.0009": as exact as the amount needs. */
+export const formatExactCurrency = (amount: number, currency: string = "USD"): string => {
+  const isTiny = amount !== 0 && Math.abs(amount) < 0.01;
+  const digits = Math.abs(amount) >= 100 || Number.isInteger(Number(amount.toFixed(2))) ? 0 : 2;
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    ...(isTiny ? { maximumSignificantDigits: 1 } : { minimumFractionDigits: digits, maximumFractionDigits: digits }),
+  }).format(amount);
+};
+
 /** "$90,000 - $120,000", "From $90,000" or "Up to $120,000". */
 export const formatSalaryRange = (
   min?: number | string | null,

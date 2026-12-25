@@ -56,6 +56,9 @@ export const numbersOf = (agent: Agent) => {
   const results = savedAgent(agent)?.results;
   const { done = 0, failed = 0, by_day = [] } = results ?? {};
   const tasks = done + failed;
+  const aiCost = results?.ai_cost ?? 0;
+  // Nothing done saves nothing, whatever an hour costs.
+  const savedCost = done ? (results?.saved_cost ?? null) : 0;
   const half = Math.floor(by_day.length / 2);
   const sumOf = (days: number[]) => days.reduce((sum, count) => sum + count, 0);
   const [before, lately] = [sumOf(by_day.slice(0, half)), sumOf(by_day.slice(half))];
@@ -67,8 +70,11 @@ export const numbersOf = (agent: Agent) => {
     averageMs: results?.average_ms ?? null,
     lastUsed: results?.last_used ?? null,
     savedMinutes: results?.saved_minutes ?? 0,
-    /** Nothing done saves nothing. Otherwise unknown until the agent says what an hour costs. */
-    savedCost: done ? (results?.saved_cost ?? null) : 0,
+    aiCost,
+    /** Tasks whose AI cost isn't known. */
+    withoutCost: results?.without_cost ?? 0,
+    /** After what the AI cost. Unknown until the person says what an hour costs. */
+    savedCost: savedCost === null ? null : savedCost - aiCost,
     perDay: by_day.length ? tasks / by_day.length : 0,
     /** The newer half of the days against the older half. Nothing to compare with: null. */
     trend: before ? ((lately - before) / before) * 100 : null,

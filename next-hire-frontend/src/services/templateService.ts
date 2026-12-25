@@ -107,8 +107,11 @@ export interface AgentResults {
   average_ms: number | null;
   last_used: string | null;
   saved_minutes: number;
-  /** Null until its parameters say what an hour costs. */
+  /** What that time is worth. Null until the person says what an hour costs. */
   saved_cost: number | null;
+  /** What the AI cost, in dollars, and how many tasks that leaves out. */
+  ai_cost: number;
+  without_cost: number;
   /** What it did on each day, today last. */
   by_day: number[];
 }
@@ -247,7 +250,9 @@ const hereAndNow = () => ({ time_zone: Intl.DateTimeFormat().resolvedOptions().t
 const URL = "/automation-templates";
 
 export const templateService = {
-  list: () => read(apiClient.get<{ templates: Template[]; starters: Starter[] }>(URL)),
+  list: () => read(apiClient.get<{ templates: Template[]; starters: Starter[]; hourly_cost: number | null }>(URL)),
+  /** What an hour of work costs, for what all agents save. Null takes it away. */
+  saveHourlyCost: (hourly_cost: number | null) => read(apiClient.put(`${URL}/hourly-cost`, { hourly_cost })),
   create: async (input: TemplateInput) => (await read(apiClient.post<{ template: Template }>(URL, input))).template,
   update: async (id: string, input: TemplateInput) =>
     (await read(apiClient.put<{ template: Template }>(`${URL}/${id}`, input))).template,

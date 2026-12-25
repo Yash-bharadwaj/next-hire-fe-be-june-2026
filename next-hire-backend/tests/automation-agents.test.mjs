@@ -6,6 +6,7 @@ import { startMailServer, startServer } from "./helpers.mjs";
 /** Stands in for Gemini. It says what a test tells it to, and keeps what it was asked. */
 const asked = [];
 let say = () => ({});
+let modelVersion = "gemini-3.5-flash-lite";
 const ai = createServer((request, reply) => {
   let body = "";
   request.on("data", (part) => (body += part));
@@ -17,7 +18,13 @@ const ai = createServer((request, reply) => {
     const answer = say(question);
     if (!answer) return reply.writeHead(400).end("no");
     reply.writeHead(200, { "content-type": "application/json" });
-    reply.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }));
+    reply.end(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }],
+        usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 200, thoughtsTokenCount: 50 },
+        modelVersion,
+      }),
+    );
   });
 });
 await new Promise((resolve) => ai.listen(0, "127.0.0.1", resolve));
@@ -43,7 +50,7 @@ const { call, get, newAccount, runsOf, recruiter, candidate } = await startServe
   GEMINI_BASE_URL: `http://127.0.0.1:${ai.address().port}`,
   AUTOMATION_RETRY_MS: "50,50",
   AUTOMATION_NIGHT: "off",
-  AUTOMATION_AI_PER_DAY: "11",
+  AUTOMATION_AI_PER_DAY: "12",
   AUTOMATION_ALLOW_PRIVATE_ADDRESSES: "true",
   ...settings,
 });
@@ -297,7 +304,7 @@ test("an agent has a type, a permission and settings of its own", async () => {
     area: "communications",
     type: "analyzer",
     permission: "jobs.delete",
-    parameters: { temperature: 0.7, max_tokens: 1000, minutes_saved: 30, hourly_cost: 40 },
+    parameters: { temperature: 0.7, max_tokens: 1000, minutes_saved: 30 },
   };
   const refused = (more) => refusal("/automation-templates", { json: screening({ ...profile, ...more }) });
   assert.match(await refused({ area: "magic" }), /^400 Choose what the agent helps with/);
@@ -323,13 +330,33 @@ test("an agent has a type, a permission and settings of its own", async () => {
   const { temperature, maxOutputTokens } = asked[0].generationConfig;
   assert.deepEqual([temperature, maxOutputTokens], [0.7, 1000]);
 
-  const { templates } = await get(recruiter, "/automation-templates");
-  const { results } = templates.find(({ id }) => id === agent.id);
+  const resultsNow = async () =>
+    (await get(recruiter, "/automation-templates")).templates.find(({ id }) => id === agent.id).results;
+  const results = await resultsNow();
   assert.deepEqual(
     [results.done, results.failed, results.saved_minutes, results.saved_cost, results.by_day.at(-1)],
-    [1, 0, 30, 20, 1],
+    [1, 0, 30, null, 1],
   );
+  // 1000 tokens in for $0.30 a million, and 250 out for $2.50 a million.
+  assert.deepEqual([results.ai_cost.toFixed(6), results.without_cost], ["0.000925", 0]);
   assert.ok(results.last_used && results.average_ms >= 0);
+
+  // One cost per hour counts for all agents of a person.
+  const cost = (hourly_cost) => put({ hourly_cost });
+  assert.match(await refusal("/automation-templates/hourly-cost", cost(-5)), /^400 The cost per hour/);
+  assert.match(await refusal("/automation-templates/hourly-cost", cost("20")), /^400 The cost per hour/);
+  await get(recruiter, "/automation-templates/hourly-cost", cost(40));
+  assert.equal((await get(recruiter, "/automation-templates")).hourly_cost, 40);
+  assert.equal((await resultsNow()).saved_cost, 20);
+
+  // Nobody knows what a new model costs, so the app doesn't guess.
+  modelVersion = "gemini-9-flash";
+  await apply("With a new model");
+  await until("a second answer", async () => (await resultsNow()).done === 2);
+  modelVersion = "gemini-3.5-flash-lite";
+  const later = await resultsNow();
+  assert.deepEqual([later.ai_cost.toFixed(6), later.without_cost], ["0.000925", 1]);
+  await get(recruiter, "/automation-templates/hourly-cost", cost(null));
   await off(automation);
 });
 
@@ -351,7 +378,7 @@ test("the simulator asks nobody, and one person can't use up the AI", async () =
   assert.equal(asked.length, 0);
 
   let limited;
-  for (let round = 0; round < 11 && !limited; round++) {
+  for (let round = 0; round < 12 && !limited; round++) {
     await apply(`Limit job ${round}`);
     await until("a result", async () => {
       const runs = await runsOf(recruiter, automation.id);

@@ -18,6 +18,7 @@ import {
   withEvent,
 } from "@/lib/automations";
 import { numbersOf } from "@/components/automation/agents/agentLook";
+import { formatExactCurrency } from "@/lib/format";
 import { agentFormGap, readParameters } from "@/lib/agents";
 import { emptyTemplate, listOptions, templateGap, withKeys } from "@/lib/templates";
 import type {
@@ -354,6 +355,7 @@ describe("the form of an AI agent", () => {
     expect(agentFormGap({ ...form, name: " " })).toBe("Agent name is required");
     expect(agentFormGap({ ...form, content: { ...form.content, instructions: "Short" } })).toMatch(/20 characters/);
     expect(agentFormGap({ ...form, parameters: "{temperature}" })).toMatch(/as JSON/);
+    expect(agentFormGap({ ...form, parameters: '{"hourly_cost": 20}' })).toMatch(/top of the AI Workbench/);
     // One from the editor has no type or permission, and can still be configured.
     expect(agentFormGap({ ...form, isNew: false, content: { instructions: form.content.instructions } })).toBe(
       undefined,
@@ -376,7 +378,16 @@ describe("the numbers of an AI agent", () => {
   });
 
   it("counts from what the server says", () => {
-    const results = { done: 60, failed: 15, average_ms: 1200, last_used: null, saved_minutes: 600, saved_cost: null };
+    const results = {
+      done: 60,
+      failed: 15,
+      average_ms: 1200,
+      last_used: null,
+      saved_minutes: 600,
+      saved_cost: null,
+      ai_cost: 0.4,
+      without_cost: 0,
+    };
     const agent = { ...starter, id: "1", updated_at: "", used_by: [], is_active: true, version: 1 };
     const numbers = numbersOf({ ...agent, results: { ...results, by_day } });
     expect(numbers).toMatchObject({
@@ -387,5 +398,18 @@ describe("the numbers of an AI agent", () => {
       perDay: 2.5,
       trend: 50,
     });
+    const priced = numbersOf({ ...agent, results: { ...results, by_day, saved_cost: 200, without_cost: 3 } });
+    expect(priced).toMatchObject({ savedCost: 199.6, aiCost: 0.4, withoutCost: 3 });
+  });
+
+  it("shows small amounts as exactly as they need", () => {
+    expect([1240.4, 30, 12.4, 0.00093, 0, -0.0004].map((amount) => formatExactCurrency(amount))).toEqual([
+      "$1,240",
+      "$30",
+      "$12.40",
+      "$0.0009",
+      "$0",
+      "-$0.0004",
+    ]);
   });
 });

@@ -4,6 +4,7 @@ import pdfParse from "pdf-parse";
 import mammoth from "mammoth";
 import { logger } from "../utils/logger";
 import { setTimeout as sleep } from "node:timers/promises";
+import { useOf, type AiUse, type GeminiUsage } from "./aiPrices";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 /** Tests put a stand-in here. */
@@ -114,6 +115,9 @@ type JsonObject = Record<string, unknown>;
 
 interface GeminiAnswer {
   candidates?: { content?: { parts?: { text?: string }[] } }[];
+  usageMetadata?: GeminiUsage;
+  /** The model behind a name such as "gemini-flash-latest". */
+  modelVersion?: string;
 }
 
 /**
@@ -162,6 +166,8 @@ interface AskOptions {
   /** What always counts, kept apart from the question, which can hold texts of others. */
   rules?: string;
   schema?: JsonSchema;
+  /** Hears what each answer cost, also of one that can't be used. */
+  onUse?: (use: AiUse) => void;
 }
 
 const callGeminiJSON = (prompt: string, maxOutputTokens?: number) => askForJson(prompt, { maxOutputTokens });
@@ -169,7 +175,7 @@ const callGeminiJSON = (prompt: string, maxOutputTokens?: number) => askForJson(
 /** Asks the AI for an answer as JSON. Throws an AIParsingError when none of the models gives one. */
 export async function askForJson(
   prompt: string,
-  { maxOutputTokens = 4096, temperature = 0.1, rules, schema }: AskOptions = {},
+  { maxOutputTokens = 4096, temperature = 0.1, rules, schema, onUse }: AskOptions = {},
 ): Promise<JsonObject> {
   if (!GEMINI_API_KEY) {
     throw new AIParsingError("AI parsing is not configured on this server (missing GEMINI_API_KEY).");
@@ -207,6 +213,7 @@ export async function askForJson(
       }
 
       const data = (await response.json()) as GeminiAnswer;
+      onUse?.(useOf(data.modelVersion ?? model, data.usageMetadata));
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!text) {
         lastError = new Error(`Gemini model ${model} returned no content`);

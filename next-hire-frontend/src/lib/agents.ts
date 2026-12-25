@@ -13,6 +13,9 @@ export const readParameters = (text: string): Record<string, number> | undefined
   }
 };
 
+/** What a person takes for the same work, until someone says otherwise. The server counts with it too. */
+export const USUAL_MINUTES = 10;
+
 interface AgentForm {
   name: string;
   module: string;
@@ -29,6 +32,9 @@ export const agentFormGap = ({ name, module, content, parameters, isNew }: Agent
   if (isNew && (content.description ?? "").trim().length < 10) return "Description must be at least 10 characters";
   if (isNew && !content.permission) return "Permission is required";
   if ((content.instructions ?? "").trim().length < 20) return "Prompt must be at least 20 characters";
-  if (!readParameters(parameters)) return 'Write the parameters as JSON, such as {"temperature": 0.7}';
+  const settings = readParameters(parameters);
+  if (settings && "hourly_cost" in settings) return "Set the cost per hour at the top of the AI Workbench";
+  if (settings && "minutes_saved" in settings) return "Enter the minutes in their own field";
+  if (!settings) return 'Write the parameters as JSON, such as {"temperature": 0.7}';
   return undefined;
 };

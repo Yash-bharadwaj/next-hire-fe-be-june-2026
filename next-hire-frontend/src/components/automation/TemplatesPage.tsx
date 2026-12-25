@@ -48,6 +48,8 @@ export interface OverviewProps extends Omit<TemplatesPageProps, "Overview"> {
   catalogue: Catalogue;
   templates: Template[];
   starters: Starter[];
+  /** What an hour of the person's work costs, once they said so. */
+  hourlyCost: number | null;
   onChanged: () => Promise<void>;
 }
 
@@ -269,6 +271,7 @@ export const TemplatesPage = ({ Overview = TemplateOverview, ...props }: Templat
     catalogue: catalogue.data,
     templates: stored.data.templates.filter(({ kind }) => kinds.includes(kind)),
     starters: stored.data.starters,
+    hourlyCost: stored.data.hourly_cost,
     onChanged: stored.refresh,
   };
   if (!id) return <Overview {...loaded} />;

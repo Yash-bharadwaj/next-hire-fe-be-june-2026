@@ -1,5 +1,6 @@
 import type { RuleName } from "../access/rules";
 import { Candidate, Education, Experience, Job, Ticket } from "../models";
+import type { AiUse } from "../services/aiPrices";
 import { AI_IS_SET_UP, AIParsingError, askForJson, type JsonSchema } from "../services/aiParsingService";
 import { mayDo } from "./access";
 import { modulesOf, type ModuleKey } from "./catalogue";
@@ -182,26 +183,31 @@ const tidy = ({ type, options }: AgentAnswer, given: unknown): string | number |
   }
 };
 
-export type AgentReply = { values: Record<string, string | number | boolean | null> } | { problem: ProblemCode };
+export type AgentReply = ({ values: Record<string, string | number | boolean | null> } | { problem: ProblemCode }) & {
+  /** What the AI used, also when it was of no use. */
+  ai: AiUse[];
+};
 
 /** Lets the AI answer. Nothing it says does anything by itself. */
 export const askAgent = async (
   { instructions, answers, parameters = {} }: AgentContent,
   data: string,
 ): Promise<AgentReply> => {
-  if (!AI_IS_SET_UP) return { problem: "ai_off" };
+  if (!AI_IS_SET_UP) return { problem: "ai_off", ai: [] };
+  const ai: AiUse[] = [];
   try {
     const given = await askForJson(`INSTRUCTIONS:\n${instructions}\n\nRECORD:\n${data}`, {
       rules: RULES,
       schema: schemaOf(answers),
+      onUse: (use) => ai.push(use),
       maxOutputTokens: parameters.max_tokens ?? MOST_TOKENS,
       temperature: parameters.temperature,
     });
     const values = Object.fromEntries(answers.map((answer) => [answer.key, tidy(answer, given[answer.key])]));
     // An answer without anything in it is of no use to what comes after.
-    return Object.values(values).some((value) => value !== null) ? { values } : { problem: "ai_failed" };
+    return Object.values(values).some((value) => value !== null) ? { values, ai } : { problem: "ai_failed", ai };
   } catch (error) {
-    if (error instanceof AIParsingError) return { problem: "ai_failed" };
+    if (error instanceof AIParsingError) return { problem: "ai_failed", ai };
     throw error;
   }
 };

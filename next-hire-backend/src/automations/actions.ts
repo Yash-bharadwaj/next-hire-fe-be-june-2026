@@ -455,7 +455,7 @@ const startAgent = async (action: AgentAction, work: Work): Promise<Done | PutOf
   if ((await doneToday(owner, "agent")) >= answersPerDay()) return { ...notDone("ai_limit"), request };
   const start = Date.now();
   const reply = await askAgent(content, data);
-  const attempt = { at: new Date(start).toISOString(), ms: Date.now() - start };
+  const attempt = { at: new Date(start).toISOString(), ms: Date.now() - start, ai: reply.ai };
   if ("problem" in reply) return { attempt: { ...attempt, problem: { code: reply.problem } }, request };
   const answers = answersInWords(content.answers, reply.values);
   const answer = Object.fromEntries(action.keep.map(({ key, path }) => [key, reply.values[path] ?? null]));

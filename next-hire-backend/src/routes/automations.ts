@@ -51,6 +51,7 @@ import {
   listTemplates,
   previewTemplate,
   readTheirFile,
+  saveHourlyCost,
   sendTestTemplate,
   updateTemplate,
 } from "../controllers/automationTemplateController";
@@ -110,6 +111,7 @@ templateRoutes.post("/", "automation.use", createTemplate);
 templateRoutes.post("/preview", "automation.use", previewTemplate);
 templateRoutes.post("/sample", "automation.use", getSample);
 templateRoutes.post("/read-file", "automation.use", readTheirFile);
+templateRoutes.put("/hourly-cost", "automation.use", saveHourlyCost);
 templateRoutes.get("/logos", "automation.use", listLogos);
 templateRoutes.post("/logos", "automation.use", addLogo);
 templateRoutes.get("/:id", "automation.manageTemplate", byId, getTemplate);

@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrency } from "@/lib/format";
+import { formatExactCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { numbersOf, percent, savedAgent, type Agent } from "./agentLook";
 
@@ -19,14 +19,12 @@ const sumOf = (values: number[]) => values.reduce((sum, value) => sum + value, 0
 const totalsOf = (agents: Agent[]) => {
   const numbers = agents.map(numbersOf);
   const tasks = sumOf(numbers.map((one) => one.tasks));
-  const savings = sumOf(numbers.map(({ savedCost }) => savedCost ?? 0));
-  // Without a cost for an hour, what an agent saved is not known.
-  const isKnown = savings > 0 || numbers.every(({ savedCost }) => savedCost !== null);
+  const savings = numbers.map(({ savedCost }) => savedCost);
   return {
     active: agents.filter((agent) => savedAgent(agent)?.is_active).length,
     tasks: tasks.toLocaleString(),
     successRate: percent(tasks ? (sumOf(numbers.map(({ done }) => done)) / tasks) * 100 : null),
-    savings: isKnown ? formatCurrency(savings) : "–",
+    savings: savings.includes(null) ? "–" : formatExactCurrency(sumOf(savings.map((one) => one ?? 0))),
   };
 };
 

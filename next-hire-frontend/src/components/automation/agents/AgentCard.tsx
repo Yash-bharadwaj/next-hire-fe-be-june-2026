@@ -3,7 +3,7 @@ import { IconButton } from "@/components/shared/IconButton";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { formatCurrency, formatElapsed } from "@/lib/format";
+import { formatElapsed, formatExactCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { aboutAgent, lookOf, numbersOf, percent, savedAgent, type Agent } from "./agentLook";
 
@@ -61,7 +61,7 @@ export const AgentCard = ({ agent, moduleName, busy, onSwitch, onView, onConfigu
           <Tile label="Tasks Processed" value={tasks.toLocaleString()} tone="blue" />
           <Tile label="Success Rate" value={percent(successRate)} tone="green" />
           <Tile label="Avg Response" value={formatElapsed(averageMs) ?? "–"} tone="purple" />
-          <Tile label="Cost Savings" value={savedCost === null ? "–" : formatCurrency(savedCost)} tone="orange" />
+          <Tile label="Cost Savings" value={savedCost === null ? "–" : formatExactCurrency(savedCost)} tone="orange" />
         </div>
         <div className="flex items-center justify-between">
           <Badge variant={isActive ? "default" : "secondary"}>{isActive ? "Active" : "Inactive"}</Badge>

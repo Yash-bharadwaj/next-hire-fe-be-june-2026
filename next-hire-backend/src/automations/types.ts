@@ -1,3 +1,4 @@
+import type { AiUse } from "../services/aiPrices";
 /** `{ status: { from: "active", to: "closed" } }` */
 export type RecordedChanges = Record<string, { from: unknown; to: unknown }>;
 
@@ -194,9 +195,8 @@ export interface AgentParameters {
   temperature?: number;
   /** How long its answers can be. */
   max_tokens?: number;
-  /** For what it saves: how long a person takes for one, and what an hour of theirs costs. */
+  /** How long a person takes for the same work. */
   minutes_saved?: number;
-  hourly_cost?: number;
 }
 
 /** What a template holds, by its kind. */
@@ -331,5 +331,7 @@ export interface StepAttempt {
   /** The receiver's answer, if there was one. */
   status?: number;
   answer?: string;
+  /** What the AI used for it: more than one entry when a second model had to help. */
+  ai?: AiUse[];
   problem?: RunProblem;
 }
