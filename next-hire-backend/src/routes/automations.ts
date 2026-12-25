@@ -15,10 +15,18 @@ import {
   listSharedAutomations,
   listVersions,
   replaceSigningSecret,
+  resumeOneConnection,
   testAutomation,
   updateAutomation,
   updateConnection,
 } from "../controllers/automationController";
+import {
+  getAddress,
+  receiveData,
+  replaceAddressKey,
+  saveAddress,
+  tick,
+} from "../controllers/automationIncomingController";
 import { getEvent, listEvents, listSampleRecords, simulateEvent } from "../controllers/automationEventController";
 import {
   cancelOutput,
@@ -69,6 +77,7 @@ connectionRoutes.post("/", "automation.use", createConnection);
 connectionRoutes.put("/:id", "automation.manageConnection", byId, updateConnection);
 connectionRoutes.delete("/:id", "automation.manageConnection", byId, deleteConnection);
 connectionRoutes.post("/:id/signing-secret", "automation.manageConnection", byId, replaceSigningSecret);
+connectionRoutes.post("/:id/resume", "automation.manageConnection", byId, resumeOneConnection);
 
 export const eventRoutes = accessRouter();
 eventRoutes.get("/", "automation.use", listEvents);
@@ -110,6 +119,17 @@ templateRoutes.get("/:id/versions", "automation.manageTemplate", byId, listVersi
 templateRoutes.post("/:id/test", "automation.manageTemplate", byId, sendTestTemplate);
 templateRoutes.post("/:id/import-check", "automation.manageTemplate", byId, checkImport);
 templateRoutes.post("/:id/import", "automation.manageTemplate", byId, importFile);
+templateRoutes.get("/:id/incoming", "automation.manageTemplate", byId, getAddress);
+templateRoutes.put("/:id/incoming", "automation.manageTemplate", byId, saveAddress);
+templateRoutes.post("/:id/incoming/key", "automation.manageTemplate", byId, replaceAddressKey);
+
+/** Where other systems send their data to. The address itself holds the proof. */
+export const incomingRoutes = accessRouter();
+incomingRoutes.post("/:key", "automation.sendData", receiveData);
+
+/** Called every minute by AWS, with a key. */
+export const clockRoutes = accessRouter();
+clockRoutes.post("/", "automation.tick", tick);
 
 /** For the link in an email to a candidate, who doesn't have to sign in. */
 export const emailChoiceRoutes = accessRouter();

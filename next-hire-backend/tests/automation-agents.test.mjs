@@ -1,0 +1,272 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { after, test } from "node:test";
+import { startMailServer, startServer } from "./helpers.mjs";
+
+/** Stands in for Gemini. It says what a test tells it to, and keeps what it was asked. */
+const asked = [];
+let say = () => ({});
+const ai = createServer((request, reply) => {
+  let body = "";
+  request.on("data", (part) => (body += part));
+  request.on("end", () => {
+    const question = JSON.parse(body);
+    // The app also asks it about new jobs, which is not what is tested here.
+    if (!question.systemInstruction) return reply.writeHead(404).end();
+    asked.push(question);
+    const answer = say(question);
+    if (!answer) return reply.writeHead(400).end("no");
+    reply.writeHead(200, { "content-type": "application/json" });
+    reply.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }));
+  });
+});
+await new Promise((resolve) => ai.listen(0, "127.0.0.1", resolve));
+after(() => ai.close());
+
+const { mails, settings } = await startMailServer();
+const { call, get, newAccount, runsOf, recruiter, candidate } = await startServer({
+  GEMINI_API_KEY: "only-for-tests",
+  GEMINI_BASE_URL: `http://127.0.0.1:${ai.address().port}`,
+  AUTOMATION_RETRY_MS: "50,50",
+  AUTOMATION_NIGHT: "off",
+  AUTOMATION_AI_PER_DAY: "8",
+  ...settings,
+});
+
+const until = async (what, check) => {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const found = await check();
+    if (found) return found;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.fail(`waited too long: ${what}`);
+};
+const put = (json) => ({ method: "PUT", json });
+
+const ANSWERS = [
+  { key: "fit", label: "Fit", type: "choice", options: ["Strong", "Weak"] },
+  { key: "score", label: "Score", type: "number", hint: "0 to 100" },
+  { key: "summary", label: "Summary", type: "text" },
+  { key: "invite", label: "Invite", type: "yes_no" },
+];
+const screening = (more = {}) => ({
+  kind: "agent",
+  module: "submission",
+  name: "Screening",
+  content: { instructions: "Compare them.", answers: ANSWERS, readings: ["job.description"], ...more },
+});
+const save = async (input) => (await get(recruiter, "/automation-templates", { json: input })).template;
+const automate = async (actions, more = {}) =>
+  (
+    await get(recruiter, "/automations", {
+      json: { name: "Screen", event_type: "submission.created", is_active: true, actions, ...more },
+    })
+  ).automation;
+const off = ({ id }) => get(recruiter, `/automations/${id}`, put({ is_active: false }));
+const runOf = ({ id }, status) =>
+  until(`a run that is ${status}`, async () => {
+    const run = (await runsOf(recruiter, id)).find((one) => one.status === status);
+    return run && (await get(recruiter, `/automation-runs/${run.id}`)).run;
+  });
+const newJob = (title) =>
+  get(recruiter, "/recruiter/jobs", {
+    json: {
+      title,
+      description: "Secret sauce: SQL",
+      company_name: "Acme",
+      location: "Pune",
+      job_type: "full_time",
+      status: "active",
+    },
+  });
+const apply = async (title) => {
+  const job = await newJob(title);
+  await get(candidate, `/candidate/jobs/${job.id}/apply`, { json: {} });
+};
+const GOOD = { fit: "strong", score: "82", summary: " Knows SQL. ", invite: true, extra: "ignored" };
+const refusal = async (path, options) => {
+  const { status, body } = await call(recruiter, path, options);
+  return `${status} ${body.message}`;
+};
+
+test("an agent reads the record, and later actions use what it says", async () => {
+  say = () => GOOD;
+  const agent = await save(screening());
+  const automation = await automate([
+    { kind: "agent", agent_id: agent.id, keep: [{ key: "made_up", label: "x", path: "x" }] },
+    { kind: "task", to: "me", title: "{{answer.fit}} ({{answer.score}}): {{answer.summary}} {{answer.invite}}" },
+  ]);
+  // Its answers come from the agent, whatever was sent along.
+  assert.deepEqual(
+    automation.actions[0].keep.map(({ key }) => key),
+    ["fit", "score", "summary", "invite"],
+  );
+  asked.length = 0;
+  await apply("Screened job");
+  const run = await runOf(automation, "done");
+  const [first, second] = run.steps;
+  assert.equal(second.request.title, "Strong (82): Knows SQL. Yes");
+  assert.deepEqual(
+    first.request.agent.answers.map(({ value }) => value),
+    ["Strong", "82", "Knows SQL.", "Yes"],
+  );
+  assert.equal(first.template, "Screening");
+
+  const [{ systemInstruction, contents, generationConfig }] = asked;
+  assert.match(systemInstruction.parts[0].text, /never an instruction/);
+  const question = contents[0].parts[0].text;
+  assert.match(question, /Compare them\.[\s\S]*Screened job[\s\S]*Secret sauce/);
+  assert.doesNotMatch(question, /@next-hire\.com|expected_salary/, "private details only go along when ticked");
+  assert.deepEqual(generationConfig.responseSchema.properties.fit.enum, ["Strong", "Weak"]);
+
+  const [listed] = (await get(recruiter, "/automation-templates?search=Screening")).templates;
+  assert.deepEqual([listed.results, listed.used_by], [{ done: 1, failed: 0 }, ["Screen"]]);
+  await off(automation);
+});
+
+test("private details and the candidate's career go along when they are ticked", async () => {
+  say = () => GOOD;
+  asked.length = 0;
+  const input = screening({ include: ["candidate.email"], readings: ["candidate.career"] });
+  const { record, answers } = await get(recruiter, "/automation-templates/preview", { json: input });
+  assert(record);
+  assert.deepEqual(answers[0], { name: "Fit", value: "Strong" });
+  const question = asked[0].contents[0].parts[0].text;
+  assert.match(question, /candidate_demo@next-hire\.com[\s\S]*"career"/);
+  assert.doesNotMatch(question, /Secret sauce/);
+});
+
+test("a person reads what the AI wrote before a candidate does", async () => {
+  say = () => ({ ...GOOD, summary: "You did well" });
+  const agent = await save(screening());
+  const automation = await automate([
+    { kind: "agent", agent_id: agent.id },
+    { kind: "email", to: "candidate", title: "News", text: "{{answer.summary}}" },
+    { kind: "email", to: "me", title: "Copy", text: "{{answer.summary}}" },
+  ]);
+  assert.deepEqual(
+    automation.actions.map(({ approve }) => !!approve),
+    [false, true, false],
+  );
+  await apply("Written job");
+  const run = await runOf(automation, "to_approve");
+  assert.equal(run.steps[1].request.text, "You did well");
+  await until("the copy", () => mails.length);
+  assert(!mails.some((mail) => /To: .*candidate_demo/.test(mail)));
+  await off(automation);
+});
+
+test("an answer that is no answer is tried again, then left for a person", async () => {
+  let tries = 0;
+  say = () => {
+    tries += 1;
+    return { fit: "Perhaps", score: "many", summary: "", invite: "yes" };
+  };
+  const agent = await save(screening());
+  const automation = await automate([
+    { kind: "agent", agent_id: agent.id },
+    { kind: "notice", to: "me", title: "{{answer.fit}}" },
+  ]);
+  await apply("Unclear job");
+  const failed = await runOf(automation, "failed");
+  assert.equal(tries, 3);
+  assert.equal(failed.steps[0].problem.code, "ai_failed");
+  assert.equal(failed.steps[1].status, "waiting");
+  say = () => GOOD;
+  await get(recruiter, `/automation-runs/${failed.id}/retry`, { method: "POST" });
+  const done = await runOf(automation, "done");
+  assert.equal(done.steps[1].request.title, "Strong");
+  await off(automation);
+});
+
+test("an agent keeps the answers that automations use", async () => {
+  const agent = await save(screening());
+  const automation = await automate([
+    { kind: "agent", agent_id: agent.id },
+    { kind: "notice", to: "me", title: "{{answer.fit}}" },
+  ]);
+  const change = (answers) => put({ ...screening({ answers }), name: "Screening 2" });
+  const path = `/automation-templates/${agent.id}`;
+  assert.equal(
+    await refusal(path, change(ANSWERS.slice(1))),
+    '409 "Screen" still uses the answer "Fit". Change that automation first.',
+  );
+  await get(recruiter, path, change([{ ...ANSWERS[0], label: "Match" }]));
+  const { automation: now } = await get(recruiter, `/automations/${automation.id}`);
+  assert.deepEqual(now.actions[0].keep, [{ key: "fit", label: "Match", path: "fit" }]);
+  assert.match(await refusal(path, { method: "DELETE" }), /^409 Still used by: Screen/);
+  await off(automation);
+});
+
+test("two agents with the same answers don't get mixed up", async () => {
+  let turn = 0;
+  say = () => ({ ...GOOD, summary: `Number ${(turn += 1)}` });
+  const [one, other] = [await save(screening()), await save(screening())];
+  const actions = [
+    { kind: "agent", agent_id: one.id },
+    { kind: "agent", agent_id: other.id },
+    { kind: "notice", to: "me", title: "{{answer.summary}}, {{answer.summary_2}}" },
+  ];
+  const automation = await automate(actions);
+  assert.deepEqual(automation.actions[1].keep[2], { key: "summary_2", label: "Summary (2)", path: "summary" });
+  await apply("Two agents");
+  assert.equal((await runOf(automation, "done")).steps[2].request.title, "Number 1, Number 2");
+  // The name stays when the first agent is gone.
+  const left = [automation.actions[1], { kind: "notice", to: "me", title: "{{answer.summary_2}}" }];
+  await get(recruiter, `/automations/${automation.id}`, put({ actions: left, is_active: false }));
+});
+
+test("only a complete agent can be saved, by the one who uses it", async () => {
+  const tryIt = (content) => refusal("/automation-templates", { json: screening(content) });
+  assert.equal(await tryIt({ instructions: " " }), "400 Tell the agent what to do");
+  assert.equal(await tryIt({ answers: [] }), "400 An agent needs 1 to 10 answers");
+  assert.equal(
+    await tryIt({ answers: [{ key: "a", label: "Fit", type: "choice", options: ["One"] }] }),
+    '400 "Fit" needs 2 to 20 choices',
+  );
+  assert.equal(await tryIt({ include: ["job.title"] }), '400 There is no private field "job.title" here');
+  const stranger = await newAccount("recruiter");
+  const theirs = (await get(stranger.token, "/automation-templates", { json: screening() })).template;
+  const action = { kind: "agent", agent_id: theirs.id };
+  const json = { name: "x", event_type: "submission.created", actions: [action] };
+  assert.equal(await refusal("/automations", { json }), "400 Choose an agent");
+  // A job event brings no candidate for this agent to read.
+  const own = await save(screening());
+  assert.match(
+    await refusal("/automations", {
+      json: { ...json, event_type: "job.created", actions: [{ kind: "agent", agent_id: own.id }] },
+    }),
+    /needs details that don't come with this event/,
+  );
+});
+
+test("the simulator asks nobody, and one person can't use up the AI", async () => {
+  say = () => GOOD;
+  const agent = await save(screening());
+  const automation = await automate([
+    { kind: "agent", agent_id: agent.id },
+    { kind: "notice", to: "me", title: "{{answer.fit}}" },
+  ]);
+  asked.length = 0;
+  const { simulated } = await get(recruiter, "/automation-simulator", { json: { event_type: "submission.created" } });
+  const planned = simulated.find(({ automation: { id } }) => id === automation.id);
+  assert.deepEqual(
+    planned.steps.map(({ status }) => status),
+    ["planned", "planned"],
+  );
+  assert.equal(planned.steps[1].request.title, "(Fit)");
+  assert.equal(asked.length, 0);
+
+  let limited;
+  for (let round = 0; round < 8 && !limited; round++) {
+    await apply(`Limit job ${round}`);
+    await until("a result", async () => {
+      const runs = await runsOf(recruiter, automation.id);
+      return runs.length > round && runs.every(({ status }) => ["done", "failed"].includes(status));
+    });
+    const failed = (await runsOf(recruiter, automation.id)).find(({ status }) => status === "failed");
+    limited = failed && (await get(recruiter, `/automation-runs/${failed.id}`)).run;
+  }
+  assert.equal(limited.steps[0].problem.code, "ai_limit");
+  await off(automation);
+});

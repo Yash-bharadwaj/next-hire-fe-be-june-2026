@@ -4,7 +4,9 @@ import {
   AutomationCounter,
   AutomationEvent,
   AutomationRun,
+  AutomationConnection,
   AutomationStep,
+  IncomingMessage,
   Notification,
   sequelize,
 } from "../models";
@@ -13,6 +15,7 @@ import { logger } from "../utils/logger";
 import { maySee } from "./access";
 import { namesOf, notDone, perform, type Done, type PutOff } from "./actions";
 import { actAs } from "./actor";
+import { IN_ORDER } from "./connectionHealth";
 import { eventsIn, findEvent, isModule, labelOf, mainEvent, type ModuleKey } from "./catalogue";
 import { buildContext, checkConditions, withTiming } from "./context";
 import { canPass, isSkip } from "./problems";
@@ -30,7 +33,8 @@ import { TIME_UNITS, type Action, type AutomationContext } from "./types";
  *    the records and `startTimed` does the rest, with an event of its own.
  * 3. `takeStep` does one action (actions.ts). A problem that can pass is tried again later,
  *    any other waits for a person. An action can also wait for a yes, for the
- *    morning, or for the answer to a webhook before it.
+ *    morning, for a paused connection, or for the answer to a webhook or of an
+ *    AI agent before it.
  *
  * The database is the queue, so nothing is lost when the server stops, and
  * several servers can share the work: each claims a row for a short time, and
@@ -47,7 +51,7 @@ const DAY = 24 * 60 * MINUTE;
 /** How often to look for work that nothing woke us for: retries, and what other servers left. */
 const LOOK_EVERY = 15_000;
 /** How often to see whether it is time for something. */
-const LOOK_AT_TIME_EVERY = process.env.NODE_ENV === "test" ? 200 : MINUTE;
+const LOOK_AT_TIME_EVERY = process.env.NODE_ENV === "test" ? 200 : 50_000;
 /** Longer than an action can take. */
 const CLAIM_FOR = 2 * MINUTE;
 const EVENTS_AT_ONCE = 20;
@@ -193,7 +197,8 @@ const startTimed = async ({ automation, event, take }: TimedStart) => {
   });
 };
 
-const awaitsAnswer = (action: Action) => action.kind === "webhook" && !!action.awaits_answer;
+const awaitsAnswer = (action: Action) =>
+  action.kind === "agent" || (action.kind === "webhook" && !!action.awaits_answer);
 
 const startOf = ({ wait }: Action) => new Date(Date.now() + (wait ? wait.amount * TIME_UNITS[wait.unit] : 0));
 
@@ -223,8 +228,8 @@ const addSteps = async (run: AutomationRun, automation: Automation, names: Names
 };
 
 /**
- * What the actions after a webhook do once it is over: they start when it was
- * answered, and are skipped when it never will be. After a failure they wait,
+ * What the actions after a webhook or agent do once it is over: they start when
+ * it was answered, and are skipped when it never will be. After a failure they wait,
  * because someone can still retry it.
  */
 const goOnAfter = async (step: AutomationStep, isTest: boolean, transaction: Transaction) => {
@@ -285,12 +290,12 @@ const doAction = async (step: AutomationStep, run: AutomationRun): Promise<Done 
 };
 
 /** Leaves a step for a person to decide on, who hears about it, or for later. */
-const putOff = (step: AutomationStep, run: AutomationRun, { hold, until, request }: PutOff) =>
+const putOff = (step: AutomationStep, run: AutomationRun, { hold, until, why, request }: PutOff) =>
   sequelize.transaction(async (transaction) => {
     await step.update(
       {
         status: hold ? "to_approve" : "waiting",
-        problem: { code: hold ?? "night" },
+        problem: { code: hold ?? why ?? "night" },
         next_attempt_at: until ?? null,
         locked_until: null,
         ...(request && { request }),
@@ -405,48 +410,51 @@ const removeOld = async () => {
   const old = { created_at: { [Op.lt]: new Date(Date.now() - KEEP_FOR) } };
   await AutomationRun.destroy({ where: old });
   await AutomationEvent.destroy({ where: old });
+  await IncomingMessage.destroy({ where: old });
   await Notification.destroy({ where: old });
 };
 
 let isStarted = false;
-let isWorking = false;
+let working: Promise<void> | undefined;
 let isWokenAgain = false;
 let lookTimer: NodeJS.Timeout | undefined;
 let lastCleanUp = 0;
 let lastLookAtTime = 0;
 
-/** Looks for work now. Does nothing outside the server, such as in a script. */
-export const wakeEngine = () => {
-  if (!isStarted) return;
-  if (isWorking) {
-    isWokenAgain = true;
-    return;
-  }
-  isWorking = true;
-  void (async () => {
-    try {
-      if (Date.now() - lastLookAtTime > LOOK_AT_TIME_EVERY) {
-        lastLookAtTime = Date.now();
-        await forEachDue(startTimed);
-      }
-      do isWokenAgain = false;
-      while ((await workOnce()) || isWokenAgain);
-      if (Date.now() - lastCleanUp > DAY) {
-        lastCleanUp = Date.now();
-        await removeOld();
-      }
-    } catch (error) {
-      logger.error("Automation engine: could not look for work", error);
-    } finally {
-      isWorking = false;
+const lookForWork = async () => {
+  try {
+    if (Date.now() - lastLookAtTime > LOOK_AT_TIME_EVERY) {
+      lastLookAtTime = Date.now();
+      await forEachDue(startTimed);
     }
-  })();
+    do isWokenAgain = false;
+    while ((await workOnce()) || isWokenAgain);
+    if (Date.now() - lastCleanUp > DAY) {
+      lastCleanUp = Date.now();
+      await removeOld();
+    }
+  } catch (error) {
+    logger.error("Automation engine: could not look for work", error);
+  } finally {
+    working = undefined;
+  }
+};
+
+/**
+ * Looks for work now, and is over when there is none left. Does nothing outside
+ * the server, such as in a script.
+ */
+export const wakeEngine = async (): Promise<void> => {
+  if (!isStarted) return;
+  if (working) isWokenAgain = true;
+  else working = lookForWork();
+  await working;
 };
 
 export const startEngine = () => {
   isStarted = true;
-  lookTimer = setInterval(wakeEngine, process.env.NODE_ENV === "test" ? 100 : LOOK_EVERY);
-  wakeEngine();
+  lookTimer = setInterval(() => void wakeEngine(), process.env.NODE_ENV === "test" ? 100 : LOOK_EVERY);
+  void wakeEngine();
 };
 
 export const stopEngine = () => {
@@ -496,7 +504,7 @@ export const decideStep = async (step: AutomationStep, run: AutomationRun, isYes
   });
   if (isDecided) {
     await updateRun(run.id);
-    wakeEngine();
+    void wakeEngine();
   }
   return isDecided;
 };
@@ -510,7 +518,7 @@ const changeSteps = async (steps: AutomationStep[], changesOf: (step: Automation
   );
   if (counts.every(([count]) => count === 0)) return false;
   await Promise.all([...new Set(steps.map(({ run_id }) => run_id))].map(updateRun));
-  wakeEngine();
+  void wakeEngine();
   return true;
 };
 
@@ -543,6 +551,37 @@ export const runStepNow = (step: AutomationStep) =>
     problem: null,
     next_attempt_at: new Date(),
   }));
+
+/** Turns a connection on again, and sends what waited for it. Tells how much that was. */
+export const resumeConnection = async (connection: AutomationConnection): Promise<number> => {
+  await connection.update(IN_ORDER);
+  const waiting = await AutomationStep.findAll({
+    where: { kind: "webhook", status: "waiting", next_attempt_at: { [Op.ne]: null } },
+    include: [
+      {
+        model: AutomationRun,
+        as: "run",
+        required: true,
+        attributes: ["id"],
+        include: [
+          {
+            model: Automation,
+            as: "automation",
+            required: true,
+            attributes: ["id"],
+            where: { created_by: connection.created_by },
+          },
+        ],
+      },
+    ],
+  });
+  const own = waiting.filter(
+    ({ action, problem }) =>
+      problem?.code === "paused" && action.kind === "webhook" && action.connection_id === connection.id,
+  );
+  await changeSteps(own, () => ({ problem: null, next_attempt_at: new Date() }));
+  return own.length;
+};
 
 /** Leaves out an action that waits, and those that need its answer. */
 export const cancelStep = async (step: AutomationStep, run: AutomationRun): Promise<boolean> => {

@@ -2,7 +2,8 @@ import { createError } from "../middleware/errorHandler";
 import { isUuid } from "../utils/uuid";
 import { AutomationConnection, AutomationEventType, AutomationPicture } from "../models";
 import { TEMPLATE_KINDS, type AutomationTemplateAttributes } from "../models/Automation";
-import { canEmailCandidate } from "./actions";
+import { canEmailCandidate, keptBy } from "./actions";
+import { keptOf, readingsFor } from "./agents";
 import {
   findEvent,
   findField,
@@ -24,6 +25,8 @@ import { fieldsIn, isTimeZone } from "./texts";
 import {
   OPERATORS,
   type Action,
+  type AgentAnswer,
+  type AgentContent,
   type Block,
   type Condition,
   type KeptDetail,
@@ -123,6 +126,8 @@ interface Setting {
   owner: string;
   /** The details that actions before this one keep from an answer. */
   answers: Set<string>;
+  /** Those of them that an AI wrote. */
+  written: Set<string>;
 }
 
 const readKept = (value: unknown, answers: Set<string>): KeptDetail[] => {
@@ -148,13 +153,34 @@ const readTemplateId = async (
   { module, owner }: Setting,
 ) => {
   const template = isUuid(value) ? await findTemplate(value, owner, kind) : null;
-  if (!template) return refuse(kind === "mapping" ? "Choose a mapping" : "Choose a template");
+  if (!template) {
+    return refuse(kind === "mapping" ? "Choose a mapping" : kind === "agent" ? "Choose an agent" : "Choose a template");
+  }
   if (!template.is_active) refuse(`"${template.name}" is turned off. Turn it on, or choose another.`);
   if (!modulesOf(module).includes(template.module as ModuleKey)) {
     refuse(`"${template.name}" needs details that don't come with this event`);
   }
   return template.id;
 };
+
+/** Its answers come from the agent itself, so that later actions can only use what it really says. */
+const readAgent = async (value: Record<string, unknown>, setting: Setting): Promise<Action> => {
+  const agent_id = await readTemplateId(value.agent_id, "agent", setting);
+  const agent = await findTemplate(agent_id, setting.owner, "agent");
+  const before = (Array.isArray(value.keep) ? value.keep : []).filter(isObject) as unknown as KeptDetail[];
+  const keep = keptOf(agent!.content as AgentContent, before, setting.answers);
+  for (const { key } of keep) {
+    setting.answers.add(key);
+    setting.written.add(key);
+  }
+  return { kind: "agent", agent_id, keep };
+};
+
+/** The AI can be wrong or unkind, so a person reads what it wrote before a candidate does. */
+const isWrittenByAi = (action: Action, { written }: Setting) =>
+  action.kind === "email" &&
+  action.to === "candidate" &&
+  fieldsIn(`${action.title ?? ""} ${action.text ?? ""}`).some((path) => written.has(path.slice("answer.".length)));
 
 const readWebhook = async (value: Record<string, unknown>, setting: Setting): Promise<Action> => {
   const { module, owner, answers } = setting;
@@ -208,6 +234,8 @@ const readKind = async (value: Record<string, unknown>, setting: Setting): Promi
   switch (value.kind) {
     case "webhook":
       return readWebhook(value, setting);
+    case "agent":
+      return readAgent(value, setting);
     case "document":
       return { kind: "document", template_id: await readTemplateId(value.template_id, "document", setting) };
     case "task": {
@@ -276,7 +304,8 @@ const readAction = async (value: unknown, setting: Setting): Promise<Action> => 
   if (!isObject(value)) return refuse("Choose what the automation has to do");
   const read = await readKind(value, setting);
   // A document only stays in the app, so there is nothing to approve.
-  const action = value.approve === true && read.kind !== "document" ? { ...read, approve: true as const } : read;
+  const needsYes = (value.approve === true && read.kind !== "document") || isWrittenByAi(read, setting);
+  const action = needsYes ? { ...read, approve: true as const } : read;
   if (!isObject(value.wait)) return action;
   const { amount, unit } = value.wait;
   const known = TIMES.find((one) => one === unit) ?? refuse("Choose minutes, hours or days");
@@ -332,7 +361,7 @@ export const readAutomation = async (body: Record<string, unknown>, owner: strin
     return refuse(`An automation needs 1 to ${MAX_ACTIONS} actions`);
   }
   // One after the other: a text can use what an action before it keeps.
-  const setting: Setting = { module: event.module, owner, answers: new Set() };
+  const setting: Setting = { module: event.module, owner, answers: new Set(), written: new Set() };
   const checked: Action[] = [];
   for (const action of actions) checked.push(await readAction(action, setting));
   return {
@@ -522,6 +551,74 @@ const readImport = (module: ModuleKey, value: unknown): MappingContent => {
   return { fields, theirs, ...(key ? { key: String(key) } : {}) };
 };
 
+const MAX_ANSWERS = 10;
+const MAX_OPTIONS = 20;
+const ANSWER_TYPES = ["text", "number", "yes_no", "choice"] as const;
+
+const readAnswers = (value: unknown): AgentAnswer[] => {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ANSWERS) {
+    return refuse(`An agent needs 1 to ${MAX_ANSWERS} answers`);
+  }
+  const keys = new Set<string>();
+  const words = (given: unknown, name: string, longest: number) => {
+    const text = typeof given === "string" ? given.trim() : "";
+    return text.length > longest ? refuse(`${name} can have up to ${longest} characters`) : text;
+  };
+  return value.map((one) => {
+    if (!isObject(one)) return refuse("An answer is not valid");
+    const label = words(one.label, "The name of an answer", 60) || refuse("Give each answer a name");
+    const key = String(one.key);
+    if (!/^[a-z0-9_]{1,60}$/.test(key) || keys.has(key)) refuse(`Another answer is already called "${label}"`);
+    keys.add(key);
+    const type = ANSWER_TYPES.find((known) => known === one.type) ?? refuse(`Choose what "${label}" is`);
+    const hint = words(one.hint, `The explanation of "${label}"`, 300);
+    const given = type === "choice" && Array.isArray(one.options) ? one.options : [];
+    const options = [...new Set(given.map((option) => words(option, `A choice of "${label}"`, 100)).filter(Boolean))];
+    if (type === "choice" && (options.length < 2 || options.length > MAX_OPTIONS)) {
+      refuse(`"${label}" needs 2 to ${MAX_OPTIONS} choices`);
+    }
+    return { key, label, type, ...(type === "choice" && { options }), ...(hint && { hint }) };
+  });
+};
+
+const readAgentContent = (module: ModuleKey, value: unknown): AgentContent => {
+  const { instructions, answers, include, readings } = isObject(value) ? value : {};
+  const text = typeof instructions === "string" ? instructions.trim() : "";
+  if (!text) refuse("Tell the agent what to do");
+  if (text.length > 5000) refuse("The instructions can have up to 5000 characters");
+  const privates = Array.isArray(include) ? [...new Set(include.map(String))] : [];
+  const unknown = privates.find((path) => !findField(module, path)?.isPrivate);
+  if (unknown) refuse(`There is no private field "${unknown}" here`);
+  const wanted = Array.isArray(readings) ? readings : [];
+  return {
+    instructions: text,
+    answers: readAnswers(answers),
+    include: privates,
+    readings: readingsFor(module).flatMap(({ key }) => (wanted.includes(key) ? [key] : [])),
+  };
+};
+
+/**
+ * An agent's answers in the automations that use it, after someone changed the
+ * agent. Refuses when that takes away an answer that a later action needs.
+ */
+export const withNewAnswers = (name: string, actions: Action[], agentId: string, content: AgentContent): Action[] => {
+  const known = new Set<string>();
+  return actions.map((action) => {
+    const missing = fieldsIn(JSON.stringify(action)).find(
+      (path) => path.startsWith("answer.") && !known.has(path.slice("answer.".length)),
+    );
+    if (missing) {
+      const label = actions.flatMap(keptBy).find(({ key }) => missing === `answer.${key}`)?.label ?? missing;
+      throw createError(`"${name}" still uses the answer "${label}". Change that automation first.`, 409);
+    }
+    const isIt = action.kind === "agent" && action.agent_id === agentId;
+    const changed = isIt ? { ...action, keep: keptOf(content, action.keep, known) } : action;
+    keptBy(changed).forEach(({ key }) => known.add(key));
+    return changed;
+  });
+};
+
 /** Checks the content of a template, also of one that isn't saved yet. */
 export const readTemplate = async (body: Record<string, unknown>) => {
   const kind = TEMPLATE_KINDS.find((known) => known === body.kind) ?? refuse("Choose what kind of template it is");
@@ -529,6 +626,7 @@ export const readTemplate = async (body: Record<string, unknown>) => {
   if (!isModule(module)) return refuse("Choose what the template is about");
   if (kind === "mapping") return { kind, module, title: "", content: readMapping(module, body.content) };
   if (kind === "import") return { kind, module, title: "", content: readImport(module, body.content) };
+  if (kind === "agent") return { kind, module, title: "", content: readAgentContent(module, body.content) };
   return {
     kind,
     module,

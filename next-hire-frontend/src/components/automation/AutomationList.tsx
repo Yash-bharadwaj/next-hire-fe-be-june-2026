@@ -85,8 +85,8 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
         <AutomationSentence catalogue={catalogue} connections={connections} automation={automation} />
         {results.ran > 0 && (
           <p className="text-xs text-muted-foreground">
-            Last 30 days: ran {formatCount(results.ran, "time")}, {formatCount(results.actions, "action")} done.{" "}
-            {savedText(results.saved_minutes)} saved.
+            Last 30 days: ran {formatCount(results.ran, "time")}, {formatCount(results.actions, "action")} done.
+            {results.saved_minutes > 0 && ` ${savedText(results.saved_minutes)} saved.`}
           </p>
         )}
       </div>

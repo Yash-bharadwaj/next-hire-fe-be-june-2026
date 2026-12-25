@@ -35,6 +35,8 @@ import {
   AutomationTimer,
   AutomationVersion,
   ImportedRecord,
+  IncomingAddress,
+  IncomingMessage,
 } from "./Automation";
 import { Notification } from "./Notification";
 
@@ -190,6 +192,7 @@ export function applyAssociations() {
   AutomationRun.belongsTo(AutomationEvent, { foreignKey: "event_id", as: "event" });
   AutomationRun.hasMany(AutomationStep, { foreignKey: "run_id", as: "steps" });
   AutomationStep.belongsTo(AutomationRun, { foreignKey: "run_id", as: "run" });
+  IncomingAddress.belongsTo(AutomationTemplate, { foreignKey: "template_id", as: "template" });
 }
 
 // Export models & sequelize
@@ -227,6 +230,8 @@ export {
   AutomationTimer,
   AutomationVersion,
   ImportedRecord,
+  IncomingAddress,
+  IncomingMessage,
   Notification,
   sequelize,
 };

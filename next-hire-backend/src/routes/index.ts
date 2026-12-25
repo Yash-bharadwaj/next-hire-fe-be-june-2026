@@ -18,10 +18,12 @@ import ticketRoutes from "./tickets";
 import locationRoutes from "./locations";
 import {
   automationRoutes,
+  clockRoutes,
   connectionRoutes,
   emailChoiceRoutes,
   eventRoutes,
   eventTypeRoutes,
+  incomingRoutes,
   outputRoutes,
   runRoutes,
   simulatorRoutes,
@@ -48,6 +50,7 @@ export const API: Record<string, AccessRouter> = {
   "/tickets": ticketRoutes,
   "/locations": locationRoutes,
   "/automations": automationRoutes,
+  "/automation-clock": clockRoutes,
   "/automation-connections": connectionRoutes,
   "/automation-event-types": eventTypeRoutes,
   "/automation-events": eventRoutes,
@@ -56,4 +59,5 @@ export const API: Record<string, AccessRouter> = {
   "/automation-simulator": simulatorRoutes,
   "/automation-templates": templateRoutes,
   "/email-choice": emailChoiceRoutes,
+  "/incoming": incomingRoutes,
 };

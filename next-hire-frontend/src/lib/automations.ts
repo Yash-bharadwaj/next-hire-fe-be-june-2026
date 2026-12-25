@@ -3,6 +3,7 @@ import { getStatusLabel, humanize, type StatusKind } from "@/lib/status";
 import type {
   Action,
   ActionKind,
+  AgentAction,
   Automation,
   AutomationInput,
   Catalogue,
@@ -71,6 +72,10 @@ export const moduleLabel = (catalogue: Catalogue, key: string) =>
 export const recordFields = (catalogue: Catalogue, moduleKey: string): FieldInfo[] =>
   catalogue.modules.find(({ key }) => key === moduleKey)?.comes_with.flatMap((key) => fieldsOf(catalogue, key)) ?? [];
 
+/** The longer texts that an agent about this module can be allowed to read. */
+export const moduleReadings = ({ modules, readings }: Catalogue, moduleKey: string) =>
+  readings.filter(({ module }) => modules.find(({ key }) => key === moduleKey)?.comes_with.includes(module));
+
 export const eventFields = (catalogue: Catalogue, event?: CatalogueEvent): FieldInfo[] =>
   event ? recordFields(catalogue, event.module) : [];
 
@@ -78,7 +83,9 @@ export const eventFields = (catalogue: Catalogue, event?: CatalogueEvent): Field
 export const answerFields = (actions: Action[], index: number): FieldInfo[] =>
   actions
     .slice(0, index)
-    .flatMap((action) => (action.kind === "webhook" && action.awaits_answer ? (action.keep ?? []) : []))
+    .flatMap((action) =>
+      action.kind === "agent" || (action.kind === "webhook" && action.awaits_answer) ? (action.keep ?? []) : [],
+    )
     .map(({ key, label }) => ({
       name: key,
       label,
@@ -86,6 +93,26 @@ export const answerFields = (actions: Action[], index: number): FieldInfo[] =>
       path: `answer.${key}`,
       fullLabel: `Answer: ${label || "…"}`,
     }));
+
+/** An agent in an automation, with names for its answers that no other action uses. */
+export const withAgent = (action: AgentAction, agent: Template | undefined, takenKeys: string[]): AgentAction => {
+  const keep = (agent?.content.answers ?? []).map(({ key: path, label }) => {
+    let key = path;
+    for (let number = 2; takenKeys.includes(key); number++) key = `${path.slice(0, 50)}_${number}`;
+    return { key, label: key === path ? label : `${label} (${key.split("_").at(-1)})`, path };
+  });
+  return { ...action, agent_id: agent?.id ?? "", keep };
+};
+
+/** Whether an email tells a candidate what an AI wrote. Those always wait for a yes. */
+export const isAiEmail = (action: Action, before: Action[]) => {
+  if (action.kind !== "email" || action.to !== "candidate") return false;
+  const text = `${action.title ?? ""} ${action.text ?? ""}`;
+  return before.some(
+    ({ kind, ...one }) =>
+      kind === "agent" && "keep" in one && one.keep?.some(({ key }) => text.includes(`{{answer.${key}}}`)),
+  );
+};
 
 /** The templates of one kind that an event can fill. */
 export const fittingTemplates = (templates: Template[], kind: TemplateKind, event?: CatalogueEvent) =>
@@ -138,6 +165,9 @@ export const timedText = ({ phrase, kind }: { phrase: string; kind: string }, ti
   const time = timing.amount === 0 ? "on the day of" : `${waitText(timing)} ${timing.direction}`;
   return phrase.replace("{time}", time);
 };
+
+/** For a label inside a sentence. "AI" in it stays as it is. */
+export const uncapitalize = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -202,6 +232,8 @@ const actionText = (catalogue: Catalogue, action: Action, { connections, team }:
       return `notify ${personText(action.to, team)}${later}`;
     case "document":
       return `make a document${later}`;
+    case "agent":
+      return `ask an AI agent${later}`;
     case "change":
       return `${changeText(catalogue, action)}${later}`;
   }
@@ -236,6 +268,8 @@ export const automationParts = (
   };
 };
 
+const ACTION_WORDS: Partial<Record<ActionKind, string>> = { change: "new value", agent: "AI agent" };
+
 /** A name for an automation without one, such as "1 day before an interview: task and email". */
 export const suggestName = (
   catalogue: Catalogue,
@@ -244,7 +278,7 @@ export const suggestName = (
   const event = findEvent(catalogue, event_type);
   if (!event) return "";
   const start = event.time ? capitalize(timedText(event.time, timing)) : event.label;
-  const kinds = [...new Set(actions.map((action) => (action.kind === "change" ? "new value" : action.kind)))];
+  const kinds = [...new Set(actions.map((action) => ACTION_WORDS[action.kind] ?? action.kind))];
   return [start, joinWithAnd(kinds)].filter(Boolean).join(": ").slice(0, 120);
 };
 
@@ -302,7 +336,10 @@ export const toStoredText = (text: string, fields: FieldInfo[]): string =>
 /** The first detail in a text that isn't there to fill it, in words. */
 export const unknownDetail = (text: string, fields: FieldInfo[], where = "This event"): string | undefined => {
   const unknown = [...text.matchAll(PLACE)].find(([, path]) => !fields.some((field) => field.path === path));
-  return unknown && `${where} has no detail "${unknown[1]}". Take it out of the text.`;
+  if (unknown) return `${where} has no detail "${unknown[1]}". Take it out of the text.`;
+  // Typed by hand with a name that no detail has, so people would read the brackets.
+  const typed = text.replace(PLACE, "").match(/\{[^{}]+\}/)?.[0];
+  return typed && `There is no detail ${typed}. Choose it under "Insert a detail", or take out the brackets.`;
 };
 
 const webhookGap = ({ connection_id, mapping_id, awaits_answer, keep = [] }: WebhookAction, fits: Fits) => {
@@ -322,6 +359,7 @@ const actionGap = (action: Action, fields: FieldInfo[], fits: Fits): string | un
   if (action.kind === "document") {
     return fits(action.template_id, "document") ? undefined : "Choose the document to make";
   }
+  if (action.kind === "agent") return fits(action.agent_id, "agent") ? undefined : "Choose an AI agent for this event";
   if (action.kind === "change") {
     if (!action.field) return "Choose what has to change";
     return action.value ? undefined : "Choose the new value";
@@ -381,7 +419,7 @@ export const withEvent = (catalogue: Catalogue, automation: AutomationInput, eve
     timing: event?.time?.usual ?? null,
     conditions: automation.conditions.filter(({ field }) => !field || paths.has(field)),
     actions: automation.actions.flatMap((action): Action[] => {
-      if (action.kind === "document") return [action];
+      if (action.kind === "document" || action.kind === "agent") return [action];
       if (action.kind === "change") return paths.has(action.field) ? [action] : [];
       if (action.kind === "webhook") return [{ ...action, include: action.include?.filter((path) => paths.has(path)) }];
       return [canBeFor(action.to, event) ? action : { ...action, to: "me" }];
@@ -404,6 +442,8 @@ export const newAction = (kind: ActionKind, event?: CatalogueEvent): Action => {
       return { kind, template_id: "" };
     case "change":
       return { kind, field: "", value: "" };
+    case "agent":
+      return { kind, agent_id: "", keep: [] };
   }
 };
 
@@ -431,6 +471,7 @@ const RECORD_PAGES: Record<string, (id: string) => string> = {
   task: () => "/dashboard/calendar",
   ticket: () => "/dashboard/tickets",
   run: (id) => automationUrls.run(id),
+  connection: () => automationUrls.list,
 };
 
 /** The page of a record that an automation was about. */
@@ -468,11 +509,16 @@ export const automationUrls = {
 export const MANAGER_VIEWS = ["events", "outputs", "queue", "simulator", "types"] as const;
 export type ManagerView = (typeof MANAGER_VIEWS)[number];
 
-/** The addresses of the templates: mappings have a page of their own. */
+/** The addresses of the templates: mappings and AI agents have pages of their own. */
 export const templateUrls = {
-  list: (kind: TemplateKind) =>
-    isMapping(kind) ? `${SETTINGS}?tab=mapping-builder` : "/dashboard/communication-manager",
-  edit: (kind: TemplateKind, id: string) => `${templateUrls.list(kind)}${isMapping(kind) ? "&" : "?"}template=${id}`,
+  list: (kind: TemplateKind) => {
+    if (kind === "agent") return `${SETTINGS}?tab=ai-workbench`;
+    return isMapping(kind) ? `${SETTINGS}?tab=mapping-builder` : "/dashboard/communication-manager";
+  },
+  edit: (kind: TemplateKind, id: string) => {
+    const list = templateUrls.list(kind);
+    return `${list}${list.includes("?") ? "&" : "?"}template=${id}`;
+  },
   /** Brings in a file through an incoming mapping. */
   bringIn: (id: string) => `${templateUrls.edit("import", id)}&import=1`,
   /** Empty, or as a copy of an example or another template. */

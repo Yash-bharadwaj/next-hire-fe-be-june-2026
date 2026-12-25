@@ -1,3 +1,4 @@
+import { AgentAnswers } from "./AgentAnswers";
 import { Play, RotateCw, TicketPlus, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Banner } from "@/components/shared/Banner";
@@ -54,6 +55,7 @@ const Finished = ({ output: { id, request }, catalogue }: { output: RunStep; cat
     return <EmptyState compact title="Nothing was made yet" description="It is made when its time comes." />;
   }
   if ("body" in request) return <CodeBox label={`The data for ${request.url}`}>{prettyJson(request.body)}</CodeBox>;
+  if ("agent" in request) return <AgentAnswers {...request.agent} />;
   if ("change" in request) return <ChangedValue {...request.change} catalogue={catalogue} />;
   const parts = (["document", "attachment"] as const satisfies PagePart[]).flatMap((part) => {
     const page = request[part];
@@ -207,11 +209,13 @@ export const OutputDetail = ({ id }: { id: string }) => {
               <Fact label="Receiver">{output.receiver}</Fact>
               <Fact label="Created">{formatDateTime(output.created_at)}</Fact>
               <Fact label={isWaiting(output) ? "Runs at" : "Finished"}>
-                {isWaiting(output)
-                  ? output.next_attempt_at
-                    ? formatDateTime(output.next_attempt_at)
-                    : "After the answer to the action before it"
-                  : output.finished_at && formatDateTime(output.finished_at)}
+                {output.problem?.code === "paused"
+                  ? "When the connection is turned on again"
+                  : isWaiting(output)
+                    ? output.next_attempt_at
+                      ? formatDateTime(output.next_attempt_at)
+                      : "After the answer to the action before it"
+                    : output.finished_at && formatDateTime(output.finished_at)}
               </Fact>
               <Fact label="Took">{formatElapsed(output.ms)}</Fact>
               <Fact label="Retries">{String(output.retries)}</Fact>

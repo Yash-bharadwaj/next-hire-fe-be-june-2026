@@ -6,7 +6,12 @@ import { logger } from "../utils/logger";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
-const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
+/** Tests put a stand-in here. */
+const GEMINI_BASE_URL =
+  (process.env.NODE_ENV === "test" && process.env.GEMINI_BASE_URL) ||
+  "https://generativelanguage.googleapis.com/v1beta/models";
+
+export const AI_IS_SET_UP = !!GEMINI_API_KEY;
 
 const EMBEDDING_MODEL = "gemini-embedding-001";
 export const EMBEDDING_DIMENSIONS = 768;
@@ -138,7 +143,32 @@ function parseJsonFromText(text: string): JsonObject {
 
 const BUSY_PAUSE_MS = 1500;
 
-async function callGeminiJSON(prompt: string, maxOutputTokens = 4096): Promise<JsonObject> {
+/** The part of OpenAPI's schema that Gemini takes for an answer. */
+export interface JsonSchema {
+  type?: "STRING" | "NUMBER" | "BOOLEAN" | "OBJECT";
+  description?: string;
+  nullable?: boolean;
+  format?: "enum";
+  enum?: string[];
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  propertyOrdering?: string[];
+}
+
+interface AskOptions {
+  maxOutputTokens?: number;
+  /** What always counts, kept apart from the question, which can hold texts of others. */
+  rules?: string;
+  schema?: JsonSchema;
+}
+
+const callGeminiJSON = (prompt: string, maxOutputTokens?: number) => askForJson(prompt, { maxOutputTokens });
+
+/** Asks the AI for an answer as JSON. Throws an AIParsingError when none of the models gives one. */
+export async function askForJson(
+  prompt: string,
+  { maxOutputTokens = 4096, rules, schema }: AskOptions = {},
+): Promise<JsonObject> {
   if (!GEMINI_API_KEY) {
     throw new AIParsingError("AI parsing is not configured on this server (missing GEMINI_API_KEY).");
   }
@@ -151,9 +181,11 @@ async function callGeminiJSON(prompt: string, maxOutputTokens = 4096): Promise<J
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
+          ...(rules && { systemInstruction: { parts: [{ text: rules }] } }),
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
             responseMimeType: "application/json",
+            ...(schema && { responseSchema: schema }),
             temperature: 0.1,
             maxOutputTokens,
           },

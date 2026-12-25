@@ -1,6 +1,7 @@
 import { Automation, AutomationRun, AutomationStep } from "../models";
+import { AI_IS_SET_UP } from "../services/aiParsingService";
 import { canSendEmail } from "../utils/email";
-import { namesOf, perform, type Work } from "./actions";
+import { keptBy, namesOf, perform, type Work } from "./actions";
 import { eventsIn, findEvent, labelOf } from "./catalogue";
 import { checkConditions, withTiming } from "./context";
 import { toHtmlDocument, toHtmlEmail } from "./documents/html";
@@ -14,13 +15,9 @@ import type { Action, ActionRequest, AutomationContext, ProblemCode } from "./ty
  * point where something would be sent or saved. Nothing is.
  */
 
-/** Stands in for what a receiver will answer, which nobody knows yet. */
+/** Stands in for what a receiver or agent will answer, which nobody knows yet. */
 const expectedAnswer = (actions: Action[]) =>
-  Object.fromEntries(
-    actions
-      .flatMap((action) => (action.kind === "webhook" && action.awaits_answer ? (action.keep ?? []) : []))
-      .map(({ key, label }) => [key, `(${label})`]),
-  );
+  Object.fromEntries(actions.flatMap(keptBy).map(({ key, label }) => [key, `(${label})`]));
 
 /** What a request would look like, with its pages laid out. */
 const layOut = async (kind: Action["kind"], request?: ActionRequest) => {
@@ -53,8 +50,10 @@ const simulateAction = async (action: Action, position: number, work: Omit<Work,
   });
   const result = await perform({ ...work, step, isRehearsal: true });
   const { request } = result;
-  const isOff = action.kind === "email" && !canSendEmail();
-  const problem = "attempt" in result ? result.attempt.problem : isOff ? { code: "email_off" as const } : undefined;
+  const isOff =
+    (action.kind === "email" && !canSendEmail() && ("email_off" as const)) ||
+    (action.kind === "agent" && !AI_IS_SET_UP && ("ai_off" as const));
+  const problem = "attempt" in result ? result.attempt.problem : isOff ? { code: isOff } : undefined;
   const statusOf = (code?: ProblemCode) => (code ? (isSkip({ code }) ? "skipped" : "failed") : "planned");
   return {
     ...step.toJSON(),

@@ -112,10 +112,19 @@ export interface ChangeAction extends AnyAction {
   value: string;
 }
 
+/** Lets one of the owner's AI agents read the record. Later actions can use what it answers. */
+export interface AgentAction extends AnyAction {
+  kind: "agent";
+  agent_id: string;
+  /** Its answers by name, as they were when this was saved or the agent changed. */
+  keep: KeptDetail[];
+}
+
 export const TIME_UNITS: Record<Timing["unit"], number> = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 
-/** What an automation does. AI agents become a further kind of this. */
-export type Action = WebhookAction | TaskAction | NoticeAction | EmailAction | DocumentAction | ChangeAction;
+/** What an automation does. */
+export type Action =
+  WebhookAction | TaskAction | NoticeAction | EmailAction | DocumentAction | ChangeAction | AgentAction;
 export type ActionKind = Action["kind"];
 
 /** One place of a template or mapping, with what filled it. Null: the record has no such detail. */
@@ -148,6 +157,30 @@ export interface TemplateContent {
   /** The id of a picture at the top. */
   logo?: string;
 }
+
+/** One thing that an agent has to say. */
+export interface AgentAnswer {
+  /** How texts refer to it: "{{answer.summary}}". */
+  key: string;
+  label: string;
+  type: "text" | "number" | "yes_no" | "choice";
+  /** Only for a choice. */
+  options?: string[];
+  /** What the AI should know about it, such as "0 to 100". */
+  hint?: string;
+}
+
+export interface AgentContent {
+  instructions: string;
+  answers: AgentAnswer[];
+  /** Private fields it may read, such as "candidate.expected_salary". */
+  include?: string[];
+  /** Longer texts it may read. See READINGS in agents.ts. */
+  readings?: string[];
+}
+
+/** What a template holds, by its kind. */
+export type AnyContent = TemplateContent | MappingContent | AgentContent;
 
 /** What can be done with a value on its way to a field. See CHANGES in mappings/changes.ts. */
 export type Change =
@@ -222,6 +255,8 @@ export type ActionRequest = { places?: FilledPlace[] } & (
   | { url: string; body: string }
   | { to?: string; title: string; text?: string; document?: FilledDocument; attachment?: FilledDocument }
   | { change: { field: string; from: string; to: string } }
+  /** What the agent was told, what it read, and what it said, which is empty until it did. */
+  | { agent: { instructions: string; data: string; answers?: FilledPlace[] } }
 );
 
 export type ProblemCode =
@@ -255,6 +290,10 @@ export type ProblemCode =
   | "no_record"
   | "already_so"
   | "not_possible"
+  | "paused"
+  | "ai_off"
+  | "ai_failed"
+  | "ai_limit"
   | "internal";
 
 export interface RunProblem {

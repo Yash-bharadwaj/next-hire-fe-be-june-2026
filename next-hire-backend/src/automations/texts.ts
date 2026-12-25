@@ -42,6 +42,7 @@ const inWords = (path: string, value: unknown, type: string | undefined, timeZon
     case "number":
       return Number(value).toLocaleString("en-US");
     default:
+      if (typeof value === "boolean") return value ? "Yes" : "No";
       return typeof value === "object" ? JSON.stringify(value) : String(value);
   }
 };

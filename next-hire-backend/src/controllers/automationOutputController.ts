@@ -173,7 +173,7 @@ export const decideOnOutput = asyncHandler(async (req: AuthRequest, res: Respons
   const { step, run, automation } = await findOutput(req.params.id);
   if (isYes && !automation.is_active) throw createError("Turn the automation on first", 409);
   if (!(await decideStep(step, run, isYes))) throw createError("This was already decided", 409);
-  await answerWith(req, res, isYes ? "Approved" : "Nothing will be sent");
+  await answerWith(req, res, isYes ? "Approved" : "Nothing will be done");
 });
 
 /** The finished email or document of an output, or the document attached to it. */

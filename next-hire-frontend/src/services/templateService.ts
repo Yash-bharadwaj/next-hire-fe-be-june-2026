@@ -1,10 +1,10 @@
 import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
-import type { Version } from "@/services/automationService";
+import type { RunProblem, Version } from "@/services/automationService";
 import { apiClient, type ApiResponse } from "@/lib/api";
 
 /** An "import" is a mapping for data that comes in, a "mapping" is one for data that goes out. */
-export type TemplateKind = "email" | "document" | "import" | "mapping";
+export type TemplateKind = "email" | "document" | "import" | "mapping" | "agent";
 
 export const isMapping = (kind: TemplateKind) => kind === "import" || kind === "mapping";
 
@@ -59,7 +59,18 @@ export interface Paper {
   direction: string;
 }
 
-/** An email and a document have `blocks`, both kinds of mapping have `fields`. */
+/** One thing that an AI agent has to say. */
+export interface AgentAnswer {
+  /** How texts refer to it. It never changes, so that automations keep working. */
+  key: string;
+  label: string;
+  type: "text" | "number" | "yes_no" | "choice";
+  options?: string[];
+  /** What the AI should know about it, such as "0 to 100". */
+  hint?: string;
+}
+
+/** An email and a document have `blocks`, both kinds of mapping have `fields`, an AI agent has `instructions`. */
 export interface TemplateContent {
   blocks?: Block[];
   fields?: MappedField[];
@@ -72,6 +83,12 @@ export interface TemplateContent {
   header?: string;
   footer?: string;
   paper?: Paper;
+  instructions?: string;
+  answers?: AgentAnswer[];
+  /** Private details that the agent may read. */
+  include?: string[];
+  /** Longer texts that it may read. */
+  readings?: string[];
 }
 
 export interface TemplateInput {
@@ -92,6 +109,8 @@ export interface Template extends TemplateInput, WithAccess {
   /** One that is off can't be chosen any more. */
   is_active: boolean;
   version: number;
+  /** Only of an AI agent: how often it answered in the last 30 days, and how often it couldn't. */
+  results?: { done: number; failed: number };
 }
 
 export interface Logo {
@@ -120,6 +139,30 @@ export interface Preview {
   html?: string;
   /** What a mapping sends. */
   body?: Record<string, unknown>;
+}
+
+/** What an AI agent says about the person's newest record. */
+export interface AgentTrial {
+  record: string;
+  /** Exactly what it got to read. */
+  data: string;
+  answers: FilledPlace[];
+  problem?: RunProblem;
+}
+
+/** Where another system can send its data to. */
+export interface IncomingAddress {
+  url: string;
+  is_active: boolean;
+  /** The last of what arrived. */
+  messages: {
+    id: string;
+    created_at: string;
+    added: number;
+    updated: number;
+    unchanged: number;
+    problems: { record: number; label: string; text: string }[];
+  }[];
 }
 
 /** One of their records, every field by its path. */
@@ -208,6 +251,17 @@ export const templateService = {
   /** Sends an email template to the person themselves, and gives back what the server says about it. */
   sendTest: async (id: string) =>
     (await apiClient.post(`${URL}/${id}/test`, hereAndNow(), 30_000)).data.message ?? "Sent to you",
+
+  /** Asks the AI, so only when the person presses a button. */
+  tryAgent: (agent: TemplateInput) =>
+    read(apiClient.post<AgentTrial>(`${URL}/preview`, { ...agent, ...hereAndNow() }, 60_000)),
+
+  getAddress: async (id: string) =>
+    (await read(apiClient.get<{ address: IncomingAddress | null }>(`${URL}/${id}/incoming`))).address,
+  switchAddress: async (id: string, is_active: boolean) =>
+    (await read(apiClient.put<{ address: IncomingAddress }>(`${URL}/${id}/incoming`, { is_active }))).address,
+  replaceAddress: async (id: string) =>
+    (await read(apiClient.post<{ address: IncomingAddress }>(`${URL}/${id}/incoming/key`))).address,
 
   /** What our details say for the person's newest record. */
   sample: (module: string) =>

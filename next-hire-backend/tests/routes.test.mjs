@@ -58,7 +58,9 @@ const EXPECTED = [
      GET /locations/states
      GET /locations/cities
      GET /email-choice/:token
-     PUT /email-choice/:token`,
+     PUT /email-choice/:token
+     POST /incoming/:key
+     POST /automation-clock`,
   ],
   [
     SIGNED_IN,
@@ -252,7 +254,11 @@ const EXPECTED = [
      POST /automation-templates/:id/test
      GET /automation-templates/:id/versions
      POST /automation-templates/:id/import-check
-     POST /automation-templates/:id/import`,
+     POST /automation-templates/:id/import
+     GET /automation-templates/:id/incoming
+     PUT /automation-templates/:id/incoming
+     POST /automation-templates/:id/incoming/key
+     POST /automation-connections/:id/resume`,
   ],
   [
     "admin owner",
@@ -405,6 +411,21 @@ const newRecords = async () => {
   const { template } = await get(recruiter, "/automation-templates", {
     json: { name: FOR_THE_OWNER, kind: "email", module: "job", title: "Hi", content: { blocks: [{ type: "line" }] } },
   });
+  const { template: incoming } = await get(recruiter, "/automation-templates", {
+    json: {
+      name: FOR_THE_OWNER,
+      kind: "import",
+      module: "job",
+      content: {
+        theirs: { list: "", fields: [{ path: "t", type: "text" }] },
+        fields: [{ name: "title", text: "{{t}}" }],
+      },
+    },
+  });
+  const { address: open } = await get(recruiter, `/automation-templates/${incoming.id}/incoming`, {
+    method: "PUT",
+    json: { is_active: true },
+  });
 
   const resume = new FormData();
   resume.append("resume", new Blob(["%PDF-1.4 resume"], { type: "application/pdf" }), "resume.pdf");
@@ -450,6 +471,7 @@ const newRecords = async () => {
     ticketId: () => ticket.id,
     attachmentId: () => nobodysId,
     resumeId: () => nobodysId,
+    key: () => open.url.split("/").at(-1),
     token: () => stopLinkOf(pooled.candidate_id),
   };
   return {
@@ -522,7 +544,8 @@ test("everyone a route is for gets in", async () => {
     const { status, text } = await knock(route, name, theirRecords);
     // Tests have no AI account and no mailbox.
     const isOffline = [502, 503].includes(status) && /ai-|parse|match|estimate|reminder/.test(route);
-    const mayBeGone = status === 404 && /:(attachment|resume)Id/.test(route);
+    // The clock only answers to a key. See automation-incoming.test.mjs.
+    const mayBeGone = status === 404 && /:(attachment|resume)Id|automation-clock/.test(route);
     const isIn = isOffline || mayBeGone || (status < 500 && ![401, 403, 404, 429].includes(status));
     if (!isIn) wrong.push(`${name} ${route}: ${status} ${text.slice(0, 120)}`);
   };

@@ -1,7 +1,14 @@
 import { recordFields, unknownDetail } from "@/lib/automations";
 import { mappingGap } from "@/lib/mappings";
 import type { Catalogue } from "@/services/automationService";
-import { isMapping, type Block, type TemplateInput, type TemplateKind } from "@/services/templateService";
+import {
+  isMapping,
+  type AgentAnswer,
+  type Block,
+  type TemplateContent,
+  type TemplateInput,
+  type TemplateKind,
+} from "@/services/templateService";
 
 /** What a new part of a template starts with. */
 export const newBlock = (type: Block["type"]): Block => {
@@ -19,20 +26,45 @@ export const newBlock = (type: Block["type"]): Block => {
   }
 };
 
-export const emptyTemplate = (kind: TemplateKind, { choices, imports }: Catalogue): TemplateInput => ({
+/** One more thing for an agent to say. Its key comes with its name, when it is saved. */
+export const newAnswer = (): AgentAnswer => ({ key: "", label: "", type: "text" });
+
+const emptyContent = (kind: TemplateKind, { choices }: Catalogue): TemplateContent => {
+  if (isMapping(kind)) return { fields: [] };
+  if (kind === "agent") return { instructions: "", answers: [newAnswer()], include: [], readings: [] };
+  return {
+    blocks: [newBlock("text")],
+    // The first of each is the usual one.
+    ...(kind === "document" && {
+      paper: { size: choices.paper_sizes[0].key, direction: choices.paper_directions[0].key },
+    }),
+  };
+};
+
+/** "What is missing" becomes "what_is_missing", which texts can refer to. Answers that have a key keep it. */
+export const withKeys = (answers: AgentAnswer[]): AgentAnswer[] => {
+  const taken = new Set(answers.flatMap(({ key }) => key || []));
+  return answers.map((answer) => {
+    if (answer.key) return answer;
+    const word =
+      answer.label
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 50) || "answer";
+    let key = word;
+    for (let number = 2; taken.has(key); number++) key = `${word}_${number}`;
+    taken.add(key);
+    return { ...answer, key };
+  });
+};
+
+export const emptyTemplate = (kind: TemplateKind, catalogue: Catalogue): TemplateInput => ({
   kind,
   name: "",
-  module: kind === "import" ? imports[0].module : "",
+  module: kind === "import" ? catalogue.imports[0].module : "",
   title: "",
-  content: isMapping(kind)
-    ? { fields: [] }
-    : {
-        blocks: [newBlock("text")],
-        // The first of each is the usual one.
-        ...(kind === "document" && {
-          paper: { size: choices.paper_sizes[0].key, direction: choices.paper_directions[0].key },
-        }),
-      },
+  content: emptyContent(kind, catalogue),
 });
 
 /** The lists that a template about this module can show: records that belong to it, and details with several entries. */
@@ -74,11 +106,24 @@ const textsOf = ({ title, content }: TemplateInput): string[] => [
   }),
 ];
 
+const agentGap = ({ instructions, answers = [] }: TemplateContent): string | undefined => {
+  if (!instructions?.trim()) return "Tell the agent what to do";
+  if (!answers.length) return "Add an answer";
+  const labels = answers.map(({ label }) => label.trim().toLowerCase());
+  if (labels.some((label) => !label)) return "Give each answer a name";
+  if (new Set(labels).size < labels.length) return "Two answers have the same name";
+  const open = answers.find(
+    ({ type, options = [] }) => type === "choice" && options.filter((one) => one.trim()).length < 2,
+  );
+  return open && `Give "${open.label}" at least two choices`;
+};
+
 /** What keeps a template from being shown or saved, or undefined when it is complete. */
 export const templateGap = (catalogue: Catalogue, template: TemplateInput): string | undefined => {
   const { kind, module, title, content } = template;
   if (isMapping(kind)) return mappingGap(catalogue, template);
   if (!module) return "Choose what it is about";
+  if (kind === "agent") return agentGap(content);
   if (!title.trim()) return kind === "email" ? "Write the subject" : "Give the document a title";
   if (!content.blocks?.length) return "Add a part";
   const open = content.blocks.map(blockGap).find(Boolean);

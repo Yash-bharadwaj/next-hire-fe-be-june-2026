@@ -22,7 +22,7 @@ export interface ImportedField {
   problem?: string;
   /** It can't be left empty, and it is. */
   is_missing?: true;
-  /** The source had nothing here, so the mapping's own text is used. */
+  /** The source had nothing here, so the mapping's own text is used, or what follows from the other fields. */
   is_instead?: true;
 }
 
@@ -72,7 +72,10 @@ export const readRecord = async (target: Target, { fields }: MappingContent, rec
       instead.add(field.name);
     }
   }
-  const values = target.finish?.(read) ?? read;
+  const values = (await target.finish?.(read)) ?? read;
+  // Such as the country, from "Pune, India".
+  const workedOut = Object.keys(values).filter((name) => values[name] !== undefined && read[name] === undefined);
+  workedOut.filter((name) => !problems.has(name)).forEach((name) => instead.add(name));
   // What is worked out counts, so that a preview shows what will be saved.
   const shown = { ...read, ...values };
   const missing = new Set<string>();
@@ -89,7 +92,7 @@ export const readRecord = async (target: Target, { fields }: MappingContent, rec
   return {
     values,
     fields: target.fields
-      .filter(({ name }) => problems.has(name) || fields.some((mapped) => mapped.name === name))
+      .filter(({ name }) => problems.has(name) || instead.has(name) || fields.some((mapped) => mapped.name === name))
       .map((field) => ({
         name: field.name,
         label: field.label,

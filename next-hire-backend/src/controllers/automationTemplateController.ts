@@ -1,4 +1,7 @@
 import { Response } from "express";
+import { answersInWords, askAgent, readFor } from "../automations/agents";
+import { explain } from "../automations/problems";
+import { agentResultsOf } from "../automations/results";
 import { createFiller, isTimeZone } from "../automations/texts";
 import { isModule, labelOf, MODULES, modulesOf, type ModuleKey } from "../automations/catalogue";
 import { bringIn, checkFile, readRecord } from "../automations/mappings/importer";
@@ -6,6 +9,7 @@ import { suggestImport, suggestKey, suggestMapping } from "../automations/mappin
 import { findTarget } from "../automations/mappings/targets";
 import { exampleRecord, readTheirs, type FlatRecord } from "../automations/mappings/theirs";
 import { RULES } from "../access/rules";
+import { layOutEmail } from "../automations/documents/email";
 import { sendDocument } from "../automations/documents/send";
 import { toHtmlDocument, toHtmlEmail } from "../automations/documents/html";
 import { keepLogo } from "../automations/documents/pictures";
@@ -14,28 +18,35 @@ import { findTeamMember } from "../automations/people";
 import { sampleSource } from "../automations/sample";
 import { STARTERS } from "../automations/starters";
 import { fillMapping, fillTemplate, isMappingName } from "../automations/templates";
-import type { Action, MappingContent, TemplateContent } from "../automations/types";
-import { readName, readTemplate } from "../automations/validate";
+import type { Action, AgentContent, MappingContent, TemplateContent } from "../automations/types";
+import { readName, readTemplate, withNewAnswers } from "../automations/validate";
 import { createWithVersion, deleteWithVersions, updateWithVersion } from "../automations/versions";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
+import { mayUseAi } from "../middleware/rateLimits";
 import { Automation, AutomationPicture, AutomationTemplate } from "../models";
 import { canSendEmail, sendEmail } from "../utils/email";
 import { searchAny } from "../utils/listQuery";
 
 const usesTemplate = (action: Action, id: string) =>
-  Object.entries(action).some(([key, value]) => /^(template|attachment|mapping)_id$/.test(key) && value === id);
+  Object.entries(action).some(([key, value]) => /^(template|attachment|mapping|agent)_id$/.test(key) && value === id);
 
 /** The automations that use a template, by name. */
 const usersOf = (automations: Automation[], id: string) =>
   automations.filter(({ actions }) => actions.some((action) => usesTemplate(action, id))).map(({ name }) => name);
 
 const automationsOf = (userId: string) =>
-  Automation.findAll({ where: { created_by: userId }, attributes: ["name", "actions", "is_active"] });
+  Automation.findAll({ where: { created_by: userId }, attributes: ["id", "name", "actions", "is_active"] });
 
 const withUsers = async (userId: string, templates: AutomationTemplate[]) => {
   const automations = await automationsOf(userId);
-  return templates.map((template) => ({ ...template.toJSON(), used_by: usersOf(automations, template.id) }));
+  return Promise.all(
+    templates.map(async (template) => ({
+      ...template.toJSON(),
+      used_by: usersOf(automations, template.id),
+      ...(template.kind === "agent" && { results: await agentResultsOf(template) }),
+    })),
+  );
 };
 
 /** The person's templates, and examples to start a new one from. */
@@ -88,8 +99,14 @@ export const updateTemplate = asyncHandler(async (req: AuthRequest, res: Respons
   const { kind, module } = template;
   const values = Object.keys(content).length
     ? { ...(await readTemplate({ ...content, kind, module })), name: readName(content.name) }
-    : {};
+    : undefined;
+  const using = kind === "agent" && values ? await automationsOf(userId) : [];
+  const changed = using.map((automation) => ({
+    automation,
+    actions: withNewAnswers(automation.name, automation.actions, template.id, values!.content as AgentContent),
+  }));
   await updateWithVersion(template, { ...values, ...(typeof is_active === "boolean" && { is_active }) }, userId);
+  for (const { automation, actions } of changed) await automation.update({ actions });
   res.json({ success: true, message: "Template saved", data: { template } });
 });
 
@@ -118,10 +135,7 @@ export const addLogo = asyncHandler(async (req: AuthRequest, res: Response) => {
 
 const zoneOf = ({ body }: AuthRequest) => (isTimeZone(body.time_zone) ? body.time_zone : undefined);
 
-const fillWithNewest = async (
-  req: AuthRequest,
-  template: { module: string; title: string; content: TemplateContent | MappingContent },
-) => {
+const fillWithNewest = async (req: AuthRequest, template: Pick<AutomationTemplate, "module" | "title" | "content">) => {
   const source = await sampleSource(req.user!.userId, template.module as ModuleKey, zoneOf(req));
   return { source, ...(await fillTemplate({ ...template, content: template.content as TemplateContent }, source)) };
 };
@@ -195,6 +209,23 @@ export const importFile = asyncHandler(async (req: AuthRequest, res: Response) =
   res.json({ success: true, data: { rows: await bringIn(template, req.body.text, req.body.replace_edits === true) } });
 });
 
+/** What an agent says about the person's newest record. This one does ask the AI. */
+const tryAgent = async (req: AuthRequest, module: ModuleKey, content: AgentContent) => {
+  const { context } = await sampleSource(req.user!.userId, module, zoneOf(req));
+  const data = await readFor(content, module, context);
+  if (!(await mayUseAi(req.user!.userId))) {
+    throw createError("That's a lot of AI requests at once. Please wait 15 minutes and try again.", 429);
+  }
+  const reply = await askAgent(content, data);
+  return {
+    record: labelOf(module, context),
+    data,
+    ...("problem" in reply
+      ? { answers: [], problem: explain({ code: reply.problem }) }
+      : { answers: answersInWords(content.answers, reply.values) }),
+  };
+};
+
 /**
  * What someone is writing, filled with their newest record. Nothing is saved or
  * sent. With `?format=` the finished file, otherwise what the editor shows.
@@ -213,6 +244,10 @@ export const previewTemplate = asyncHandler(async (req: AuthRequest, res: Respon
     const filler = createFiller(module, context, timeZone);
     const { data, places } = fillMapping(template.content as MappingContent, filler);
     res.json({ success: true, data: { places, body: data, record: labelOf(module, context) } });
+    return;
+  }
+  if (template.kind === "agent") {
+    res.json({ success: true, data: await tryAgent(req, template.module, template.content as AgentContent) });
     return;
   }
   const isEmail = template.kind === "email";
@@ -234,6 +269,7 @@ export const sendTestTemplate = asyncHandler(async (req: AuthRequest, res: Respo
   if (template.kind !== "email") throw createError("Only an email can be sent as a test", 409);
   if (!canSendEmail()) throw createError("Emails are not set up yet. Ask an administrator to do so.", 409);
   const { document } = await fillWithNewest(req, template.toJSON());
+  const { html, pictures } = await layOutEmail(document);
   const me = await findTeamMember(req.user!.userId);
   const wasSent =
     me &&
@@ -241,7 +277,8 @@ export const sendTestTemplate = asyncHandler(async (req: AuthRequest, res: Respo
       to: me.email,
       subject: `Test: ${document.title}`,
       text: toPlainText(document.blocks),
-      html: await toHtmlEmail(document),
+      html,
+      attachments: pictures,
     }));
   if (!wasSent) throw createError("The email could not be sent. Try again later.", 502);
   res.json({ success: true, message: `Sent to ${me.email}` });

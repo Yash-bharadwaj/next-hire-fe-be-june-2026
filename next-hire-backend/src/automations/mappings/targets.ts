@@ -3,6 +3,7 @@ import type { Model, Transaction } from "sequelize";
 import { editableFields } from "../../access/fields";
 import type { RuleName } from "../../access/rules";
 import { Candidate, User } from "../../models";
+import { findCountry } from "../../services/locationService";
 import { createCandidateFor, createJobFor } from "../../services/newRecords";
 import { newCandidateRules, newJobRules } from "../../validation/newRecords";
 import { findField, MODULES, typeOf, type ModuleField, type ModuleKey } from "../catalogue";
@@ -32,7 +33,7 @@ export interface Target {
   /** Changes one that came from the same place before. Left out: it stays as it is. */
   update?: (record: Model, values: Record<string, unknown>, transaction: Transaction) => Promise<unknown>;
   /** Works out the values that depend on each other, before they are checked. */
-  finish?: (values: Record<string, unknown>) => Record<string, unknown>;
+  finish?: (values: Record<string, unknown>) => Promise<Record<string, unknown>>;
   /** One of ours that has nothing to do with this mapping, but is the same person. */
   findSame?: (values: Record<string, unknown>) => Promise<string | undefined>;
 }
@@ -62,6 +63,24 @@ const perYear = ({ salary_period, ...values }: Record<string, unknown>) => {
   return { ...values, ...Object.fromEntries(salaries.map((name) => [name, Number(values[name]) * times])) };
 };
 
+/** "Pune, India" says in which country the job is, and so in which money it is most likely paid. */
+const withCountry = async (values: Record<string, unknown>) => {
+  const place = String(
+    values.country ??
+      String(values.location ?? "")
+        .split(",")
+        .at(-1),
+  );
+  // Two letters at the end of a place can also be a state, as in "San Francisco, CA".
+  const found = values.country || place.trim().length > 2 ? await findCountry(place) : undefined;
+  const isPaid = values.salary_min !== undefined || values.salary_max !== undefined;
+  return {
+    ...values,
+    ...(found && { country: found.name }),
+    ...(isPaid && !values.salary_currency && { salary_currency: found?.currency ?? "USD" }),
+  };
+};
+
 /** What data from outside can become. A further kind of record is added here. */
 export const TARGETS: Partial<Record<ModuleKey, Target>> = {
   job: {
@@ -69,7 +88,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
     label: "Jobs",
     rules: newJobRules,
     addRule: "job.create",
-    finish: perYear,
+    finish: (values) => withCountry(perYear(values)),
     fields: fieldsFor("job", {
       title: { isRequired: true, longest: 200 },
       description: { isRequired: true, label: "Description", hint: "Only your team sees this one." },
@@ -83,7 +102,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       status: { usual: "draft", hint: "Draft, when left empty, so that you can check it before others see it." },
       city: { longest: 255 },
       state: { longest: 255 },
-      country: { longest: 255 },
+      country: { longest: 255, hint: "Left empty, it is read from the end of the location, if it is there." },
       remote_work_allowed: {},
       required_skills: {},
       preferred_skills: { label: "Preferred skills" },
@@ -92,7 +111,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       education_requirements: { label: "Education", longest: 255 },
       salary_min: {},
       salary_max: {},
-      salary_currency: { usual: "USD", longest: 3, hint: "Three letters, such as INR." },
+      salary_currency: { longest: 3, hint: "Three letters, such as INR. Left empty, it is that of the country." },
       salary_period: {
         label: "Salary is per",
         type: "choice",
@@ -108,7 +127,11 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       application_deadline: {},
     }),
     create: (userId, values, { transaction }) =>
-      createJobFor(userId, { ...values, status: values.status ?? "draft" }, transaction),
+      createJobFor(
+        userId,
+        { ...values, status: values.status ?? "draft", country: values.country ?? null },
+        transaction,
+      ),
     update: (record, values, transaction) => record.update(editableFields("job", values), { transaction }),
   },
   candidate: {

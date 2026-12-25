@@ -42,7 +42,7 @@ const detailOf = ({ status, problems, changes, kept, filled_in }: ImportRow) => 
   return [
     changes.length && `Changes: ${changes.join(", ")}`,
     kept.length && `Changed here, so it stays: ${kept.join(", ")}`,
-    filled_in.length && `Not in the source, so the mapping's text is used: ${filled_in.join(", ")}`,
+    filled_in.length && `Not in the source, so this is used: ${filled_in.join(", ")}`,
   ]
     .filter(Boolean)
     .join(". ");

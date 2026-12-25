@@ -121,6 +121,9 @@ const RANGES: Record<string, string[]> = {
   experience: ["experience", "experience range", "years of experience", "experience required"],
 };
 
+/** One amount, which is then the smallest and the largest. */
+const ONE_SALARY = ["value value", "salary", "base salary", "annual salary", "pay", "compensation", "ctc", "amount"];
+
 const FULL_NAMES = ["full name", "candidate name", "applicant name", "display name", "name"];
 
 /** Names that say nothing without what they are inside of: a "name" can be anyone's. */
@@ -236,6 +239,16 @@ export const suggestImport = (target: Target, { fields: theirs }: Theirs): Mappe
     if (!range || !target.fields.some(({ name }) => name === `${ours}_min`)) continue;
     found.set(`${ours}_min`, { name: `${ours}_min`, text: place(range.path), change: "first_number" });
     found.set(`${ours}_max`, { name: `${ours}_max`, text: place(range.path), change: "last_number" });
+  }
+  if (target.module === "job" && !found.has("salary_min") && !found.has("salary_max")) {
+    const amount = best(
+      ONE_SALARY.map(plain),
+      theirs,
+      ({ type, example }) => type === "number" || (typeof example === "string" && numbersIn(example).length === 1),
+    );
+    if (amount) {
+      for (const name of ["salary_min", "salary_max"]) found.set(name, { name, text: place(amount.path) });
+    }
   }
   // A person's name in one piece.
   if (target.module === "candidate" && !found.has("first_name") && !found.has("last_name")) {

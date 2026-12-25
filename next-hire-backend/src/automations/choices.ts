@@ -1,6 +1,6 @@
 import type { AutomationAttributes, AutomationTemplateAttributes, EventSource } from "../models/Automation";
 import { CHANGES } from "./mappings/changes";
-import type { Action, Block, Paper, TaskAction, Timing } from "./types";
+import type { Action, AgentAnswer, Block, Paper, TaskAction, Timing } from "./types";
 
 type Choices<Key extends string> = { key: Key; label: string; description?: string }[];
 
@@ -21,6 +21,7 @@ export const CHOICES = {
     { key: "change", label: "Change a record", minutes: 1 },
     { key: "document", label: "Make a document", minutes: 10 },
     { key: "webhook", label: "Send a webhook", minutes: 5 },
+    { key: "agent", label: "Start an AI agent", minutes: 10 },
   ] satisfies (Choices<Action["kind"]>[number] & { minutes: number })[],
   /** What an action makes, for the lists of outputs. */
   formats: [
@@ -30,10 +31,12 @@ export const CHOICES = {
     { key: "change", label: "Change" },
     { key: "document", label: "PDF" },
     { key: "webhook", label: "JSON" },
+    { key: "agent", label: "AI answer" },
   ] satisfies Choices<Action["kind"]>,
   sources: [
     { key: "app", label: "In the app" },
     { key: "time", label: "Time" },
+    { key: "incoming", label: "Another system" },
     { key: "test", label: "Test" },
   ] satisfies Choices<EventSource>,
   units: [
@@ -59,7 +62,19 @@ export const CHOICES = {
       label: "Outgoing mapping",
       description: "Source: your jobs, candidates and more. Target: the fields that another system expects",
     },
+    {
+      key: "agent",
+      label: "AI agent",
+      description: "Reads the details of a record, and answers what you ask. It sends and changes nothing itself",
+    },
   ] satisfies Choices<AutomationTemplateAttributes["kind"]>,
+  /** What an agent can answer with. */
+  answers: [
+    { key: "text", label: "Text" },
+    { key: "number", label: "Number" },
+    { key: "yes_no", label: "Yes or no" },
+    { key: "choice", label: "One of these" },
+  ] satisfies Choices<AgentAnswer["type"]>,
   changes: CHANGES,
   blocks: [
     { key: "text", label: "Text" },

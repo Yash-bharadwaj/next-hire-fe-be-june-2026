@@ -8,14 +8,16 @@ import {
   Notification,
   Task,
 } from "../models";
-import { canSendEmail, type EmailAttachment, sendEmail } from "../utils/email";
+import { canSendEmail, sendEmail } from "../utils/email";
 import { mayDo } from "./access";
+import { answersInWords, askAgent, readFor } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
 import { findChangeable } from "./changeable";
+import { noteResult } from "./connectionHealth";
 import { withoutPrivate } from "./context";
-import { toHtmlEmail, type StopLink } from "./documents/html";
+import { layOutEmail } from "./documents/email";
+import type { StopLink } from "./documents/html";
 import { fileName, toPdf } from "./documents/pdf";
-import type { PictureSource } from "./documents/pictures";
 import { toPlainText } from "./documents/text";
 import { findRecruiter, findTeamMember, type KnownPerson } from "./people";
 import { decrypt, signatureHeaders } from "./secrets";
@@ -26,10 +28,11 @@ import { createFiller, dayFromNow, endOfNight } from "./texts";
 import type {
   Action,
   ActionRequest,
+  AgentAction,
+  AgentContent,
   ChangeAction,
   DocumentAction,
   EmailAction,
-  FilledDocument,
   FilledPlace,
   KeptDetail,
   MappingContent,
@@ -45,7 +48,7 @@ import type {
  * What an automation can do. An action first finds out all it needs. Then it
  * sends something, or gives back `store` with what to save in the app, which is
  * saved together with the step and so done exactly once. It can also be put off:
- * until a person says yes (`hold`), or until a better time (`until`).
+ * until a person says yes (`hold`), or until a better time (`until`, and why).
  */
 
 export interface Done extends SendResult {
@@ -58,6 +61,7 @@ export interface Done extends SendResult {
 export interface PutOff {
   hold?: Extract<ProblemCode, "to_approve" | "details_missing">;
   until?: Date;
+  why?: Extract<ProblemCode, "night" | "paused">;
   request?: ActionRequest;
 }
 
@@ -86,6 +90,9 @@ const DAY = 24 * 60 * 60_000;
  */
 const emailsPerDay = () => Number(process.env.AUTOMATION_EMAILS_PER_DAY) || 200;
 
+/** The AI is shared and paid for by everyone, so one account can't use it all. */
+const answersPerDay = () => Number(process.env.AUTOMATION_AI_PER_DAY) || 200;
+
 const inShort = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1)}…` : text);
 
 const timeZoneOf = (automation: Automation) => automation.time_zone ?? undefined;
@@ -113,6 +120,7 @@ const candidateOf = ({ context: { candidate } }: AutomationRun): Pick<KnownPerso
 /** The template an action fills, if it has one. */
 const templateIdOf = (action: Action) => {
   if (action.kind === "webhook") return action.mapping_id;
+  if (action.kind === "agent") return action.agent_id;
   return action.kind === "email" || action.kind === "document" ? action.template_id : undefined;
 };
 
@@ -121,7 +129,7 @@ export const namesOf = async (action: Action, work: Pick<Work, "run" | "automati
   const nameOf = async (model: typeof AutomationConnection | typeof AutomationTemplate, id?: string) =>
     (id && (await (model as typeof AutomationTemplate).findByPk(id, { attributes: ["name"] }))?.name) || null;
   const receiver = async () => {
-    if (action.kind === "document" || action.kind === "change") return null;
+    if (action.kind === "document" || action.kind === "change" || action.kind === "agent") return null;
     if (action.kind === "webhook") return nameOf(AutomationConnection, action.connection_id);
     if (action.to === "candidate" && !work.run.is_test) return candidateOf(work.run).name;
     return (await findPerson(action.to, work))?.name ?? null;
@@ -131,11 +139,13 @@ export const namesOf = async (action: Action, work: Pick<Work, "run" | "automati
 
 const asTest = (title: string, { run }: Work) => (run.is_test ? `Test: ${title}` : title);
 
+/** The parts of its answer that an action keeps for those after it. */
+export const keptBy = (action: Action): KeptDetail[] =>
+  action.kind === "agent" || (action.kind === "webhook" && action.awaits_answer) ? (action.keep ?? []) : [];
+
 /** "Answer: Employee number" for a kept part of an answer. Other places already have a name. */
 const placeName = (name: string, { actions }: Automation) => {
-  const kept = actions
-    .flatMap((action) => (action.kind === "webhook" ? (action.keep ?? []) : []))
-    .find(({ key }) => name === `answer.${key}`);
+  const kept = actions.flatMap(keptBy).find(({ key }) => name === `answer.${key}`);
   return kept ? `Answer: ${kept.label}` : name;
 };
 
@@ -188,6 +198,9 @@ const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | Pu
     action.connection_id &&
     (await AutomationConnection.findOne({ where: { id: action.connection_id, created_by: owner } }));
   if (!connection) return notDone("no_connection");
+  if (connection.paused_at && !run.is_test && !work.isRehearsal) {
+    return { until: new Date(Date.now() + DAY), why: "paused" };
+  }
 
   const prepare = async (): Promise<{ body: string; places?: FilledPlace[] } | undefined> => {
     if (step.request && "body" in step.request) return step.request;
@@ -231,6 +244,7 @@ const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | Pu
     },
     { needsAnswer: !!action.keep?.length },
   );
+  if (!run.is_test) await noteResult(connection, result.attempt.problem);
   return {
     ...result,
     request,
@@ -311,9 +325,10 @@ const changeRecord = async ({ field: path, value }: ChangeAction, work: Work): P
   return done({ request, ...(!run.is_test && { store: (transaction) => record.update(values, { transaction }) }) });
 };
 
-const emailsToday = (owner: string) =>
+/** How many actions of this kind this person's automations did in the last 24 hours. */
+const doneToday = (owner: string, kind: Action["kind"]) =>
   AutomationStep.count({
-    where: { kind: "email", status: "done", finished_at: { [Op.gt]: new Date(Date.now() - DAY) } },
+    where: { kind, status: "done", finished_at: { [Op.gt]: new Date(Date.now() - DAY) } },
     include: [
       {
         model: AutomationRun,
@@ -352,17 +367,6 @@ const prepareEmail = async (action: EmailAction, receiver: string, work: Work): 
   };
 };
 
-const layOut = async (document: FilledDocument, stop?: StopLink) => {
-  const pictures: EmailAttachment[] = [];
-  // Mail programs don't show pictures that are written inside the page.
-  const sourceOf: PictureSource = ({ type, content }) => {
-    const cid = `picture-${pictures.length + 1}`;
-    pictures.push({ filename: `${cid}.${type.split("/")[1]}`, content, contentType: type, cid });
-    return `cid:${cid}`;
-  };
-  return { html: await toHtmlEmail(document, { sourceOf, stop }), pictures };
-};
-
 const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> => {
   const { step, run, automation } = work;
   if (!canSendEmail() && !work.isRehearsal) return notDone("email_off");
@@ -379,14 +383,14 @@ const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> =>
   const isIncomplete = request.places?.some(({ value }) => value === null);
   if (isToCandidate && isIncomplete && !step.approved_at) return { hold: "details_missing", request };
   const morning = isToCandidate && !action.at_night && !step.approved_at && endOfNight(timeZoneOf(automation));
-  if (morning) return { until: morning, request };
-  if ((await emailsToday(automation.created_by)) >= emailsPerDay()) return notDone("email_limit");
+  if (morning) return { until: morning, why: "night", request };
+  if ((await doneToday(automation.created_by, "email")) >= emailsPerDay()) return notDone("email_limit");
 
   const stop: StopLink | undefined = isToCandidate
     ? { text: "You get this email because of a job application.", url: stopUrl(candidateId) }
     : undefined;
   const { title, text = "", document, attachment } = request;
-  const { html, pictures } = document ? await layOut(document, stop) : { html: undefined, pictures: [] };
+  const { html, pictures } = document ? await layOutEmail(document, stop) : { html: undefined, pictures: [] };
   const start = Date.now();
   const wasSent = await sendEmail({
     to: person.email,
@@ -412,6 +416,28 @@ const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> =>
   return wasSent ? { attempt, request } : { attempt: { ...attempt, problem: { code: "email_failed" } }, request };
 };
 
+/** Lets an AI agent read the record. What it says is kept, and is there for the actions after it. */
+const startAgent = async (action: AgentAction, work: Work): Promise<Done | PutOff> => {
+  const { step, run, automation, module } = work;
+  const owner = automation.created_by;
+  // Empty in a ready-made automation, until someone chooses one.
+  const agent = action.agent_id ? await findTemplate(action.agent_id, owner, "agent") : null;
+  if (!agent) return notDone("no_template");
+  const content = agent.content as AgentContent;
+  const known = step.request && "agent" in step.request ? step.request.agent : undefined;
+  const data = known?.data ?? (await readFor(content, module, run.context));
+  const request = { agent: { instructions: content.instructions, data } };
+  if (needsYes(work)) return { hold: "to_approve", request };
+  if ((await doneToday(owner, "agent")) >= answersPerDay()) return { ...notDone("ai_limit"), request };
+  const start = Date.now();
+  const reply = await askAgent(content, data);
+  const attempt = { at: new Date(start).toISOString(), ms: Date.now() - start };
+  if ("problem" in reply) return { attempt: { ...attempt, problem: { code: reply.problem } }, request };
+  const answers = answersInWords(content.answers, reply.values);
+  const answer = Object.fromEntries(action.keep.map(({ key, path }) => [key, reply.values[path] ?? null]));
+  return { attempt, request: { agent: { ...request.agent, answers } }, answer };
+};
+
 /** Does one action, finds out what to store for it, or puts it off. */
 export const perform = (work: Work): Promise<Done | PutOff> => {
   const { action } = work.step;
@@ -428,6 +454,8 @@ export const perform = (work: Work): Promise<Done | PutOff> => {
       return email(action, work);
     case "change":
       return changeRecord(action, work);
+    case "agent":
+      return startAgent(action, work);
   }
 };
 

@@ -22,6 +22,7 @@ import { templateService, type Template, type TemplateInput, type TheirFile } fr
 import { CodeBox } from "../CodeBox";
 import { VersionsCard } from "../VersionsCard";
 import { BringInPage } from "./BringInPage";
+import { IncomingCard } from "./IncomingCard";
 import { LinkBoard } from "./LinkBoard";
 import type { Result } from "./TargetRow";
 import { TheirDataCard } from "./TheirDataCard";
@@ -279,6 +280,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
           </CodeBox>
         </SectionCard>
       )}
+      {isImport && savedId && <IncomingCard templateId={savedId} />}
       {template && (
         <VersionsCard
           queryKey={["automations", "versions", template.id]}

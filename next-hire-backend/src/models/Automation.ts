@@ -4,13 +4,12 @@ import type {
   Action,
   ActionKind,
   ActionRequest,
+  AnyContent,
   AutomationContext,
   Condition,
-  MappingContent,
   RecordedChanges,
   RunProblem,
   StepAttempt,
-  TemplateContent,
   Timing,
 } from "../automations/types";
 import { User } from "./User";
@@ -33,8 +32,8 @@ const owner = {
 
 const version = { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 };
 
-/** Where an event came from: a change in the app, a moment that came, or someone who tried an automation. */
-export type EventSource = "app" | "time" | "test";
+/** Where an event came from: a change in the app, a moment that came, someone who tried an automation, or data that another system sent. */
+export type EventSource = "app" | "time" | "test" | "incoming";
 
 /** Something that happened to a record. A change in the app is saved together with its event. */
 export interface AutomationEventAttributes {
@@ -189,13 +188,19 @@ export interface AutomationConnectionAttributes {
   signing_secret: string;
   auth_header_name?: string | null;
   auth_header_value?: string | null;
+  /** How often it went wrong since it last worked, and since when. See connectionHealth.ts. */
+  failures: number;
+  failing_since?: Date | null;
+  /** While this is set nothing is sent, and what should be waits. */
+  paused_at?: Date | null;
+  paused_by?: RunProblem | null;
   created_at?: Date;
   updated_at?: Date;
 }
 
 export class AutomationConnection extends Model<
   AutomationConnectionAttributes,
-  Optional<AutomationConnectionAttributes, "id">
+  Optional<AutomationConnectionAttributes, "id" | "failures">
 > {
   declare id: string;
   declare created_by: string;
@@ -204,6 +209,10 @@ export class AutomationConnection extends Model<
   declare signing_secret: string;
   declare auth_header_name: string | null;
   declare auth_header_value: string | null;
+  declare failures: number;
+  declare failing_since: Date | null;
+  declare paused_at: Date | null;
+  declare paused_by: RunProblem | null;
   declare readonly created_at: Date;
   declare readonly updated_at: Date;
 
@@ -223,6 +232,10 @@ AutomationConnection.init(
     signing_secret: { type: DataTypes.TEXT, allowNull: false },
     auth_header_name: { type: DataTypes.STRING(120), allowNull: true },
     auth_header_value: { type: DataTypes.TEXT, allowNull: true },
+    failures: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    failing_since: { type: DataTypes.DATE, allowNull: true },
+    paused_at: { type: DataTypes.DATE, allowNull: true },
+    paused_by: { type: DataTypes.JSON, allowNull: true },
   },
   {
     sequelize,
@@ -232,9 +245,9 @@ AutomationConnection.init(
   },
 );
 
-export const TEMPLATE_KINDS = ["email", "document", "mapping", "import"] as const;
+export const TEMPLATE_KINDS = ["email", "document", "mapping", "import", "agent"] as const;
 
-/** Written once and filled with a record's details each time: an email, a document, or the names a receiver expects. */
+/** Written once and used for a record each time: an email, a document, the names a receiver expects, or an AI agent. */
 export interface AutomationTemplateAttributes {
   id: string;
   created_by: string;
@@ -244,7 +257,7 @@ export interface AutomationTemplateAttributes {
   module: string;
   /** The subject of an email or the title of a document. Empty for a mapping. */
   title: string;
-  content: TemplateContent | MappingContent;
+  content: AnyContent;
   /** One that is off can't be chosen any more. */
   is_active: boolean;
   version: number;
@@ -262,7 +275,7 @@ export class AutomationTemplate extends Model<
   declare name: string;
   declare module: string;
   declare title: string;
-  declare content: TemplateContent | MappingContent;
+  declare content: AnyContent;
   declare is_active: boolean;
   declare version: number;
   declare readonly created_at: Date;
@@ -326,6 +339,104 @@ ImportedRecord.init(
     modelName: "ImportedRecord",
     tableName: "imported_records",
     indexes: [{ unique: true, fields: ["template_id", "their_key"] }],
+  },
+);
+
+/** An address where another system sends its data to, which goes through an incoming mapping. */
+export interface IncomingAddressAttributes {
+  id: string;
+  template_id: string;
+  created_by: string;
+  /** The secret end of the address: encrypted to show it to its owner, and hashed to find it. */
+  key: string;
+  key_hash: string;
+  is_active: boolean;
+}
+
+export class IncomingAddress extends Model<IncomingAddressAttributes, Optional<IncomingAddressAttributes, "id">> {
+  declare id: string;
+  declare template_id: string;
+  declare created_by: string;
+  declare key: string;
+  declare key_hash: string;
+  declare is_active: boolean;
+
+  // Associations
+  declare template?: AutomationTemplate;
+}
+
+IncomingAddress.init(
+  {
+    id,
+    template_id: {
+      type: DataTypes.UUID,
+      allowNull: false,
+      unique: true,
+      references: { model: AutomationTemplate, key: "id" },
+      onDelete: "CASCADE",
+    },
+    created_by: owner,
+    key: { type: DataTypes.TEXT, allowNull: false },
+    key_hash: { type: DataTypes.STRING(64), allowNull: false },
+    is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  },
+  {
+    sequelize,
+    modelName: "IncomingAddress",
+    tableName: "incoming_addresses",
+    indexes: [{ unique: true, fields: ["key_hash"] }],
+  },
+);
+
+/** One message that arrived at such an address, and what became of it. */
+export interface IncomingMessageAttributes {
+  id: string;
+  address_id: string;
+  /** The sender's own number for it. The same one again is not taken in twice. */
+  sender_id?: string | null;
+  added: number;
+  updated: number;
+  unchanged: number;
+  problems: { record: number; label: string; text: string }[];
+  /** Empty while it is taken in, and when the server stopped in the middle of it. */
+  finished_at?: Date | null;
+  created_at?: Date;
+}
+
+export class IncomingMessage extends Model<IncomingMessageAttributes, Optional<IncomingMessageAttributes, "id">> {
+  declare id: string;
+  declare address_id: string;
+  declare sender_id: string | null;
+  declare added: number;
+  declare updated: number;
+  declare unchanged: number;
+  declare problems: IncomingMessageAttributes["problems"];
+  declare finished_at: Date | null;
+  declare readonly created_at: Date;
+}
+
+IncomingMessage.init(
+  {
+    id,
+    address_id: {
+      type: DataTypes.UUID,
+      allowNull: false,
+      references: { model: IncomingAddress, key: "id" },
+      onDelete: "CASCADE",
+    },
+    sender_id: { type: DataTypes.STRING(200), allowNull: true },
+    added: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    updated: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    unchanged: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    problems: { type: DataTypes.JSON, allowNull: false },
+    finished_at: { type: DataTypes.DATE, allowNull: true },
+  },
+  {
+    sequelize,
+    modelName: "IncomingMessage",
+    tableName: "incoming_messages",
+    updatedAt: false,
+    indexes: [{ fields: ["address_id", "created_at"] }, { unique: true, fields: ["address_id", "sender_id"] }],
   },
 );
 

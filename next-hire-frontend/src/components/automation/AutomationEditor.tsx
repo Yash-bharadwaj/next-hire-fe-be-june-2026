@@ -1,5 +1,17 @@
 import { useState, type ReactNode } from "react";
-import { Bell, FileText, ListTodo, Mail, Plus, Replace, Send, Trash2, Webhook, type LucideIcon } from "lucide-react";
+import {
+  Bell,
+  Bot,
+  FileText,
+  ListTodo,
+  Mail,
+  Plus,
+  Replace,
+  Send,
+  Trash2,
+  Webhook,
+  type LucideIcon,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Field } from "@/components/shared/Field";
@@ -23,11 +35,13 @@ import {
   eventText,
   findEvent,
   findGap,
+  isAiEmail,
   newAction,
   newAutomation,
   suggestName,
   toOptions,
   withEvent,
+  uncapitalize,
 } from "@/lib/automations";
 import { removeAt, replaceAt } from "@/lib/lists";
 import {
@@ -61,6 +75,7 @@ const ACTION_ICONS: Record<ActionKind, LucideIcon> = {
   document: FileText,
   change: Replace,
   webhook: Webhook,
+  agent: Bot,
 };
 
 const PartTitle = ({ word, children }: { word: string; children: ReactNode }) => (
@@ -98,6 +113,7 @@ const AutomationForm = ({
   });
   // A test saves first, so a new automation can exist before this page is left.
   const [savedId, setSavedId] = useState(automation?.id);
+  const [timesSaved, setTimesSaved] = useState(0);
   const [module, setModule] = useState(findEvent(catalogue, form.event_type)?.module ?? "");
   const [addingEvent, setAddingEvent] = useState(false);
   const [testRun, setTestRun] = useState<AutomationRunDetail>();
@@ -118,6 +134,7 @@ const AutomationForm = ({
     const input = { ...form, is_active, time_zone, name: form.name.trim() || suggestedName };
     const saved = savedId ? await automationService.update(savedId, input) : await automationService.create(input);
     setSavedId(saved.id);
+    setTimesSaved((times) => times + 1);
     change({ is_active });
     return saved;
   };
@@ -159,7 +176,7 @@ const AutomationForm = ({
   return (
     <div className="space-y-4">
       <PageHeader
-        title={automation ? "Edit automation" : "New automation"}
+        title={savedId ? "Edit automation" : "New automation"}
         description="Choose what starts it, when it applies, and what it does"
         badges={savedId && <StatusBadge kind="setup" value={form.is_active ? "active" : "inactive"} />}
         onBack={() => navigate(automationUrls.list)}
@@ -260,7 +277,7 @@ const AutomationForm = ({
             <SectionCard
               key={index}
               tone="blue"
-              title={<PartTitle word="Then">{actionLabel(catalogue, action.kind).toLowerCase()}</PartTitle>}
+              title={<PartTitle word="Then">{uncapitalize(actionLabel(catalogue, action.kind))}</PartTitle>}
               action={
                 <IconButton
                   label="Remove action"
@@ -278,6 +295,7 @@ const AutomationForm = ({
                 templates={templates}
                 fields={[...fields, ...answerFields(form.actions, index)]}
                 takenKeys={takenKeys}
+                asksFirst={isAiEmail(action, form.actions.slice(0, index))}
                 onChange={(next) => setActions(replaceAt(form.actions, index, next))}
                 onConnectionAdded={onConnectionsChanged}
                 automationId={savedId}
@@ -292,7 +310,7 @@ const AutomationForm = ({
                   {form.actions.length ? "do something else" : "do this"}
                 </PartTitle>
               }
-              contentClassName="grid grid-cols-2 gap-2 sm:grid-cols-3"
+              contentClassName="grid grid-cols-2 gap-2 sm:grid-cols-4"
             >
               {catalogue.choices.actions.map(({ key, label }) => {
                 const Icon = ACTION_ICONS[key];
@@ -345,7 +363,7 @@ const AutomationForm = ({
               </Button>
               <p className="text-xs text-muted-foreground">
                 A test uses your newest record, even when the conditions are not met. Emails, tasks and notices go only
-                to you and are marked as a test. Records stay as they are.
+                to you and are marked as a test. Records stay as they are. An AI agent really answers.
               </p>
             </div>
           </SectionCard>
@@ -355,10 +373,10 @@ const AutomationForm = ({
               <RunPath run={testRun} catalogue={catalogue} />
             </SectionCard>
           )}
-          {automation && (
+          {savedId && (
             <VersionsCard
-              queryKey={["automations", "versions", automation.id]}
-              load={() => automationService.listVersions(automation.id)}
+              queryKey={["automations", "versions", savedId, String(timesSaved)]}
+              load={() => automationService.listVersions(savedId)}
               onBringBack={handleBringBack}
             />
           )}
@@ -392,6 +410,7 @@ export const AutomationEditor = ({ id, from }: { id: string; from: { event?: str
     enabled: !isNew,
     failureMessage: "Couldn't load the automation",
     missingShownByPage: true,
+    forgets: true,
   });
   const shared = [catalogue, connections, templates];
   const parts = isNew ? shared : [...shared, automation];

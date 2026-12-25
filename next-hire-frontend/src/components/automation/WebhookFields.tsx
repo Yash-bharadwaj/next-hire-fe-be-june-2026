@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { CheckField } from "@/components/shared/CheckField";
 import { Field } from "@/components/shared/Field";
 import { IconButton } from "@/components/shared/IconButton";
 import { OptionSelect } from "@/components/shared/OptionSelect";
@@ -9,6 +8,7 @@ import type { CatalogueEvent, Connection, WebhookAction } from "@/services/autom
 import type { Template } from "@/services/templateService";
 import { AnswerFields } from "./AnswerFields";
 import { ConnectionDialog } from "./ConnectionDialog";
+import { PrivateDetails } from "./PrivateDetails";
 import { TemplateSelect } from "./TemplateSelect";
 
 interface WebhookFieldsProps {
@@ -36,11 +36,6 @@ export const WebhookFields = ({
   onConnectionAdded,
 }: WebhookFieldsProps) => {
   const [adding, setAdding] = useState(false);
-  const include = action.include ?? [];
-  const privateFields = fields.filter(({ isPrivate }) => isPrivate);
-
-  const toggle = (path: string, isOn: boolean) =>
-    onChange({ ...action, include: isOn ? [...include, path] : include.filter((other) => other !== path) });
 
   return (
     <div className="space-y-4">
@@ -72,21 +67,13 @@ export const WebhookFields = ({
         noneLabel="All details of the event"
         hint={action.mapping_id ? "Only the fields of this mapping are sent, under their names." : undefined}
       />
-      {!action.mapping_id && privateFields.length > 0 && (
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-foreground/80">Private details</legend>
-          <p className="text-xs text-muted-foreground">Left out unless you tick them. All other details are sent.</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {privateFields.map(({ path, fullLabel }) => (
-              <CheckField
-                key={path}
-                label={fullLabel}
-                checked={include.includes(path)}
-                onChange={(isOn) => toggle(path, isOn)}
-              />
-            ))}
-          </div>
-        </fieldset>
+      {!action.mapping_id && (
+        <PrivateDetails
+          fields={fields}
+          include={action.include ?? []}
+          onChange={(include) => onChange({ ...action, include })}
+          others="All other details are sent."
+        />
       )}
       <AnswerFields action={action} onChange={onChange} takenKeys={takenKeys} />
       {adding && (

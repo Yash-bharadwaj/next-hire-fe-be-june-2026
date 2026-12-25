@@ -96,8 +96,8 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     passes: true,
   },
   no_template: {
-    title: "The template was deleted",
-    advice: "Choose another template for this automation, then retry.",
+    title: "The template or agent was deleted",
+    advice: "Choose another one for this automation, then retry.",
   },
   to_approve: {
     title: "This waits for your yes",
@@ -109,7 +109,7 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
   },
   declined: {
     title: "You said no",
-    advice: "Nothing was sent.",
+    advice: "Nothing was done.",
     isSkip: true,
   },
   cancelled: {
@@ -145,6 +145,24 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     title: "This was already closed",
     advice: "Nothing was changed. A submission stays as it is once somebody is hired or rejected.",
     isSkip: true,
+  },
+  paused: {
+    title: "This waits because the connection is paused",
+    advice: "The receiving system refused or missed too many messages. Fix the connection and turn it on again.",
+  },
+  ai_off: {
+    title: "The AI is not set up yet",
+    advice: "Ask an administrator to add the app's AI key, then retry.",
+  },
+  ai_failed: {
+    title: "The AI gave no answer",
+    advice: "Nothing to do yet. If it keeps happening, make the agent's instructions shorter and clearer.",
+    passes: true,
+  },
+  ai_limit: {
+    title: "Your agents have worked as often as they can in one day",
+    advice: "Nothing to do. We ask again when there is room.",
+    passes: true,
   },
   internal: {
     title: "Something went wrong on our side",

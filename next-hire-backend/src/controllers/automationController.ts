@@ -4,7 +4,9 @@ import { Op } from "sequelize";
 import { canEmailCandidate } from "../automations/actions";
 import { IMPORTS } from "../automations/mappings/targets";
 import { EVENTS, RECORD_LISTS, MODULES, modulesOf, toDefinition, type ModuleKey } from "../automations/catalogue";
-import { runTest } from "../automations/engine";
+import { READINGS } from "../automations/agents";
+import { resumeConnection, runTest } from "../automations/engine";
+import { explain } from "../automations/problems";
 import { CHANGEABLE, optionsOf } from "../automations/changeable";
 import { CHOICES } from "../automations/choices";
 import { IDEAS } from "../automations/ideas";
@@ -19,6 +21,7 @@ import { createWithVersion, deleteWithVersions, updateWithVersion, versionsOf } 
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { Automation, AutomationConnection, AutomationEventType, AutomationRun } from "../models";
+import { AI_IS_SET_UP } from "../services/aiParsingService";
 import { canSendEmail } from "../utils/email";
 import { userNames } from "../utils/userNames";
 import { loadRun } from "./automationRunController";
@@ -45,6 +48,9 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
         can_email_candidate: canEmailCandidate(event.module),
       })),
       can_send_email: canSendEmail(),
+      can_use_ai: AI_IS_SET_UP,
+      /** Longer texts that an AI agent can be allowed to read. */
+      readings: READINGS.map(({ key, module, label }) => ({ key, module, label })),
       choices: CHOICES,
       /** What an action can change on a record. */
       changeable: CHANGEABLE.map((one) => ({ field: one.field, options: optionsOf(one), final: one.final ?? [] })),
@@ -187,12 +193,20 @@ export const testAutomation = asyncHandler(async (req: AuthRequest, res: Respons
 
 // Connections
 
+const describeConnection = (connection: AutomationConnection) => ({
+  ...connection.toJSON(),
+  paused_by: explain(connection.paused_by) ?? null,
+});
+
+const waitingInWords = (count: number) =>
+  count === 1 ? "The message that waited is sent now." : `The ${count} messages that waited are sent now.`;
+
 export const listConnections = asyncHandler(async (req: AuthRequest, res: Response) => {
   const connections = await AutomationConnection.findAll({
     where: { created_by: req.user!.userId },
     order: [["name", "ASC"]],
   });
-  res.json({ success: true, data: { connections } });
+  res.json({ success: true, data: { connections: connections.map(describeConnection) } });
 });
 
 /** The signing secret is only shown here and when it is replaced. */
@@ -211,7 +225,7 @@ export const createConnection = asyncHandler(async (req: AuthRequest, res: Respo
   res.status(201).json({
     success: true,
     message: "Connection created",
-    data: { connection, signing_secret: secret },
+    data: { connection: describeConnection(connection), signing_secret: secret },
   });
 });
 
@@ -227,6 +241,7 @@ export const updateConnection = asyncHandler(async (req: AuthRequest, res: Respo
   if (header && !header.value && !connection.auth_header_value) {
     throw createError("Enter the value of the header too", 400);
   }
+  const oldUrl = connection.url;
   await connection.update({
     name: name === undefined ? connection.name : readName(name),
     url: newUrl,
@@ -236,7 +251,22 @@ export const updateConnection = asyncHandler(async (req: AuthRequest, res: Respo
       ...(header.value && { auth_header_value: encrypt(header.value) }),
     }),
   });
-  res.json({ success: true, message: "Connection saved", data: { connection } });
+  // Whatever was wrong with it has probably been put right.
+  const isRepaired = connection.failures > 0 && (newUrl !== oldUrl || !!header);
+  const sent = isRepaired ? await resumeConnection(connection) : 0;
+  const message = sent ? `Connection saved. ${waitingInWords(sent)}` : "Connection saved";
+  res.json({ success: true, message, data: { connection: describeConnection(connection) } });
+});
+
+/** Goes on with a connection that paused itself. */
+export const resumeOneConnection = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const connection = (await AutomationConnection.findByPk(req.params.id))!;
+  const sent = await resumeConnection(connection);
+  res.json({
+    success: true,
+    message: ["Turned on again.", ...(sent ? [waitingInWords(sent)] : [])].join(" "),
+    data: { connection: describeConnection(connection) },
+  });
 });
 
 export const deleteConnection = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -256,5 +286,9 @@ export const replaceSigningSecret = asyncHandler(async (req: AuthRequest, res: R
   const connection = (await AutomationConnection.findByPk(req.params.id))!;
   const secret = newSigningSecret();
   await connection.update({ signing_secret: encrypt(secret) });
-  res.json({ success: true, message: "New signing secret made", data: { connection, signing_secret: secret } });
+  res.json({
+    success: true,
+    message: "New signing secret made",
+    data: { connection: describeConnection(connection), signing_secret: secret },
+  });
 });

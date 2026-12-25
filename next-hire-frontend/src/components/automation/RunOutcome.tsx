@@ -61,6 +61,13 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
       const planned = run.steps.find(
         (step) => step.status === "waiting" && step.next_attempt_at && (step.action.wait || step.problem),
       );
+      if (planned?.problem?.code === "paused") {
+        return (
+          <Banner tone="warning" title={planned.problem.title} action={action}>
+            <p>{planned.problem.advice}</p>
+          </Banner>
+        );
+      }
       return planned?.next_attempt_at ? (
         <Banner title={`Waiting until ${formatDateTime(planned.next_attempt_at)}`}>
           <p>{planned.problem?.advice ?? "The automation was told to wait before its next action."}</p>

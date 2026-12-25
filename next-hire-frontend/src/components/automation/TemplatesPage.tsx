@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { Copy, FileInput, Pencil, Plus, Power, PowerOff, Trash2, Workflow } from "lucide-react";
+import {
+  AlertTriangle,
+  Copy,
+  FileInput,
+  MessageSquareText,
+  Pencil,
+  Plus,
+  Power,
+  PowerOff,
+  Trash2,
+  Workflow,
+} from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { IconButton } from "@/components/shared/IconButton";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -30,6 +41,8 @@ import {
 import { BringInPage } from "./mapping/BringInPage";
 import { MappingEditor } from "./mapping/MappingEditor";
 import { KIND_ICONS, NewTemplateDialog, StartLinks } from "./NewTemplateDialog";
+import { AgentEditor } from "./AgentEditor";
+import { AiIsOff } from "./AiIsOff";
 import { TemplateEditor } from "./TemplateEditor";
 
 interface TemplatesPageProps {
@@ -53,6 +66,7 @@ const TONES: Record<TemplateKind, StatCardData["tone"]> = {
   document: "purple",
   import: "purple",
   mapping: "blue",
+  agent: "purple",
 };
 
 const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<LoadedProps, "title" | "description">) => {
@@ -87,9 +101,13 @@ const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<Loa
     title: toShownText(template.title, recordFields(catalogue, template.module)),
     about: moduleLabel(catalogue, template.module),
     used: template.used_by.length,
+    answers: (template.content.answers ?? []).map(({ label }) => label).join(", "),
+    answered: template.results?.done ?? 0,
+    failed: template.results?.failed ?? 0,
   }));
   type Row = (typeof rows)[number];
 
+  const hasAgents = kinds.includes("agent");
   const columns: DataGridColumn<Row>[] = [
     {
       field: "name",
@@ -98,8 +116,15 @@ const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<Loa
       filterable: false,
       link: ({ kind, id }) => templateUrls.edit(kind, id),
     },
-    { field: "kindName", headerName: "Kind", width: 160 },
-    ...(kinds.some(isMapping)
+    ...(kinds.length > 1 ? [{ field: "kindName", headerName: "Kind", width: 160 }] : []),
+    ...(hasAgents
+      ? [
+          { field: "answers", headerName: "Answers", width: 260, filterable: false },
+          { field: "answered", headerName: "Answered (30 days)", width: 170, filterable: false },
+          { field: "failed", headerName: "No answer (30 days)", width: 170, filterable: false },
+        ]
+      : []),
+    ...(kinds.some(isMapping) || hasAgents
       ? []
       : [{ field: "title", headerName: "Subject or title", width: 260, filterable: false }]),
     { field: "about", headerName: "About", width: 130 },
@@ -171,6 +196,15 @@ const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<Loa
   );
 };
 
+/** How the person's agents did in the last 30 days. */
+const agentCards = (templates: Template[]): StatCardData[] => {
+  const sumOf = (what: "done" | "failed") => templates.reduce((sum, { results }) => sum + (results?.[what] ?? 0), 0);
+  return [
+    { title: "Answered in 30 days", value: sumOf("done"), icon: MessageSquareText, tone: "blue" },
+    { title: "No answer in 30 days", value: sumOf("failed"), icon: AlertTriangle, tone: "red" },
+  ];
+};
+
 const TemplateOverview = ({ title, description, ...loaded }: LoadedProps) => {
   const { kinds, noun, templates, starters, catalogue } = loaded;
   const [starting, setStarting] = useState(false);
@@ -187,6 +221,7 @@ const TemplateOverview = ({ title, description, ...loaded }: LoadedProps) => {
           </Button>
         }
       />
+      {kinds.includes("agent") && !catalogue.can_use_ai && <AiIsOff />}
       <StatCardGrid
         cards={[
           ...kinds.map((kind) => ({
@@ -201,6 +236,7 @@ const TemplateOverview = ({ title, description, ...loaded }: LoadedProps) => {
             icon: Workflow,
             tone: "green" as const,
           },
+          ...(kinds.includes("agent") ? agentCards(templates) : []),
         ]}
       />
       {templates.length ? (
@@ -284,7 +320,7 @@ export const TemplatesPage = (props: TemplatesPageProps) => {
     );
   }
   const start = template ?? startOf(params, loaded);
-  const Editor = isMapping(start.kind) ? MappingEditor : TemplateEditor;
+  const Editor = start.kind === "agent" ? AgentEditor : isMapping(start.kind) ? MappingEditor : TemplateEditor;
   return (
     <Editor
       key={params.toString()}

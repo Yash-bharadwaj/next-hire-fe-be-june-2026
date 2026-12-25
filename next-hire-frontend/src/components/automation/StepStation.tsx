@@ -15,6 +15,7 @@ import type {
   PagePart,
   RunStep,
 } from "@/services/automationService";
+import { AgentAnswers } from "./AgentAnswers";
 import { Attempts, prettyJson } from "./Attempts";
 import { CodeBox } from "./CodeBox";
 import { Decision } from "./Decision";
@@ -43,13 +44,22 @@ const TechnicalDetails = ({ step }: { step: RunStep }) => (
 );
 
 /** Problems that are solved by changing the connection. */
-export const CONNECTION_PROBLEMS = ["refused_key", "not_found", "unknown_address", "unsafe_address", "moved", "gone"];
+export const CONNECTION_PROBLEMS = [
+  "paused",
+  "refused_key",
+  "not_found",
+  "unknown_address",
+  "unsafe_address",
+  "moved",
+  "gone",
+];
 
 /** How a step is called in each state. A test leaves records as they are. */
 export const stepTitle = ({ status, action, receiver: name, template }: Output, isTest: boolean): string => {
   const person = name ?? "a person";
   const receiver = name ?? "a deleted connection";
   const page = template ?? "The document";
+  const agent = template ?? "The AI agent";
   const changed = action.kind === "change" ? humanize(action.field.split(".")[1]) : "";
   const titles: Record<Action["kind"], Record<RunStep["status"], string>> = {
     webhook: {
@@ -96,6 +106,15 @@ export const stepTitle = ({ status, action, receiver: name, template }: Output, 
       planned: template ? `It would make "${template}"` : "It would make a document",
       to_approve: `${page} is ready`,
       skipped: "Document not made",
+    },
+    agent: {
+      done: `${agent} answered`,
+      failed: `${agent} gave no answer`,
+      retrying: `Asking ${agent} again soon`,
+      waiting: agent,
+      planned: `It would ask ${template ? `"${template}"` : "an AI agent"}`,
+      to_approve: `${agent} is ready to start`,
+      skipped: `${agent} was not asked`,
     },
     change: {
       done: `${changed} changed`,
@@ -146,6 +165,7 @@ export const ChangedValue = ({
 const SentMessage = ({ step, catalogue }: { step: RunStep; catalogue: Catalogue }) => {
   const [open, setOpen] = useState<PagePart>();
   if (step.request && "change" in step.request) return <ChangedValue {...step.request.change} catalogue={catalogue} />;
+  if (step.request && "agent" in step.request) return <AgentAnswers {...step.request.agent} />;
   if (!step.request || !("title" in step.request)) return null;
   const { request, pages } = step;
   const page = open && request[open];
@@ -237,7 +257,7 @@ export const StepStation = ({ step, ...path }: PathProps & { step: RunStep }) =>
           {waits_for && HOLDS[waits_for]}
         </p>
       )}
-      {status === "waiting" && (action.wait || problem) && next_attempt_at && (
+      {status === "waiting" && (action.wait || problem) && problem?.code !== "paused" && next_attempt_at && (
         <p className="text-sm text-muted-foreground">Planned for {formatDateTime(next_attempt_at)}.</p>
       )}
       {status === "waiting" && !next_attempt_at && (
