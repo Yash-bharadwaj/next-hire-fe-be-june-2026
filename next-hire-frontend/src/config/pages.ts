@@ -28,10 +28,10 @@ const PAGES: Record<string, RuleName> = {
   "/dashboard/business-partners/:id": "client.manage",
   "/dashboard/calendar": "task.list",
   "/dashboard/dashboards": "job.list",
+  "/dashboard/reports": "report.view",
 
   // Sample pages, for the agency until they are built.
   "/dashboard/users/:id": "recruiter.viewTeam",
-  "/dashboard/reports": "recruiter.viewTeam",
   "/dashboard/sourcing-pipeline": "recruiter.viewTeam",
   "/dashboard/emails": "recruiter.viewTeam",
   "/dashboard/settings": "recruiter.viewTeam",

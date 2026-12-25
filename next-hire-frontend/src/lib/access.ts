@@ -32,6 +32,7 @@ export const RULE_NAMES = [
   "placement.list",
   "placement.manage",
   "recruiter.viewTeam",
+  "report.view",
   "submission.list",
   "submission.listOwn",
   "submission.listSent",

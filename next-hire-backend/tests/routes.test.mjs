@@ -93,7 +93,8 @@ const EXPECTED = [
   [`${CANDIDATES} ${VENDORS}`, "POST /submissions"],
   [
     RECRUITERS,
-    `GET /business-partners
+    `GET /dashboard/report
+     GET /business-partners
      GET /business-partners/stats
      POST /business-partners
      GET /business-partners/:id/contacts

@@ -141,57 +141,54 @@ const Dashboards = () => {
 
   const dashboardMetrics = getDashboardMetrics();
 
-  // Each card links to the real, existing page/report tab that actually
-  // covers that area - there's no separate page for each of these 6 concepts,
-  // so several intentionally point at different tabs of the same Reports page.
   const dashboardCards = [
     {
       title: "Executive Dashboard",
-      description: "High-level overview of recruitment metrics and KPIs",
-      features: ["Revenue Analytics", "Performance Metrics", "Strategic Insights"],
+      description: "What your placements bring in, and from whom",
+      features: ["Revenue over Time", "Revenue by Client", "Commission, Margin and Salary"],
       icon: BarChart3,
       color: "from-emerald-400/20 to-teal-600/20",
       route: "/dashboard/reports?tab=financial",
     },
     {
       title: "Recruiter Dashboard",
-      description: "Day-to-day recruitment activities and performance",
-      features: ["Activity Tracking", "Pipeline Management", "Task Overview"],
+      description: "What needs your attention today",
+      features: ["Interviews Today", "Applications to Review", "Tasks and Calendar"],
       icon: Users,
       color: "from-blue-400/20 to-indigo-600/20",
-      route: "/dashboard/home",
+      route: "/dashboard",
     },
     {
       title: "Sales Dashboard",
-      description: "Business development and client relationship metrics",
-      features: ["Client Metrics", "Deal Pipeline", "Revenue Tracking"],
+      description: "The clients you work for, and who comes back",
+      features: ["Active Clients", "Open Jobs by Client", "Clients That Came Back"],
       icon: Briefcase,
       color: "from-purple-400/20 to-violet-600/20",
       route: "/dashboard/reports?tab=clients",
     },
     {
-      title: "Analytics Dashboard",
-      description: "Deep insights and data visualization tools",
-      features: ["Custom Reports", "Trend Analysis", "Predictive Insights"],
-      icon: PieChart,
-      color: "from-pink-400/20 to-rose-600/20",
-      route: "/dashboard/reports?tab=performance",
-    },
-    {
       title: "Performance Dashboard",
-      description: "Track team and individual performance metrics",
-      features: ["Team Metrics", "Individual KPIs", "Goal Tracking"],
+      description: "How fast and how often applications turn into placements",
+      features: ["Interview and Placement Rate", "Time to Fill", "Progress towards Your Goals"],
       icon: Activity,
       color: "from-amber-400/20 to-orange-600/20",
-      route: "/dashboard/reports?tab=departments",
+      route: "/dashboard/reports",
     },
     {
-      title: "Forecasting Dashboard",
-      description: "Predictive analytics and future projections",
-      features: ["Revenue Forecast", "Demand Planning", "Market Trends"],
+      title: "Industry Dashboard",
+      description: "Which industries your jobs and placements come from",
+      features: ["Applications by Industry", "Placements by Industry", "Revenue by Industry"],
+      icon: PieChart,
+      color: "from-pink-400/20 to-rose-600/20",
+      route: "/dashboard/reports?tab=industries",
+    },
+    {
+      title: "Yearly Dashboard",
+      description: "The last 12 months, compared with the year before",
+      features: ["Applications by Month", "Placements by Month", "Revenue by Month"],
       icon: LineChart,
       color: "from-cyan-400/20 to-blue-600/20",
-      route: "/dashboard/reports?tab=financial",
+      route: "/dashboard/reports?period=year",
     },
   ];
 
@@ -239,7 +236,7 @@ const Dashboards = () => {
               </CardHeader>
               <CardContent className="relative pt-0">
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-foreground/80 mb-2 uppercase tracking-wide">Features</p>
+                  <p className="text-xs font-semibold text-foreground/80 mb-2 uppercase tracking-wide">What You See</p>
                   {dashboard.features.map((feature, featureIndex) => (
                     <div key={featureIndex} className="flex items-center gap-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
@@ -274,7 +271,7 @@ const Dashboards = () => {
             <Button
               variant="outline"
               className="justify-start border-white/30 hover:bg-white/20 backdrop-blur-sm"
-              onClick={() => navigate("/dashboard/reports?tab=financial")}
+              onClick={() => navigate("/dashboard/reports?period=year")}
             >
               <TrendingUp />
               View Trends
@@ -303,7 +300,7 @@ const Dashboards = () => {
         <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>Set Monthly Goals</DialogTitle>
-            <DialogDescription>The dashboard shows progress towards these numbers.</DialogDescription>
+            <DialogDescription>The Reports page shows how far you are in the last 30 days.</DialogDescription>
           </DialogHeader>
           {loadingGoals ? (
             <RowsSkeleton label="Loading goals" />

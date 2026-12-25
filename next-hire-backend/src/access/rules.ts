@@ -134,6 +134,7 @@ export const RULES = {
   "candidate.ownExperience": on(experience, { candidate: (record, me) => record.candidate?.user_id === me }),
   "recruiter.ownProfile": RECRUITER,
   "recruiter.viewTeam": RECRUITER,
+  "report.view": RECRUITER,
   "vendor.ownProfile": VENDOR,
   "client.list": RECRUITER,
   "client.create": RECRUITER,

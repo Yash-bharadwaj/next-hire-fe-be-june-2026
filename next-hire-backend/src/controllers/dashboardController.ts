@@ -26,7 +26,20 @@ import {
   vendorJobScope,
 } from "../utils/jobPermissions";
 import type { Conditions } from "../types/records";
+import { buildReport, HIRED_PLACEMENTS, type ReportPeriod } from "../services/reportService";
+import { isTimeZone } from "../utils/timeZone";
 import { hoursDiffExpr } from "../utils/dateGrouping";
+
+/** The numbers of the last week, month, quarter or year, in days as the person knows them. */
+export const getReport = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { period = "month", time_zone } = req.query;
+  const report = await buildReport(
+    req.user!.userId,
+    period as ReportPeriod,
+    isTimeZone(time_zone) ? time_zone : undefined,
+  );
+  res.json({ success: true, data: { report } });
+});
 
 // Get dashboard statistics based on user role
 export const getDashboardStats = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -84,10 +97,14 @@ const getRecruiterStats = async (userId: string) => {
   const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
 
-  // Revenue = commission earned on placements this recruiter made.
+  // Revenue = commission on the placements this recruiter made, as on the Reports page.
   const revenueForRange = async (from: Date, to: Date) => {
     const rows = await Placement.findAll({
-      where: { recruiter_id: userId, start_date: { [Op.gte]: from, [Op.lt]: to } },
+      where: {
+        recruiter_id: userId,
+        status: { [Op.in]: HIRED_PLACEMENTS },
+        created_at: { [Op.gte]: from, [Op.lt]: to },
+      },
       attributes: ["commission_amount", "salary_currency"],
       raw: true,
     });
@@ -134,7 +151,7 @@ const getRecruiterStats = async (userId: string) => {
       include: onMyJobs,
     }),
     Submission.count({ where: awaitingReviewScope(), include: onMyJobs }),
-    Placement.count({ where: { recruiter_id: userId, status: { [Op.in]: CURRENT_PLACEMENTS } } }),
+    Placement.count({ where: { recruiter_id: userId, status: { [Op.in]: HIRED_PLACEMENTS } } }),
     Placement.count({ where: { recruiter_id: userId, status: "active" } }),
     countInterviews({}),
     countInterviews({ status: "scheduled", scheduled_at: { [Op.gte]: now } }),
@@ -161,7 +178,9 @@ const getRecruiterStats = async (userId: string) => {
 
   // null when this month's placements span more than one currency - a sum
   // can't be labeled with a single currency symbol in that case.
-  const revenueCurrencies = new Set(thisMonth.rows.map((r) => r.salary_currency || "USD"));
+  const revenueCurrencies = new Set(
+    thisMonth.rows.filter((r) => Number(r.commission_amount)).map((r) => r.salary_currency || "USD"),
+  );
 
   return {
     overview: {

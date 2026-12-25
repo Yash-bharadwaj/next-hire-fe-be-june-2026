@@ -11,6 +11,7 @@ interface OptionSelectProps<T extends string> {
   placeholder?: string;
   disabled?: boolean;
   icon?: LucideIcon;
+  className?: string;
   /** Only outside a `Field`, which already names it. */
   "aria-label"?: string;
 }
@@ -23,10 +24,11 @@ export const OptionSelect = <T extends string>({
   placeholder = "Select...",
   disabled,
   icon: Icon,
+  className,
   "aria-label": label,
 }: OptionSelectProps<T>) => (
   <Select value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled}>
-    <SelectTrigger aria-label={label}>
+    <SelectTrigger aria-label={label} className={className}>
       {Icon && <Icon className="mr-1.5 size-4 shrink-0 text-muted-foreground/70" />}
       <SelectValue placeholder={placeholder} />
     </SelectTrigger>

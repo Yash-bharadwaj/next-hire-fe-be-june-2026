@@ -147,14 +147,7 @@ const routes = createRoutesFromElements(
             </SamplePage>
           }
         />
-        <Route
-          path="reports"
-          element={
-            <SamplePage>
-              <Reports />
-            </SamplePage>
-          }
-        />
+        <Route path="reports" element={<Reports />} />
         <Route
           path="sourcing-pipeline"
           element={
