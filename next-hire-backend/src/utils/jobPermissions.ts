@@ -1,3 +1,10 @@
+import { literal, Op } from "sequelize";
+import { sequelize } from "../config/database";
+import { createError } from "../middleware/errorHandler";
+
+/** The people on a job, all of whom may manage it. */
+export const JOB_STAFF_FIELDS = ["created_by", "assigned_to", "primary_recruiter_id", "account_manager_id"] as const;
+
 interface JobStaffFields {
   created_by?: string;
   assigned_to?: string | null;
@@ -5,20 +12,62 @@ interface JobStaffFields {
   account_manager_id?: string | null;
 }
 
-// A job's "staff" - anyone who should be able to manage it and its
-// submissions: whoever created it, is generally assigned to it, sources for
-// it, or owns the client relationship. Centralized so every permission check
-// across the recruiter and submission controllers stays in sync as staffing
-// fields are added - assigned_to alone used to be the only check;
-// primary_recruiter_id/account_manager_id were added later, and duplicating
-// this check inline at each call site is exactly how a couple of them got
-// missed.
-export const isJobStaff = (
-  job: JobStaffFields | null | undefined,
-  userId?: string
-): boolean => {
+/** Whether this person works on the job, and so may manage it and its submissions. */
+export const isJobStaff = (job: JobStaffFields | null | undefined, userId?: string): boolean => {
   if (!job || !userId) return false;
-  return [job.created_by, job.assigned_to, job.primary_recruiter_id, job.account_manager_id].includes(
-    userId
-  );
+  return JOB_STAFF_FIELDS.some((field) => job[field] === userId);
 };
+
+/** Who a job belongs to. Only its creator and assignee can delete it or hand it to someone else. */
+export const isJobOwner = (job: JobStaffFields, userId?: string): boolean =>
+  !!userId && [job.created_by, job.assigned_to].includes(userId);
+
+/** Refuses an edit that hands the job to someone else, unless its owner does it. */
+export const assertMayAssignJob = (job: JobStaffFields, userId: string | undefined, assignedTo?: string | null) => {
+  if (assignedTo === undefined || (assignedTo || null) === (job.assigned_to || null)) return;
+  if (!isJobOwner(job, userId)) {
+    throw createError("Only the person who created this job or is assigned to it can assign it to someone else", 403);
+  }
+};
+
+/** The same rule as isJobStaff, as a query condition for lists and counts. */
+export const jobStaffScope = (userId?: string) => ({
+  [Op.or]: JOB_STAFF_FIELDS.map((field) => ({ [field]: userId })),
+});
+
+/** Interviews a recruiter can see: those they hold, and those for their jobs. Needs the submission and its job. */
+export const interviewScope = (userId?: string) => ({
+  [Op.or]: [
+    { interviewer_id: userId },
+    ...JOB_STAFF_FIELDS.map((field) => ({ [`$submission.job.${field}$`]: userId })),
+  ],
+});
+
+/** Jobs that take applications: published, and not past their deadline. */
+export const openJobScope = () => ({
+  status: "active",
+  application_deadline: { [Op.or]: [{ [Op.is]: null }, { [Op.gte]: new Date() }] },
+});
+
+/** Jobs a vendor can work on. Shared by the vendor job board and its counts. */
+export const vendorJobScope = () => ({ ...openJobScope(), vendor_eligible: true });
+
+const QUIET_AFTER_DAYS = 14;
+
+/** Active jobs where nothing has happened with any candidate for two weeks. */
+export const quietJobScope = () => {
+  const since = new Date(Date.now() - QUIET_AFTER_DAYS * 24 * 60 * 60 * 1000);
+  return {
+    status: "active",
+    created_at: { [Op.lt]: since },
+    id: { [Op.notIn]: literal(`(SELECT job_id FROM submissions WHERE updated_at >= ${sequelize.escape(since)})`) },
+  };
+};
+
+export const CLOSED_SUBMISSION_STATUSES = ["hired", "rejected"];
+
+/** Applications nobody has looked at yet. */
+export const awaitingReviewScope = () => ({
+  reviewed_at: { [Op.is]: null },
+  status: { [Op.notIn]: CLOSED_SUBMISSION_STATUSES },
+});

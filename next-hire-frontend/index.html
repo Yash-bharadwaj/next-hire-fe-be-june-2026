@@ -1,11 +1,16 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TNH - The Next Hire</title>
-    <link rel="icon" href="/tnh-favicon.png" type="image/png">
+    <link rel="icon" href="/tnh-favicon.png" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Roboto+Slab:wght@300..800&display=swap"
+    />
     <meta name="description" content="The Next Hire - Advanced Recruitment Platform" />
     <meta name="author" content="The Next Hire" />
 
@@ -21,7 +26,58 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <!-- Replaced as soon as the app runs. Looks like AppLoader in components/ui/spinner.tsx. -->
+    <div id="root">
+      <style>
+        body {
+          margin: 0;
+        }
+        .boot {
+          min-height: 100vh;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: #f9fbfa;
+        }
+        .boot div {
+          position: relative;
+          width: 64px;
+          height: 64px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #467c67;
+          font:
+            700 14px "Roboto Slab",
+            Georgia,
+            serif;
+        }
+        .boot svg {
+          position: absolute;
+          inset: 0;
+          animation: boot-spin 1s linear infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .boot svg {
+            animation-duration: 3s;
+          }
+        }
+        @keyframes boot-spin {
+          to {
+            transform: rotate(360deg);
+          }
+        }
+      </style>
+      <div class="boot" role="status" aria-label="Loading">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="12" cy="12" r="9.5" opacity="0.2" />
+            <path d="M12 2.5a9.5 9.5 0 0 1 9.5 9.5" stroke-linecap="round" />
+          </svg>
+          TNH
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

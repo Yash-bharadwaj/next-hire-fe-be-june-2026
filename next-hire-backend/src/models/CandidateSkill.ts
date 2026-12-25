@@ -15,8 +15,7 @@ export interface CandidateSkillAttributes {
   updated_at?: Date;
 }
 
-export interface CandidateSkillCreationAttributes
-  extends Optional<CandidateSkillAttributes, "id" | "created_at" | "updated_at"> {}
+export type CandidateSkillCreationAttributes = Optional<CandidateSkillAttributes, "id" | "created_at" | "updated_at">;
 
 export class CandidateSkill
   extends Model<CandidateSkillAttributes, CandidateSkillCreationAttributes>
@@ -113,5 +112,5 @@ CandidateSkill.init(
         fields: ["candidate_id", "skill_name"], // Prevent duplicate skills per candidate
       },
     ],
-  }
+  },
 );

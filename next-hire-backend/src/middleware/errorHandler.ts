@@ -6,23 +6,8 @@ export interface AppError extends Error {
   isOperational?: boolean;
 }
 
-export const errorHandler = (
-  err: AppError,
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void => {
+export const errorHandler = (err: AppError, req: Request, res: Response, _next: NextFunction): void => {
   let { statusCode = 500, message } = err;
-
-  // Log error
-  logger.error({
-    error: err.message,
-    stack: err.stack,
-    url: req.url,
-    method: req.method,
-    ip: req.ip,
-    userAgent: req.get("User-Agent"),
-  });
 
   // Sequelize validation errors
   if (err.name === "SequelizeValidationError") {
@@ -52,13 +37,17 @@ export const errorHandler = (
     statusCode = 400;
   }
 
+  // A refused or mistyped request is normal; only our own failures are errors.
+  logger.log(statusCode >= 500 ? "error" : "warn", `${statusCode} ${req.method} ${req.originalUrl}: ${err.message}`, {
+    stack: statusCode >= 500 ? err.stack : undefined,
+    ip: req.ip,
+    userAgent: req.get("User-Agent"),
+  });
+
   // Don't leak error details in production
-  const response: any = {
+  const response: Record<string, unknown> = {
     success: false,
-    message:
-      process.env.NODE_ENV === "production" && statusCode === 500
-        ? "Internal server error"
-        : message,
+    message: process.env.NODE_ENV === "production" && statusCode === 500 ? "Internal server error" : message,
     timestamp: new Date().toISOString(),
   };
 
@@ -69,18 +58,18 @@ export const errorHandler = (
   res.status(statusCode).json(response);
 };
 
-export const createError = (
-  message: string,
-  statusCode: number = 500
-): AppError => {
+export const createError = (message: string, statusCode: number = 500): AppError => {
   const error = new Error(message) as AppError;
   error.statusCode = statusCode;
   error.isOperational = true;
   return error;
 };
 
-export const asyncHandler = (fn: Function) => {
-  return (req: Request, res: Response, next: NextFunction) => {
+/** Passes anything a handler throws to `errorHandler`, so every error answer looks the same. */
+export const asyncHandler = <Req extends Request = Request>(
+  fn: (req: Req, res: Response, next: NextFunction) => unknown,
+) => {
+  return (req: Req, res: Response, next: NextFunction) => {
     Promise.resolve(fn(req, res, next)).catch(next);
   };
 };

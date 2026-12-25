@@ -1,0 +1,495 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { test } from "node:test";
+import { startServer } from "./helpers.mjs";
+
+/**
+ * Calls every route of the API as every kind of person. A new route has to be
+ * added to EXPECTED below, under the people it is for; until then this fails.
+ */
+const { call, get, login, newAccount, runSql, recruiter, candidate, vendor } = await startServer({
+  RATE_LIMIT_ANONYMOUS_MAX: "100000",
+  AUTH_RATE_LIMIT_MAX: "100000",
+  EMAIL_RATE_LIMIT_MAX: "100000",
+});
+
+const [colleague, interviewer, stranger, otherCandidate, otherVendor, admin] = await Promise.all(
+  ["recruiter", "recruiter", "recruiter", "candidate", "vendor", "recruiter"].map(newAccount),
+);
+await runSql("UPDATE users SET role = 'admin' WHERE id = ?", [admin.user.id]);
+
+/** Everyone who might knock on the door. The colleague and the interviewer work on the owner's records. */
+const PEOPLE = {
+  visitor: null,
+  owner: recruiter,
+  colleague: colleague.token,
+  interviewer: interviewer.token,
+  stranger: stranger.token,
+  candidate,
+  otherCandidate: otherCandidate.token,
+  vendor,
+  otherVendor: otherVendor.token,
+  admin: await login(admin.email),
+};
+
+const TEAM = "colleague owner";
+const RECRUITERS = `${TEAM} interviewer stranger`;
+const CANDIDATES = "candidate otherCandidate";
+const VENDORS = "otherVendor vendor";
+const SIGNED_IN = `${RECRUITERS} ${CANDIDATES} ${VENDORS} admin`;
+
+/** [who may use them, the routes]. Everyone else has to be refused. */
+const EXPECTED = [
+  [
+    `${SIGNED_IN} visitor`,
+    `POST /auth/signup
+     POST /auth/verify-otp
+     POST /auth/resend-otp
+     POST /auth/login
+     POST /auth/login-otp/request
+     POST /auth/login-otp/verify
+     POST /auth/refresh-token
+     POST /auth/forgot-password
+     POST /auth/reset-password
+     GET /jobs
+     GET /jobs/:id/public
+     GET /locations/states
+     GET /locations/cities`,
+  ],
+  [
+    SIGNED_IN,
+    `POST /auth/change-password
+     POST /auth/logout
+     GET /auth/me
+     POST /auth/me/avatar
+     GET /files/resolve
+     GET /files/preview-text
+     GET /calendar-events
+     POST /calendar-events
+     GET /tickets
+     POST /tickets`,
+  ],
+  [`${TEAM} ${CANDIDATES} ${VENDORS} admin`, "GET /jobs/:id"],
+  [`${RECRUITERS} admin`, "GET /tickets/assignees"],
+  [
+    `${RECRUITERS} ${CANDIDATES} ${VENDORS}`,
+    `GET /dashboard/stats
+     GET /dashboard/activity
+     GET /submissions/stats
+     GET /placements
+     GET /placements/stats`,
+  ],
+  [
+    `${RECRUITERS} ${CANDIDATES}`,
+    `GET /interviews
+     GET /interviews/stats`,
+  ],
+  [`${CANDIDATES} ${VENDORS}`, "POST /submissions"],
+  [
+    RECRUITERS,
+    `GET /business-partners
+     GET /business-partners/stats
+     POST /business-partners
+     GET /business-partners/:id/contacts
+     POST /business-partners/:id/contacts
+     GET /candidate-search/search
+     GET /candidate-search/stats
+     POST /candidate-search/parse-resume
+     POST /candidate-search/match-text
+     POST /candidate-search
+     GET /candidate-search/:id
+     PUT /candidate-search/:id
+     POST /candidate-search/:id/resumes
+     DELETE /candidate-search/:id/resumes/:resumeId
+     POST /jobs/ai-search
+     POST /jobs/parse
+     POST /jobs/parse-text
+     POST /jobs
+     GET /recruiter/profile
+     PUT /recruiter/profile
+     GET /recruiter/goals
+     PUT /recruiter/goals
+     GET /recruiter/team
+     GET /recruiter/settings/pay-rate-prompt
+     PUT /recruiter/settings/pay-rate-prompt
+     POST /recruiter/jobs
+     GET /recruiter/jobs
+     GET /recruiter/jobs/export
+     GET /recruiter/jobs/stats
+     POST /recruiter/tasks
+     GET /recruiter/tasks
+     GET /submissions`,
+  ],
+  [
+    TEAM,
+    `GET /business-partners/:id
+     PUT /business-partners/:id
+     PUT /business-partners/:id/contacts/:contactId
+     DELETE /business-partners/:id/contacts/:contactId
+     GET /business-partners/:id/detail-stats
+     GET /business-partners/:id/activity
+     GET /business-partners/:id/revenue-trend
+     GET /business-partners/:id/jobs
+     POST /business-partners/:id/notes
+     POST /business-partners/:id/attachments
+     DELETE /business-partners/:id/attachments/:attachmentId
+     GET /candidate-search/match/:jobId
+     PUT /jobs/:id
+     GET /recruiter/jobs/:jobId
+     PUT /recruiter/jobs/:jobId
+     POST /recruiter/jobs/:jobId/notes
+     POST /recruiter/jobs/:jobId/attachments
+     DELETE /recruiter/jobs/:jobId/attachments/:attachmentId
+     GET /recruiter/jobs/:jobId/profitability
+     PUT /recruiter/jobs/:jobId/profitability
+     POST /recruiter/jobs/:jobId/estimate-pay-rate
+     GET /recruiter/jobs/:jobId/team-members
+     POST /recruiter/jobs/:jobId/team-members
+     PUT /recruiter/team-members/:teamMemberId
+     DELETE /recruiter/team-members/:teamMemberId
+     POST /recruiter/jobs/:jobId/source-candidates
+     GET /recruiter/jobs/:jobId/submissions
+     GET /recruiter/submissions/:submissionId
+     PUT /recruiter/submissions/:submissionId/status
+     POST /recruiter/submissions/:submissionId/notes
+     POST /recruiter/submissions/:submissionId/attachments
+     POST /recruiter/submissions/:submissionId/ai-score
+     GET /recruiter/submissions/:submissionId/related-jobs
+     POST /recruiter/submissions/:submissionId/interviews
+     PUT /recruiter/tasks/:taskId/status
+     PUT /recruiter/tasks/:taskId
+     DELETE /recruiter/tasks/:taskId
+     GET /submissions/job/:jobId
+     PUT /submissions/:id/status
+     POST /interviews
+     DELETE /interviews/:id
+     POST /interviews/:id/send-reminder
+     POST /interviews/:id/ai-score
+     POST /placements`,
+  ],
+  [
+    `${TEAM} interviewer`,
+    `POST /interviews/:id/notes
+     POST /interviews/:id/attachments`,
+  ],
+  [`${TEAM} interviewer candidate`, "GET /interviews/:id"],
+  [`${TEAM} candidate`, "PUT /interviews/:id"],
+  [
+    `${TEAM} candidate vendor`,
+    `GET /submissions/:id
+     GET /vendor/submissions/:submissionId`,
+  ],
+  ["candidate owner vendor", "GET /placements/:id"],
+  [
+    // Only the creator deletes, only the author changes a note, and a placement is its recruiter's.
+    "owner",
+    `DELETE /business-partners/:id
+     PUT /business-partners/:id/notes/:noteId
+     DELETE /business-partners/:id/notes/:noteId
+     DELETE /candidate-search/:id
+     DELETE /jobs/:id
+     PUT /recruiter/jobs/:jobId/notes/:noteId
+     DELETE /recruiter/jobs/:jobId/notes/:noteId
+     PUT /recruiter/submissions/:submissionId/notes/:noteId
+     DELETE /recruiter/submissions/:submissionId/notes/:noteId
+     PUT /interviews/:id/notes/:noteId
+     DELETE /interviews/:id/notes/:noteId
+     PUT /placements/:id
+     DELETE /placements/:id
+     PATCH /placements/:id/terminate
+     PATCH /placements/:id/onboarding
+     POST /placements/:id/notes
+     PUT /placements/:id/notes/:noteId
+     DELETE /placements/:id/notes/:noteId
+     POST /placements/:id/attachments
+     PUT /calendar-events/:eventId
+     DELETE /calendar-events/:eventId`,
+  ],
+  [
+    "admin owner",
+    `PUT /tickets/:ticketId
+     DELETE /tickets/:ticketId`,
+  ],
+  [
+    CANDIDATES,
+    `GET /candidate/profile
+     PUT /candidate/profile
+     POST /candidate/resume
+     POST /candidate/resume/upload
+     GET /candidate/resumes
+     GET /candidate/jobs
+     GET /candidate/jobs/:jobId
+     PUT /candidate/jobs/:jobId/saved
+     DELETE /candidate/jobs/:jobId/saved
+     POST /candidate/jobs/:jobId/apply
+     GET /candidate/submissions
+     GET /candidate/interviews
+     GET /candidate/onboarding
+     GET /experience
+     POST /experience
+     GET /skills
+     POST /skills
+     POST /skills/bulk
+     GET /submissions/candidate/my-applications`,
+  ],
+  [
+    "candidate",
+    `PATCH /candidate/resumes/:id/primary
+     DELETE /candidate/resumes/:id
+     PUT /experience/:id
+     DELETE /experience/:id
+     PUT /skills/:id
+     DELETE /skills/:id
+     DELETE /submissions/:id/withdraw`,
+  ],
+  [
+    VENDORS,
+    `GET /vendor/profile
+     PUT /vendor/profile
+     GET /vendor/jobs
+     GET /vendor/jobs/:jobId
+     POST /vendor/jobs/:jobId/submit
+     GET /vendor/submissions
+     POST /vendor/candidates
+     GET /vendor/candidates
+     GET /submissions/vendor/my-submissions`,
+  ],
+  [
+    "vendor",
+    `PUT /vendor/candidates/:candidateId
+     DELETE /vendor/candidates/:candidateId`,
+  ],
+].flatMap(([people, routes]) =>
+  routes
+    .trim()
+    .split(/\n\s*/)
+    .map((route) => [route, people.split(" ")]),
+);
+
+const nobodysId = "00000000-0000-4000-8000-000000000000";
+const later = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+const put = (json) => ({ method: "PUT", json });
+
+// Words that only turn up where the wrong person sees something. The owner writes them.
+const FOR_THE_TEAM = "KEEP-IN-TEAM";
+const FOR_THE_INTERVIEWER = "KEEP-AMONG-US";
+const FOR_THE_OWNER = "KEEP-TO-MYSELF";
+const ABOUT_THE_CANDIDATE = "ABOUT-ONE-CANDIDATE";
+
+/** A new set of records with everything on it, and the ids that go into the addresses. */
+const newRecords = async () => {
+  const unique = crypto.randomUUID();
+  const { businessPartner: client } = await get(recruiter, "/business-partners", {
+    json: { name: `Client ${unique}`, tax_id: FOR_THE_TEAM, assigned_to: colleague.user.id },
+  });
+  const job = await get(recruiter, "/recruiter/jobs", {
+    json: {
+      title: "Every route",
+      description: `Text ${FOR_THE_TEAM}`,
+      company_name: "Acme",
+      location: "Remote",
+      job_type: "full_time",
+      status: "active",
+      vendor_eligible: true,
+      business_partner_id: client.id,
+      account_manager_id: colleague.user.id,
+    },
+  });
+  const { teamMember } = await get(recruiter, `/recruiter/jobs/${job.id}/team-members`, {
+    json: { user_id: stranger.user.id, role: "other" },
+  });
+  const { contact } = await get(recruiter, `/business-partners/${client.id}/contacts`, { json: { name: "Contact" } });
+  const { candidate: added } = await get(recruiter, "/candidate-search", {
+    json: { email: `added${unique}@example.com`, first_name: "Added", last_name: "Person" },
+  });
+  const pooled = await get(vendor, "/vendor/candidates", {
+    json: { email: `pooled${unique}@example.com`, first_name: "Pooled", last_name: "Person" },
+  });
+
+  const { submission_id: applied } = await get(candidate, `/candidate/jobs/${job.id}/apply`, { json: {} });
+  const { submission_id: sent } = await get(vendor, `/vendor/jobs/${job.id}/submit`, {
+    json: { candidate_id: pooled.candidate_id },
+  });
+  const schedule = { submission_id: applied, scheduled_at: later(2), interviewer_id: interviewer.user.id };
+  const { interview } = await get(recruiter, "/interviews", { json: schedule });
+  await get(recruiter, `/interviews/${interview.id}`, put({ feedback: FOR_THE_INTERVIEWER }));
+  for (const id of [applied, sent]) {
+    await get(recruiter, `/recruiter/submissions/${id}/status`, put({ status: "offered" }));
+  }
+  const { placements } = await get(recruiter, "/placements?limit=100");
+  const placementOf = (id) => placements.find(({ submission_id }) => submission_id === id).id;
+
+  const task = await get(recruiter, "/recruiter/tasks", { json: { title: `Call ${FOR_THE_TEAM}`, job_id: job.id } });
+  const { event } = await get(recruiter, "/calendar-events", {
+    json: { title: FOR_THE_OWNER, date: later(1).slice(0, 10), start_time: "10:00", end_time: "11:00" },
+  });
+  const { user: me } = await get(recruiter, "/auth/me");
+  const { ticket } = await get(recruiter, "/tickets", {
+    json: { title: "Help", description: FOR_THE_OWNER, category: "Other", assignee_id: me.id },
+  });
+  const note = async (path) => {
+    await get(recruiter, `${path}/notes`, { json: { title: "t", content: FOR_THE_OWNER, isPrivate: true } });
+    const open = { title: "t", content: "For whoever reads notes here" };
+    return (await get(recruiter, `${path}/notes`, { json: open })).notes_history.at(-1).id;
+  };
+
+  const resume = new FormData();
+  resume.append("resume", new Blob(["%PDF-1.4 resume"], { type: "application/pdf" }), "resume.pdf");
+  await get(candidate, "/candidate/resume/upload", { form: resume });
+  const skill = await get(candidate, "/skills", { json: { skill_name: `Skill ${unique}`, category: "technical" } });
+  const experience = await get(candidate, "/experience", {
+    json: { job_title: "Dev", company_name: "Co", start_date: "2020-01-01", description: ABOUT_THE_CANDIDATE },
+  });
+  const [{ id: resumeId }] = (await get(candidate, "/candidate/resumes")).resumes;
+
+  const isVendor = (name) => VENDORS.includes(name);
+  const placementFor = (name) => placementOf(isVendor(name) ? sent : applied);
+  const submissionFor = (name) => (isVendor(name) ? sent : applied);
+  /** By how the address starts: the record in it, and a note on that record. */
+  const inAddress = {
+    "/business-partners": { id: () => client.id, note: await note(`/business-partners/${client.id}`) },
+    "/candidate-search": { id: () => added.id },
+    "/candidate/resumes": { id: () => resumeId },
+    "/experience": { id: () => experience.experience.id },
+    "/interviews": { id: () => interview.id, note: await note(`/interviews/${interview.id}`) },
+    "/jobs": { id: () => job.id },
+    "/placements": { id: placementFor, note: await note(`/placements/${placementOf(applied)}`) },
+    "/recruiter/jobs": { note: await note(`/recruiter/jobs/${job.id}`) },
+    "/recruiter/submissions": { note: await note(`/recruiter/submissions/${applied}`) },
+    "/skills": { id: () => skill.skill.id },
+    "/submissions": { id: submissionFor },
+  };
+  const named = {
+    jobId: () => job.id,
+    submissionId: submissionFor,
+    teamMemberId: () => teamMember.id,
+    contactId: () => contact.id,
+    candidateId: () => pooled.candidate_id,
+    taskId: () => task.id,
+    eventId: () => event.id,
+    ticketId: () => ticket.id,
+    attachmentId: () => nobodysId,
+    resumeId: () => nobodysId,
+  };
+  return {
+    clientId: client.id,
+    submissionFor,
+    address: (path, name) => {
+      const record = Object.entries(inAddress).find(([start]) => path.startsWith(`${start}/`))?.[1];
+      return path.replace(/:(\w+)/g, (_, key) => {
+        const id = key === "id" ? record?.id?.(name) : key === "noteId" ? record?.note : named[key]?.(name);
+        assert(id, `${path}: no record for :${key}`);
+        return id;
+      });
+    },
+  };
+};
+
+const RULE_OF = new Map(
+  execFileSync(process.execPath, ["node_modules/ts-node/dist/bin.js", "-T", "src/scripts/listRoutes.ts"], {
+    cwd: join(import.meta.dirname, ".."),
+    encoding: "utf8",
+  })
+    .split("\n")
+    .map((line) => line.match(/^((?:GET|POST|PUT|PATCH|DELETE) \S+) (\S+)$/))
+    .filter(Boolean)
+    .map(([, route, rule]) => [route, rule]),
+);
+
+const records = await newRecords();
+const seen = [];
+
+/** Sends a request that says as little as it can: enough to get past the door, too little to change much. */
+const knock = async (route, name, { address, submissionFor }) => {
+  const [method, path] = route.split(" ");
+  const names = ["POST /interviews", "POST /placements"].includes(route) ? { submission_id: submissionFor(name) } : {};
+  const reply = await call(PEOPLE[name], address(path, name), {
+    method,
+    json: method === "GET" ? undefined : names,
+  });
+  if (method === "GET") seen.push({ name, route, text: reply.text });
+  return reply;
+};
+
+test("every route is in the list above, and the list has no others", () => {
+  const listed = EXPECTED.map(([route]) => route);
+  assert.deepEqual(listed.toSorted(), [...new Set(listed)].toSorted(), "listed twice");
+  assert.deepEqual(listed.toSorted(), [...RULE_OF.keys()].toSorted());
+});
+
+test("everyone a route isn't for is refused", async () => {
+  const wrong = [];
+  for (const [route, people] of EXPECTED) {
+    for (const name of Object.keys(PEOPLE).filter((person) => !people.includes(person))) {
+      const { status } = await knock(route, name, records);
+      const refused = name === "visitor" ? [401] : [401, 403, 404];
+      if (!refused.includes(status)) wrong.push(`${name} ${route}: ${status}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("everyone a route is for gets in", async () => {
+  const wrong = [];
+  const tryAs = async (route, name, theirRecords) => {
+    const { status, text } = await knock(route, name, theirRecords);
+    // Tests have no AI account and no mailbox.
+    const isOffline = [502, 503].includes(status) && /ai-|parse|match|estimate|reminder/.test(route);
+    const mayBeGone = status === 404 && /:(attachment|resume)Id/.test(route);
+    const isIn = isOffline || mayBeGone || (status < 500 && ![401, 403, 404, 429].includes(status));
+    if (!isIn) wrong.push(`${name} ${route}: ${status} ${text.slice(0, 120)}`);
+  };
+  const isRemoval = ([route]) => route.startsWith("DELETE");
+  for (const [route, people] of EXPECTED.filter((entry) => !isRemoval(entry))) {
+    for (const name of people) await tryAs(route, name, records);
+  }
+  // Each person removes records of their own set. What hangs from a record goes before the record itself.
+  const isParent = (route) => /^DELETE .(jobs|business-partners|candidate-search|vendor.candidates).:\w+$/.test(route);
+  const turn = ([route]) => (isParent(route) ? 3 : route.split(":").length > 2 ? 1 : 2);
+  const removals = EXPECTED.filter(isRemoval).sort((a, b) => turn(a) - turn(b));
+  const sets = [records, await newRecords()];
+  for (const [route, people] of removals) {
+    for (const [index, name] of people.entries()) await tryAs(route, name, sets[index % sets.length]);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("nobody reads what isn't meant for them, wherever they look", async () => {
+  const readers = (words) => [...new Set(seen.filter(({ text }) => text.includes(words)).map(({ name }) => name))];
+  const where = (words, people) =>
+    seen.filter(({ name, text }) => !people.includes(name) && text.includes(words)).map((r) => `${r.name} ${r.route}`);
+  assert.deepEqual(where(FOR_THE_TEAM, TEAM.split(" ")), []);
+  assert.deepEqual(where(FOR_THE_INTERVIEWER, `${TEAM} interviewer`.split(" ")), []);
+  assert.deepEqual(where(FOR_THE_OWNER, ["admin", "owner"]), []);
+  assert.deepEqual(where(ABOUT_THE_CANDIDATE, `${RECRUITERS} candidate`.split(" ")), []);
+  // Recruiters are a name to everyone else. Only a placement has the address of its recruiter.
+  const { user: owner } = await get(recruiter, "/auth/me");
+  const team = [owner, colleague.user, interviewer.user, stranger.user];
+  const outsiders = `visitor ${CANDIDATES} ${VENDORS}`.split(" ");
+  const told = (values) =>
+    seen
+      .filter(({ name, text }) => outsiders.includes(name) && values.some((value) => text.includes(value)))
+      .map(({ name, route }) => `${name} ${route}`);
+  assert.deepEqual(told([...team.map(({ id }) => id), records.clientId]), []);
+  const hasAddress = told(team.map(({ email }) => email));
+  assert.deepEqual([...new Set(hasAddress.map((line) => line.split(" /")[1]))].toSorted(), [
+    "placements",
+    "placements/:id",
+  ]);
+  assert(seen.every(({ name, text }) => name !== "visitor" || !text.includes("@")));
+  // Had nobody read them at all, this would have proved nothing.
+  assert(TEAM.split(" ").every((name) => readers(FOR_THE_TEAM).includes(name)));
+  assert(readers(FOR_THE_INTERVIEWER).includes("interviewer"));
+  assert(readers(FOR_THE_OWNER).includes("owner"));
+  assert(readers(ABOUT_THE_CANDIDATE).includes("candidate"));
+});
+
+test("the rules a person signs in with are the ones the routes follow", async () => {
+  for (const [name, token] of Object.entries(PEOPLE).filter(([, person]) => person)) {
+    const { may } = (await get(token, "/auth/me")).user;
+    for (const [route, people] of EXPECTED) {
+      if (people.includes(name)) assert(may.includes(RULE_OF.get(route)), `${name} ${route}`);
+    }
+  }
+});

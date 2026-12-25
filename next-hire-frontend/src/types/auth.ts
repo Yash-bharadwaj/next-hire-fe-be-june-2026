@@ -14,6 +14,8 @@ export interface User {
   created_at: string;
   updated_at: string;
   last_login_at?: string | null;
+  /** The rules that let this person in, for menus, pages and buttons. */
+  may?: string[];
 }
 
 // Authentication request/response types
@@ -32,6 +34,8 @@ export interface SignupResponse {
   userId: string;
   email: string;
   role: UserRole;
+  /** Shows that this browser chose the password. Goes along with the emailed code. */
+  signupToken: string;
   emailSent?: boolean;
   warning?: string;
 }
@@ -51,19 +55,22 @@ export interface LoginResponse {
   refreshToken: string;
   user: User;
 }
- 
+
 export interface AuthProfileResponse {
   user: User;
-  profile?: Record<string, any> | null;
+  profile?: Record<string, unknown> | null;
 }
 
 export interface VerifyOTPRequest {
   email: string;
   otp: string;
+  signupToken?: string;
 }
 
 export interface ResendOTPRequest {
   email: string;
+  /** Shows that this is the person's own sign-up, so the server may say whether the email went out. */
+  signupToken?: string;
 }
 
 export interface ForgotPasswordRequest {
@@ -111,12 +118,10 @@ export interface AuthContextType {
   forgotPassword: (data: ForgotPasswordRequest) => Promise<void>;
   resetPassword: (data: ResetPasswordRequest) => Promise<void>;
   changePassword: (data: ChangePasswordRequest) => Promise<void>;
-  refreshToken: () => Promise<string>;
 
   // Utilities
   clearAuth: () => void;
   setUser: (user: User) => void;
-  updateUserRole: (role: UserRole) => void;
   loadProfile: () => Promise<User>;
 }
 

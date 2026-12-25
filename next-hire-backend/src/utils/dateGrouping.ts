@@ -10,8 +10,8 @@ export const monthGroupExpr = (columnRef: string) => {
   return dialect === "sqlite"
     ? Sequelize.fn("strftime", "%Y-%m", Sequelize.col(columnRef))
     : dialect === "postgres"
-    ? Sequelize.fn("to_char", Sequelize.col(columnRef), "YYYY-MM")
-    : Sequelize.fn("DATE_FORMAT", Sequelize.col(columnRef), "%Y-%m");
+      ? Sequelize.fn("to_char", Sequelize.col(columnRef), "YYYY-MM")
+      : Sequelize.fn("DATE_FORMAT", Sequelize.col(columnRef), "%Y-%m");
 };
 
 // Dialect-agnostic "hours between two timestamp columns" expression, e.g.

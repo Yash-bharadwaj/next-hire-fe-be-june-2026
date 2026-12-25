@@ -1,4 +1,6 @@
 import { apiClient } from "@/lib/api";
+import type { Placement } from "@/services/placementService";
+import type { Task } from "@/services/recruiterService";
 
 // Types for candidate profile
 export interface CandidateProfile {
@@ -27,18 +29,18 @@ export interface CandidateProfile {
 export interface UpdateProfileRequest {
   first_name?: string;
   last_name?: string;
-  phone?: string;
-  location?: string;
-  current_salary?: number;
-  expected_salary?: number;
-  experience_years?: number;
-  linkedin_url?: string;
-  portfolio_url?: string;
+  phone?: string | null;
+  location?: string | null;
+  current_salary?: number | null;
+  expected_salary?: number | null;
+  experience_years?: number | null;
+  linkedin_url?: string | null;
+  portfolio_url?: string | null;
   skills?: string[];
   availability_status?: "available" | "not_available" | "interviewing";
   preferred_job_types?: string[];
   preferred_locations?: string[];
-  bio?: string;
+  bio?: string | null;
 }
 
 export interface ProfileResponse {
@@ -56,12 +58,8 @@ export interface ProfileResponse {
 
 export interface UpdateProfileResponse {
   success: boolean;
-  message: string;
+  message?: string;
   data: CandidateProfile;
-}
-
-export interface UploadResumeRequest {
-  resume_url: string;
 }
 
 export interface CandidateResume {
@@ -93,8 +91,8 @@ export interface ResumesResponse {
 export interface OnboardingResponse {
   success: boolean;
   data: {
-    placements: any[];
-    tasks: any[];
+    placements: Placement[];
+    tasks: Task[];
   };
 }
 
@@ -103,128 +101,59 @@ class CandidateService {
    * Get candidate profile
    */
   async getProfile(): Promise<ProfileResponse> {
-    try {
-      const response = await apiClient.get<ProfileResponse>("/candidate/profile");
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<ProfileResponse["data"]>("/candidate/profile");
+    return response.data;
   }
 
   /**
    * Update candidate profile
    */
   async updateProfile(data: UpdateProfileRequest): Promise<UpdateProfileResponse> {
-    try {
-      const response = await apiClient.put<UpdateProfileResponse>("/candidate/profile", data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
-  }
-
-  /**
-   * Upload resume
-   */
-  async uploadResume(data: UploadResumeRequest): Promise<UploadResumeResponse> {
-    try {
-      const response = await apiClient.post<UploadResumeResponse>("/candidate/resume", data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.put<UpdateProfileResponse["data"]>("/candidate/profile", data);
+    return response.data;
   }
 
   /**
    * Upload resume file (PDF/DOC/DOCX)
    */
   async uploadResumeFile(file: File): Promise<UploadResumeResponse> {
-    try {
-      const formData = new FormData();
-      formData.append("resume", file);
+    const formData = new FormData();
+    formData.append("resume", file);
 
-      const response = await apiClient.upload<UploadResumeResponse["data"]>(
-        "/candidate/resume/upload",
-        formData
-      );
-      return response.data as UploadResumeResponse;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.upload<UploadResumeResponse["data"]>("/candidate/resume/upload", formData);
+    return response.data as UploadResumeResponse;
   }
 
   /**
    * Get all resumes for the logged-in candidate
    */
   async getResumes(): Promise<ResumesResponse> {
-    try {
-      const response = await apiClient.get<ResumesResponse["data"]>(
-        "/candidate/resumes"
-      );
-      return response.data as ResumesResponse;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<ResumesResponse["data"]>("/candidate/resumes");
+    return response.data as ResumesResponse;
   }
 
   /**
    * Mark a resume as the candidate's primary resume
    */
   async setPrimaryResume(resumeId: string): Promise<ResumesResponse> {
-    try {
-      const response = await apiClient.patch<ResumesResponse["data"]>(
-        `/candidate/resumes/${resumeId}/primary`
-      );
-      return response.data as ResumesResponse;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.patch<ResumesResponse["data"]>(`/candidate/resumes/${resumeId}/primary`);
+    return response.data as ResumesResponse;
   }
 
   /**
    * Delete a resume
    */
   async deleteResume(resumeId: string): Promise<ResumesResponse> {
-    try {
-      const response = await apiClient.delete<ResumesResponse["data"]>(
-        `/candidate/resumes/${resumeId}`
-      );
-      return response.data as ResumesResponse;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.delete<ResumesResponse["data"]>(`/candidate/resumes/${resumeId}`);
+    return response.data as ResumesResponse;
   }
 
   /**
    * Fetch onboarding tasks and placements after hire
    */
   async getOnboarding(): Promise<OnboardingResponse> {
-    try {
-      const response = await apiClient.get<OnboardingResponse>("/candidate/onboarding");
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
-  }
-
-  /**
-   * Handle API errors
-   */
-  private handleError(error: any): Error {
-    if (error.response?.data?.errors?.length > 0) {
-      const firstError = error.response.data.errors[0];
-      return new Error(firstError.message);
-    }
-
-    if (error.response?.data?.message) {
-      return new Error(error.response.data.message);
-    }
-
-    if (error.message) {
-      return new Error(error.message);
-    }
-
-    return new Error("An unexpected error occurred");
+    const response = await apiClient.get<OnboardingResponse["data"]>("/candidate/onboarding");
+    return response.data;
   }
 }
 

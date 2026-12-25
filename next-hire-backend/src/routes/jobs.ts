@@ -1,6 +1,6 @@
-import { Router } from "express";
+import { accessRouter } from "../access/accessRouter";
+import { aiLimiter } from "../middleware/rateLimits";
 import { body, param, query } from "express-validator";
-import { auth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { documentUpload } from "../middleware/upload";
 import {
@@ -9,41 +9,21 @@ import {
   createJob,
   updateJob,
   deleteJob,
-  getRecruiterJobs,
-  getVendorEligibleJobs,
   parseJobDescriptionAndCreateJob,
   parseJobTextAndCreateJob,
   aiSearchJobs,
 } from "../controllers/jobController";
 
-const router = Router();
+const router = accessRouter();
 
 // Validation rules
 const searchJobsValidation = [
-  query("page")
-    .optional()
-    .isInt({ min: 1 })
-    .withMessage("Page must be a positive integer"),
-  query("limit")
-    .optional()
-    .isInt({ min: 1, max: 100 })
-    .withMessage("Limit must be between 1 and 100"),
-  query("salary_min")
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage("Minimum salary must be positive"),
-  query("salary_max")
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage("Maximum salary must be positive"),
-  query("experience_min")
-    .optional()
-    .isInt({ min: 0 })
-    .withMessage("Minimum experience must be non-negative"),
-  query("experience_max")
-    .optional()
-    .isInt({ min: 0 })
-    .withMessage("Maximum experience must be non-negative"),
+  query("page").optional().isInt({ min: 1 }).withMessage("Page must be a positive integer"),
+  query("limit").optional().isInt({ min: 1, max: 100 }).withMessage("Limit must be between 1 and 100"),
+  query("salary_min").optional().isFloat({ min: 0 }).withMessage("Minimum salary must be positive"),
+  query("salary_max").optional().isFloat({ min: 0 }).withMessage("Maximum salary must be positive"),
+  query("experience_min").optional().isInt({ min: 0 }).withMessage("Minimum experience must be non-negative"),
+  query("experience_max").optional().isInt({ min: 0 }).withMessage("Maximum experience must be non-negative"),
   query("job_type")
     .optional()
     .isIn(["full_time", "part_time", "contract", "temporary"])
@@ -61,23 +41,11 @@ const createJobValidation = [
     .withMessage("Job description is required")
     .isLength({ min: 10 })
     .withMessage("Job description must be at least 10 characters"),
-  body("company_name")
-    .notEmpty()
-    .withMessage("Company name is required"),
-  body("location")
-    .notEmpty()
-    .withMessage("Location is required"),
-  body("job_type")
-    .isIn(["full_time", "part_time", "contract", "temporary"])
-    .withMessage("Invalid job type"),
-  body("salary_min")
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage("Minimum salary must be positive"),
-  body("salary_max")
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage("Maximum salary must be positive"),
+  body("company_name").notEmpty().withMessage("Company name is required"),
+  body("location").notEmpty().withMessage("Location is required"),
+  body("job_type").isIn(["full_time", "part_time", "contract", "temporary"]).withMessage("Invalid job type"),
+  body("salary_min").optional().isFloat({ min: 0 }).withMessage("Minimum salary must be positive"),
+  body("salary_max").optional().isFloat({ min: 0 }).withMessage("Maximum salary must be positive"),
   body("experience_min")
     .optional()
     .isInt({ min: 0, max: 50 })
@@ -86,137 +54,98 @@ const createJobValidation = [
     .optional()
     .isInt({ min: 0, max: 50 })
     .withMessage("Maximum experience must be between 0 and 50"),
-  body("required_skills")
-    .optional()
-    .isArray()
-    .withMessage("Required skills must be an array"),
-  body("preferred_skills")
-    .optional()
-    .isArray()
-    .withMessage("Preferred skills must be an array"),
-  body("status")
-    .optional()
-    .isIn(["draft", "active", "paused", "closed"])
-    .withMessage("Invalid status"),
-  body("priority")
-    .optional()
-    .isIn(["low", "medium", "high"])
-    .withMessage("Invalid priority"),
-  body("positions_available")
-    .optional()
-    .isInt({ min: 1 })
-    .withMessage("Positions available must be at least 1"),
-  body("vendor_eligible")
-    .optional()
-    .isBoolean()
-    .withMessage("Vendor eligible must be a boolean"),
-  body("remote_work_allowed")
-    .optional()
-    .isBoolean()
-    .withMessage("Remote work allowed must be a boolean"),
+  body("required_skills").optional().isArray().withMessage("Required skills must be an array"),
+  body("preferred_skills").optional().isArray().withMessage("Preferred skills must be an array"),
+  body("status").optional().isIn(["draft", "active", "paused", "closed"]).withMessage("Invalid status"),
+  body("priority").optional().isIn(["low", "medium", "high"]).withMessage("Invalid priority"),
+  body("positions_available").optional().isInt({ min: 1 }).withMessage("Positions available must be at least 1"),
+  body("vendor_eligible").optional().isBoolean().withMessage("Vendor eligible must be a boolean"),
+  body("remote_work_allowed").optional().isBoolean().withMessage("Remote work allowed must be a boolean"),
 ];
 
 const updateJobValidation = [
   param("id").isUUID().withMessage("Valid job ID is required"),
   body("title")
-    .optional()
+    .optional({ values: "null" })
     .isLength({ min: 2, max: 200 })
     .withMessage("Job title must be between 2 and 200 characters"),
   body("description")
-    .optional()
+    .optional({ values: "null" })
     .isLength({ min: 10 })
     .withMessage("Job description must be at least 10 characters"),
   body("job_type")
-    .optional()
+    .optional({ values: "null" })
     .isIn(["full_time", "part_time", "contract", "temporary"])
     .withMessage("Invalid job type"),
-  body("salary_min")
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage("Minimum salary must be positive"),
-  body("salary_max")
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage("Maximum salary must be positive"),
+  body("salary_min").optional({ values: "null" }).isFloat({ min: 0 }).withMessage("Minimum salary must be positive"),
+  body("salary_max").optional({ values: "null" }).isFloat({ min: 0 }).withMessage("Maximum salary must be positive"),
   body("experience_min")
-    .optional()
+    .optional({ values: "null" })
     .isInt({ min: 0, max: 50 })
     .withMessage("Minimum experience must be between 0 and 50"),
   body("experience_max")
-    .optional()
+    .optional({ values: "null" })
     .isInt({ min: 0, max: 50 })
     .withMessage("Maximum experience must be between 0 and 50"),
-  body("required_skills")
-    .optional()
-    .isArray()
-    .withMessage("Required skills must be an array"),
-  body("preferred_skills")
-    .optional()
-    .isArray()
-    .withMessage("Preferred skills must be an array"),
+  body("required_skills").optional({ values: "null" }).isArray().withMessage("Required skills must be an array"),
+  body("preferred_skills").optional({ values: "null" }).isArray().withMessage("Preferred skills must be an array"),
   body("status")
-    .optional()
+    .optional({ values: "null" })
     .isIn(["draft", "active", "paused", "closed"])
     .withMessage("Invalid status"),
-  body("priority")
-    .optional()
-    .isIn(["low", "medium", "high"])
-    .withMessage("Invalid priority"),
+  body("priority").optional({ values: "null" }).isIn(["low", "medium", "high"]).withMessage("Invalid priority"),
   body("positions_available")
-    .optional()
+    .optional({ values: "null" })
     .isInt({ min: 1 })
     .withMessage("Positions available must be at least 1"),
-  body("vendor_eligible")
-    .optional()
-    .isBoolean()
-    .withMessage("Vendor eligible must be a boolean"),
+  body("vendor_eligible").optional({ values: "null" }).isBoolean().withMessage("Vendor eligible must be a boolean"),
   body("remote_work_allowed")
-    .optional()
+    .optional({ values: "null" })
     .isBoolean()
     .withMessage("Remote work allowed must be a boolean"),
 ];
 
-const jobIdValidation = [
-  param("id").isUUID().withMessage("Valid job ID is required"),
-];
+const jobIdValidation = [param("id").isUUID().withMessage("Valid job ID is required")];
 
 // Public routes (no authentication required)
-router.get("/", searchJobsValidation, validate, getJobs);
-router.get("/:id/public", jobIdValidation, validate, getJobById);
+router.get("/", "job.browse", searchJobsValidation, validate, getJobs);
+router.get("/:id/public", "job.viewPublicPage", jobIdValidation, validate, getJobById);
 
 // AI-powered job search (recruiter-only) - extracts filters from free text,
 // then searches the exact same way as the manual filters above.
 router.post(
   "/ai-search",
-  auth,
+  "job.search",
+  aiLimiter,
   [body("query").notEmpty().withMessage("A search query is required")],
   validate,
-  aiSearchJobs
+  aiSearchJobs,
 );
 
 // Upload + AI-parse a job description and create a draft job (recruiter-only)
-router.post("/parse", auth, documentUpload.single("job_description"), parseJobDescriptionAndCreateJob);
+router.post(
+  "/parse",
+  "job.create",
+  aiLimiter,
+  documentUpload.single("job_description"),
+  parseJobDescriptionAndCreateJob,
+);
 
 // AI-parse free-text (pasted email, or a recruiter's own description) and
 // create a draft job - backs the "AI Assistant" / "From Email" create-job options.
 router.post(
   "/parse-text",
-  auth,
+  "job.create",
+  aiLimiter,
   [body("text").notEmpty().withMessage("Job description text is required")],
   validate,
-  parseJobTextAndCreateJob
+  parseJobTextAndCreateJob,
 );
 
 // Protected routes (authentication required)
-router.get("/:id", auth, jobIdValidation, validate, getJobById);
-router.post("/", auth, createJobValidation, validate, createJob);
-router.put("/:id", auth, updateJobValidation, validate, updateJob);
-router.delete("/:id", auth, jobIdValidation, validate, deleteJob);
-
-// Recruiter-specific routes
-router.get("/recruiter/my-jobs", auth, searchJobsValidation, validate, getRecruiterJobs);
-
-// Vendor-specific routes
-router.get("/vendor/eligible", auth, searchJobsValidation, validate, getVendorEligibleJobs);
+router.get("/:id", "job.view", jobIdValidation, validate, getJobById);
+router.post("/", "job.create", createJobValidation, validate, createJob);
+router.put("/:id", "job.manage", updateJobValidation, validate, updateJob);
+router.delete("/:id", "job.delete", jobIdValidation, validate, deleteJob);
 
 export default router;

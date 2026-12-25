@@ -1,47 +1,25 @@
 import path from "path";
-import express from "express";
+import { shapeResponse } from "./middleware/shapeResponse";
+import express, { type RequestHandler } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import compression from "compression";
 import cookieParser from "cookie-parser";
-import rateLimit from "express-rate-limit";
 import dotenv from "dotenv";
 
-import { sequelize, applyAssociations } from "./models";
+import { sequelize } from "./models";
 import { logger } from "./utils/logger";
 import { errorHandler } from "./middleware/errorHandler";
 import { notFoundHandler } from "./middleware/notFoundHandler";
-import {
-  ensureCandidateCreatedByColumn,
-  ensureJobAndSubmissionJsonColumns,
-  ensureCandidateSkillsSchema,
-  ensureSubmissionsSchema,
-  ensureUserProfileImageColumn,
-  ensureEmbeddingColumns,
-  ensurePgVectorSupport,
-  ensureNewSubmissionStatuses,
-  ensureHumanReadableIds,
-  ensureNewTaskStatuses,
-} from "./utils/schemaPatcher";
+import { apiLimiter } from "./middleware/rateLimits";
+import { isValidLocalLink } from "./services/storageService";
+import { assertJwtConfig } from "./utils/jwt";
+import { findMissingColumns, runMigrations } from "./migrations";
 
 // Routes
-import authRoutes from "./routes/auth";
-import candidateRoutes from "./routes/candidate";
-import recruiterRoutes from "./routes/recruiter";
-import vendorRoutes from "./routes/vendor";
-import jobRoutes from "./routes/jobs";
-import submissionRoutes from "./routes/submissions";
-import experienceRoutes from "./routes/experience";
-import skillsRoutes from "./routes/skills";
-import candidateSearchRoutes from "./routes/candidateSearch";
-import interviewRoutes from "./routes/interviews";
-import placementRoutes from "./routes/placements";
-import businessPartnerRoutes from "./routes/businessPartners";
-import dashboardRoutes from "./routes/dashboard";
-import fileRoutes from "./routes/files";
-import calendarEventRoutes from "./routes/calendarEvents";
-import ticketRoutes from "./routes/tickets";
+import { API } from "./routes";
+import { uploadsRoot } from "./config/uploads";
 
 // Load environment variables
 dotenv.config();
@@ -59,15 +37,6 @@ if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
 
-// Rate limiting
-const limiter = rateLimit({
-  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW || "15") * 60 * 1000, // 15 minutes
-  max: parseInt(process.env.RATE_LIMIT_MAX || "100"), // limit each IP to 100 requests per windowMs
-  message: {
-    error: "Too many requests from this IP, please try again later.",
-  },
-});
-
 // Middleware
 // Document previews (Job/Candidate/etc. "View" action) embed the resolved
 // file URL in an <iframe> on the frontend's origin. Helmet's default CSP
@@ -78,11 +47,7 @@ const limiter = rateLimit({
 // frame-ancestors to the same origins already trusted for CORS below.
 const frameAncestors =
   process.env.NODE_ENV === "production"
-    ? [
-        "'self'",
-        "https://*.amplifyapp.com",
-        ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
-      ]
+    ? ["'self'", "https://*.amplifyapp.com", ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : [])]
     : ["'self'", "http://localhost:3000", "http://localhost:5173", "http://localhost:8080"];
 
 app.use(
@@ -94,7 +59,7 @@ app.use(
         "frame-ancestors": frameAncestors,
       },
     },
-  })
+  }),
 );
 app.use(
   cors({
@@ -104,37 +69,39 @@ app.use(
             // Allow server-to-server / health-check requests with no Origin header,
             // any Amplify-hosted frontend (*.amplifyapp.com), and an optional
             // explicit FRONTEND_URL override (e.g. for a future custom domain).
-            if (
-              !origin ||
-              /\.amplifyapp\.com$/.test(origin) ||
-              origin === process.env.FRONTEND_URL
-            ) {
+            if (!origin || /\.amplifyapp\.com$/.test(origin) || origin === process.env.FRONTEND_URL) {
               callback(null, true);
             } else {
               callback(new Error("Not allowed by CORS"));
             }
           }
-        : [
-            "http://localhost:3000",
-            "http://localhost:5173",
-            "http://localhost:8080",
-          ],
+        : ["http://localhost:3000", "http://localhost:5173", "http://localhost:8080"],
     credentials: true,
-  })
+  }),
 );
-app.use(compression() as any);
+app.use(compression() as unknown as RequestHandler);
 app.use(
   morgan("combined", {
     stream: { write: (message) => logger.info(message.trim()) },
-  })
+  }),
 );
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(cookieParser());
-app.use(limiter);
+app.use(apiLimiter);
 
-// Serve uploaded files (avatars, resumes, etc.)
-app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+// Profile pictures are public. Every other upload (résumés, contracts, job
+// documents) needs a link signed by /files/resolve, which checks access first.
+app.use("/uploads/avatars", express.static(path.join(uploadsRoot, "avatars")));
+app.use(
+  "/uploads/documents",
+  (req, res, next) => {
+    const filePath = `/uploads/documents${decodeURIComponent(req.path)}`;
+    if (isValidLocalLink(filePath, req.query.expires, req.query.signature)) return next();
+    res.status(403).json({ success: false, message: "This link has expired or is not valid." });
+  },
+  express.static(path.join(uploadsRoot, "documents")),
+);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -147,22 +114,8 @@ app.get("/health", (req, res) => {
 });
 
 // API Routes
-app.use(`/api/${API_VERSION}/auth`, authRoutes);
-app.use(`/api/${API_VERSION}/candidate`, candidateRoutes);
-app.use(`/api/${API_VERSION}/recruiter`, recruiterRoutes);
-app.use(`/api/${API_VERSION}/vendor`, vendorRoutes);
-app.use(`/api/${API_VERSION}/jobs`, jobRoutes);
-app.use(`/api/${API_VERSION}/submissions`, submissionRoutes);
-app.use(`/api/${API_VERSION}/experience`, experienceRoutes);
-app.use(`/api/${API_VERSION}/skills`, skillsRoutes);
-app.use(`/api/${API_VERSION}/candidate-search`, candidateSearchRoutes);
-app.use(`/api/${API_VERSION}/interviews`, interviewRoutes);
-app.use(`/api/${API_VERSION}/placements`, placementRoutes);
-app.use(`/api/${API_VERSION}/business-partners`, businessPartnerRoutes);
-app.use(`/api/${API_VERSION}/dashboard`, dashboardRoutes);
-app.use(`/api/${API_VERSION}/files`, fileRoutes);
-app.use(`/api/${API_VERSION}/calendar-events`, calendarEventRoutes);
-app.use(`/api/${API_VERSION}/tickets`, ticketRoutes);
+app.use(`/api/${API_VERSION}`, shapeResponse);
+Object.entries(API).forEach(([path, { routes }]) => app.use(`/api/${API_VERSION}${path}`, routes));
 
 // Error handling middleware
 app.use(notFoundHandler);
@@ -171,42 +124,18 @@ app.use(errorHandler);
 // Database connection and server start
 const startServer = async () => {
   try {
-    await ensureCandidateCreatedByColumn();
-    await ensureJobAndSubmissionJsonColumns();
-    await ensureCandidateSkillsSchema();
-    await ensureSubmissionsSchema();
-    await ensureUserProfileImageColumn();
-    await ensureEmbeddingColumns();
-    await ensureNewSubmissionStatuses();
-    await ensureNewTaskStatuses();
-    applyAssociations();
-    // Test database connection
+    assertJwtConfig();
     await sequelize.authenticate();
     logger.info("Database connection has been established successfully.");
 
-    // Sync database schema (no migration framework is in use yet, so this
-    // also runs in production to keep tables up to date on every deploy).
-    try {
-      // Use alter: true to preserve existing data while updating schema.
-      // drop: false stops Sequelize from dropping/altering columns that
-      // aren't part of a model (e.g. the raw pgvector `embedding_vector`
-      // shadow columns managed by ensurePgVectorSupport) - without this,
-      // every sync drops and empties those columns.
-      // IMPORTANT: Do NOT use force: true as it drops all tables and data!
-      await sequelize.sync({ alter: { drop: false } });
-      logger.info("Database synchronized successfully.");
-
-      // No-op on SQLite; on Postgres enables pgvector + similarity indexes.
-      await ensurePgVectorSupport();
-
-      // Backfill human-readable IDs for any rows created before the hooks.
-      await ensureHumanReadableIds();
-    } catch (syncError) {
-      logger.error("Database sync failed:", syncError);
-      logger.warn(
-        "Database sync failed. If you need to recreate the database, run: npm run db:reset"
-      );
-      // Don't automatically drop the database - user data is important!
+    // Stops the start if a change fails: a deployment then keeps the previous
+    // version running instead of serving errors from a half-updated database.
+    await runMigrations();
+    if (process.env.NODE_ENV !== "production") {
+      const missing = await findMissingColumns();
+      if (missing.length) {
+        logger.error(`Columns without a migration (see src/migrations/index.ts): ${missing.join(", ")}`);
+      }
     }
 
     // Start server

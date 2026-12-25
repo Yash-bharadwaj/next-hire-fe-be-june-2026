@@ -1,5 +1,10 @@
+import type { WithAccess } from "@/lib/access";
+import type { DocumentRecord } from "@/components/DocumentsPanel";
+import type { NoteRecord } from "@/components/NotesPanel";
 import { apiClient, ApiResponse, PaginatedResponse } from "@/lib/api";
-import { getPriorityColor as getPriorityColorUtil } from "@/lib/format";
+import type { Submission } from "@/services/submissionService";
+
+export type { Submission };
 
 export interface RecruiterGoals {
   placements?: number;
@@ -29,12 +34,12 @@ export interface RecruiterProfile {
 export interface UpdateRecruiterProfileRequest {
   first_name?: string;
   last_name?: string;
-  phone?: string;
-  company_name?: string;
-  company_website?: string;
-  job_title?: string;
-  department?: string;
-  bio?: string;
+  phone?: string | null;
+  company_name?: string | null;
+  company_website?: string | null;
+  job_title?: string | null;
+  department?: string | null;
+  bio?: string | null;
 }
 
 export interface RecruiterProfileResponse {
@@ -57,13 +62,17 @@ export type JobPriority = "low" | "medium" | "high";
 
 export type WorkSchedule = "day_shift" | "night_shift" | "rotating_shift" | "flexible";
 
-export interface Job {
+export interface Job extends WithAccess {
   id: string;
+  job_id: string;
   title: string;
   description: string;
   external_description?: string;
   company_name: string;
   location: string;
+  city?: string;
+  state?: string;
+  country?: string;
   job_type: JobType;
   salary_min?: number;
   salary_max?: number;
@@ -107,43 +116,65 @@ export interface Job {
   primaryRecruiter?: TeamMember;
   accountManager?: TeamMember;
   assignee?: TeamMember;
+  submission_count?: number;
+  notes_history?: (NoteRecord | OldNote)[];
+  attachments?: (DocumentRecord | OldAttachment)[];
 }
 
+/** Notes and files saved before they had an id of their own. */
+export interface OldNote {
+  id?: undefined;
+  note?: string;
+  by?: string;
+  at: string;
+}
+
+export interface OldAttachment {
+  id?: undefined;
+  url: string;
+  name: string;
+  at: string;
+}
+
+/** null leaves a field empty. */
 export interface CreateJobRequest {
   title: string;
   description: string;
   external_description?: string;
   company_name?: string;
   business_partner_id?: string;
-  client_contact_id?: string;
-  primary_recruiter_id?: string;
-  account_manager_id?: string;
+  client_contact_id?: string | null;
+  primary_recruiter_id?: string | null;
+  account_manager_id?: string | null;
   location: string;
+  city?: string | null;
+  state?: string | null;
+  country?: string;
   job_type: JobType;
-  salary_min?: number;
-  salary_max?: number;
+  salary_min?: number | null;
+  salary_max?: number | null;
   salary_currency?: string;
-  bill_rate_min?: number;
-  bill_rate_max?: number;
-  experience_min?: number;
-  experience_max?: number;
+  bill_rate_min?: number | null;
+  bill_rate_max?: number | null;
+  experience_min?: number | null;
+  experience_max?: number | null;
   required_skills?: string[];
   preferred_skills?: string[];
-  education_requirements?: string;
-  work_schedule?: WorkSchedule;
+  education_requirements?: string | null;
+  work_schedule?: WorkSchedule | null;
   status?: JobStatus;
   priority?: JobPriority;
   positions_available?: number;
-  max_submissions_allowed?: number;
+  max_submissions_allowed?: number | null;
   vendor_eligible?: boolean;
   remote_work_allowed?: boolean;
-  start_date?: string;
-  end_date?: string;
-  application_deadline?: string;
-  assigned_to?: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  application_deadline?: string | null;
+  assigned_to?: string | null;
 }
 
-export interface UpdateJobRequest extends Partial<CreateJobRequest> {}
+export type UpdateJobRequest = Partial<CreateJobRequest>;
 
 // A recruiter user, for Primary Recruiter / Account Manager / Assigned To dropdowns
 export interface TeamMember {
@@ -206,32 +237,6 @@ export type SubmissionStatus =
   | "interviewed"
   | "offered";
 
-export interface Submission {
-  id: string;
-  job_id: string;
-  candidate_id: string;
-  vendor_id?: string;
-  cover_letter?: string;
-  expected_salary?: number;
-  availability_date?: string;
-  status: SubmissionStatus;
-  ai_score?: number;
-  notes?: string;
-  submitted_at: string;
-  updated_at: string;
-  job?: Job;
-  candidate?: {
-    id: string;
-    first_name?: string;
-    last_name?: string;
-    email: string;
-    phone?: string;
-    resume_url?: string;
-    experience_years?: number;
-    skills?: string[];
-  };
-}
-
 export interface UpdateSubmissionStatusRequest {
   status: SubmissionStatus;
   notes?: string;
@@ -257,36 +262,14 @@ export interface Interview {
   submission?: Submission;
 }
 
-export interface ScheduleInterviewRequest {
-  interviewer_id?: string;
-  interview_type: InterviewType;
-  scheduled_at: string;
-  duration_minutes?: number;
-  location?: string;
-  meeting_url?: string;
-  notes?: string;
-}
-
 // Task types
 export type TaskStatus = "not_started" | "in_progress" | "completed" | "not_applicable";
 export type TaskPriority = "low" | "medium" | "high";
 
-export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
-  not_started: "Not Started",
-  in_progress: "In Progress",
-  completed: "Completed",
-  not_applicable: "Not Applicable",
-};
-
 // Canonical display order for every task status dropdown/filter in the app.
-export const TASK_STATUS_OPTIONS: TaskStatus[] = [
-  "not_started",
-  "in_progress",
-  "completed",
-  "not_applicable",
-];
+export const TASK_STATUS_OPTIONS: TaskStatus[] = ["not_started", "in_progress", "completed", "not_applicable"];
 
-export interface Task {
+export interface Task extends WithAccess {
   id: string;
   title: string;
   description?: string;
@@ -330,10 +313,6 @@ export interface UpdateTaskRequest {
   status?: TaskStatus;
 }
 
-export interface UpdateTaskStatusRequest {
-  status: TaskStatus;
-}
-
 // Job profitability types
 export interface JobProfitability {
   id: string;
@@ -368,9 +347,9 @@ export interface SingleJobProfitabilityResponse {
 }
 
 // API Response types
-export interface JobsResponse extends PaginatedResponse<Job> {}
-export interface SubmissionsResponse extends PaginatedResponse<Submission> {}
-export interface TasksResponse extends PaginatedResponse<Task> {}
+export type JobsResponse = PaginatedResponse<Job>;
+export type SubmissionsResponse = PaginatedResponse<Submission>;
+export type TasksResponse = PaginatedResponse<Task>;
 
 export interface SingleJobResponse {
   success: boolean;
@@ -404,164 +383,105 @@ class RecruiterService {
    * Get recruiter profile
    */
   async getProfile(): Promise<RecruiterProfileResponse> {
-    try {
-      const response = await apiClient.get<RecruiterProfileResponse>("/recruiter/profile");
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<RecruiterProfileResponse["data"]>("/recruiter/profile");
+    return response.data;
   }
 
   /**
    * Update recruiter profile
    */
   async updateProfile(data: UpdateRecruiterProfileRequest): Promise<ApiResponse<RecruiterProfile>> {
-    try {
-      const response = await apiClient.put<ApiResponse<RecruiterProfile>>("/recruiter/profile", data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.put<RecruiterProfile>("/recruiter/profile", data);
+    return response.data;
   }
 
   async getGoals(): Promise<ApiResponse<{ goals: RecruiterGoals }>> {
-    try {
-      const response = await apiClient.get<{ goals: RecruiterGoals }>("/recruiter/goals");
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<{ goals: RecruiterGoals }>("/recruiter/goals");
+    return response.data;
   }
 
   async updateGoals(goals: RecruiterGoals): Promise<ApiResponse<{ goals: RecruiterGoals }>> {
-    try {
-      const response = await apiClient.put<{ goals: RecruiterGoals }>("/recruiter/goals", goals);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.put<{ goals: RecruiterGoals }>("/recruiter/goals", goals);
+    return response.data;
   }
 
   /**
    * List recruiter users, for Primary Recruiter / Account Manager / Assigned To dropdowns
    */
   async getTeamMembers(): Promise<TeamMember[]> {
-    try {
-      const response = await apiClient.get<TeamMembersResponse>("/recruiter/team");
-      return response.data.data.members;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<TeamMembersResponse["data"]>("/recruiter/team");
+    return response.data.data.members;
   }
 
   /**
    * Create a new job
    */
   async createJob(data: CreateJobRequest): Promise<SingleJobResponse> {
-    try {
-      const response = await apiClient.post<SingleJobResponse>("/recruiter/jobs", data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.post<SingleJobResponse["data"]>("/recruiter/jobs", data);
+    return response.data;
   }
 
   /**
    * Get recruiter's jobs
    */
-  async getJobs(filters: {
-    page?: number;
-    limit?: number;
-    status?: JobStatus;
-    priority?: JobPriority;
-    job_type?: JobType;
-  } = {}): Promise<JobsResponse> {
-    try {
-      const params = new URLSearchParams();
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== "") {
-          params.append(key, value.toString());
-        }
-      });
-
-      const response = await apiClient.get<JobsResponse>(`/recruiter/jobs?${params.toString()}`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+  async getJobs(
+    filters: {
+      page?: number;
+      limit?: number;
+      status?: JobStatus;
+      priority?: JobPriority;
+      job_type?: JobType;
+    } = {},
+  ): Promise<JobsResponse> {
+    const response = await apiClient.get<JobsResponse["data"]>("/recruiter/jobs", filters);
+    return response.data;
   }
 
   /**
    * Get job details
    */
   async getJobDetails(jobId: string): Promise<SingleJobResponse> {
-    try {
-      const response = await apiClient.get<SingleJobResponse>(`/recruiter/jobs/${jobId}`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<SingleJobResponse["data"]>(`/recruiter/jobs/${jobId}`);
+    return response.data;
   }
 
   /**
    * Update job
    */
   async updateJob(jobId: string, data: UpdateJobRequest): Promise<SingleJobResponse> {
-    try {
-      const response = await apiClient.put<SingleJobResponse>(`/recruiter/jobs/${jobId}`, data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.put<SingleJobResponse["data"]>(`/recruiter/jobs/${jobId}`, data);
+    return response.data;
   }
 
   /**
    * Get submissions for a job
    */
-  async getJobSubmissions(jobId: string, filters: {
-    page?: number;
-    limit?: number;
-    status?: SubmissionStatus;
-    sort_by?: "submitted_at" | "ai_score" | "status";
-    sort_order?: "ASC" | "DESC";
-  } = {}): Promise<SubmissionsResponse> {
-    try {
-      const params = new URLSearchParams();
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== "") {
-          params.append(key, value.toString());
-        }
-      });
-
-      const response = await apiClient.get<SubmissionsResponse>(`/recruiter/jobs/${jobId}/submissions?${params.toString()}`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
-  }
-
-  /**
-   * Get submission details
-   */
-  async getSubmissionDetails(submissionId: string): Promise<SingleSubmissionResponse> {
-    try {
-      const response = await apiClient.get<SingleSubmissionResponse>(`/recruiter/submissions/${submissionId}`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+  async getJobSubmissions(
+    jobId: string,
+    filters: {
+      page?: number;
+      limit?: number;
+      status?: SubmissionStatus;
+      sort_by?: "submitted_at" | "ai_score" | "status";
+      sort_order?: "ASC" | "DESC";
+    } = {},
+  ): Promise<SubmissionsResponse> {
+    const response = await apiClient.get<SubmissionsResponse["data"]>(`/recruiter/jobs/${jobId}/submissions`, filters);
+    return response.data;
   }
 
   /**
    * Update submission status
    */
-  async updateSubmissionStatus(submissionId: string, data: UpdateSubmissionStatusRequest): Promise<SingleSubmissionResponse> {
-    try {
-      const response = await apiClient.put<SingleSubmissionResponse>(`/recruiter/submissions/${submissionId}/status`, data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+  async updateSubmissionStatus(
+    submissionId: string,
+    data: UpdateSubmissionStatusRequest,
+  ): Promise<SingleSubmissionResponse> {
+    const response = await apiClient.put<SingleSubmissionResponse["data"]>(
+      `/recruiter/submissions/${submissionId}/status`,
+      data,
+    );
+    return response.data;
   }
 
   /**
@@ -569,14 +489,10 @@ class RecruiterService {
    */
   async addSubmissionNote(
     submissionId: string,
-    data: { title?: string; content: string; category?: string; isPrivate?: boolean; tags?: string[] }
+    data: { title?: string; content: string; category?: string; isPrivate?: boolean; tags?: string[] },
   ): Promise<ApiResponse> {
-    try {
-      const response = await apiClient.post<ApiResponse>(`/recruiter/submissions/${submissionId}/notes`, data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.post<ApiResponse["data"]>(`/recruiter/submissions/${submissionId}/notes`, data);
+    return response.data;
   }
 
   /**
@@ -585,31 +501,23 @@ class RecruiterService {
   async updateSubmissionNote(
     submissionId: string,
     noteId: string,
-    data: { title?: string; content?: string; category?: string; isPrivate?: boolean; tags?: string[] }
+    data: { title?: string; content?: string; category?: string; isPrivate?: boolean; tags?: string[] },
   ): Promise<ApiResponse> {
-    try {
-      const response = await apiClient.put<ApiResponse>(
-        `/recruiter/submissions/${submissionId}/notes/${noteId}`,
-        data
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.put<ApiResponse["data"]>(
+      `/recruiter/submissions/${submissionId}/notes/${noteId}`,
+      data,
+    );
+    return response.data;
   }
 
   /**
    * Delete a note from a submission
    */
   async deleteSubmissionNote(submissionId: string, noteId: string): Promise<ApiResponse> {
-    try {
-      const response = await apiClient.delete<ApiResponse>(
-        `/recruiter/submissions/${submissionId}/notes/${noteId}`
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.delete<ApiResponse["data"]>(
+      `/recruiter/submissions/${submissionId}/notes/${noteId}`,
+    );
+    return response.data;
   }
 
   /**
@@ -617,66 +525,46 @@ class RecruiterService {
    */
   async addSubmissionAttachment(
     submissionId: string,
-    data: { file?: File; url?: string; name?: string; document_type?: string; valid_from?: string; valid_to?: string }
+    data: { file?: File; url?: string; name?: string; document_type?: string; valid_from?: string; valid_to?: string },
   ): Promise<ApiResponse> {
-    try {
-      const formData = new FormData();
-      if (data.file) formData.append("file", data.file);
-      if (data.url) formData.append("url", data.url);
-      if (data.name) formData.append("name", data.name);
-      if (data.document_type) formData.append("document_type", data.document_type);
-      if (data.valid_from) formData.append("valid_from", data.valid_from);
-      if (data.valid_to) formData.append("valid_to", data.valid_to);
-      const response = await apiClient.upload<ApiResponse>(
-        `/recruiter/submissions/${submissionId}/attachments`,
-        formData
-      );
-      return response.data as unknown as ApiResponse;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const formData = new FormData();
+    if (data.file) formData.append("file", data.file);
+    if (data.url) formData.append("url", data.url);
+    if (data.name) formData.append("name", data.name);
+    if (data.document_type) formData.append("document_type", data.document_type);
+    if (data.valid_from) formData.append("valid_from", data.valid_from);
+    if (data.valid_to) formData.append("valid_to", data.valid_to);
+    const response = await apiClient.upload<ApiResponse>(
+      `/recruiter/submissions/${submissionId}/attachments`,
+      formData,
+    );
+    return response.data as unknown as ApiResponse;
   }
 
   /**
    * Have the AI agent (re-)score this candidate against the job, persisting
    * a real ai_score + ai_reasoning (never a fabricated number).
    */
-  async assignSubmissionAiAgent(submissionId: string): Promise<ApiResponse<{ ai_score: number; ai_reasoning: string }>> {
-    try {
-      const response = await apiClient.post<ApiResponse<{ ai_score: number; ai_reasoning: string }>>(
-        `/recruiter/submissions/${submissionId}/ai-score`
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+  async assignSubmissionAiAgent(
+    submissionId: string,
+  ): Promise<ApiResponse<{ ai_score: number; ai_reasoning: string }>> {
+    const response = await apiClient.post<{ ai_score: number; ai_reasoning: string }>(
+      `/recruiter/submissions/${submissionId}/ai-score`,
+    );
+    return response.data;
   }
 
   /**
    * Other active jobs that might suit this candidate, ranked by real
    * required/preferred skill overlap.
    */
-  async getRelatedJobsForSubmission(submissionId: string): Promise<ApiResponse<{ jobs: any[] }>> {
-    try {
-      const response = await apiClient.get<ApiResponse<{ jobs: any[] }>>(
-        `/recruiter/submissions/${submissionId}/related-jobs`
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
-  }
-
-  /**
-   * Schedule interview
-   */
-  async scheduleInterview(submissionId: string, data: ScheduleInterviewRequest): Promise<SingleInterviewResponse> {
-    try {
-      const response = await apiClient.post<SingleInterviewResponse>(`/recruiter/submissions/${submissionId}/interviews`, data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+  async getRelatedJobsForSubmission(
+    submissionId: string,
+  ): Promise<ApiResponse<{ jobs: { job: Job; matchScore: number }[] }>> {
+    const response = await apiClient.get<{ jobs: { job: Job; matchScore: number }[] }>(
+      `/recruiter/submissions/${submissionId}/related-jobs`,
+    );
+    return response.data;
   }
 
   /**
@@ -684,14 +572,10 @@ class RecruiterService {
    */
   async addJobNote(
     jobId: string,
-    data: { title?: string; content: string; category?: string; isPrivate?: boolean; tags?: string[] }
+    data: { title?: string; content: string; category?: string; isPrivate?: boolean; tags?: string[] },
   ): Promise<ApiResponse> {
-    try {
-      const response = await apiClient.post<ApiResponse>(`/recruiter/jobs/${jobId}/notes`, data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.post<ApiResponse["data"]>(`/recruiter/jobs/${jobId}/notes`, data);
+    return response.data;
   }
 
   /**
@@ -700,26 +584,18 @@ class RecruiterService {
   async updateJobNote(
     jobId: string,
     noteId: string,
-    data: { title?: string; content?: string; category?: string; isPrivate?: boolean; tags?: string[] }
+    data: { title?: string; content?: string; category?: string; isPrivate?: boolean; tags?: string[] },
   ): Promise<ApiResponse> {
-    try {
-      const response = await apiClient.put<ApiResponse>(`/recruiter/jobs/${jobId}/notes/${noteId}`, data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.put<ApiResponse["data"]>(`/recruiter/jobs/${jobId}/notes/${noteId}`, data);
+    return response.data;
   }
 
   /**
    * Delete a note from a job
    */
   async deleteJobNote(jobId: string, noteId: string): Promise<ApiResponse> {
-    try {
-      const response = await apiClient.delete<ApiResponse>(`/recruiter/jobs/${jobId}/notes/${noteId}`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.delete<ApiResponse["data"]>(`/recruiter/jobs/${jobId}/notes/${noteId}`);
+    return response.data;
   }
 
   /**
@@ -727,33 +603,27 @@ class RecruiterService {
    */
   async addJobAttachment(
     jobId: string,
-    data: { file?: File; url?: string; name?: string; document_type?: string; valid_from?: string; valid_to?: string }
+    data: { file?: File; url?: string; name?: string; document_type?: string; valid_from?: string; valid_to?: string },
   ): Promise<ApiResponse> {
-    try {
-      const formData = new FormData();
-      if (data.file) formData.append("file", data.file);
-      if (data.url) formData.append("url", data.url);
-      if (data.name) formData.append("name", data.name);
-      if (data.document_type) formData.append("document_type", data.document_type);
-      if (data.valid_from) formData.append("valid_from", data.valid_from);
-      if (data.valid_to) formData.append("valid_to", data.valid_to);
-      const response = await apiClient.upload<ApiResponse>(`/recruiter/jobs/${jobId}/attachments`, formData);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const formData = new FormData();
+    if (data.file) formData.append("file", data.file);
+    if (data.url) formData.append("url", data.url);
+    if (data.name) formData.append("name", data.name);
+    if (data.document_type) formData.append("document_type", data.document_type);
+    if (data.valid_from) formData.append("valid_from", data.valid_from);
+    if (data.valid_to) formData.append("valid_to", data.valid_to);
+    const response = await apiClient.upload<ApiResponse["data"]>(`/recruiter/jobs/${jobId}/attachments`, formData);
+    return response.data;
   }
 
   /**
    * Delete an attachment from a job
    */
   async deleteJobAttachment(jobId: string, attachmentId: string): Promise<ApiResponse> {
-    try {
-      const response = await apiClient.delete<ApiResponse>(`/recruiter/jobs/${jobId}/attachments/${attachmentId}`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.delete<ApiResponse["data"]>(
+      `/recruiter/jobs/${jobId}/attachments/${attachmentId}`,
+    );
+    return response.data;
   }
 
   /**
@@ -762,104 +632,66 @@ class RecruiterService {
   async sourceCandidates(
     jobId: string,
     candidateIds: string[],
-    aiScores?: Record<string, number>
-  ): Promise<ApiResponse> {
-    try {
-      const response = await apiClient.post<ApiResponse>(`/recruiter/jobs/${jobId}/source-candidates`, {
+    aiScores?: Record<string, number>,
+  ): Promise<ApiResponse<{ added: unknown[]; skipped: string[] }>> {
+    const response = await apiClient.post<{ added: unknown[]; skipped: string[] }>(
+      `/recruiter/jobs/${jobId}/source-candidates`,
+      {
         candidate_ids: candidateIds,
         ai_scores: aiScores,
-      });
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+      },
+    );
+    return response.data;
   }
 
   /**
    * Create task
    */
   async createTask(data: CreateTaskRequest): Promise<SingleTaskResponse> {
-    try {
-      const response = await apiClient.post<SingleTaskResponse>("/recruiter/tasks", data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.post<SingleTaskResponse["data"]>("/recruiter/tasks", data);
+    return response.data;
   }
 
   /**
    * Get tasks
    */
-  async getTasks(filters: {
-    page?: number;
-    limit?: number;
-    status?: TaskStatus;
-    priority?: TaskPriority;
-    job_id?: string;
-    submission_id?: string;
-    business_partner_id?: string;
-  } = {}): Promise<TasksResponse> {
-    try {
-      const params = new URLSearchParams();
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== "") {
-          params.append(key, value.toString());
-        }
-      });
-
-      const response = await apiClient.get<TasksResponse>(`/recruiter/tasks?${params.toString()}`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
-  }
-
-  /**
-   * Update task status
-   */
-  async updateTaskStatus(taskId: string, data: UpdateTaskStatusRequest): Promise<SingleTaskResponse> {
-    try {
-      const response = await apiClient.put<SingleTaskResponse>(`/recruiter/tasks/${taskId}/status`, data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+  async getTasks(
+    filters: {
+      page?: number;
+      limit?: number;
+      status?: TaskStatus;
+      priority?: TaskPriority;
+      job_id?: string;
+      submission_id?: string;
+      business_partner_id?: string;
+    } = {},
+  ): Promise<TasksResponse> {
+    const response = await apiClient.get<TasksResponse["data"]>("/recruiter/tasks", filters);
+    return response.data;
   }
 
   /**
    * Update a task's fields (title, description, assignee, priority, due date, status)
    */
   async updateTask(taskId: string, data: UpdateTaskRequest): Promise<SingleTaskResponse> {
-    try {
-      const response = await apiClient.put<SingleTaskResponse>(`/recruiter/tasks/${taskId}`, data);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.put<SingleTaskResponse["data"]>(`/recruiter/tasks/${taskId}`, data);
+    return response.data;
   }
 
   /**
    * Delete a task
    */
   async deleteTask(taskId: string): Promise<ApiResponse> {
-    try {
-      const response = await apiClient.delete<ApiResponse>(`/recruiter/tasks/${taskId}`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.delete<ApiResponse["data"]>(`/recruiter/tasks/${taskId}`);
+    return response.data;
   }
 
   /**
    * Get a job's team roster (free-form, beyond the 4 fixed singular roles)
    */
   async getJobTeamMembers(jobId: string): Promise<JobTeamMembersResponse> {
-    try {
-      const response = await apiClient.get<JobTeamMembersResponse>(`/recruiter/jobs/${jobId}/team-members`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<JobTeamMembersResponse["data"]>(`/recruiter/jobs/${jobId}/team-members`);
+    return response.data;
   }
 
   /**
@@ -867,17 +699,13 @@ class RecruiterService {
    */
   async addJobTeamMember(
     jobId: string,
-    data: { user_id: string; role?: JobTeamMemberRole }
+    data: { user_id: string; role?: JobTeamMemberRole },
   ): Promise<SingleJobTeamMemberResponse> {
-    try {
-      const response = await apiClient.post<SingleJobTeamMemberResponse>(
-        `/recruiter/jobs/${jobId}/team-members`,
-        data
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.post<SingleJobTeamMemberResponse["data"]>(
+      `/recruiter/jobs/${jobId}/team-members`,
+      data,
+    );
+    return response.data;
   }
 
   /**
@@ -885,43 +713,31 @@ class RecruiterService {
    */
   async updateJobTeamMember(
     teamMemberId: string,
-    data: { role: JobTeamMemberRole }
+    data: { role: JobTeamMemberRole },
   ): Promise<SingleJobTeamMemberResponse> {
-    try {
-      const response = await apiClient.put<SingleJobTeamMemberResponse>(
-        `/recruiter/team-members/${teamMemberId}`,
-        data
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.put<SingleJobTeamMemberResponse["data"]>(
+      `/recruiter/team-members/${teamMemberId}`,
+      data,
+    );
+    return response.data;
   }
 
   /**
    * Remove a person from a job's team roster
    */
   async removeJobTeamMember(teamMemberId: string): Promise<ApiResponse> {
-    try {
-      const response = await apiClient.delete<ApiResponse>(`/recruiter/team-members/${teamMemberId}`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.delete<ApiResponse["data"]>(`/recruiter/team-members/${teamMemberId}`);
+    return response.data;
   }
 
   /**
    * Get a job's profitability breakdown
    */
   async getJobProfitability(jobId: string): Promise<SingleJobProfitabilityResponse> {
-    try {
-      const response = await apiClient.get<SingleJobProfitabilityResponse>(
-        `/recruiter/jobs/${jobId}/profitability`
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<SingleJobProfitabilityResponse["data"]>(
+      `/recruiter/jobs/${jobId}/profitability`,
+    );
+    return response.data;
   }
 
   /**
@@ -929,148 +745,37 @@ class RecruiterService {
    */
   async updateJobProfitability(
     jobId: string,
-    data: Partial<Pick<JobProfitability, "revenue" | "direct_cost" | "overheads" | "one_time_costs">>
+    data: Partial<Pick<JobProfitability, "revenue" | "direct_cost" | "overheads" | "one_time_costs">>,
   ): Promise<SingleJobProfitabilityResponse> {
-    try {
-      const response = await apiClient.put<SingleJobProfitabilityResponse>(
-        `/recruiter/jobs/${jobId}/profitability`,
-        data
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.put<SingleJobProfitabilityResponse["data"]>(
+      `/recruiter/jobs/${jobId}/profitability`,
+      data,
+    );
+    return response.data;
   }
 
   /**
    * Get the admin-editable AI pay-rate-estimation prompt template
    */
   async getPayRatePrompt(): Promise<{ success: boolean; data: { prompt: string; default: string } }> {
-    try {
-      const response = await apiClient.get("/recruiter/settings/pay-rate-prompt");
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<{ prompt: string; default: string }>("/recruiter/settings/pay-rate-prompt");
+    return response.data;
   }
 
   /**
    * Update the AI pay-rate-estimation prompt template
    */
   async updatePayRatePrompt(prompt: string): Promise<{ success: boolean; data: { prompt: string } }> {
-    try {
-      const response = await apiClient.put("/recruiter/settings/pay-rate-prompt", { prompt });
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.put<{ prompt: string }>("/recruiter/settings/pay-rate-prompt", { prompt });
+    return response.data;
   }
 
   /**
    * Re-run the AI pay rate estimate for an existing job
    */
   async reestimateJobPayRate(jobId: string): Promise<{ success: boolean; data: Partial<Job> }> {
-    try {
-      const response = await apiClient.post(`/recruiter/jobs/${jobId}/estimate-pay-rate`);
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
-  }
-
-  /**
-   * Handle API errors
-   */
-  private handleError(error: any): Error {
-    if (error.response?.data?.errors?.length > 0) {
-      const firstError = error.response.data.errors[0];
-      return new Error(firstError.message);
-    }
-
-    if (error.response?.data?.message) {
-      return new Error(error.response.data.message);
-    }
-
-    if (error.message) {
-      return new Error(error.message);
-    }
-
-    return new Error("An unexpected error occurred");
-  }
-
-  // Helper methods
-  formatJobType(jobType: JobType): string {
-    const typeMap: Record<JobType, string> = {
-      full_time: "Full-time",
-      part_time: "Part-time",
-      contract: "Contract",
-      temporary: "Temporary",
-    };
-    return typeMap[jobType] || jobType;
-  }
-
-  formatJobStatus(status: JobStatus): string {
-    const statusMap: Record<JobStatus, string> = {
-      draft: "Draft",
-      active: "Active",
-      paused: "Paused",
-      closed: "Closed",
-    };
-    return statusMap[status] || status;
-  }
-
-  formatSubmissionStatus(status: SubmissionStatus): string {
-    const statusMap: Record<SubmissionStatus, string> = {
-      new_candidate: "New Candidate",
-      initial_scanning: "Initial Scanning",
-      first_round: "First Round",
-      technical_round: "Technical Manager Round",
-      final_round: "Final Round",
-      hired: "Hired",
-      rejected: "Rejected",
-      sourcing: "Sourcing",
-      submitted: "Submitted",
-      under_review: "Under Review",
-      shortlisted: "Shortlisted",
-      interview_scheduled: "Interview Scheduled",
-      interviewed: "Interviewed",
-      offered: "Offered",
-    };
-    return statusMap[status] || status;
-  }
-
-  getJobStatusColor(status: JobStatus): string {
-    const colorMap: Record<JobStatus, string> = {
-      draft: "bg-gray-100 text-gray-800",
-      active: "bg-green-100 text-green-800",
-      paused: "bg-yellow-100 text-yellow-800",
-      closed: "bg-red-100 text-red-800",
-    };
-    return colorMap[status] || "bg-gray-100 text-gray-800";
-  }
-
-  getSubmissionStatusColor(status: SubmissionStatus): string {
-    const colorMap: Record<SubmissionStatus, string> = {
-      new_candidate: "bg-gray-100 text-gray-800",
-      initial_scanning: "bg-blue-100 text-blue-800",
-      first_round: "bg-purple-100 text-purple-800",
-      technical_round: "bg-yellow-100 text-yellow-800",
-      final_round: "bg-orange-100 text-orange-800",
-      hired: "bg-emerald-100 text-emerald-800",
-      rejected: "bg-red-100 text-red-800",
-      sourcing: "bg-gray-100 text-gray-800",
-      submitted: "bg-blue-100 text-blue-800",
-      under_review: "bg-yellow-100 text-yellow-800",
-      shortlisted: "bg-purple-100 text-purple-800",
-      interview_scheduled: "bg-indigo-100 text-indigo-800",
-      interviewed: "bg-cyan-100 text-cyan-800",
-      offered: "bg-green-100 text-green-800",
-    };
-    return colorMap[status] || "bg-gray-100 text-gray-800";
-  }
-
-  getPriorityColor(priority: JobPriority | TaskPriority): string {
-    return getPriorityColorUtil(priority);
+    const response = await apiClient.post<Partial<Job>>(`/recruiter/jobs/${jobId}/estimate-pay-rate`);
+    return response.data;
   }
 }
 

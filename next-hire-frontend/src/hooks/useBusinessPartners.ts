@@ -1,255 +1,97 @@
-import { useState, useEffect, useCallback } from "react";
-import { toast } from "sonner";
+import { useAction } from "@/hooks/useAction";
+import { useApiQuery } from "@/hooks/useApiQuery";
 import {
   businessPartnerService,
-  BusinessPartner,
-  BusinessPartnerFilters,
   CreateBusinessPartnerRequest,
   UpdateBusinessPartnerRequest,
 } from "@/services/businessPartnerService";
-import { useAuth } from "@/contexts/AuthContext";
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
-
-export const useBusinessPartners = (initialFilters: BusinessPartnerFilters = {}) => {
-  const [businessPartners, setBusinessPartners] = useState<BusinessPartner[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pagination, setPagination] = useState({
-    currentPage: 1,
-    totalPages: 1,
-    totalItems: 0,
-    itemsPerPage: DEFAULT_PAGE_SIZE,
-    hasNextPage: false,
-    hasPrevPage: false,
-  });
-  const [filters, setFilters] = useState<BusinessPartnerFilters>(initialFilters);
-
-  const { user } = useAuth();
-
-  const fetchBusinessPartners = useCallback(
-    async (searchFilters: BusinessPartnerFilters = {}) => {
-      if (!user || user.role !== "recruiter") return;
-
-      try {
-        setLoading(true);
-        setError(null);
-
-        // Replace (not merge with) the previous filters - callers always pass the
-        // complete filter set they want applied. Merging with stale `filters` state
-        // meant clicking "Total Partners" (passing {}) couldn't actually clear a
-        // previously-selected KPI filter, since spreading {} can't remove keys.
-        const finalFilters = { ...searchFilters };
-        const response = await businessPartnerService.getBusinessPartners(finalFilters);
-
-        setBusinessPartners(response.data.businessPartners);
-        setPagination(response.data.pagination);
-        setFilters(finalFilters);
-      } catch (err: any) {
-        const errorMessage =
-          err.response?.data?.message || err.message || "Failed to fetch business partners";
-        setError(errorMessage);
-        toast.error(errorMessage);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [filters, user]
-  );
-
-  const loadMore = useCallback(() => {
-    if (pagination.hasNextPage) {
-      fetchBusinessPartners({ ...filters, page: pagination.currentPage + 1 });
-    }
-  }, [fetchBusinessPartners, filters, pagination]);
-
-  const refresh = useCallback(() => {
-    fetchBusinessPartners(filters);
-  }, [fetchBusinessPartners, filters]);
-
-  useEffect(() => {
-    if (user && user.role === "recruiter") {
-      fetchBusinessPartners();
-    }
-  }, [user]);
-
-  return {
-    businessPartners,
-    loading,
-    error,
-    pagination,
-    filters,
-    fetchBusinessPartners,
-    loadMore,
-    refresh,
-    setFilters,
-  };
-};
+import { useAccess } from "@/hooks/useAccess";
 
 export const useBusinessPartnerManagement = () => {
-  const [loading, setLoading] = useState(false);
-  const { user } = useAuth();
+  const { busy, run, runAndConfirm } = useAction();
 
-  const createBusinessPartner = useCallback(
-    async (data: CreateBusinessPartnerRequest): Promise<BusinessPartner | null> => {
-      if (user?.role !== "recruiter") {
-        toast.error("Only recruiters can create business partners");
-        return null;
-      }
+  const createBusinessPartner = (data: CreateBusinessPartnerRequest) =>
+    run(async () => (await businessPartnerService.createBusinessPartner(data)).data.businessPartner, {
+      success: "Business partner created",
+      failure: "Couldn't create business partner",
+    });
 
-      try {
-        setLoading(true);
-        const response = await businessPartnerService.createBusinessPartner(data);
-        toast.success("Business partner created successfully!");
-        return response.data.businessPartner;
-      } catch (err: any) {
-        const errorMessage =
-          err.response?.data?.message || err.message || "Failed to create business partner";
-        toast.error(errorMessage);
-        return null;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [user?.role]
-  );
+  const updateBusinessPartner = (partnerId: string, data: UpdateBusinessPartnerRequest) =>
+    run(async () => (await businessPartnerService.updateBusinessPartner(partnerId, data)).data.businessPartner, {
+      success: "Business partner updated",
+      failure: "Couldn't update business partner",
+    });
 
-  const updateBusinessPartner = useCallback(
-    async (
-      partnerId: string,
-      data: UpdateBusinessPartnerRequest
-    ): Promise<BusinessPartner | null> => {
-      if (user?.role !== "recruiter") {
-        toast.error("Only recruiters can update business partners");
-        return null;
-      }
-      try {
-        setLoading(true);
-        const response = await businessPartnerService.updateBusinessPartner(partnerId, data);
-        toast.success("Business partner updated successfully!");
-        return response.data.businessPartner;
-      } catch (err: any) {
-        const errorMessage =
-          err.response?.data?.message || err.message || "Failed to update business partner";
-        toast.error(errorMessage);
-        return null;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [user?.role]
-  );
+  const deleteBusinessPartner = (partnerId: string) =>
+    runAndConfirm(() => businessPartnerService.deleteBusinessPartner(partnerId), {
+      success: "Business partner deleted",
+      failure: "Couldn't delete business partner",
+    });
 
-  const deleteBusinessPartner = useCallback(
-    async (partnerId: string): Promise<boolean> => {
-      if (user?.role !== "recruiter") {
-        toast.error("Only recruiters can delete business partners");
-        return false;
-      }
-      try {
-        setLoading(true);
-        await businessPartnerService.deleteBusinessPartner(partnerId);
-        toast.success("Business partner deleted successfully!");
-        return true;
-      } catch (err: any) {
-        const errorMessage =
-          err.response?.data?.message || err.message || "Failed to delete business partner";
-        toast.error(errorMessage);
-        return false;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [user?.role]
-  );
-
-  return {
-    loading,
-    createBusinessPartner,
-    updateBusinessPartner,
-    deleteBusinessPartner,
-  };
+  return { loading: busy, createBusinessPartner, updateBusinessPartner, deleteBusinessPartner };
 };
 
 export const useBusinessPartnerStats = () => {
-  const [stats, setStats] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const { user } = useAuth();
-
-  const fetchStats = useCallback(async () => {
-    if (!user || user.role !== "recruiter") return;
-
-    try {
-      setLoading(true);
-      setError(null);
-
-      const response = await businessPartnerService.getBusinessPartnerStats();
-      setStats(response.data);
-    } catch (err: any) {
-      const errorMessage =
-        err.response?.data?.message || err.message || "Failed to fetch business partner statistics";
-      setError(errorMessage);
-      toast.error(errorMessage);
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
-
-  const refresh = useCallback(() => {
-    fetchStats();
-  }, [fetchStats]);
-
-  return {
-    stats,
-    loading,
-    error,
-    refresh,
-  };
+  const { may } = useAccess();
+  const { data: stats, ...query } = useApiQuery({
+    key: ["business-partners", "stats"],
+    load: async () => (await businessPartnerService.getBusinessPartnerStats()).data,
+    enabled: may("client.list"),
+    failureMessage: "Couldn't fetch business partner statistics",
+    missingShownByPage: true,
+  });
+  return { stats, ...query };
 };
 
-export const useBusinessPartner = (id: string) => {
-  const [businessPartner, setBusinessPartner] = useState<BusinessPartner | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export const useBusinessPartner = (id: string | undefined) => {
+  const { may } = useAccess();
+  const { data: businessPartner, ...query } = useApiQuery({
+    key: ["business-partner", id],
+    load: async () => (await businessPartnerService.getBusinessPartnerById(id!)).data.businessPartner,
+    enabled: !!id && may("client.manage"),
+    failureMessage: "Couldn't fetch business partner",
+  });
+  return { businessPartner, ...query };
+};
 
-  const { user } = useAuth();
+const NONE: never[] = [];
 
-  const fetchBusinessPartner = useCallback(async () => {
-    if (!user || user.role !== "recruiter" || !id) return;
-
-    try {
-      setLoading(true);
-      setError(null);
-
-      const response = await businessPartnerService.getBusinessPartnerById(id);
-      setBusinessPartner(response.data.businessPartner);
-    } catch (err: any) {
-      const errorMessage =
-        err.response?.data?.message || err.message || "Failed to fetch business partner";
-      setError(errorMessage);
-      toast.error(errorMessage);
-    } finally {
-      setLoading(false);
-    }
-  }, [user, id]);
-
-  useEffect(() => {
-    fetchBusinessPartner();
-  }, [fetchBusinessPartner]);
-
-  const refresh = useCallback(() => {
-    fetchBusinessPartner();
-  }, [fetchBusinessPartner]);
+/** The figures, history and lists on a business partner's page. */
+export const useBusinessPartnerDetails = (id: string | undefined) => {
+  const source = <T>(part: string, load: (partnerId: string) => Promise<T>) => ({
+    key: ["business-partner", id, part],
+    load: () => load(id!),
+    enabled: !!id,
+    failureMessage: `Couldn't load ${part}`,
+  });
+  const stats = useApiQuery(
+    source("figures", async (partner) => (await businessPartnerService.getDetailStats(partner)).data),
+  );
+  const activity = useApiQuery(
+    source("activity", async (partner) => (await businessPartnerService.getActivity(partner)).data.activity),
+  );
+  const revenue = useApiQuery(
+    source("revenue", async (partner) => (await businessPartnerService.getRevenueTrend(partner)).data.trend),
+  );
+  const jobs = useApiQuery(
+    source("jobs", async (partner) => (await businessPartnerService.getJobs(partner)).data.jobs),
+  );
+  const contacts = useApiQuery(source("contacts", (partner) => businessPartnerService.getContacts(partner)));
 
   return {
-    businessPartner,
-    loading,
-    error,
-    refresh,
+    detailStats: stats.data,
+    loading: {
+      stats: stats.loading,
+      activity: activity.loading,
+      revenue: revenue.loading,
+      jobs: jobs.loading,
+      contacts: contacts.loading,
+    },
+    refreshStats: stats.refresh,
+    activity: activity.data ?? NONE,
+    revenueTrend: revenue.data ?? NONE,
+    partnerJobs: jobs.data ?? NONE,
+    contacts: contacts.data ?? NONE,
+    refreshContacts: contacts.refresh,
   };
 };

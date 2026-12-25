@@ -1,5 +1,4 @@
 import { apiClient, ApiResponse, PaginatedResponse } from "@/lib/api";
-import { getPriorityColor as getPriorityColorUtil, formatCurrency } from "@/lib/format";
 
 // Types for vendor profile
 export interface VendorProfile {
@@ -23,16 +22,16 @@ export interface VendorProfile {
 
 export interface UpdateVendorProfileRequest {
   company_name?: string;
-  company_website?: string;
-  contact_person_name?: string;
-  phone?: string;
-  address?: string;
-  city?: string;
-  state?: string;
-  country?: string;
+  company_website?: string | null;
+  contact_person_name?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
   specializations?: string[];
-  years_in_business?: number;
-  bio?: string;
+  years_in_business?: number | null;
+  bio?: string | null;
 }
 
 export interface VendorProfileResponse {
@@ -133,16 +132,16 @@ export interface CreateCandidateRequest {
 export interface UpdateCandidateRequest {
   first_name?: string;
   last_name?: string;
-  phone?: string;
-  location?: string;
-  current_salary?: number;
-  expected_salary?: number;
-  experience_years?: number;
-  resume_url?: string;
-  linkedin_url?: string;
-  portfolio_url?: string;
+  phone?: string | null;
+  location?: string | null;
+  current_salary?: number | null;
+  expected_salary?: number | null;
+  experience_years?: number | null;
+  resume_url?: string | null;
+  linkedin_url?: string | null;
+  portfolio_url?: string | null;
   skills?: string[];
-  bio?: string;
+  bio?: string | null;
   availability_status?: "available" | "not_available" | "interviewing";
 }
 
@@ -183,9 +182,9 @@ export interface SubmitCandidateRequest {
 }
 
 // API Response types
-export interface JobsResponse extends PaginatedResponse<Job> {}
-export interface CandidatesResponse extends PaginatedResponse<Candidate> {}
-export interface SubmissionsResponse extends PaginatedResponse<Submission> {}
+export type JobsResponse = PaginatedResponse<Job>;
+export type CandidatesResponse = PaginatedResponse<Candidate>;
+export type SubmissionsResponse = PaginatedResponse<Submission>;
 
 export interface SingleJobResponse {
   success: boolean;
@@ -210,31 +209,16 @@ class VendorService {
    * Get vendor profile
    */
   async getProfile(): Promise<VendorProfileResponse> {
-    try {
-      const response = await apiClient.get<VendorProfileResponse>(
-        "/vendor/profile"
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<VendorProfileResponse["data"]>("/vendor/profile");
+    return response.data;
   }
 
   /**
    * Update vendor profile
    */
-  async updateProfile(
-    data: UpdateVendorProfileRequest
-  ): Promise<ApiResponse<VendorProfile>> {
-    try {
-      const response = await apiClient.put<ApiResponse<VendorProfile>>(
-        "/vendor/profile",
-        data
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+  async updateProfile(data: UpdateVendorProfileRequest): Promise<ApiResponse<VendorProfile>> {
+    const response = await apiClient.put<VendorProfile>("/vendor/profile", data);
+    return response.data;
   }
 
   /**
@@ -253,116 +237,26 @@ class VendorService {
       search?: string;
       job_type?: JobType;
       remote_work_allowed?: boolean;
-    } = {}
+    } = {},
   ): Promise<JobsResponse> {
-    try {
-      const params = new URLSearchParams();
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== "") {
-          params.append(key, value.toString());
-        }
-      });
-
-      const response = await apiClient.get<JobsResponse>(
-        `/vendor/jobs?${params.toString()}`
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
-  }
-
-  /**
-   * Get job details
-   */
-  async getJobDetails(jobId: string): Promise<SingleJobResponse> {
-    try {
-      const response = await apiClient.get<SingleJobResponse>(
-        `/vendor/jobs/${jobId}`
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<JobsResponse["data"]>("/vendor/jobs", filters);
+    return response.data;
   }
 
   /**
    * Submit candidate to job
    */
-  async submitCandidate(
-    jobId: string,
-    data: SubmitCandidateRequest
-  ): Promise<SingleSubmissionResponse> {
-    try {
-      const response = await apiClient.post<SingleSubmissionResponse>(
-        `/vendor/jobs/${jobId}/submit`,
-        data
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
-  }
-
-  /**
-   * Get vendor's submissions
-   */
-  async getSubmissions(
-    filters: {
-      page?: number;
-      limit?: number;
-      status?: SubmissionStatus;
-      job_id?: string;
-    } = {}
-  ): Promise<SubmissionsResponse> {
-    try {
-      const params = new URLSearchParams();
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== "") {
-          params.append(key, value.toString());
-        }
-      });
-
-      const response = await apiClient.get<SubmissionsResponse>(
-        `/vendor/submissions?${params.toString()}`
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
-  }
-
-  /**
-   * Get submission status
-   */
-  async getSubmissionStatus(
-    submissionId: string
-  ): Promise<SingleSubmissionResponse> {
-    try {
-      const response = await apiClient.get<SingleSubmissionResponse>(
-        `/vendor/submissions/${submissionId}`
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+  async submitCandidate(jobId: string, data: SubmitCandidateRequest): Promise<SingleSubmissionResponse> {
+    const response = await apiClient.post<SingleSubmissionResponse["data"]>(`/vendor/jobs/${jobId}/submit`, data);
+    return response.data;
   }
 
   /**
    * Create candidate
    */
-  async createCandidate(
-    data: CreateCandidateRequest
-  ): Promise<SingleCandidateResponse> {
-    try {
-      const response = await apiClient.post<SingleCandidateResponse>(
-        "/vendor/candidates",
-        data
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+  async createCandidate(data: CreateCandidateRequest): Promise<SingleCandidateResponse> {
+    const response = await apiClient.post<SingleCandidateResponse["data"]>("/vendor/candidates", data);
+    return response.data;
   }
 
   /**
@@ -377,155 +271,26 @@ class VendorService {
       availability_status?: "available" | "not_available" | "interviewing";
       skills?: string;
       search?: string;
-    } = {}
+    } = {},
   ): Promise<CandidatesResponse> {
-    try {
-      const params = new URLSearchParams();
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== "") {
-          params.append(key, value.toString());
-        }
-      });
-
-      const response = await apiClient.get<CandidatesResponse>(
-        `/vendor/candidates?${params.toString()}`
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+    const response = await apiClient.get<CandidatesResponse["data"]>("/vendor/candidates", filters);
+    return response.data;
   }
 
   /**
    * Update a candidate in the vendor's pool
    */
-  async updateCandidate(
-    candidateId: string,
-    data: UpdateCandidateRequest
-  ): Promise<SingleCandidateResponse> {
-    try {
-      const response = await apiClient.put<SingleCandidateResponse>(
-        `/vendor/candidates/${candidateId}`,
-        data
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
+  async updateCandidate(candidateId: string, data: UpdateCandidateRequest): Promise<SingleCandidateResponse> {
+    const response = await apiClient.put<SingleCandidateResponse["data"]>(`/vendor/candidates/${candidateId}`, data);
+    return response.data;
   }
 
   /**
    * Remove a candidate from the vendor's pool
    */
   async deleteCandidate(candidateId: string): Promise<ApiResponse<null>> {
-    try {
-      const response = await apiClient.delete<ApiResponse<null>>(
-        `/vendor/candidates/${candidateId}`
-      );
-      return response.data;
-    } catch (error: any) {
-      throw this.handleError(error);
-    }
-  }
-
-  /**
-   * Handle API errors
-   */
-  private handleError(error: any): Error {
-    if (error.response?.data?.errors?.length > 0) {
-      const firstError = error.response.data.errors[0];
-      return new Error(firstError.message);
-    }
-
-    if (error.response?.data?.message) {
-      return new Error(error.response.data.message);
-    }
-
-    if (error.message) {
-      return new Error(error.message);
-    }
-
-    return new Error("An unexpected error occurred");
-  }
-
-  // Helper methods
-  formatJobType(jobType: JobType): string {
-    const typeMap: Record<JobType, string> = {
-      full_time: "Full-time",
-      part_time: "Part-time",
-      contract: "Contract",
-      temporary: "Temporary",
-    };
-    return typeMap[jobType] || jobType;
-  }
-
-  formatJobStatus(status: JobStatus): string {
-    const statusMap: Record<JobStatus, string> = {
-      draft: "Draft",
-      active: "Active",
-      paused: "Paused",
-      closed: "Closed",
-    };
-    return statusMap[status] || status;
-  }
-
-  formatSubmissionStatus(status: SubmissionStatus): string {
-    const statusMap: Record<SubmissionStatus, string> = {
-      submitted: "Submitted",
-      under_review: "Under Review",
-      shortlisted: "Shortlisted",
-      interview_scheduled: "Interview Scheduled",
-      interviewed: "Interviewed",
-      offered: "Offered",
-      hired: "Hired",
-      rejected: "Rejected",
-    };
-    return statusMap[status] || status;
-  }
-
-  formatSalaryRange(job: Job): string {
-    if (!job.salary_min && !job.salary_max) return "Salary not specified";
-
-    const currency = job.salary_currency || "USD";
-    const formatAmount = (amount: number) => formatCurrency(amount, currency);
-
-    if (job.salary_min && job.salary_max) {
-      return `${formatAmount(job.salary_min)} - ${formatAmount(
-        job.salary_max
-      )}`;
-    } else if (job.salary_min) {
-      return `From ${formatAmount(job.salary_min)}`;
-    } else {
-      return `Up to ${formatAmount(job.salary_max!)}`;
-    }
-  }
-
-  getJobStatusColor(status: JobStatus): string {
-    const colorMap: Record<JobStatus, string> = {
-      draft: "bg-gray-100 text-gray-800",
-      active: "bg-green-100 text-green-800",
-      paused: "bg-yellow-100 text-yellow-800",
-      closed: "bg-red-100 text-red-800",
-    };
-    return colorMap[status] || "bg-gray-100 text-gray-800";
-  }
-
-  getSubmissionStatusColor(status: SubmissionStatus): string {
-    const colorMap: Record<SubmissionStatus, string> = {
-      submitted: "bg-blue-100 text-blue-800",
-      under_review: "bg-yellow-100 text-yellow-800",
-      shortlisted: "bg-purple-100 text-purple-800",
-      interview_scheduled: "bg-indigo-100 text-indigo-800",
-      interviewed: "bg-cyan-100 text-cyan-800",
-      offered: "bg-green-100 text-green-800",
-      hired: "bg-emerald-100 text-emerald-800",
-      rejected: "bg-red-100 text-red-800",
-    };
-    return colorMap[status] || "bg-gray-100 text-gray-800";
-  }
-
-  getPriorityColor(priority: JobPriority): string {
-    return getPriorityColorUtil(priority);
+    const response = await apiClient.delete<null>(`/vendor/candidates/${candidateId}`);
+    return response.data;
   }
 }
 

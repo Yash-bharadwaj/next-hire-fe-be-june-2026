@@ -1,14 +1,13 @@
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
-import type { CsvColumn } from "./csv";
+import { downloadBlob, type CsvColumn } from "./csv";
 
-export const downloadPdf = <T>(
-  filename: string,
-  title: string,
-  rows: T[],
-  columns: CsvColumn<T>[]
-) => {
+// The PDF and Excel tools are large, so they are only downloaded when someone exports.
+const loadPdfTools = async () => {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  return { jsPDF, autoTable };
+};
+
+export const downloadPdf = async <T>(filename: string, title: string, rows: T[], columns: CsvColumn<T>[]) => {
+  const { jsPDF, autoTable } = await loadPdfTools();
   const doc = new jsPDF({ orientation: "landscape" });
   doc.setFontSize(14);
   doc.text(title, 14, 15);
@@ -27,13 +26,14 @@ export interface ReportStat {
   value: string;
 }
 
-export const downloadReportPdf = <T>(
+export const downloadReportPdf = async <T>(
   filename: string,
   title: string,
   stats: ReportStat[],
   rows: T[],
-  columns: CsvColumn<T>[]
+  columns: CsvColumn<T>[],
 ) => {
+  const { jsPDF, autoTable } = await loadPdfTools();
   const doc = new jsPDF({ orientation: "landscape" });
   doc.setFontSize(16);
   doc.text(title, 14, 15);
@@ -61,23 +61,15 @@ export const downloadReportPdf = <T>(
   doc.save(filename);
 };
 
-export const downloadExcel = <T>(
-  filename: string,
-  sheetName: string,
-  rows: T[],
-  columns: CsvColumn<T>[]
-) => {
-  const data = rows.map((row) => {
-    const record: Record<string, any> = {};
-    columns.forEach((col) => {
-      record[col.header] = col.accessor(row);
-    });
-    return record;
-  });
-  const worksheet = XLSX.utils.json_to_sheet(data);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
-  XLSX.writeFile(workbook, filename);
+export const downloadExcel = async <T>(filename: string, sheetName: string, rows: T[], columns: CsvColumn<T>[]) => {
+  const { buildXlsx } = await import("./xlsx");
+  const file = buildXlsx(
+    sheetName,
+    columns.map((column) => column.header),
+    rows.map((row) => columns.map((column) => column.accessor(row))),
+  );
+  const type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  downloadBlob(filename, new Blob([file as BlobPart], { type }));
 };
 
 /**
@@ -87,7 +79,10 @@ export const downloadExcel = <T>(
  * and opens a blank Google Sheet for the user to paste into.
  */
 export const exportToGoogleSheets = async <T>(rows: T[], columns: CsvColumn<T>[]) => {
-  const escapeCell = (value: any) => String(value ?? "").replace(/\t/g, " ").replace(/\r?\n/g, " ");
+  const escapeCell = (value: unknown) =>
+    String(value ?? "")
+      .replace(/\t/g, " ")
+      .replace(/\r?\n/g, " ");
   const header = columns.map((col) => escapeCell(col.header)).join("\t");
   const body = rows.map((row) => columns.map((col) => escapeCell(col.accessor(row))).join("\t")).join("\n");
   const tsv = `${header}\n${body}`;

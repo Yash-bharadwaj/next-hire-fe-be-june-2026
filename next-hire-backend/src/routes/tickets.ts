@@ -1,6 +1,5 @@
-import { Router } from "express";
+import { accessRouter } from "../access/accessRouter";
 import { body, param } from "express-validator";
-import { auth, recruiterOrAdmin } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import {
   listTickets,
@@ -10,34 +9,34 @@ import {
   listAssignableUsers,
 } from "../controllers/ticketController";
 
-const router = Router();
-
-router.use(auth);
+const router = accessRouter();
 
 const CATEGORIES = ["Technical", "Bug", "Feature Request", "Performance", "Integration", "Other"];
 
 const createTicketValidation = [
   body("title").trim().notEmpty().withMessage("Title is required").isLength({ max: 200 }),
   body("description").trim().notEmpty().withMessage("Description is required"),
-  body("category").isIn(CATEGORIES).withMessage(`Category must be one of: ${CATEGORIES.join(", ")}`),
+  body("category")
+    .isIn(CATEGORIES)
+    .withMessage(`Category must be one of: ${CATEGORIES.join(", ")}`),
   body("priority").optional().isIn(["low", "medium", "high"]),
   body("assignee_id").optional().isUUID(),
 ];
 
 const updateTicketValidation = [
   param("ticketId").isUUID(),
-  body("title").optional().trim().notEmpty().isLength({ max: 200 }),
-  body("description").optional().trim().notEmpty(),
-  body("category").optional().isIn(CATEGORIES),
-  body("priority").optional().isIn(["low", "medium", "high"]),
-  body("status").optional().isIn(["open", "in-progress", "resolved", "closed"]),
+  body("title").optional({ values: "null" }).trim().notEmpty().isLength({ max: 200 }),
+  body("description").optional({ values: "null" }).trim().notEmpty(),
+  body("category").optional({ values: "null" }).isIn(CATEGORIES),
+  body("priority").optional({ values: "null" }).isIn(["low", "medium", "high"]),
+  body("status").optional({ values: "null" }).isIn(["open", "in-progress", "resolved", "closed"]),
   body("assignee_id").optional({ nullable: true }).isUUID(),
 ];
 
-router.get("/", listTickets);
-router.get("/assignees", recruiterOrAdmin, listAssignableUsers);
-router.post("/", createTicketValidation, validate, createTicket);
-router.put("/:ticketId", recruiterOrAdmin, updateTicketValidation, validate, updateTicket);
-router.delete("/:ticketId", recruiterOrAdmin, [param("ticketId").isUUID()], validate, deleteTicket);
+router.get("/", "ticket.list", listTickets);
+router.get("/assignees", "ticket.assign", listAssignableUsers);
+router.post("/", "ticket.create", createTicketValidation, validate, createTicket);
+router.put("/:ticketId", "ticket.manage", updateTicketValidation, validate, updateTicket);
+router.delete("/:ticketId", "ticket.delete", [param("ticketId").isUUID()], validate, deleteTicket);
 
 export default router;

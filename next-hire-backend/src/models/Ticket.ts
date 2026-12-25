@@ -1,6 +1,7 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
+import { nextRecordNumber } from "../utils/recordNumbers";
 
 export type TicketStatus = "open" | "in-progress" | "resolved" | "closed";
 export type TicketPriority = "low" | "medium" | "high";
@@ -19,8 +20,10 @@ export interface TicketAttributes {
   updated_at?: Date;
 }
 
-export interface TicketCreationAttributes
-  extends Optional<TicketAttributes, "id" | "status" | "priority" | "assignee_id" | "created_at" | "updated_at"> {}
+export type TicketCreationAttributes = Optional<
+  TicketAttributes,
+  "id" | "ticket_number" | "status" | "priority" | "assignee_id" | "created_at" | "updated_at"
+>;
 
 export class Ticket extends Model<TicketAttributes, TicketCreationAttributes> implements TicketAttributes {
   public id!: string;
@@ -100,10 +103,15 @@ Ticket.init(
     sequelize,
     modelName: "Ticket",
     tableName: "tickets",
-    indexes: [
-      { fields: ["reporter_id"] },
-      { fields: ["assignee_id"] },
-      { fields: ["status"] },
-    ],
-  }
+    hooks: {
+      // The number is NOT NULL and validation runs before beforeCreate, so it
+      // has to be filled in here.
+      beforeValidate: async (ticket: Ticket) => {
+        if (ticket.isNewRecord && !ticket.ticket_number) {
+          ticket.ticket_number = await nextRecordNumber(Ticket, "ticket_number", "TKT-", 3);
+        }
+      },
+    },
+    indexes: [{ fields: ["reporter_id"] }, { fields: ["assignee_id"] }, { fields: ["status"] }],
+  },
 );

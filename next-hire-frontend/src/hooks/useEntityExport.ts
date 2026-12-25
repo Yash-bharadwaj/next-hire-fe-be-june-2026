@@ -4,7 +4,8 @@ import { downloadCsv, type CsvColumn } from "@/utils/csv";
 import { downloadPdf, downloadExcel, exportToGoogleSheets } from "@/utils/exportData";
 
 interface UseEntityExportOptions<T> {
-  rows: T[];
+  /** Loads every record to export, not only the ones on screen. */
+  fetchRows: () => Promise<T[]>;
   columns: CsvColumn<T>[];
   // e.g. "jobs", "business-partners" - used in the downloaded filename.
   filenameSlug: string;
@@ -28,7 +29,7 @@ interface UseEntityExportOptions<T> {
 // still owns its own column definitions and exact label strings, since those
 // genuinely differ.
 export function useEntityExport<T>({
-  rows,
+  fetchRows,
   columns,
   filenameSlug,
   docTitle,
@@ -48,56 +49,45 @@ export function useEntityExport<T>({
     return true;
   };
 
-  const handleExportCsv = () => {
-    if (!passesGuard()) return;
-    if (!rows.length) {
-      toast.error(emptyMessage);
-      return;
-    }
+  const runExport = async (
+    download: (rows: T[]) => void | Promise<void>,
+    successMessage: string,
+    failureMessage = `Failed to export ${toastLabel.toLowerCase()}`
+  ) => {
+    if (exporting || !passesGuard()) return;
     try {
       setExporting(true);
-      downloadCsv(`${filenameSlug}-export-${timestamp()}.csv`, rows, columns);
-      toast.success(`${toastLabel} exported as CSV`);
-    } catch (err: any) {
-      toast.error(err?.message || `Failed to export ${toastLabel.toLowerCase()}`);
+      const rows = await fetchRows();
+      if (!rows.length) {
+        toast.error(emptyMessage);
+        return;
+      }
+      await download(rows);
+      toast.success(successMessage);
+    } catch {
+      toast.error(failureMessage);
     } finally {
       setExporting(false);
     }
   };
 
-  const handleExportPdf = () => {
-    if (!passesGuard()) return;
-    if (!rows.length) {
-      toast.error(emptyMessage);
-      return;
-    }
-    downloadPdf(`${filenameSlug}-export-${timestamp()}.pdf`, docTitle, rows, columns);
-    toast.success(`${toastLabel} exported as PDF`);
-  };
+  const fileName = (extension: string) => `${filenameSlug}-export-${timestamp()}.${extension}`;
 
-  const handleExportExcel = () => {
-    if (!passesGuard()) return;
-    if (!rows.length) {
-      toast.error(emptyMessage);
-      return;
-    }
-    downloadExcel(`${filenameSlug}-export-${timestamp()}.xlsx`, docTitle, rows, columns);
-    toast.success(`${toastLabel} exported as Excel`);
-  };
+  const handleExportCsv = () =>
+    runExport((rows) => downloadCsv(fileName("csv"), rows, columns), `${toastLabel} exported as CSV`);
 
-  const handleExportGoogleSheets = async () => {
-    if (!passesGuard()) return;
-    if (!rows.length) {
-      toast.error(emptyMessage);
-      return;
-    }
-    try {
-      await exportToGoogleSheets(rows, columns);
-      toast.success(`${toastLabelSingular} data copied — paste (Cmd/Ctrl+V) into the new sheet`);
-    } catch {
-      toast.error("Couldn't copy to clipboard. Try CSV or Excel export instead.");
-    }
-  };
+  const handleExportPdf = () =>
+    runExport((rows) => downloadPdf(fileName("pdf"), docTitle, rows, columns), `${toastLabel} exported as PDF`);
+
+  const handleExportExcel = () =>
+    runExport((rows) => downloadExcel(fileName("xlsx"), docTitle, rows, columns), `${toastLabel} exported as Excel`);
+
+  const handleExportGoogleSheets = () =>
+    runExport(
+      (rows) => exportToGoogleSheets(rows, columns),
+      `${toastLabelSingular} data copied — paste (Cmd/Ctrl+V) into the new sheet`,
+      "Couldn't copy to clipboard. Try CSV or Excel export instead."
+    );
 
   return { exporting, handleExportCsv, handleExportPdf, handleExportExcel, handleExportGoogleSheets };
 }

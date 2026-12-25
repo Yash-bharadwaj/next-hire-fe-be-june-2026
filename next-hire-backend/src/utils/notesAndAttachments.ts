@@ -1,5 +1,7 @@
 import { randomUUID } from "crypto";
-import { User, Recruiter } from "../models";
+import type { Model } from "sequelize";
+import { userNames } from "./userNames";
+import type { StoredAttachment, StoredNote } from "../types/records";
 
 // notes_history/attachments are JSON-array blobs on Interview and Submission,
 // so entries created before notes/documents gained richer fields (id, category,
@@ -8,22 +10,13 @@ import { User, Recruiter } from "../models";
 // "author" display names from the stored user id for entries that predate
 // that field.
 
-export const formatUserName = async (userId?: string): Promise<string> => {
-  if (!userId) return "Unknown";
-  const user = await User.findByPk(userId, {
-    include: [{ model: Recruiter, as: "recruiterProfile", attributes: ["first_name", "last_name"], required: false }],
-  });
-  if (!user) return "Unknown";
-  const profile = (user as any).recruiterProfile;
-  const name = profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim() : "";
-  return name || user.email;
-};
+export const formatUserName = async (userId?: string): Promise<string> =>
+  (userId && (await userNames([userId])).get(userId)) || "Unknown";
 
-export const normalizeNotesHistory = async (history: any[]): Promise<any[]> => {
+export const normalizeNotesHistory = async (history: StoredNote[] = []) => {
   if (!Array.isArray(history) || history.length === 0) return [];
   const missingAuthorIds = Array.from(new Set(history.filter((n) => !n.author && n.by).map((n) => n.by)));
-  const authorNames = await Promise.all(missingAuthorIds.map((id) => formatUserName(id)));
-  const authorMap = new Map(missingAuthorIds.map((id, i) => [id, authorNames[i]]));
+  const authorMap = await userNames(missingAuthorIds.filter((id): id is string => !!id));
 
   return history.map((n) => ({
     id: n.id || randomUUID(),
@@ -32,14 +25,14 @@ export const normalizeNotesHistory = async (history: any[]): Promise<any[]> => {
     category: n.category || "general",
     isPrivate: !!n.isPrivate,
     tags: Array.isArray(n.tags) ? n.tags : [],
-    author: n.author || authorMap.get(n.by) || "Unknown",
+    author: n.author || (n.by && authorMap.get(n.by)) || "Unknown",
     by: n.by,
     at: n.at,
     edited_at: n.edited_at,
   }));
 };
 
-export const normalizeAttachments = (attachments: any[]): any[] => {
+export const normalizeAttachments = (attachments: StoredAttachment[] = []) => {
   if (!Array.isArray(attachments) || attachments.length === 0) return [];
   return attachments.map((a) => ({
     id: a.id || randomUUID(),
@@ -54,14 +47,28 @@ export const normalizeAttachments = (attachments: any[]): any[] => {
   }));
 };
 
+type RecordWithNotes = Model & { notes_history?: StoredNote[]; attachments?: StoredAttachment[] };
+
+/** The same record as plain data, ready to be sent. */
+interface PlainRecord {
+  notes_history?: StoredNote[];
+  attachments?: StoredAttachment[];
+  notes?: string | null;
+  created_by?: string;
+  recruiter_id?: string;
+  created_at?: Date;
+  updated_at?: Date;
+  [field: string]: unknown;
+}
+
 // A few entities (Placement, ...) predate notes_history and only ever had a
 // flat `notes` string column - a single overwritable field, not a real
 // comment list. If a record still has old text sitting there and has never
 // had a notes_history entry, migrate it into one (persisted, once) so it's
 // visible, editable, and deletable like any other note instead of being
 // stuck behind a single textbox forever.
-const migrateLegacyFlatNote = async (record: any, plain: any) => {
-  if (typeof record.update !== "function" || (plain.notes_history?.length ?? 0) > 0 || !plain.notes) return;
+const migrateLegacyFlatNote = async (record: RecordWithNotes, plain: PlainRecord) => {
+  if ((plain.notes_history?.length ?? 0) > 0 || !plain.notes) return;
   const migratedNote = {
     id: randomUUID(),
     title: "",
@@ -76,18 +83,12 @@ const migrateLegacyFlatNote = async (record: any, plain: any) => {
   plain.notes_history = [migratedNote];
 };
 
-// Normalizes a record's notes_history/attachments to their current shape and,
-// for non-staff viewers (e.g. candidates), strips notes marked private.
-export const prepareNotesAndAttachmentsForResponse = async (
-  record: { toJSON?: () => any; notes_history?: any; attachments?: any },
-  userRole?: string
-) => {
-  const plain = record.toJSON ? record.toJSON() : record;
+// Normalizes a record's notes_history/attachments to their current shape.
+// Other people's private notes are left out of every answer by shapeResponse.
+export const prepareNotesAndAttachmentsForResponse = async (record: RecordWithNotes) => {
+  const plain: PlainRecord = record.toJSON();
   await migrateLegacyFlatNote(record, plain);
   plain.notes_history = await normalizeNotesHistory(plain.notes_history);
   plain.attachments = normalizeAttachments(plain.attachments);
-  if (userRole !== "recruiter" && userRole !== "vendor") {
-    plain.notes_history = plain.notes_history.filter((n: any) => !n.isPrivate);
-  }
   return plain;
 };

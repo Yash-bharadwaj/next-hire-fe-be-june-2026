@@ -1,11 +1,13 @@
 import { Response } from "express";
-import { Op } from "sequelize";
+import { Model, Op, col, fn } from "sequelize";
 import { Submission, Job, Candidate, User, Recruiter, Vendor, Interview } from "../models";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
-import { logger } from "../utils/logger";
-import { likeOp } from "../utils/searchOperators";
-import { isJobStaff } from "../utils/jobPermissions";
+import { RULES } from "../access/rules";
+import { awaitingReviewScope, jobStaffScope } from "../utils/jobPermissions";
+import { assertUsableFileReference } from "../services/fileAccessService";
+import { buildPagination, parsePaging, searchAny } from "../utils/listQuery";
+import type { Conditions, IncludeOptions, CountRow } from "../types/records";
 
 // Apply to job (candidates and vendors)
 export const createSubmission = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -24,6 +26,8 @@ export const createSubmission = asyncHandler(async (req: AuthRequest, res: Respo
     expected_salary,
     availability_date,
   } = req.body;
+
+  await assertUsableFileReference(req.user, resume_url);
 
   // Verify job exists and is active
   const job = await Job.findByPk(job_id);
@@ -47,7 +51,7 @@ export const createSubmission = asyncHandler(async (req: AuthRequest, res: Respo
 
   // Get candidate ID based on user role
   let candidate_id: string;
-  let candidate: any;
+  let candidate: Candidate | null;
 
   if (userRole === "candidate") {
     // For candidates, find their own candidate profile
@@ -61,7 +65,7 @@ export const createSubmission = asyncHandler(async (req: AuthRequest, res: Respo
     if (!providedCandidateId) {
       throw createError("Valid candidate ID is required", 400);
     }
-    candidate = await Candidate.findByPk(providedCandidateId);
+    candidate = await Candidate.findOne({ where: { id: providedCandidateId, created_by: userId } });
     if (!candidate) {
       throw createError("Candidate not found", 404);
     }
@@ -137,11 +141,6 @@ export const createSubmission = asyncHandler(async (req: AuthRequest, res: Respo
 // Get submissions for a candidate (their applications)
 export const getCandidateSubmissions = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
-  const userRole = req.user?.role;
-
-  if (userRole !== "candidate") {
-    throw createError("Only candidates can access this endpoint", 403);
-  }
 
   // Find candidate profile
   const candidate = await Candidate.findOne({ where: { user_id: userId } });
@@ -149,36 +148,37 @@ export const getCandidateSubmissions = asyncHandler(async (req: AuthRequest, res
     throw createError("Candidate profile not found", 404);
   }
 
-  const {
-    page = 1,
-    limit = 10,
-    status,
-  } = req.query;
+  const { status, search } = req.query;
 
-  const offset = (Number(page) - 1) * Number(limit);
+  const { page, limit, offset } = parsePaging(req.query, 10);
 
-  const whereConditions: any = {
-    candidate_id: candidate.id,
-  };
-
-  if (status) {
-    whereConditions.status = status;
-  }
+  const conditions: Conditions[] = [{ candidate_id: candidate.id }];
+  if (status) conditions.push({ status });
+  if (search) conditions.push(searchAny(search, ["job.title", "job.company_name"]));
 
   const { count, rows: submissions } = await Submission.findAndCountAll({
-    where: whereConditions,
+    where: { [Op.and]: conditions },
+    subQuery: false,
     include: [
       {
         model: Job,
         as: "job",
         attributes: [
-          "id", "job_id", "title", "company_name", "location", 
-          "job_type", "salary_min", "salary_max", "status"
+          "id",
+          "job_id",
+          "title",
+          "company_name",
+          "location",
+          "job_type",
+          "salary_min",
+          "salary_max",
+          "salary_currency",
+          "status",
         ],
       },
     ],
     order: [["submitted_at", "DESC"]],
-    limit: Number(limit),
+    limit,
     offset,
   });
 
@@ -192,16 +192,16 @@ export const getCandidateSubmissions = asyncHandler(async (req: AuthRequest, res
       },
       order: [["scheduled_at", "DESC"]],
     });
-    const latestBySubmission = new Map<string, any>();
+    const latestBySubmission = new Map<string, Interview>();
     interviews.forEach((iv: Interview) => {
       if (!latestBySubmission.has(iv.submission_id)) {
         latestBySubmission.set(iv.submission_id, iv);
       }
     });
-    submissions.forEach((s: any) => {
+    submissions.forEach((s) => {
       const iv = latestBySubmission.get(s.id);
       if (iv) {
-        s.setDataValue("latestInterview", {
+        (s as Model).setDataValue("latestInterview", {
           id: iv.id,
           scheduled_at: iv.scheduled_at,
           meeting_link: iv.meeting_link,
@@ -212,20 +212,11 @@ export const getCandidateSubmissions = asyncHandler(async (req: AuthRequest, res
     });
   }
 
-  const totalPages = Math.ceil(count / Number(limit));
-
   res.json({
     success: true,
     data: {
       submissions,
-      pagination: {
-        currentPage: Number(page),
-        totalPages,
-        totalItems: count,
-        itemsPerPage: Number(limit),
-        hasNextPage: Number(page) < totalPages,
-        hasPrevPage: Number(page) > 1,
-      },
+      pagination: buildPagination(count, page, limit),
     },
   });
 });
@@ -233,42 +224,38 @@ export const getCandidateSubmissions = asyncHandler(async (req: AuthRequest, res
 // Get submissions for a vendor (their submissions)
 export const getVendorSubmissions = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
-  const userRole = req.user?.role;
 
-  if (userRole !== "vendor") {
-    throw createError("Only vendors can access this endpoint", 403);
-  }
+  const { status, job_id, search } = req.query;
 
-  const {
-    page = 1,
-    limit = 10,
-    status,
-    job_id,
-  } = req.query;
+  const { page, limit, offset } = parsePaging(req.query, 10);
 
-  const offset = (Number(page) - 1) * Number(limit);
-
-  const whereConditions: any = {
-    submitted_by: userId,
-  };
-
-  if (status) {
-    whereConditions.status = status;
-  }
-
-  if (job_id) {
-    whereConditions.job_id = job_id;
+  const conditions: Conditions[] = [{ submitted_by: userId }];
+  if (status) conditions.push({ status });
+  if (job_id) conditions.push({ job_id });
+  if (search) {
+    conditions.push(
+      searchAny(search, ["job.title", "job.company_name", "candidate.first_name", "candidate.last_name"]),
+    );
   }
 
   const { count, rows: submissions } = await Submission.findAndCountAll({
-    where: whereConditions,
+    where: { [Op.and]: conditions },
+    subQuery: false,
     include: [
       {
         model: Job,
         as: "job",
         attributes: [
-          "id", "job_id", "title", "company_name", "location", 
-          "job_type", "salary_min", "salary_max", "status"
+          "id",
+          "job_id",
+          "title",
+          "company_name",
+          "location",
+          "job_type",
+          "salary_min",
+          "salary_max",
+          "salary_currency",
+          "status",
         ],
       },
       {
@@ -278,24 +265,15 @@ export const getVendorSubmissions = asyncHandler(async (req: AuthRequest, res: R
       },
     ],
     order: [["submitted_at", "DESC"]],
-    limit: Number(limit),
+    limit,
     offset,
   });
-
-  const totalPages = Math.ceil(count / Number(limit));
 
   res.json({
     success: true,
     data: {
       submissions,
-      pagination: {
-        currentPage: Number(page),
-        totalPages,
-        totalItems: count,
-        itemsPerPage: Number(limit),
-        hasNextPage: Number(page) < totalPages,
-        hasPrevPage: Number(page) > 1,
-      },
+      pagination: buildPagination(count, page, limit),
     },
   });
 });
@@ -305,48 +283,22 @@ export const getVendorSubmissions = asyncHandler(async (req: AuthRequest, res: R
 // everything by default instead of requiring a job to be picked first.
 export const getAllSubmissions = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
-  const userRole = req.user?.role;
 
-  if (userRole !== "recruiter") {
-    throw createError("Only recruiters can access submissions", 403);
+  const { status, search, job_id, company_name, awaiting_review } = req.query;
+  const { page, limit, offset } = parsePaging(req.query, 20);
+  const statusScope: Conditions = awaiting_review === "true" ? awaitingReviewScope() : status ? { status } : {};
+
+  if (job_id) {
+    await RULES["job.manage"].assertAllowed(req.user!, String(job_id));
   }
 
-  const { page = 1, limit = 20, status, search, job_id } = req.query;
-  const offset = (Number(page) - 1) * Number(limit);
-
-  const staffedJobs = await Job.findAll({
-    where: {
-      [Op.or]: [
-        { created_by: userId },
-        { assigned_to: userId },
-        { primary_recruiter_id: userId },
-        { account_manager_id: userId },
-      ],
-    },
-    attributes: ["id"],
-  });
-  const staffedJobIds = staffedJobs.map((j) => j.id);
-
-  if (job_id && !staffedJobIds.includes(job_id as string)) {
-    throw createError("Access denied", 403);
-  }
-
-  const whereConditions: any = {
-    job_id: job_id ? job_id : { [Op.in]: staffedJobIds },
-  };
-  if (status) {
-    whereConditions.status = status;
+  const whereConditions: Conditions = job_id ? { job_id, ...statusScope } : { ...statusScope };
+  if (company_name) {
+    whereConditions["$job.company_name$"] = company_name;
   }
   if (search) {
     whereConditions[Op.and] = [
-      {
-        [Op.or]: [
-          { "$job.title$": { [likeOp]: `%${search}%` } },
-          { "$job.company_name$": { [likeOp]: `%${search}%` } },
-          { "$candidate.first_name$": { [likeOp]: `%${search}%` } },
-          { "$candidate.last_name$": { [likeOp]: `%${search}%` } },
-        ],
-      },
+      searchAny(search, ["job.title", "job.company_name", "candidate.first_name", "candidate.last_name"]),
     ];
   }
 
@@ -358,7 +310,8 @@ export const getAllSubmissions = asyncHandler(async (req: AuthRequest, res: Resp
       {
         model: Job,
         as: "job",
-        attributes: ["id", "job_id", "title", "company_name", "status"],
+        attributes: ["id", "job_id", "title", "company_name", "status", "salary_currency"],
+        where: jobStaffScope(userId),
       },
       {
         model: Candidate,
@@ -379,24 +332,93 @@ export const getAllSubmissions = asyncHandler(async (req: AuthRequest, res: Resp
       },
     ],
     order: [["submitted_at", "DESC"]],
-    limit: Number(limit),
+    limit,
     offset,
   });
 
-  const totalPages = Math.ceil(count / Number(limit));
+  // The page groups submissions under their job. A job's submissions can span
+  // several pages, so its totals are counted here rather than from the rows.
+  const jobIds = [...new Set(submissions.map((submission) => submission.job_id))];
+  const countRows = (jobIds.length
+    ? await Submission.findAll({
+        attributes: ["job_id", "status", [fn("COUNT", col("id")), "count"]],
+        where: { job_id: { [Op.in]: jobIds }, ...statusScope },
+        group: ["job_id", "status"],
+        raw: true,
+      })
+    : []) as unknown as CountRow<"job_id" | "status">[];
+  const statusCountsByJob: Record<string, Record<string, number>> = {};
+  countRows.forEach((row) => {
+    (statusCountsByJob[row.job_id] ??= {})[row.status] = Number(row.count);
+  });
 
   res.json({
     success: true,
     data: {
       submissions,
-      pagination: {
-        currentPage: Number(page),
-        totalPages,
-        totalItems: count,
-        itemsPerPage: Number(limit),
-        hasNextPage: Number(page) < totalPages,
-        hasPrevPage: Number(page) > 1,
-      },
+      statusCountsByJob,
+      pagination: buildPagination(count, page, limit),
+    },
+  });
+});
+
+// Totals for the Submissions page cards and its company filter, over every
+// submission the recruiter can see rather than the page on screen.
+export const getSubmissionStats = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const userId = req.user?.userId;
+
+  const { company_name } = req.query;
+  const isRecruiter = req.user?.role === "recruiter";
+
+  // Recruiters see their jobs' submissions, candidates and vendors their own.
+  let where: Conditions = {};
+  if (req.user?.role === "candidate") {
+    const candidate = await Candidate.findOne({ where: { user_id: userId }, attributes: ["id"] });
+    if (!candidate) throw createError("Candidate profile not found", 404);
+    where = { candidate_id: candidate.id };
+  } else if (!isRecruiter) {
+    where = { submitted_by: userId };
+  }
+
+  const jobConditions = [...(isRecruiter ? [jobStaffScope(userId)] : []), ...(company_name ? [{ company_name }] : [])];
+  const scopedJob = {
+    model: Job,
+    as: "job",
+    attributes: [],
+    required: true,
+    where: { [Op.and]: jobConditions },
+  };
+
+  const [statusRows, jobCount, companyRows] = await Promise.all([
+    Submission.findAll({
+      attributes: ["status", [fn("COUNT", col("Submission.id")), "count"]],
+      where,
+      include: [scopedJob],
+      group: ["Submission.status"],
+      raw: true,
+    }),
+    Submission.count({ distinct: true, col: "job_id", where, include: [scopedJob] }),
+    !isRecruiter
+      ? []
+      : Job.findAll({
+          where: jobStaffScope(userId),
+          attributes: [[fn("DISTINCT", col("company_name")), "company_name"]],
+          order: [["company_name", "ASC"]],
+          raw: true,
+        }),
+  ]);
+
+  const byStatus: Record<string, number> = Object.fromEntries(
+    (statusRows as unknown as CountRow<"status">[]).map((row) => [row.status, Number(row.count)]),
+  );
+
+  res.json({
+    success: true,
+    data: {
+      total: Object.values(byStatus).reduce((sum, count) => sum + count, 0),
+      jobCount,
+      byStatus,
+      companies: companyRows.map((row) => row.company_name).filter(Boolean),
     },
   });
 });
@@ -404,33 +426,18 @@ export const getAllSubmissions = asyncHandler(async (req: AuthRequest, res: Resp
 // Get submissions for a job (recruiters)
 export const getJobSubmissions = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { jobId } = req.params;
-  const userId = req.user?.userId;
-  const userRole = req.user?.role;
 
-  if (userRole !== "recruiter") {
-    throw createError("Only recruiters can access job submissions", 403);
-  }
-
-  // Verify job exists and recruiter has access
+  // Verify job exists
   const job = await Job.findByPk(jobId);
   if (!job) {
     throw createError("Job not found", 404);
   }
 
-  if (!isJobStaff(job, userId)) {
-    throw createError("Access denied", 403);
-  }
+  const { status, search } = req.query;
 
-  const {
-    page = 1,
-    limit = 10,
-    status,
-    search,
-  } = req.query;
+  const { page, limit, offset } = parsePaging(req.query, 10);
 
-  const offset = (Number(page) - 1) * Number(limit);
-
-  const whereConditions: any = {
+  const whereConditions: Conditions = {
     job_id: jobId,
   };
 
@@ -438,7 +445,7 @@ export const getJobSubmissions = asyncHandler(async (req: AuthRequest, res: Resp
     whereConditions.status = status;
   }
 
-  const includeConditions: any = [
+  const includeConditions: IncludeOptions[] = [
     {
       model: Job,
       as: "job",
@@ -473,38 +480,28 @@ export const getJobSubmissions = asyncHandler(async (req: AuthRequest, res: Resp
 
   // Add search functionality
   if (search) {
-    includeConditions[1].where = {
-      [Op.or]: [
-        { first_name: { [Op.iLike]: `%${search}%` } },
-        { last_name: { [Op.iLike]: `%${search}%` } },
-        { email: { [Op.iLike]: `%${search}%` } },
-      ],
-    };
+    Object.assign(
+      whereConditions,
+      searchAny(search, ["candidate.first_name", "candidate.last_name", "candidate.user.email"]),
+    );
   }
 
   const { count, rows: submissions } = await Submission.findAndCountAll({
     where: whereConditions,
     include: includeConditions,
+    subQuery: false,
+    distinct: true,
     order: [["submitted_at", "DESC"]],
-    limit: Number(limit),
+    limit,
     offset,
   });
-
-  const totalPages = Math.ceil(count / Number(limit));
 
   res.json({
     success: true,
     data: {
       submissions,
       job,
-      pagination: {
-        currentPage: Number(page),
-        totalPages,
-        totalItems: count,
-        itemsPerPage: Number(limit),
-        hasNextPage: Number(page) < totalPages,
-        hasPrevPage: Number(page) > 1,
-      },
+      pagination: buildPagination(count, page, limit),
     },
   });
 });
@@ -512,8 +509,6 @@ export const getJobSubmissions = asyncHandler(async (req: AuthRequest, res: Resp
 // Get single submission details
 export const getSubmissionById = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const userId = req.user?.userId;
-  const userRole = req.user?.role;
 
   const submission = await Submission.findByPk(id, {
     include: [
@@ -521,19 +516,42 @@ export const getSubmissionById = asyncHandler(async (req: AuthRequest, res: Resp
         model: Job,
         as: "job",
         attributes: [
-          "id", "job_id", "title", "description", "company_name", "location",
-          "job_type", "salary_min", "salary_max", "bill_rate_min", "bill_rate_max",
-          "required_skills", "preferred_skills",
-          "created_by", "assigned_to", "primary_recruiter_id", "account_manager_id"
+          "id",
+          "job_id",
+          "title",
+          "description",
+          "company_name",
+          "location",
+          "job_type",
+          "salary_min",
+          "salary_max",
+          "bill_rate_min",
+          "bill_rate_max",
+          "required_skills",
+          "preferred_skills",
+          "created_by",
+          "assigned_to",
+          "primary_recruiter_id",
+          "account_manager_id",
         ],
       },
       {
         model: Candidate,
         as: "candidate",
         attributes: [
-          "id", "first_name", "last_name", "phone", "location",
-          "current_salary", "expected_salary", "experience_years", "skills",
-          "resume_url", "linkedin_url", "portfolio_url", "bio"
+          "id",
+          "first_name",
+          "last_name",
+          "phone",
+          "location",
+          "current_salary",
+          "expected_salary",
+          "experience_years",
+          "skills",
+          "resume_url",
+          "linkedin_url",
+          "portfolio_url",
+          "bio",
         ],
         include: [
           {
@@ -577,23 +595,6 @@ export const getSubmissionById = asyncHandler(async (req: AuthRequest, res: Resp
     throw createError("Submission not found", 404);
   }
 
-  // Check access permissions
-  if (userRole === "candidate") {
-    const candidate = await Candidate.findOne({ where: { user_id: userId } });
-    if (!candidate || submission.candidate_id !== candidate.id) {
-      throw createError("Access denied", 403);
-    }
-  } else if (userRole === "vendor") {
-    if (submission.submitted_by !== userId) {
-      throw createError("Access denied", 403);
-    }
-  } else if (userRole === "recruiter") {
-    const job = submission.job;
-    if (job && !isJobStaff(job, userId)) {
-      throw createError("Access denied", 403);
-    }
-  }
-
   res.json({
     success: true,
     data: { submission },
@@ -604,11 +605,6 @@ export const getSubmissionById = asyncHandler(async (req: AuthRequest, res: Resp
 export const updateSubmissionStatus = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
   const userId = req.user?.userId;
-  const userRole = req.user?.role;
-
-  if (userRole !== "recruiter") {
-    throw createError("Only recruiters can update submission status", 403);
-  }
 
   const { status, notes } = req.body;
 
@@ -626,12 +622,6 @@ export const updateSubmissionStatus = asyncHandler(async (req: AuthRequest, res:
     throw createError("Submission not found", 404);
   }
 
-  // Check if recruiter has access to this job
-  const job = submission.job;
-  if (job && !isJobStaff(job, userId)) {
-    throw createError("Access denied", 403);
-  }
-
   // Validate status transitions
   const validTransitions: Record<string, string[]> = {
     submitted: ["under_review", "rejected"],
@@ -646,7 +636,7 @@ export const updateSubmissionStatus = asyncHandler(async (req: AuthRequest, res:
 
   const currentStatus = submission.status;
   if (!validTransitions[currentStatus]?.includes(status)) {
-    throw createError(`Cannot transition from ${currentStatus} to ${status}`, 400);
+    throw createError("This application can't move to that status from where it is now", 400);
   }
 
   await submission.update({
@@ -682,22 +672,10 @@ export const updateSubmissionStatus = asyncHandler(async (req: AuthRequest, res:
 // Withdraw application (candidates only)
 export const withdrawSubmission = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const userId = req.user?.userId;
-  const userRole = req.user?.role;
-
-  if (userRole !== "candidate") {
-    throw createError("Only candidates can withdraw their applications", 403);
-  }
 
   const submission = await Submission.findByPk(id);
   if (!submission) {
     throw createError("Submission not found", 404);
-  }
-
-  // Find candidate profile
-  const candidate = await Candidate.findOne({ where: { user_id: userId } });
-  if (!candidate || submission.candidate_id !== candidate.id) {
-    throw createError("Access denied", 403);
   }
 
   // Check if withdrawal is allowed

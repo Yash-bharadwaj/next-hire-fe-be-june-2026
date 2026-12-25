@@ -4,7 +4,7 @@ import path from "path";
 const logFormat = winston.format.combine(
   winston.format.timestamp(),
   winston.format.errors({ stack: true }),
-  winston.format.json()
+  winston.format.json(),
 );
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -28,10 +28,7 @@ const logger = winston.createLogger({
           filename: path.join(process.cwd(), "logs", "combined.log"),
         }),
         new winston.transports.Console({
-          format: winston.format.combine(
-            winston.format.colorize(),
-            winston.format.simple()
-          ),
+          format: winston.format.combine(winston.format.colorize(), winston.format.simple()),
         }),
       ],
 });

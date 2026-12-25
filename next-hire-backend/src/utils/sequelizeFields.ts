@@ -1,4 +1,4 @@
-import { DataTypes } from "sequelize";
+import { DataTypes, type Model, type ModelAttributeColumnOptions } from "sequelize";
 
 interface JsonArrayColumnOptions {
   allowNull?: boolean;
@@ -14,19 +14,15 @@ interface JsonArrayColumnOptions {
 // Centralizes the JSON.parse/stringify get/set pair that was previously
 // copy-pasted per field per model - every instance was byte-identical
 // except for the column name.
-// `as any` on `this` below matches how these getters/setters are actually
-// invoked (Sequelize calls them bound to the model instance) without
-// fighting each model's generated Attributes type, which doesn't know about
-// a column name received as a runtime string parameter.
-export const jsonArrayColumn = (columnName: string, options: JsonArrayColumnOptions = {}): any => {
+export const jsonArrayColumn = (columnName: string, options: JsonArrayColumnOptions = {}) => {
   const { allowNull = true, unsafeParse = false } = options;
 
   return {
     type: DataTypes.TEXT,
     allowNull,
     defaultValue: "[]",
-    get() {
-      const value = (this as any).getDataValue(columnName) as unknown as string;
+    get(this: Model) {
+      const value: string | null = this.getDataValue(columnName);
       if (unsafeParse) {
         return value ? JSON.parse(value) : [];
       }
@@ -37,8 +33,26 @@ export const jsonArrayColumn = (columnName: string, options: JsonArrayColumnOpti
         return [];
       }
     },
-    set(value: any[]) {
-      (this as any).setDataValue(columnName, JSON.stringify(value || []));
+    set(this: Model, value: unknown[]) {
+      this.setDataValue(columnName, JSON.stringify(value || []));
     },
   };
 };
+
+// A DECIMAL column that always reads as a number. node-postgres returns
+// DECIMAL as a string (SQLite returns a number), which silently turns "+"
+// into string concatenation and breaks sorting on the frontend.
+export const decimalColumn = (
+  columnName: string,
+  precision: number,
+  scale: number,
+  options: Partial<ModelAttributeColumnOptions> = {},
+) => ({
+  type: DataTypes.DECIMAL(precision, scale),
+  allowNull: true,
+  ...options,
+  get(this: Model) {
+    const value = this.getDataValue(columnName);
+    return value === null || value === undefined ? value : Number(value);
+  },
+});

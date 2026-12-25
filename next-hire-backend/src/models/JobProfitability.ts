@@ -44,11 +44,10 @@ export interface JobProfitabilityAttributes {
   updated_at?: Date;
 }
 
-export interface JobProfitabilityCreationAttributes
-  extends Optional<
-    JobProfitabilityAttributes,
-    "id" | "revenue" | "direct_cost" | "overheads" | "one_time_costs" | "created_at" | "updated_at"
-  > {}
+export type JobProfitabilityCreationAttributes = Optional<
+  JobProfitabilityAttributes,
+  "id" | "revenue" | "direct_cost" | "overheads" | "one_time_costs" | "created_at" | "updated_at"
+>;
 
 const DEFAULT_REVENUE: JobRevenue = {
   billRate: { rate: 0, hours: 0 },
@@ -89,7 +88,7 @@ export class JobProfitability
   public job?: Job;
 }
 
-const jsonField = (columnName: string, defaultValue: any) => ({
+const jsonField = <Value>(columnName: string, defaultValue: Value) => ({
   type: DataTypes.TEXT,
   allowNull: false,
   defaultValue: JSON.stringify(defaultValue),
@@ -102,8 +101,8 @@ const jsonField = (columnName: string, defaultValue: any) => ({
       return defaultValue;
     }
   },
-  set(this: Model, value: any) {
-    this.setDataValue(columnName, JSON.stringify(value ?? defaultValue) as any);
+  set(this: Model, value: unknown) {
+    this.setDataValue(columnName, JSON.stringify(value ?? defaultValue));
   },
 });
 
@@ -124,10 +123,10 @@ JobProfitability.init(
       },
       onDelete: "CASCADE",
     },
-    revenue: jsonField("revenue", DEFAULT_REVENUE) as any,
-    direct_cost: jsonField("direct_cost", DEFAULT_DIRECT_COST) as any,
-    overheads: jsonField("overheads", DEFAULT_OVERHEADS) as any,
-    one_time_costs: jsonField("one_time_costs", []) as any,
+    revenue: jsonField("revenue", DEFAULT_REVENUE),
+    direct_cost: jsonField("direct_cost", DEFAULT_DIRECT_COST),
+    overheads: jsonField("overheads", DEFAULT_OVERHEADS),
+    one_time_costs: jsonField("one_time_costs", []),
     updated_by: {
       type: DataTypes.UUID,
       allowNull: true,
@@ -143,5 +142,5 @@ JobProfitability.init(
     tableName: "job_profitability",
     timestamps: true,
     underscored: true,
-  }
+  },
 );

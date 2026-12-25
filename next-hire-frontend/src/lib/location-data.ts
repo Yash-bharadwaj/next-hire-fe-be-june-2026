@@ -1,52 +1,24 @@
-import type { ICountry, IState, ICity } from "country-state-city";
+import type { ICountry } from "country-state-city";
+import { apiClient } from "@/lib/api";
 
-// Each of these is its own (large) JSON file under the hood, so we load
-// them lazily via dynamic import — they become separate chunks that are
-// only fetched the first time a location dropdown is opened.
-let countryApi: typeof import("country-state-city/lib/country").default | null = null;
-let stateApi: typeof import("country-state-city/lib/state").default | null = null;
-let cityApi: typeof import("country-state-city/lib/city").default | null = null;
-
-const stateCache = new Map<string, IState[]>();
-const cityCache = new Map<string, ICity[]>();
 let countryCache: ICountry[] | null = null;
 
+// The list of countries is small, but still only downloaded when a form needs it.
 export async function getCountries(): Promise<ICountry[]> {
   if (countryCache) return countryCache;
-  if (!countryApi) countryApi = (await import("country-state-city/lib/country")).default;
+  const { default: countryApi } = await import("country-state-city/lib/country");
   countryCache = countryApi.getAllCountries();
   return countryCache;
 }
 
-export async function getStates(countryCode: string): Promise<IState[]> {
-  const cached = stateCache.get(countryCode);
-  if (cached) return cached;
-  if (!stateApi) stateApi = (await import("country-state-city/lib/state")).default;
-  const states = stateApi.getStatesOfCountry(countryCode);
-  stateCache.set(countryCode, states);
-  return states;
+export async function getStates(country: string, signal?: AbortSignal): Promise<string[]> {
+  const response = await apiClient.get<string[]>("/locations/states", { country }, undefined, signal);
+  return response.data.data ?? [];
 }
 
-export async function getCities(countryCode: string, stateCode?: string): Promise<ICity[]> {
-  const key = `${countryCode}|${stateCode ?? ""}`;
-  const cached = cityCache.get(key);
-  if (cached) return cached;
-  if (!cityApi) cityApi = (await import("country-state-city/lib/city")).default;
-  const cities = stateCode
-    ? cityApi.getCitiesOfState(countryCode, stateCode)
-    : cityApi.getCitiesOfCountry(countryCode) ?? [];
-  cityCache.set(key, cities);
-  return cities;
-}
-
-export async function findCountryByName(name: string): Promise<ICountry | undefined> {
-  const countries = await getCountries();
-  return countries.find((c) => c.name === name);
-}
-
-export async function findStateByName(countryCode: string, name: string): Promise<IState | undefined> {
-  const states = await getStates(countryCode);
-  return states.find((s) => s.name === name);
+export async function getCities(country: string, state?: string, signal?: AbortSignal): Promise<string[]> {
+  const response = await apiClient.get<string[]>("/locations/cities", { country, state }, undefined, signal);
+  return response.data.data ?? [];
 }
 
 // Friendly names for the most commonly used currencies. Any currency code

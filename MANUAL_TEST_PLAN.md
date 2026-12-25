@@ -18,9 +18,9 @@
 
 | Role      | Email                     | Password    |
 |-----------|---------------------------|-------------|
-| Recruiter | recruiter@hirenext.com    | Password@123 |
-| Vendor    | vendor@hirenext.com       | Password@123 |
-| Candidate | candidate@hirenext.com    | Password@123 |
+| Recruiter | recruiter_demo@next-hire.com | Password@123 |
+| Vendor    | vendor_demo@next-hire.com    | Password@123 |
+| Candidate | candidate_demo@next-hire.com | Password@123 |
 
 ---
 
@@ -345,7 +345,7 @@ For anything that fails, capture:
 
 ```
 Title: <short description>
-Role/Account: recruiter@hirenext.com / vendor@hirenext.com / candidate@hirenext.com
+Role/Account: recruiter_demo@next-hire.com / vendor_demo@next-hire.com / candidate_demo@next-hire.com
 Page/URL: <e.g. /dashboard/jobs/new>
 Steps to Reproduce:
  1.

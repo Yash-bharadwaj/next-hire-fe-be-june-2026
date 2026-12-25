@@ -1,17 +1,43 @@
+import { getErrorMessage } from "@/lib/errors";
+import { formatFileSize } from "@/lib/format";
+import { Field } from "@/components/shared/Field";
+import { DatePicker } from "@/components/shared/DatePicker";
+import { EmptyState } from "@/components/shared/States";
+import { IconButton } from "@/components/shared/IconButton";
+import { SearchInput } from "@/components/shared/SearchInput";
+import { ToneBadge } from "@/components/shared/StatusBadge";
 import { useState } from "react";
 import { format, parseISO, differenceInDays, isBefore } from "date-fns";
-import { FileText, Upload, Download, Eye, AlertTriangle, CheckCircle, XCircle, Search, Plus, Loader2, Trash2, ExternalLink } from "lucide-react";
+import {
+  FileText,
+  Upload,
+  Download,
+  Eye,
+  AlertTriangle,
+  CheckCircle,
+  XCircle,
+  Plus,
+  Trash2,
+  ExternalLink,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useToast } from "@/hooks/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
 import { useConfirm } from "@/hooks/use-confirm";
 import { cn } from "@/lib/utils";
+import { openDocument } from "@/components/DocumentLink";
 import { resolveDocumentUrl, fetchDocumentPreviewText } from "@/lib/api";
 
 export type DocumentType = "PDF" | "DOC" | "DOCX" | "IMG" | "OTHER";
@@ -59,12 +85,6 @@ export interface DocumentUploadData {
 
 type DocStatus = "active" | "expiring" | "expired";
 
-const formatFileSize = (bytes?: number): string => {
-  if (!bytes) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  return `${(bytes / 1024).toFixed(bytes < 1024 * 100 ? 1 : 0)} KB`;
-};
-
 const getDocumentStatus = (validTo?: string): DocStatus => {
   if (!validTo) return "active";
   const expiryDate = parseISO(validTo);
@@ -73,29 +93,29 @@ const getDocumentStatus = (validTo?: string): DocStatus => {
   return "active";
 };
 
-const StatusBadge = ({ status, validTo }: { status: DocStatus; validTo?: string }) => {
+const DocumentStatusBadge = ({ status, validTo }: { status: DocStatus; validTo?: string }) => {
   if (status === "active") {
     return (
-      <Badge className="bg-green-100 text-green-800 border-green-200">
-        <CheckCircle className="w-3 h-3 mr-1" />
+      <ToneBadge tone="green">
+        <CheckCircle className="size-4 mr-1" />
         Active
-      </Badge>
+      </ToneBadge>
     );
   }
   if (status === "expiring") {
     const days = validTo ? differenceInDays(parseISO(validTo), new Date()) : 0;
     return (
-      <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">
-        <AlertTriangle className="w-3 h-3 mr-1" />
+      <ToneBadge tone="yellow">
+        <AlertTriangle className="size-4 mr-1" />
         Expires in {days} days
-      </Badge>
+      </ToneBadge>
     );
   }
   return (
-    <Badge className="bg-red-100 text-red-800 border-red-200">
-      <XCircle className="w-3 h-3 mr-1" />
+    <ToneBadge tone="red">
+      <XCircle className="size-4 mr-1" />
       Expired
-    </Badge>
+    </ToneBadge>
   );
 };
 
@@ -140,25 +160,35 @@ const UploadDocumentDialog = ({ open, onOpenChange, onUpload }: UploadDocumentDi
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) reset(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (!next) reset();
+      }}
+    >
       <DialogTrigger asChild>
-        <Button size="sm" className="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700">
-          <Plus className="w-4 h-4 mr-1" />
+        <Button size="sm">
+          <Plus />
           Upload Document
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>Upload New Document</DialogTitle>
+          <DialogDescription>Choose a file and give it a name people will recognise.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <div>
-            <Label htmlFor="doc-name">Document Name</Label>
-            <Input id="doc-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter document name" />
-          </div>
+          <Field label="Document Name" htmlFor="doc-name">
+            <Input
+              id="doc-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Enter document name"
+            />
+          </Field>
 
-          <div>
-            <Label htmlFor="doc-type">Document Type</Label>
+          <Field label="Document Type" htmlFor="doc-type">
             <Select value={documentType} onValueChange={(v) => setDocumentType(v as DocumentType)}>
               <SelectTrigger id="doc-type">
                 <SelectValue />
@@ -171,30 +201,27 @@ const UploadDocumentDialog = ({ open, onOpenChange, onUpload }: UploadDocumentDi
                 <SelectItem value="OTHER">Other</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+          </Field>
 
-          <div>
-            <Label htmlFor="doc-file">File (optional)</Label>
+          <Field label="File (optional)" htmlFor="doc-file">
             <Input id="doc-file" type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-          </div>
+          </Field>
 
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="valid-from">Valid From</Label>
-              <Input id="valid-from" type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
-            </div>
-            <div>
-              <Label htmlFor="valid-to">Valid To</Label>
-              <Input id="valid-to" type="date" value={validTo} onChange={(e) => setValidTo(e.target.value)} />
-            </div>
+            <Field label="Valid From" htmlFor="valid-from">
+              <DatePicker id="valid-from" value={validFrom} onChange={setValidFrom} />
+            </Field>
+            <Field label="Valid To" htmlFor="valid-to">
+              <DatePicker id="valid-to" value={validTo} onChange={setValidTo} />
+            </Field>
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={!name.trim() || !validFrom || saving}>
-            {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Upload className="w-4 h-4 mr-2" />}
+          <Button onClick={handleSubmit} disabled={!name.trim() || !validFrom} loading={saving}>
+            <Upload />
             Upload
           </Button>
         </DialogFooter>
@@ -206,13 +233,21 @@ const UploadDocumentDialog = ({ open, onOpenChange, onUpload }: UploadDocumentDi
 interface DocumentsPanelProps {
   title?: string;
   documents: DocumentRecord[];
+  /** Only recruiters add files; others open them. */
+  canEdit?: boolean;
   onUpload: (data: DocumentUploadData) => Promise<void>;
   // Optional - most entities' generic "attachments" have no delete endpoint
   // at all on the backend. Only provide this where one genuinely exists.
   onDelete?: (documentId: string) => Promise<void>;
 }
 
-export const DocumentsPanel = ({ title = "Documents", documents, onUpload, onDelete }: DocumentsPanelProps) => {
+export const DocumentsPanel = ({
+  title = "Documents",
+  documents,
+  canEdit = true,
+  onUpload,
+  onDelete,
+}: DocumentsPanelProps) => {
   const [search, setSearch] = useState("");
   const [showUpload, setShowUpload] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -224,24 +259,12 @@ export const DocumentsPanel = ({ title = "Documents", documents, onUpload, onDel
     | { doc: DocumentRecord; kind: "error"; message: string }
     | null
   >(null);
-  const { toast } = useToast();
   const confirm = useConfirm();
 
   const handleOpen = async (doc: DocumentRecord) => {
     setOpeningId(doc.id);
-    try {
-      const url = await resolveDocumentUrl(doc.url);
-      if (!url) throw new Error("No URL returned");
-      window.open(url, "_blank", "noopener,noreferrer");
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message || "Failed to open document",
-        variant: "destructive",
-      });
-    } finally {
-      setOpeningId(null);
-    }
+    await openDocument(doc.url);
+    setOpeningId(null);
   };
 
   const handlePreview = async (doc: DocumentRecord) => {
@@ -256,11 +279,11 @@ export const DocumentsPanel = ({ title = "Documents", documents, onUpload, onDel
         if (!url) throw new Error("No URL returned");
         setPreview({ doc, kind, url });
       }
-    } catch (err: any) {
+    } catch (err) {
       setPreview({
         doc,
         kind: "error",
-        message: err?.response?.data?.message || "Preview isn't available for this file.",
+        message: getErrorMessage(err, "Preview isn't available for this file."),
       });
     } finally {
       setPreviewingId(null);
@@ -278,45 +301,40 @@ export const DocumentsPanel = ({ title = "Documents", documents, onUpload, onDel
   const handleUpload = async (data: DocumentUploadData) => {
     try {
       await onUpload(data);
-      toast({ title: "Document uploaded" });
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message || "Failed to upload document",
-        variant: "destructive",
-      });
+      toast.success("Document uploaded");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't upload document"));
     }
   };
 
   const handleDelete = async (doc: DocumentRecord) => {
     if (!onDelete) return;
-    if (!(await confirm({
-      title: `Delete "${doc.name}"?`,
-      description: "This action cannot be undone.",
-      confirmText: "Delete",
-      variant: "destructive",
-    }))) return;
+    if (
+      !(await confirm({
+        title: `Delete "${doc.name}"?`,
+        description: "This action cannot be undone.",
+        confirmText: "Delete",
+        variant: "destructive",
+      }))
+    )
+      return;
     setDeletingId(doc.id);
     try {
       await onDelete(doc.id);
-      toast({ title: "Document deleted" });
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message || "Failed to delete document",
-        variant: "destructive",
-      });
+      toast.success("Document deleted");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't delete document"));
     } finally {
       setDeletingId(null);
     }
   };
 
   return (
-    <Card className="border-gray-200 shadow-sm">
+    <Card className="border-border shadow-sm">
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base">{title}</CardTitle>
-          <UploadDocumentDialog open={showUpload} onOpenChange={setShowUpload} onUpload={handleUpload} />
+          <CardTitle>{title}</CardTitle>
+          {canEdit && <UploadDocumentDialog open={showUpload} onOpenChange={setShowUpload} onUpload={handleUpload} />}
         </div>
 
         <div className="flex items-center justify-between pt-4 border-t">
@@ -325,25 +343,18 @@ export const DocumentsPanel = ({ title = "Documents", documents, onUpload, onDel
             <span className="text-yellow-600">Expiring: {statusCounts.expiring}</span>
             <span className="text-red-600">Expired: {statusCounts.expired}</span>
           </div>
-          <div className="relative w-56">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <Input
-              placeholder="Search documents..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+          <SearchInput value={search} onChange={setSearch} placeholder="Search documents..." className="w-56" />
         </div>
       </CardHeader>
 
       <CardContent>
         <div className="space-y-4">
           {filteredDocuments.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">
-              <FileText className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-              <p>{search ? "No documents match your search." : "No documents uploaded yet."}</p>
-            </div>
+            <EmptyState
+              compact
+              icon={FileText}
+              title={search ? "No documents match your search." : "No documents uploaded yet."}
+            />
           ) : (
             filteredDocuments.map((doc) => {
               const status = getDocumentStatus(doc.valid_to);
@@ -354,7 +365,7 @@ export const DocumentsPanel = ({ title = "Documents", documents, onUpload, onDel
                     "border rounded-lg p-4 hover:shadow-md transition-shadow",
                     status === "expired" && "border-red-200 bg-red-50/30",
                     status === "expiring" && "border-yellow-200 bg-yellow-50/30",
-                    status === "active" && "border-green-200 bg-green-50/30"
+                    status === "active" && "border-green-200 bg-green-50/30",
                   )}
                 >
                   <div className="flex items-center justify-between flex-wrap gap-3">
@@ -364,83 +375,46 @@ export const DocumentsPanel = ({ title = "Documents", documents, onUpload, onDel
                           "w-8 h-8",
                           status === "expired" && "text-red-600",
                           status === "expiring" && "text-yellow-600",
-                          status === "active" && "text-green-600"
+                          status === "active" && "text-green-600",
                         )}
                       />
                       <div>
                         <div className="flex items-center gap-2">
-                          <p className="font-medium text-gray-800">{doc.name}</p>
-                          <Badge variant="outline" className="text-xs">
-                            {doc.document_type}
-                          </Badge>
-                          <StatusBadge status={status} validTo={doc.valid_to} />
+                          <p className="font-medium text-foreground">{doc.name}</p>
+                          <Badge variant="outline">{doc.document_type}</Badge>
+                          <DocumentStatusBadge status={status} validTo={doc.valid_to} />
                         </div>
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-muted-foreground">
                           Uploaded {format(parseISO(doc.at), "MMM d, yyyy")}
                           {doc.size ? ` • ${formatFileSize(doc.size)}` : ""}
                         </p>
-                        <p className="text-xs text-gray-600 mt-1">
+                        <p className="text-xs text-muted-foreground mt-1">
                           Valid: {format(parseISO(doc.valid_from), "MMM d, yyyy")}
                           {doc.valid_to ? ` - ${format(parseISO(doc.valid_to), "MMM d, yyyy")}` : " - No expiry"}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-gray-600 hover:bg-gray-100"
-                            onClick={() => handlePreview(doc)}
-                            disabled={previewingId === doc.id}
-                          >
-                            {previewingId === doc.id ? (
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <Eye className="w-4 h-4" />
-                            )}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>View</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-gray-600 hover:bg-gray-100"
-                            onClick={() => handleOpen(doc)}
-                            disabled={openingId === doc.id}
-                          >
-                            {openingId === doc.id ? (
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <Download className="w-4 h-4" />
-                            )}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Download</TooltipContent>
-                      </Tooltip>
+                      <IconButton
+                        label="View"
+                        icon={Eye}
+                        onClick={() => handlePreview(doc)}
+                        loading={previewingId === doc.id}
+                      />
+                      <IconButton
+                        label="Download"
+                        icon={Download}
+                        onClick={() => handleOpen(doc)}
+                        loading={openingId === doc.id}
+                      />
                       {onDelete && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8 text-red-600 hover:bg-red-50"
-                              onClick={() => handleDelete(doc)}
-                              disabled={deletingId === doc.id}
-                            >
-                              {deletingId === doc.id ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                              ) : (
-                                <Trash2 className="w-4 h-4" />
-                              )}
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Delete</TooltipContent>
-                        </Tooltip>
+                        <IconButton
+                          label="Delete"
+                          icon={Trash2}
+                          danger
+                          onClick={() => handleDelete(doc)}
+                          loading={deletingId === doc.id}
+                        />
                       )}
                     </div>
                   </div>
@@ -453,9 +427,10 @@ export const DocumentsPanel = ({ title = "Documents", documents, onUpload, onDel
 
       {/* Preview Dialog */}
       <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
-        <DialogContent className="max-w-4xl">
+        <DialogContent size="xl">
           <DialogHeader>
             <DialogTitle className="truncate">{preview?.doc.name}</DialogTitle>
+            <DialogDescription>A preview of the document.</DialogDescription>
           </DialogHeader>
           {preview && (
             <div className="flex flex-col gap-3">
@@ -469,27 +444,24 @@ export const DocumentsPanel = ({ title = "Documents", documents, onUpload, onDel
                 <iframe title={preview.doc.name} src={preview.url} className="w-full h-[70vh] rounded-md border" />
               ) : preview.kind === "text" ? (
                 <>
-                  <pre className="w-full h-[70vh] overflow-auto rounded-md border bg-gray-50 p-4 text-sm whitespace-pre-wrap font-mono">
+                  <pre className="w-full h-[70vh] overflow-auto rounded-md border bg-surface p-4 text-sm whitespace-pre-wrap font-mono">
                     {preview.text}
                   </pre>
                   {preview.truncated && (
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-muted-foreground">
                       This preview is truncated - download the file to see the rest.
                     </p>
                   )}
                 </>
-              ) : (
-                <div className="text-center py-12 text-gray-500">
-                  <FileText className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                  <p>{preview.message}</p>
-                </div>
-              )}
-              <div className="flex justify-end">
+              ) : preview.kind === "error" ? (
+                <EmptyState compact icon={FileText} title={preview.message} />
+              ) : null}
+              <DialogFooter>
                 <Button variant="outline" onClick={() => handleOpen(preview.doc)}>
-                  <ExternalLink className="w-4 h-4 mr-2" />
+                  <ExternalLink />
                   Open in New Tab
                 </Button>
-              </div>
+              </DialogFooter>
             </div>
           )}
         </DialogContent>

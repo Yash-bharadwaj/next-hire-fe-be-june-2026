@@ -55,19 +55,15 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{options.title ?? "Are you sure?"}</AlertDialogTitle>
-            {options.description && (
-              <AlertDialogDescription>{options.description}</AlertDialogDescription>
-            )}
+            {options.description && <AlertDialogDescription>{options.description}</AlertDialogDescription>}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => settle(false)}>
-              {options.cancelText ?? "Cancel"}
-            </AlertDialogCancel>
+            <AlertDialogCancel onClick={() => settle(false)}>{options.cancelText ?? "Cancel"}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => settle(true)}
               className={cn(
                 options.variant === "destructive" &&
-                  "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  "bg-destructive text-destructive-foreground hover:bg-destructive/90",
               )}
             >
               {options.confirmText ?? "Continue"}

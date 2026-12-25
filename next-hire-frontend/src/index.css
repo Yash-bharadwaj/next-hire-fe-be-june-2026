@@ -1,16 +1,21 @@
-
-@import url('https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@300;400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. */
+/*
+ * The design system: every colour, gradient and font is defined here.
+ *
+ * Text: text-foreground, text-foreground/80 (labels), text-muted-foreground (details).
+ * Surfaces and lines: bg-card, bg-surface, bg-muted, border-border.
+ * Brand: primary and green-50 to green-900. Each role has its own palette below.
+ * Meaning (good, warning, problem): use StatusBadge, ToneBadge or Banner, not a colour class.
+ * Preview of every shared element: /preview while developing.
+ */
 
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --foreground: 221 39% 11%;
 
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
@@ -18,19 +23,20 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
-    --primary: 158 25% 46%;
+    --primary: 158 28% 38%; /* same as green-600 */
     --primary-foreground: 0 0% 98%;
 
     --secondary: 158 15% 92%;
     --secondary-foreground: 158 25% 15%;
 
     --muted: 158 10% 96%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --surface: 158 14% 98%; /* table heads, hovered rows, quiet boxes */
+    --muted-foreground: 218 11% 40%;
 
     --accent: 158 20% 88%;
     --accent-foreground: 158 25% 20%;
 
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 210 40% 98%;
 
     --border: 158 12% 88%;
@@ -96,45 +102,6 @@
     --client-800: 11 60% 50%;
     --client-900: 11 55% 40%;
   }
-
-  .dark {
-    --background: 158 30% 8%;
-    --foreground: 158 10% 95%;
-
-    --card: 158 25% 10%;
-    --card-foreground: 158 10% 95%;
-
-    --popover: 158 25% 10%;
-    --popover-foreground: 158 10% 95%;
-
-    --primary: 158 25% 60%;
-    --primary-foreground: 158 30% 8%;
-
-    --secondary: 158 20% 15%;
-    --secondary-foreground: 158 10% 95%;
-
-    --muted: 158 20% 15%;
-    --muted-foreground: 158 10% 65%;
-
-    --accent: 158 20% 18%;
-    --accent-foreground: 158 10% 95%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 158 20% 18%;
-    --input: 158 20% 18%;
-    --ring: 158 25% 60%;
-
-    --sidebar-background: 158 25% 10%;
-    --sidebar-foreground: 158 10% 90%;
-    --sidebar-primary: 158 25% 60%;
-    --sidebar-primary-foreground: 158 30% 8%;
-    --sidebar-accent: 158 20% 15%;
-    --sidebar-accent-foreground: 158 10% 90%;
-    --sidebar-border: 158 20% 18%;
-    --sidebar-ring: 158 25% 60%;
-  }
 }
 
 @layer base {
@@ -161,26 +128,28 @@
     @apply bg-gradient-to-br from-client-50 via-white to-client-50/50;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     @apply font-roboto-slab font-semibold;
   }
 
-  p, span, div {
-    @apply font-roboto-slab;
-  }
-
   /* Table data styling with Poppins */
-  table td, table th, .table-data {
+  table td,
+  table th,
+  .table-data {
     @apply font-poppins font-normal;
   }
 }
 
 @layer components {
-  /* Company/Admin gradients (existing) */
   .card-gradient {
     @apply bg-gradient-to-br from-white via-white/95 to-green-50/30;
     backdrop-filter: blur(10px);
-    box-shadow: 
+    box-shadow:
       0 4px 20px -4px rgba(96, 130, 115, 0.1),
       0 2px 8px -2px rgba(96, 130, 115, 0.06),
       inset 0 1px 0 rgba(255, 255, 255, 0.8);
@@ -190,25 +159,13 @@
     @apply transition-all duration-300 hover:shadow-lg hover:shadow-green-500/10 hover:-translate-y-1;
   }
 
-  .button-gradient {
-    @apply bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600;
-    box-shadow: 
-      0 4px 12px rgba(96, 130, 115, 0.2),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  }
-
   .nav-card-gradient {
     @apply bg-gradient-to-br from-white via-green-50/20 to-green-100/30;
     backdrop-filter: blur(8px);
-    box-shadow: 
+    box-shadow:
       0 2px 12px -2px rgba(96, 130, 115, 0.08),
       0 1px 4px -1px rgba(96, 130, 115, 0.04),
       inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  }
-
-  .table-gradient {
-    @apply bg-gradient-to-br from-white/90 via-white to-green-50/20;
-    backdrop-filter: blur(12px);
   }
 
   .header-gradient {
@@ -216,122 +173,129 @@
     backdrop-filter: blur(20px);
     border-bottom: 1px solid rgba(96, 130, 115, 0.1);
   }
-
-  /* Vendor-specific gradients */
-  .vendor-card-gradient {
-    @apply bg-gradient-to-br from-white via-white/95 to-vendor-50/30;
-    backdrop-filter: blur(10px);
-    box-shadow: 
-      0 4px 20px -4px rgba(164, 204, 217, 0.1),
-      0 2px 8px -2px rgba(164, 204, 217, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  }
-
-  .vendor-card-hover {
-    @apply transition-all duration-300 hover:shadow-lg hover:shadow-vendor-500/10 hover:-translate-y-1;
-  }
-
-  .vendor-button-gradient {
-    @apply bg-gradient-to-r from-vendor-600 to-vendor-500 hover:from-vendor-700 hover:to-vendor-600;
-    box-shadow: 
-      0 4px 12px rgba(164, 204, 217, 0.2),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  }
-
-  .vendor-nav-card-gradient {
-    @apply bg-gradient-to-br from-white via-vendor-50/20 to-vendor-100/30;
-    backdrop-filter: blur(8px);
-    box-shadow: 
-      0 2px 12px -2px rgba(164, 204, 217, 0.08),
-      0 1px 4px -1px rgba(164, 204, 217, 0.04),
-      inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  }
-
-  .vendor-header-gradient {
-    @apply bg-gradient-to-r from-white via-vendor-50/30 to-white;
-    backdrop-filter: blur(20px);
-    border-bottom: 1px solid rgba(164, 204, 217, 0.1);
-  }
-
-  /* Candidate-specific gradients */
-  .candidate-card-gradient {
-    @apply bg-gradient-to-br from-white via-white/95 to-candidate-50/30;
-    backdrop-filter: blur(10px);
-    box-shadow: 
-      0 4px 20px -4px rgba(114, 92, 173, 0.1),
-      0 2px 8px -2px rgba(114, 92, 173, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  }
-
-  .candidate-card-hover {
-    @apply transition-all duration-300 hover:shadow-lg hover:shadow-candidate-500/10 hover:-translate-y-1;
-  }
-
-  .candidate-button-gradient {
-    @apply bg-gradient-to-r from-candidate-600 to-candidate-500 hover:from-candidate-700 hover:to-candidate-600;
-    box-shadow: 
-      0 4px 12px rgba(114, 92, 173, 0.2),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  }
-
-  .candidate-nav-card-gradient {
-    @apply bg-gradient-to-br from-white via-candidate-50/20 to-candidate-100/30;
-    backdrop-filter: blur(8px);
-    box-shadow: 
-      0 2px 12px -2px rgba(114, 92, 173, 0.08),
-      0 1px 4px -1px rgba(114, 92, 173, 0.04),
-      inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  }
-
-  .candidate-header-gradient {
-    @apply bg-gradient-to-r from-white via-candidate-50/30 to-white;
-    backdrop-filter: blur(20px);
-    border-bottom: 1px solid rgba(114, 92, 173, 0.1);
-  }
-
-  /* Client-specific gradients using coral/salmon #f6a192 */
-  .client-card-gradient {
-    @apply bg-gradient-to-br from-white via-white/95 to-client-50/30;
-    backdrop-filter: blur(10px);
-    box-shadow: 
-      0 4px 20px -4px hsla(11, 77%, 78%, 0.1),
-      0 2px 8px -2px hsla(11, 77%, 78%, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  }
-
-  .client-card-hover {
-    @apply transition-all duration-300 hover:shadow-lg hover:shadow-client-500/10 hover:-translate-y-1;
-  }
-
-  .client-button-gradient {
-    @apply bg-gradient-to-r from-client-600 to-client-500 hover:from-client-700 hover:to-client-600;
-    box-shadow: 
-      0 4px 12px hsla(11, 77%, 78%, 0.2),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  }
-
-  .client-nav-card-gradient {
-    @apply bg-gradient-to-br from-white via-client-50/20 to-client-100/30;
-    backdrop-filter: blur(8px);
-    box-shadow: 
-      0 2px 12px -2px hsla(11, 77%, 78%, 0.08),
-      0 1px 4px -1px hsla(11, 77%, 78%, 0.04),
-      inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  }
-
-  .client-header-gradient {
-    @apply bg-gradient-to-r from-white via-client-50/30 to-white;
-    backdrop-filter: blur(20px);
-    border-bottom: 1px solid hsla(11, 77%, 78%, 0.1);
-  }
 }
 
 @layer utilities {
   .font-roboto-slab {
-    font-family: 'Roboto Slab', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', serif;
+    font-family:
+      "Roboto Slab",
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      "Roboto",
+      serif;
   }
 
   .font-poppins {
-    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    font-family:
+      "Poppins",
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      "Roboto",
+      sans-serif;
+  }
+}
+
+/*
+ * Toasts. The library sets its own look with attribute selectors, so ours has
+ * to be written the same way to win.
+ */
+[data-sonner-toaster] {
+  --width: 380px;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  --toast-accent: hsl(var(--primary));
+  gap: 12px;
+  padding: 14px 44px 14px 18px;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow:
+    0 12px 32px -8px rgb(16 40 30 / 0.18),
+    0 2px 6px rgb(16 40 30 / 0.06);
+}
+
+/* An open dialog turns off clicks everywhere else. Toasts stay usable. */
+[data-sonner-toaster] [data-sonner-toast][data-visible="true"] {
+  pointer-events: auto;
+}
+
+/* The coloured edge says at a glance how it went. */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  height: auto;
+  background: var(--toast-accent);
+  content: "";
+  transform: none;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] {
+  --toast-accent: #dc2626;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="warning"] {
+  --toast-accent: #d97706;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="info"] {
+  --toast-accent: #2563eb;
+}
+
+[data-sonner-toast][data-styled="true"] [data-icon] {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  justify-content: center;
+}
+
+[data-sonner-toast][data-styled="true"] [data-title] {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+[data-sonner-toast][data-styled="true"] [data-description] {
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+}
+
+[data-sonner-toast][data-styled="true"] [data-button] {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: calc(var(--radius) - 4px);
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
+  top: 50%;
+  right: 10px;
+  left: auto;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  transform: translateY(-50%);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:hover {
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+}
+
+/* One rule for every circular loader, for people who asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation-duration: 3s;
   }
 }

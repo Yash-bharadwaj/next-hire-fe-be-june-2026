@@ -1,4 +1,3 @@
-import React from "react";
 import { OrganizationalChart } from "@/components/OrganizationalChart";
 
 const OrgHierarchy = () => {

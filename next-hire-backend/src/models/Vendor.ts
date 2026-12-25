@@ -22,16 +22,9 @@ export interface VendorAttributes {
   updated_at?: Date;
 }
 
-export interface VendorCreationAttributes
-  extends Optional<
-    VendorAttributes,
-    "id" | "status" | "created_at" | "updated_at"
-  > {}
+export type VendorCreationAttributes = Optional<VendorAttributes, "id" | "status" | "created_at" | "updated_at">;
 
-export class Vendor
-  extends Model<VendorAttributes, VendorCreationAttributes>
-  implements VendorAttributes
-{
+export class Vendor extends Model<VendorAttributes, VendorCreationAttributes> implements VendorAttributes {
   public id!: string;
   public user_id!: string;
   public company_name?: string;
@@ -141,5 +134,5 @@ Vendor.init(
         fields: ["company_name"],
       },
     ],
-  }
+  },
 );

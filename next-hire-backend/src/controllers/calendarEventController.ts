@@ -3,22 +3,24 @@ import { Op } from "sequelize";
 import { CalendarEvent } from "../models";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
+import type { Conditions } from "../types/records";
 
 // List the current user's calendar events, optionally within a date range
 export const listCalendarEvents = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
   const { from, to } = req.query;
 
-  const whereConditions: any = { created_by: userId };
+  const whereConditions: Conditions = { created_by: userId };
   if (from || to) {
-    whereConditions.date = {};
-    if (from) whereConditions.date[Op.gte] = from;
-    if (to) whereConditions.date[Op.lte] = to;
+    whereConditions.date = { ...(from ? { [Op.gte]: from } : {}), ...(to ? { [Op.lte]: to } : {}) };
   }
 
   const events = await CalendarEvent.findAll({
     where: whereConditions,
-    order: [["date", "ASC"], ["start_time", "ASC"]],
+    order: [
+      ["date", "ASC"],
+      ["start_time", "ASC"],
+    ],
   });
 
   res.json({ success: true, data: { events } });
@@ -44,10 +46,9 @@ export const createCalendarEvent = asyncHandler(async (req: AuthRequest, res: Re
 });
 
 export const updateCalendarEvent = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const userId = req.user?.userId;
   const { eventId } = req.params;
 
-  const event = await CalendarEvent.findOne({ where: { id: eventId, created_by: userId } });
+  const event = await CalendarEvent.findByPk(eventId);
   if (!event) {
     throw createError("Event not found", 404);
   }
@@ -68,10 +69,9 @@ export const updateCalendarEvent = asyncHandler(async (req: AuthRequest, res: Re
 });
 
 export const deleteCalendarEvent = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const userId = req.user?.userId;
   const { eventId } = req.params;
 
-  const event = await CalendarEvent.findOne({ where: { id: eventId, created_by: userId } });
+  const event = await CalendarEvent.findByPk(eventId);
   if (!event) {
     throw createError("Event not found", 404);
   }

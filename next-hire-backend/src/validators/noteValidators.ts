@@ -43,10 +43,7 @@ export const buildAttachmentValidation = (entityLabel: string, idParamName = "id
   param(idParamName).isUUID().withMessage(`Valid ${entityLabel} ID is required`),
   body("url").optional().trim().notEmpty().withMessage("Attachment URL cannot be empty"),
   body("name").optional().isString(),
-  body("document_type")
-    .optional()
-    .isIn(["PDF", "DOC", "DOCX", "IMG", "OTHER"])
-    .withMessage("Invalid document type"),
+  body("document_type").optional().isIn(["PDF", "DOC", "DOCX", "IMG", "OTHER"]).withMessage("Invalid document type"),
   body("valid_from").optional().isISO8601().withMessage("Valid 'valid from' date required"),
   body("valid_to").optional().isISO8601().withMessage("Valid 'valid to' date required"),
 ];

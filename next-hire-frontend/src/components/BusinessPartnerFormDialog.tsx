@@ -1,27 +1,16 @@
+import { Field } from "@/components/shared/Field";
 import React, { useEffect, useState } from "react";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetFooter,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   BusinessPartner,
   CreateBusinessPartnerRequest,
-  UpdateBusinessPartnerRequest,
+  BusinessPartnerFields,
   BusinessPartnerSource,
   BusinessPartnerStatus,
   BusinessPartnerPriority,
@@ -84,9 +73,7 @@ interface BusinessPartnerFormDialogProps {
   onOpenChange: (open: boolean) => void;
   mode: "create" | "edit";
   initialData?: BusinessPartner | null;
-  onSubmit: (
-    data: CreateBusinessPartnerRequest | UpdateBusinessPartnerRequest
-  ) => Promise<boolean>;
+  onSubmit: (data: CreateBusinessPartnerRequest) => Promise<boolean>;
 }
 
 const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
@@ -142,7 +129,11 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
   const handleSubmit = async () => {
     if (!formData.name.trim()) return;
 
-    const payload: CreateBusinessPartnerRequest | UpdateBusinessPartnerRequest = {
+    // Send empty fields too when editing, or clearing one would not be saved.
+    const blank = mode === "edit" ? null : undefined;
+    const text = (value: string) => value.trim() || blank;
+
+    const payload: BusinessPartnerFields & { name: string } = {
       name: formData.name.trim(),
       is_lead: formData.is_lead,
       is_client: formData.is_client,
@@ -150,23 +141,22 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
       source: formData.source,
       status: formData.status,
       priority: formData.priority,
+      primary_email: text(formData.primary_email),
+      primary_phone: text(formData.primary_phone),
+      website: text(formData.website),
+      domain: text(formData.domain),
+      address1: text(formData.address1),
+      address2: text(formData.address2),
+      city: text(formData.city),
+      state: text(formData.state),
+      country: text(formData.country),
+      postal_code: text(formData.postal_code),
+      industry: text(formData.industry),
+      company_size: (formData.company_size as CompanySize) || blank,
+      annual_revenue: formData.annual_revenue.trim() ? parseFloat(formData.annual_revenue) : blank,
+      tax_id: text(formData.tax_id),
+      notes: text(formData.notes),
     };
-
-    if (formData.primary_email.trim()) payload.primary_email = formData.primary_email.trim();
-    if (formData.primary_phone.trim()) payload.primary_phone = formData.primary_phone.trim();
-    if (formData.website.trim()) payload.website = formData.website.trim();
-    if (formData.domain.trim()) payload.domain = formData.domain.trim();
-    if (formData.address1.trim()) payload.address1 = formData.address1.trim();
-    if (formData.address2.trim()) payload.address2 = formData.address2.trim();
-    if (formData.city.trim()) payload.city = formData.city.trim();
-    if (formData.state.trim()) payload.state = formData.state.trim();
-    if (formData.country.trim()) payload.country = formData.country.trim();
-    if (formData.postal_code.trim()) payload.postal_code = formData.postal_code.trim();
-    if (formData.industry.trim()) payload.industry = formData.industry.trim();
-    if (formData.company_size) payload.company_size = formData.company_size as CompanySize;
-    if (formData.annual_revenue.trim()) payload.annual_revenue = parseFloat(formData.annual_revenue);
-    if (formData.tax_id.trim()) payload.tax_id = formData.tax_id.trim();
-    if (formData.notes.trim()) payload.notes = formData.notes.trim();
 
     setSaving(true);
     const success = await onSubmit(payload);
@@ -176,71 +166,61 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="w-full sm:max-w-xl flex flex-col p-0"
-      >
+      <SheetContent side="right" className="w-full sm:max-w-xl flex flex-col p-0">
         {/* Fixed header */}
         <SheetHeader className="px-6 py-4 border-b">
-          <SheetTitle>
-            {mode === "create" ? "New Business Partner" : "Edit Business Partner"}
-          </SheetTitle>
+          <SheetTitle>{mode === "create" ? "New Business Partner" : "Edit Business Partner"}</SheetTitle>
+          <SheetDescription>The company, how to reach it and who looks after it.</SheetDescription>
         </SheetHeader>
 
         {/* Scrollable form body — single flat grid so every label+input aligns */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-
             {/* Company Name — full width */}
-            <div className="col-span-2">
-              <Label className="mb-1.5 block text-sm font-medium">Company Name *</Label>
+            <Field label="Company Name" required className="col-span-2">
               <Input
                 value={formData.name}
                 onChange={(e) => update("name", e.target.value)}
                 placeholder="Acme Corporation"
               />
-            </div>
+            </Field>
 
             {/* Email */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Primary Email</Label>
+            <Field label="Primary Email">
               <Input
                 type="email"
                 value={formData.primary_email}
                 onChange={(e) => update("primary_email", e.target.value)}
                 placeholder="contact@acme.com"
               />
-            </div>
+            </Field>
 
             {/* Phone */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Primary Phone</Label>
+            <Field label="Primary Phone">
               <Input
                 value={formData.primary_phone}
                 onChange={(e) => update("primary_phone", e.target.value)}
                 placeholder="+1 (555) 123-4567"
               />
-            </div>
+            </Field>
 
             {/* Website */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Website</Label>
+            <Field label="Website">
               <Input
                 value={formData.website}
                 onChange={(e) => update("website", e.target.value)}
                 placeholder="https://acme.com"
               />
-            </div>
+            </Field>
 
             {/* Domain */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Domain</Label>
+            <Field label="Domain">
               <Input
                 value={formData.domain}
                 onChange={(e) => update("domain", e.target.value)}
                 placeholder="acme.com"
               />
-            </div>
+            </Field>
 
             {/* Partner Type — full width */}
             <div className="col-span-2">
@@ -251,9 +231,7 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
                     <Checkbox
                       id={`bp-is-${type}`}
                       checked={formData[`is_${type}` as keyof FormState] as boolean}
-                      onCheckedChange={(checked) =>
-                        update(`is_${type}` as keyof FormState, checked === true as any)
-                      }
+                      onCheckedChange={(checked) => update(`is_${type}` as keyof FormState, checked === true)}
                     />
                     <Label htmlFor={`bp-is-${type}`} className="text-sm font-normal cursor-pointer capitalize">
                       {type}
@@ -264,20 +242,17 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
             </div>
 
             {/* Address Line 1 — full width */}
-            <div className="col-span-2">
-              <Label className="mb-1.5 block text-sm font-medium">Address Line 1</Label>
+            <Field label="Address Line 1" className="col-span-2">
               <Input value={formData.address1} onChange={(e) => update("address1", e.target.value)} />
-            </div>
+            </Field>
 
             {/* Address Line 2 — full width */}
-            <div className="col-span-2">
-              <Label className="mb-1.5 block text-sm font-medium">Address Line 2</Label>
+            <Field label="Address Line 2" className="col-span-2">
               <Input value={formData.address2} onChange={(e) => update("address2", e.target.value)} />
-            </div>
+            </Field>
 
             {/* Country */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Country</Label>
+            <Field label="Country">
               <CountrySelect
                 value={formData.country}
                 onChange={(value) => {
@@ -286,11 +261,10 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
                   update("city", "");
                 }}
               />
-            </div>
+            </Field>
 
             {/* State */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">State</Label>
+            <Field label="State">
               <StateSelect
                 country={formData.country}
                 value={formData.state}
@@ -299,37 +273,30 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
                   update("city", "");
                 }}
               />
-            </div>
+            </Field>
 
             {/* City */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">City</Label>
+            <Field label="City">
               <CitySelect
                 country={formData.country}
                 state={formData.state}
                 value={formData.city}
                 onChange={(value) => update("city", value)}
               />
-            </div>
+            </Field>
 
             {/* Postal Code */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Postal Code</Label>
-              <Input
-                value={formData.postal_code}
-                onChange={(e) => update("postal_code", e.target.value)}
-              />
-            </div>
+            <Field label="Postal Code">
+              <Input value={formData.postal_code} onChange={(e) => update("postal_code", e.target.value)} />
+            </Field>
 
             {/* Industry */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Industry</Label>
+            <Field label="Industry">
               <Input value={formData.industry} onChange={(e) => update("industry", e.target.value)} />
-            </div>
+            </Field>
 
             {/* Company Size */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Company Size</Label>
+            <Field label="Company Size">
               <Select
                 value={formData.company_size || undefined}
                 onValueChange={(value) => update("company_size", value as CompanySize)}
@@ -345,28 +312,25 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
                   <SelectItem value="enterprise">Enterprise</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
 
             {/* Annual Revenue */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Annual Revenue ($)</Label>
+            <Field label="Annual Revenue ($)">
               <Input
                 type="number"
                 min="0"
                 value={formData.annual_revenue}
                 onChange={(e) => update("annual_revenue", e.target.value)}
               />
-            </div>
+            </Field>
 
             {/* Tax ID */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Tax ID</Label>
+            <Field label="Tax ID">
               <Input value={formData.tax_id} onChange={(e) => update("tax_id", e.target.value)} />
-            </div>
+            </Field>
 
             {/* Source */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Source</Label>
+            <Field label="Source">
               <Select
                 value={formData.source}
                 onValueChange={(value) => update("source", value as BusinessPartnerSource)}
@@ -384,11 +348,10 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
                   <SelectItem value="other">Other</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
 
             {/* Status */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Status</Label>
+            <Field label="Status">
               <Select
                 value={formData.status}
                 onValueChange={(value) => update("status", value as BusinessPartnerStatus)}
@@ -403,11 +366,10 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
                   <SelectItem value="on_hold">On Hold</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
 
             {/* Priority — half width, followed by empty cell so Notes starts flush */}
-            <div>
-              <Label className="mb-1.5 block text-sm font-medium">Priority</Label>
+            <Field label="Priority">
               <Select
                 value={formData.priority}
                 onValueChange={(value) => update("priority", value as BusinessPartnerPriority)}
@@ -421,22 +383,20 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
                   <SelectItem value="high">High</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
 
             {/* Empty cell to keep grid even */}
             <div />
 
             {/* Notes — full width */}
-            <div className="col-span-2">
-              <Label className="mb-1.5 block text-sm font-medium">Notes</Label>
+            <Field label="Notes" className="col-span-2">
               <Textarea
                 value={formData.notes}
                 onChange={(e) => update("notes", e.target.value)}
                 rows={3}
                 placeholder="Any additional notes about this partner..."
               />
-            </div>
-
+            </Field>
           </div>
         </div>
 
@@ -445,12 +405,8 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={saving || !formData.name.trim()}>
-            {saving
-              ? "Saving..."
-              : mode === "create"
-              ? "Create Partner"
-              : "Save Changes"}
+          <Button onClick={handleSubmit} disabled={!formData.name.trim()} loading={saving}>
+            {mode === "create" ? "Create Partner" : "Save Changes"}
           </Button>
         </SheetFooter>
       </SheetContent>

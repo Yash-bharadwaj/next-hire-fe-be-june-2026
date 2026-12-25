@@ -33,7 +33,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
 
-const candidateMenuItems = [
+export const candidateMenuItems = [
   {
     title: "My Profile",
     url: "/dashboard/profile",
@@ -76,7 +76,7 @@ const candidateMenuItems = [
   // }
 ];
 
-const vendorMenuItems = [
+export const vendorMenuItems = [
   {
     title: "Overview",
     url: "/dashboard",

@@ -1,9 +1,10 @@
-import { apiClient, PaginatedResponse } from "@/lib/api";
-import { formatDate as formatDateUtil } from "@/lib/format";
+import type { WithAccess } from "@/lib/access";
+import { type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
 import { MAX_PAGE_SIZE } from "@/lib/constants";
 
 export type BusinessPartnerStatus = "active" | "prospect" | "inactive" | "on_hold";
-export type BusinessPartnerSource = "referral" | "website" | "cold_call" | "trade_show" | "linkedin" | "email_campaign" | "other";
+export type BusinessPartnerSource =
+  "referral" | "website" | "cold_call" | "trade_show" | "linkedin" | "email_campaign" | "other";
 export type BusinessPartnerPriority = "low" | "medium" | "high";
 export type CompanySize = "startup" | "small" | "medium" | "large" | "enterprise";
 export type BusinessPartnerNoteCategory = "technical" | "behavioral" | "feedback" | "general";
@@ -68,16 +69,16 @@ export interface BusinessPartnerJob {
   created_at: string;
 }
 
-export interface BusinessPartner {
+export interface BusinessPartner extends WithAccess {
   id: string;
   business_partner_number: string;
   business_partner_guid: string;
-  
+
   // Partner types
   is_lead: boolean;
   is_client: boolean;
   is_vendor: boolean;
-  
+
   // Company information
   name: string;
   address1?: string;
@@ -88,23 +89,23 @@ export interface BusinessPartner {
   postal_code?: string;
   geocode?: string;
   tax_id?: string;
-  
+
   // Contact information
   primary_email?: string;
   primary_phone?: string;
   website?: string;
   domain?: string;
-  
+
   // Business details
   industry?: string;
   company_size?: CompanySize;
   annual_revenue?: number;
-  
+
   // Relationship details
   source: BusinessPartnerSource;
   status: BusinessPartnerStatus;
   priority: BusinessPartnerPriority;
-  
+
   // Metadata
   logo_url?: string;
   notes?: string;
@@ -175,65 +176,40 @@ export interface CreateBusinessPartnerContactRequest {
   is_primary?: boolean;
 }
 
-export interface CreateBusinessPartnerRequest {
-  name: string;
+/** null empties a field. */
+export interface BusinessPartnerFields {
   is_lead?: boolean;
   is_client?: boolean;
   is_vendor?: boolean;
-  address1?: string;
-  address2?: string;
-  city?: string;
-  state?: string;
-  country?: string;
-  postal_code?: string;
-  geocode?: string;
-  tax_id?: string;
-  primary_email?: string;
-  primary_phone?: string;
-  website?: string;
-  domain?: string;
-  industry?: string;
-  company_size?: CompanySize;
-  annual_revenue?: number;
+  address1?: string | null;
+  address2?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  postal_code?: string | null;
+  geocode?: string | null;
+  tax_id?: string | null;
+  primary_email?: string | null;
+  primary_phone?: string | null;
+  website?: string | null;
+  domain?: string | null;
+  industry?: string | null;
+  company_size?: CompanySize | null;
+  annual_revenue?: number | null;
   source?: BusinessPartnerSource;
   status?: BusinessPartnerStatus;
   priority?: BusinessPartnerPriority;
-  logo_url?: string;
-  notes?: string;
+  logo_url?: string | null;
+  notes?: string | null;
   tags?: string[];
-  assigned_to?: string;
+  assigned_to?: string | null;
 }
 
-export interface UpdateBusinessPartnerRequest {
-  name?: string;
-  is_lead?: boolean;
-  is_client?: boolean;
-  is_vendor?: boolean;
-  address1?: string;
-  address2?: string;
-  city?: string;
-  state?: string;
-  country?: string;
-  postal_code?: string;
-  geocode?: string;
-  tax_id?: string;
-  primary_email?: string;
-  primary_phone?: string;
-  website?: string;
-  domain?: string;
-  industry?: string;
-  company_size?: CompanySize;
-  annual_revenue?: number;
-  source?: BusinessPartnerSource;
-  status?: BusinessPartnerStatus;
-  priority?: BusinessPartnerPriority;
-  logo_url?: string;
-  notes?: string;
-  tags?: string[];
-  assigned_to?: string;
-}
+export type CreateBusinessPartnerRequest = BusinessPartnerFields & { name: string };
 
-export interface BusinessPartnersResponse extends PaginatedResponse<BusinessPartner, "businessPartners"> {}
+export type UpdateBusinessPartnerRequest = BusinessPartnerFields & { name?: string };
+
+export type BusinessPartnersResponse = PaginatedResponse<BusinessPartner, "businessPartners">;
 
 export interface SingleBusinessPartnerResponse {
   success: boolean;
@@ -262,127 +238,161 @@ class BusinessPartnerService {
   private baseUrl = "/business-partners";
 
   async getBusinessPartners(filters: BusinessPartnerFilters = {}): Promise<BusinessPartnersResponse> {
-    const params = new URLSearchParams();
-
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") {
-        params.append(key, value.toString());
-      }
-    });
-
-    const response = await apiClient.get(`${this.baseUrl}?${params.toString()}`);
+    const response = await apiClient.get<BusinessPartnersResponse["data"]>(this.baseUrl, filters);
     return response.data;
   }
 
   async getBusinessPartnerById(id: string): Promise<SingleBusinessPartnerResponse> {
-    const response = await apiClient.get(`${this.baseUrl}/${id}`);
+    const response = await apiClient.get<SingleBusinessPartnerResponse["data"]>(`${this.baseUrl}/${id}`);
     return response.data;
   }
 
   async createBusinessPartner(data: CreateBusinessPartnerRequest): Promise<SingleBusinessPartnerResponse> {
-    const response = await apiClient.post(this.baseUrl, data);
+    const response = await apiClient.post<SingleBusinessPartnerResponse["data"]>(this.baseUrl, data);
     return response.data;
   }
 
   async updateBusinessPartner(id: string, data: UpdateBusinessPartnerRequest): Promise<SingleBusinessPartnerResponse> {
-    const response = await apiClient.put(`${this.baseUrl}/${id}`, data);
+    const response = await apiClient.put<SingleBusinessPartnerResponse["data"]>(`${this.baseUrl}/${id}`, data);
     return response.data;
   }
 
-  async deleteBusinessPartner(id: string): Promise<{ success: boolean; message: string }> {
+  async deleteBusinessPartner(id: string): Promise<ApiResponse<unknown>> {
     const response = await apiClient.delete(`${this.baseUrl}/${id}`);
     return response.data;
   }
 
   async getBusinessPartnerStats(): Promise<BusinessPartnerStatsResponse> {
-    const response = await apiClient.get(`${this.baseUrl}/stats`);
+    const response = await apiClient.get<BusinessPartnerStatsResponse["data"]>(`${this.baseUrl}/stats`);
     return response.data;
   }
 
-  /** All clients org-wide (not scoped to the current recruiter) - for the Job form's Client dropdown. */
-  async getClientOptions(): Promise<BusinessPartner[]> {
-    const response = await this.getBusinessPartners({
-      partner_type: "client",
-      scope: "all",
-      limit: MAX_PAGE_SIZE,
-      sort_by: "name",
-      sort_order: "ASC",
-    });
-    return response.data.businessPartners;
+  /** The id and name of every client, whoever owns it - for the Job form's Client dropdown. */
+  async getClientOptions(): Promise<Pick<BusinessPartner, "id" | "name">[]> {
+    // The server sends at most 100 at a time.
+    const loadPage = async (page: number) =>
+      (await this.getBusinessPartners({ scope: "all", page, limit: MAX_PAGE_SIZE })).data;
+    const first = await loadPage(1);
+    const others = await Promise.all(
+      Array.from({ length: Math.max(0, first.pagination.totalPages - 1) }, (_, index) => loadPage(index + 2)),
+    );
+    return [first, ...others].flatMap((page) => page.businessPartners);
   }
 
   async getContacts(businessPartnerId: string): Promise<BusinessPartnerContact[]> {
-    const response = await apiClient.get(`${this.baseUrl}/${businessPartnerId}/contacts`);
+    const response = await apiClient.get<{ contacts: BusinessPartnerContact[] }>(
+      `${this.baseUrl}/${businessPartnerId}/contacts`,
+    );
     return response.data.data.contacts;
   }
 
   async createContact(
     businessPartnerId: string,
-    data: CreateBusinessPartnerContactRequest
+    data: CreateBusinessPartnerContactRequest,
   ): Promise<BusinessPartnerContact> {
-    const response = await apiClient.post(`${this.baseUrl}/${businessPartnerId}/contacts`, data);
+    const response = await apiClient.post<{ contact: BusinessPartnerContact }>(
+      `${this.baseUrl}/${businessPartnerId}/contacts`,
+      data,
+    );
     return response.data.data.contact;
   }
 
   async updateContact(
     businessPartnerId: string,
     contactId: string,
-    data: Partial<CreateBusinessPartnerContactRequest>
+    data: Partial<CreateBusinessPartnerContactRequest>,
   ): Promise<BusinessPartnerContact> {
-    const response = await apiClient.put(`${this.baseUrl}/${businessPartnerId}/contacts/${contactId}`, data);
+    const response = await apiClient.put<{ contact: BusinessPartnerContact }>(
+      `${this.baseUrl}/${businessPartnerId}/contacts/${contactId}`,
+      data,
+    );
     return response.data.data.contact;
   }
 
-  async deleteContact(businessPartnerId: string, contactId: string): Promise<{ success: boolean; message: string }> {
+  async deleteContact(businessPartnerId: string, contactId: string): Promise<ApiResponse<unknown>> {
     const response = await apiClient.delete(`${this.baseUrl}/${businessPartnerId}/contacts/${contactId}`);
     return response.data;
   }
 
   async getDetailStats(id: string): Promise<{ success: boolean; data: BusinessPartnerDetailStats }> {
-    const response = await apiClient.get(`${this.baseUrl}/${id}/detail-stats`);
+    const response = await apiClient.get<BusinessPartnerDetailStats>(`${this.baseUrl}/${id}/detail-stats`);
     return response.data;
   }
 
   async getActivity(id: string): Promise<{ success: boolean; data: { activity: BusinessPartnerActivityItem[] } }> {
-    const response = await apiClient.get(`${this.baseUrl}/${id}/activity`);
+    const response = await apiClient.get<{ activity: BusinessPartnerActivityItem[] }>(`${this.baseUrl}/${id}/activity`);
     return response.data;
   }
 
-  async getRevenueTrend(id: string): Promise<{ success: boolean; data: { trend: BusinessPartnerRevenueTrendPoint[] } }> {
-    const response = await apiClient.get(`${this.baseUrl}/${id}/revenue-trend`);
+  async getRevenueTrend(
+    id: string,
+  ): Promise<{ success: boolean; data: { trend: BusinessPartnerRevenueTrendPoint[] } }> {
+    const response = await apiClient.get<{ trend: BusinessPartnerRevenueTrendPoint[] }>(
+      `${this.baseUrl}/${id}/revenue-trend`,
+    );
     return response.data;
   }
 
   async getJobs(id: string): Promise<{ success: boolean; data: { jobs: BusinessPartnerJob[] } }> {
-    const response = await apiClient.get(`${this.baseUrl}/${id}/jobs`);
+    const response = await apiClient.get<{ jobs: BusinessPartnerJob[] }>(`${this.baseUrl}/${id}/jobs`);
     return response.data;
   }
 
   async addNote(
     id: string,
-    data: { title?: string; content: string; category?: BusinessPartnerNoteCategory; isPrivate?: boolean; tags?: string[] }
+    data: {
+      title?: string;
+      content: string;
+      category?: BusinessPartnerNoteCategory;
+      isPrivate?: boolean;
+      tags?: string[];
+    },
   ): Promise<{ success: boolean; data: { notes_history: BusinessPartnerNote[] } }> {
-    const response = await apiClient.post(`${this.baseUrl}/${id}/notes`, data);
+    const response = await apiClient.post<{ notes_history: BusinessPartnerNote[] }>(
+      `${this.baseUrl}/${id}/notes`,
+      data,
+    );
     return response.data;
   }
 
   async updateNote(
     id: string,
     noteId: string,
-    data: { title?: string; content?: string; category?: BusinessPartnerNoteCategory; isPrivate?: boolean; tags?: string[] }
+    data: {
+      title?: string;
+      content?: string;
+      category?: BusinessPartnerNoteCategory;
+      isPrivate?: boolean;
+      tags?: string[];
+    },
   ): Promise<{ success: boolean; data: { notes_history: BusinessPartnerNote[] } }> {
-    const response = await apiClient.put(`${this.baseUrl}/${id}/notes/${noteId}`, data);
+    const response = await apiClient.put<{ notes_history: BusinessPartnerNote[] }>(
+      `${this.baseUrl}/${id}/notes/${noteId}`,
+      data,
+    );
     return response.data;
   }
 
-  async deleteNote(id: string, noteId: string): Promise<{ success: boolean; data: { notes_history: BusinessPartnerNote[] } }> {
-    const response = await apiClient.delete(`${this.baseUrl}/${id}/notes/${noteId}`);
+  async deleteNote(
+    id: string,
+    noteId: string,
+  ): Promise<{ success: boolean; data: { notes_history: BusinessPartnerNote[] } }> {
+    const response = await apiClient.delete<{ notes_history: BusinessPartnerNote[] }>(
+      `${this.baseUrl}/${id}/notes/${noteId}`,
+    );
     return response.data;
   }
 
   async addAttachment(
     id: string,
-    data: { file?: File; url?: string; name?: string; document_type?: BusinessPartnerDocumentType; valid_from?: string; valid_to?: string }
+    data: {
+      file?: File;
+      url?: string;
+      name?: string;
+      document_type?: BusinessPartnerDocumentType;
+      valid_from?: string;
+      valid_to?: string;
+    },
   ): Promise<{ success: boolean; data: { attachments: BusinessPartnerDocument[] } }> {
     const formData = new FormData();
     if (data.file) formData.append("file", data.file);
@@ -393,44 +403,14 @@ class BusinessPartnerService {
     if (data.valid_to) formData.append("valid_to", data.valid_to);
     const response = await apiClient.upload<{ attachments: BusinessPartnerDocument[] }>(
       `${this.baseUrl}/${id}/attachments`,
-      formData
+      formData,
     );
     return response.data as { success: boolean; data: { attachments: BusinessPartnerDocument[] } };
   }
 
-  async deleteAttachment(id: string, attachmentId: string): Promise<{ success: boolean }> {
+  async deleteAttachment(id: string, attachmentId: string): Promise<ApiResponse<unknown>> {
     const response = await apiClient.delete(`${this.baseUrl}/${id}/attachments/${attachmentId}`);
     return response.data;
-  }
-
-  // Helper methods
-  getStatusColor(status: BusinessPartnerStatus): string {
-    const colorMap: Record<BusinessPartnerStatus, string> = {
-      active: "bg-green-100 text-green-800 border-green-200",
-      prospect: "bg-blue-100 text-blue-800 border-blue-200",
-      inactive: "bg-gray-100 text-gray-800 border-gray-200",
-      on_hold: "bg-yellow-100 text-yellow-800 border-yellow-200",
-    };
-    return colorMap[status] || "bg-gray-100 text-gray-800 border-gray-200";
-  }
-
-  getStatusLabel(status: BusinessPartnerStatus): string {
-    const labelMap: Record<BusinessPartnerStatus, string> = {
-      active: "Active",
-      prospect: "Prospect",
-      inactive: "Inactive",
-      on_hold: "On Hold",
-    };
-    return labelMap[status] || status;
-  }
-
-  getPriorityColor(priority: BusinessPartnerPriority): string {
-    const colorMap: Record<BusinessPartnerPriority, string> = {
-      high: "bg-red-100 text-red-800 border-red-200",
-      medium: "bg-yellow-100 text-yellow-800 border-yellow-200",
-      low: "bg-green-100 text-green-800 border-green-200",
-    };
-    return colorMap[priority] || "bg-gray-100 text-gray-800 border-gray-200";
   }
 
   getSourceLabel(source: BusinessPartnerSource): string {
@@ -447,25 +427,12 @@ class BusinessPartnerService {
   }
 
   getPartnerType(partner: BusinessPartner): string {
-    const types = [];
+    const types: string[] = [];
     if (partner.is_lead) types.push("Lead");
     if (partner.is_client) types.push("Client");
     if (partner.is_vendor) types.push("Vendor");
     return types.join(", ") || "Partner";
   }
-
-  getPartnerTypeColor(partner: BusinessPartner): string {
-    if (partner.is_lead && partner.is_client) return "bg-purple-100 text-purple-800 border-purple-200";
-    if (partner.is_lead) return "bg-green-100 text-green-800 border-green-200";
-    if (partner.is_client) return "bg-blue-100 text-blue-800 border-blue-200";
-    if (partner.is_vendor) return "bg-orange-100 text-orange-800 border-orange-200";
-    return "bg-gray-100 text-gray-800 border-gray-200";
-  }
-
-  formatDate(dateString: string): string {
-    return formatDateUtil(dateString);
-  }
-
 }
 
 export const businessPartnerService = new BusinessPartnerService();

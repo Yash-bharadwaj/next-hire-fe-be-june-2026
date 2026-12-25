@@ -1,21 +1,20 @@
-import React, {
-  useState,
-  useEffect,
-  useMemo,
-  useCallback,
-  useRef,
-} from "react";
+import { ALL } from "@/components/shared/FilterBar";
+import { useUrlFilters } from "@/hooks/useUrlFilters";
+import { AllowedRowsButton, DeleteSelectedButton } from "@/components/shared/AllowedRowsButton";
+import { RefreshButton } from "@/components/shared/RefreshButton";
+import { getErrorMessage } from "@/lib/errors";
+import { AiImportDialog } from "@/components/shared/AiImportDialog";
+import { IconButton } from "@/components/shared/IconButton";
+import { ExportMenu } from "@/components/shared/ExportMenu";
+import { StatCardGrid } from "@/components/shared/StatCard";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { getStatusLabel } from "@/lib/status";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
+import { useCallback, useState, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { DataGrid } from "@/components/ui/data-grid";
+import { DataGrid, type DataGridColumn } from "@/components/ui/data-grid";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -26,111 +25,148 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
   Plus,
-  Eye,
-  Edit,
+  Pencil,
   Trash2,
   Briefcase,
   Users,
   Clock,
-  FileText,
+  Moon,
   CheckCircle,
-  CheckCircle2,
   AlertCircle,
-  Search,
-  RefreshCw,
-  Loader2,
-  Upload,
-  UploadCloud,
   Sparkles,
-  MoreHorizontal,
   ChevronDown,
   Share2,
   UserCheck,
   Activity,
   Mail,
   Bot,
-  RotateCcw,
-  FileSpreadsheet,
-  Sheet,
-  Download,
-  PenTool,
   Import,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useJobs, useJobManagement, useJobStats } from "@/hooks/useJobs";
+import { useJobManagement, useJobStats } from "@/hooks/useJobs";
+import { useServerTable } from "@/hooks/useServerTable";
 import { useAuth } from "@/contexts/AuthContext";
-import { jobService } from "@/services/jobService";
-import { recruiterService } from "@/services/recruiterService";
+import { isAllowed } from "@/lib/access";
+import { jobService, type Job } from "@/services/jobService";
+import { recruiterService, type TeamMember } from "@/services/recruiterService";
 import { toast } from "sonner";
-import { Progress } from "@/components/ui/progress";
-import { cn } from "@/lib/utils";
-import { formatCompactRange, formatShortId, formatPersonName } from "@/lib/format";
+import { formatDate, formatShortId, formatPersonName, formatPay } from "@/lib/format";
 import { type CsvColumn } from "@/utils/csv";
-import { useEntityExport } from "@/hooks/useEntityExport";
-import { EmptyState } from "@/components/EmptyState";
+import { BulkUpdateDialog } from "@/components/BulkUpdateDialog";
+import { SoonMenuItem } from "@/components/SoonMenuItem";
+import { runBulk } from "@/lib/bulk";
+import { EmptyState, ErrorState } from "@/components/shared/States";
 import { useConfirm } from "@/hooks/use-confirm";
+import { RowsSkeleton, TableSkeleton } from "@/components/Skeletons";
 
 // Animated step messages shown while the AI parses a job description.
 // Purely presentational - the backend does this in one request, so
 // progress is simulated to keep the user informed during the wait.
-const JD_PARSE_STEPS = [
-  { label: "Uploading job description...", icon: UploadCloud },
-  { label: "Reading document content...", icon: FileText },
-  { label: "AI is analyzing role requirements...", icon: Sparkles },
-  { label: "Extracting skills & qualifications...", icon: Briefcase },
-  { label: "Finalizing job posting...", icon: CheckCircle2 },
-] as const;
+const JOB_IMPORT_STEPS = [
+  "Reading the text...",
+  "Working out the requirements...",
+  "Picking out skills and qualifications...",
+  "Writing the draft job...",
+];
+
+/** The three ways to let AI write a draft job. */
+const JOB_IMPORTS = {
+  file: {
+    title: "Create job from a file",
+    description:
+      "Upload a job description. AI picks out the details and creates a draft job for you to review and publish.",
+    label: "Job description file",
+    placeholder: undefined,
+  },
+  email: {
+    title: "Create job from an email",
+    description:
+      "Paste the email or job request. AI picks out the details and creates a draft job for you to review and publish.",
+    label: "Email content",
+    placeholder: "Forward: Hiring request, Senior Backend Engineer...\n\nHi team, we need to hire a...",
+  },
+  assistant: {
+    title: "AI assistant",
+    description:
+      "Describe the role in your own words. AI fills in the details and creates a draft job for you to review and publish.",
+    label: "Role description",
+    placeholder:
+      "For example: a senior backend engineer in Austin, contract, $90-110/hr, strong Node.js and Postgres experience",
+  },
+};
+
+const JOB_STATUS_OPTIONS = [
+  { value: "draft", label: "Draft" },
+  { value: "active", label: "Active" },
+  { value: "paused", label: "Paused" },
+  { value: "closed", label: "Closed" },
+];
+
+const toJobRow = (job: Job) => ({
+  id: job.id,
+  jobId: job.job_id,
+  title: job.title,
+  company: job.company_name,
+  location: job.location || [job.city, job.state, job.country].filter(Boolean).join(", "),
+  type: getStatusLabel("jobType", job.job_type),
+  salary: formatPay(job),
+  status: job.status,
+  priority: job.priority,
+  assignedTo: formatPersonName(job.assignee) || "Unassigned",
+  submissions: job.submission_count || 0,
+  createdAt: job.created_at ? formatDate(job.created_at) : "—",
+  may: job.may,
+  deadline: job.application_deadline ? formatDate(job.application_deadline) : "—",
+});
+
+type JobRow = ReturnType<typeof toJobRow>;
+
+const jobPage = (job: { id: string }) => `/dashboard/jobs/${job.id}`;
+
+const DEFAULT_CARD = { status: ALL, priority: ALL, show: ALL };
 
 const Jobs = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const confirm = useConfirm();
+  const { deleteJob } = useJobManagement();
+  const { stats, loading: statsLoading, missing: noStats, refresh: refreshStats } = useJobStats();
+  // In the address, so that Home can link to one of the cards.
+  const { filters: card, setFilters: setCard, isFiltered: hasCard } = useUrlFilters(DEFAULT_CARD);
   const {
-    jobs,
+    rows: jobs,
+    totalItems,
     loading,
     error,
-    pagination,
-    filters,
-    searchJobs,
-    refresh,
-    setFilters,
-  } = useJobs();
-  const { deleteJob } = useJobManagement();
-  const { stats } = useJobStats();
-
-  const defaultPageSize = 50;
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [priorityFilter, setPriorityFilter] = useState("all");
-  const [showParseDialog, setShowParseDialog] = useState(false);
-  const [jdFile, setJdFile] = useState<File | null>(null);
-  const [parsingJD, setParsingJD] = useState(false);
-  const [parseStepIndex, setParseStepIndex] = useState(0);
-  const [parseProgress, setParseProgress] = useState(0);
-  const [isDraggingJD, setIsDraggingJD] = useState(false);
-  const jdInputRef = useRef<HTMLInputElement>(null);
-
-  // "AI Assistant" / "From Email" create-job flow - both are free-text
-  // variants of the same AI parsing pipeline used by "Import From File"
-  // above, just with a textarea instead of a file. Shares parsingJD/
-  // JD_PARSE_STEPS/parseProgress with the file flow for the "AI is working"
-  // animation since the underlying wait is identical.
-  const [textCreateMode, setTextCreateMode] = useState<"assistant" | "email" | null>(null);
-  const [jdText, setJdText] = useState("");
+    isFiltered,
+    refresh: refreshList,
+    fetchAll,
+    server,
+  } = useServerTable<Job>({
+    endpoint: "/recruiter/jobs",
+    rowsKey: "jobs",
+    params: {
+      status: card.status === ALL ? undefined : card.status,
+      priority: card.priority === ALL ? undefined : card.priority,
+      quiet: card.show === "quiet" ? "true" : undefined,
+    },
+  });
+  const refresh = () => {
+    refreshList();
+    refreshStats();
+  };
+  // The jobs that the open "change" dialog applies to.
+  const [selectedJobs, setSelectedJobs] = useState<JobRow[]>([]);
+  const [bulkEdit, setBulkEdit] = useState<"status" | "assigned_to" | null>(null);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [jobImport, setJobImport] = useState<keyof typeof JOB_IMPORTS | null>(null);
 
   // AI pay rate estimation prompt (admin/recruiter-editable)
   const [showPayRatePromptDialog, setShowPayRatePromptDialog] = useState(false);
@@ -146,8 +182,8 @@ const Jobs = () => {
       const res = await recruiterService.getPayRatePrompt();
       setPayRatePrompt(res.data.prompt);
       setDefaultPayRatePrompt(res.data.default);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Failed to load prompt");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't load prompt"));
     } finally {
       setLoadingPayRatePrompt(false);
     }
@@ -160,103 +196,28 @@ const Jobs = () => {
       await recruiterService.updatePayRatePrompt(payRatePrompt.trim());
       toast.success("AI pay rate prompt updated");
       setShowPayRatePromptDialog(false);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Failed to save prompt");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't save prompt"));
     } finally {
       setSavingPayRatePrompt(false);
     }
   };
 
-  // Cycle through animated status messages + a progress bar while the AI
-  // parses the job description, so the wait feels active instead of static.
-  useEffect(() => {
-    if (!parsingJD) {
-      setParseStepIndex(0);
-      setParseProgress(0);
-      return;
-    }
-    setParseProgress(8);
-    const stepTimer = setInterval(() => {
-      setParseStepIndex((prev) => Math.min(prev + 1, JD_PARSE_STEPS.length - 1));
-    }, 3000);
-    const progressTimer = setInterval(() => {
-      setParseProgress((prev) => (prev < 92 ? prev + 2 : prev));
-    }, 400);
-    return () => {
-      clearInterval(stepTimer);
-      clearInterval(progressTimer);
-    };
-  }, [parsingJD]);
-
-
   const activeCardId =
-    statusFilter === "active" ? "active" :
-    statusFilter === "paused" ? "on-hold" :
-    priorityFilter === "high" ? "high-priority" : "all";
+    card.show === "quiet"
+      ? "quiet"
+      : card.status === "active"
+        ? "active"
+        : card.status === "paused"
+          ? "on-hold"
+          : card.priority === "high"
+            ? "high-priority"
+            : "all";
 
-  const buildFilterPayload = useCallback(
-    (overrides: Record<string, any> = {}) => {
-      // "status" in overrides (not overrides.status !== undefined) - the KPI
-      // cards explicitly pass status: undefined to clear the filter, and a
-      // value-based check can't tell that apart from "key omitted, derive
-      // from current state". With the value-based check, clicking a card
-      // that clears one filter while the other was just set by a *previous*
-      // click read the other filter's stale pre-update state instead of the
-      // undefined it was just explicitly given, leaking the old filter through.
-      const nextStatus =
-        "status" in overrides
-          ? overrides.status
-          : statusFilter === "all"
-          ? undefined
-          : statusFilter;
-      const nextPriority =
-        "priority" in overrides
-          ? overrides.priority
-          : priorityFilter === "all"
-          ? undefined
-          : priorityFilter;
-
-      return {
-        ...filters,
-        search: overrides.search ?? (searchTerm.trim() || undefined),
-        status: nextStatus,
-        priority: nextPriority,
-        page: overrides.page ?? 1,
-        limit: overrides.limit ?? defaultPageSize,
-      };
-    },
-    [filters, priorityFilter, searchTerm, statusFilter, defaultPageSize]
+  const showCard = useCallback(
+    (chosen: Partial<typeof DEFAULT_CARD>) => setCard({ ...DEFAULT_CARD, ...chosen }),
+    [setCard],
   );
-
-  const runSearch = useCallback(
-    (overrides: Record<string, any> = {}) => {
-      const payload = buildFilterPayload(overrides);
-      setFilters(payload);
-      searchJobs(payload);
-    },
-    [buildFilterPayload, searchJobs, setFilters]
-  );
-
-  const handleSearch = () => {
-    runSearch();
-  };
-
-  const handleFilterChange = (key: string, value: string) => {
-    const nextStatus = key === "status" ? value : statusFilter;
-    const nextPriority = key === "priority" ? value : priorityFilter;
-
-    if (key === "status") {
-      setStatusFilter(value);
-    }
-    if (key === "priority") {
-      setPriorityFilter(value);
-    }
-
-    runSearch({
-      status: nextStatus === "all" ? undefined : nextStatus,
-      priority: nextPriority === "all" ? undefined : nextPriority,
-    });
-  };
 
   const navigationCards = useMemo(
     () => [
@@ -265,68 +226,44 @@ const Jobs = () => {
         title: "My Jobs",
         value: (stats?.myJobs ?? 0).toString(),
         icon: Briefcase,
-        color: "text-green-700",
-        gradientOverlay: "bg-gradient-to-br from-green-400/30 via-green-500/20 to-green-600/30",
-        onClick: () => {
-          setStatusFilter("all");
-          setPriorityFilter("all");
-          runSearch({ status: undefined, priority: undefined });
-        },
+        tone: "green" as const,
+        onClick: () => showCard({}),
       },
       {
         id: "active",
         title: "Active Jobs",
         value: (stats?.activeJobs ?? 0).toString(),
         icon: CheckCircle,
-        color: "text-emerald-700",
-        gradientOverlay: "bg-gradient-to-br from-emerald-400/30 via-emerald-500/20 to-emerald-600/30",
-        onClick: () => {
-          setStatusFilter("active");
-          setPriorityFilter("all");
-          runSearch({ status: "active", priority: undefined });
-        },
+        tone: "emerald" as const,
+        onClick: () => showCard({ status: "active" }),
       },
       {
         id: "on-hold",
         title: "On Hold",
         value: (stats?.onHoldJobs ?? 0).toString(),
         icon: Clock,
-        color: "text-amber-700",
-        gradientOverlay: "bg-gradient-to-br from-amber-400/30 via-amber-500/20 to-amber-600/30",
-        onClick: () => {
-          setStatusFilter("paused");
-          setPriorityFilter("all");
-          runSearch({ status: "paused", priority: undefined });
-        },
+        tone: "amber" as const,
+        onClick: () => showCard({ status: "paused" }),
       },
       {
-        id: "submissions",
-        title: "Total Submissions",
-        value: (stats?.totalSubmissions ?? 0).toString(),
-        icon: FileText,
-        color: "text-purple-700",
-        gradientOverlay: "bg-gradient-to-br from-purple-400/30 via-purple-500/20 to-purple-600/30",
-        onClick: () => {
-          setStatusFilter("all");
-          setPriorityFilter("all");
-          runSearch({ status: undefined, priority: undefined });
-        },
+        id: "quiet",
+        title: "Quiet Jobs",
+        value: (stats?.quietJobs ?? 0).toString(),
+        hint: "No news in 14 days",
+        icon: Moon,
+        tone: "purple" as const,
+        onClick: () => showCard({ show: "quiet" }),
       },
       {
         id: "high-priority",
         title: "High Priority",
         value: (stats?.highPriorityJobs ?? 0).toString(),
         icon: AlertCircle,
-        color: "text-red-700",
-        gradientOverlay: "bg-gradient-to-br from-red-400/30 via-red-500/20 to-red-600/30",
-        onClick: () => {
-          setStatusFilter("all");
-          setPriorityFilter("high");
-          runSearch({ status: undefined, priority: "high" });
-        },
+        tone: "red" as const,
+        onClick: () => showCard({ priority: "high" }),
       },
     ],
-    [runSearch, stats]
+    [stats, showCard],
   );
 
   const handleDeleteJob = async (jobId: string) => {
@@ -345,221 +282,126 @@ const Jobs = () => {
     }
   };
 
-  const handleEditJob = (jobId: string) => {
-    navigate(`/dashboard/jobs/${jobId}/edit`);
+  const plural = (count: number) => `${count} job${count === 1 ? "" : "s"}`;
+
+  const openAssignDialog = async (jobs: JobRow[]) => {
+    setSelectedJobs(jobs);
+    setBulkEdit("assigned_to");
+    try {
+      setTeamMembers(await recruiterService.getTeamMembers());
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't load your team"));
+    }
   };
 
-  const handleViewJob = (jobId: string) => {
-    navigate(`/dashboard/jobs/${jobId}`);
+  const handleBulkUpdate = async (value: string) => {
+    const field = bulkEdit!;
+    const before = new Map(jobs.map((job) => [job.id, job]));
+    const updated = await runBulk(selectedJobs, (job) => recruiterService.updateJob(job.id, { [field]: value }), {
+      noun: "job",
+      nameOf: ({ title }) => title,
+      verb: "updated",
+      // Who hands over a job they didn't create can't take it back.
+      canUndo: ({ id }) => field === "status" || [before.get(id)?.created_by, value].includes(user?.id),
+      undo: async (changed) => {
+        await runBulk(changed, (job) => recruiterService.updateJob(job.id, { [field]: before.get(job.id)?.[field] }), {
+          noun: "job",
+          nameOf: ({ title }) => title,
+          verb: "put back",
+        });
+        refresh();
+      },
+    });
+    if (updated > 0) refresh();
+  };
+
+  const handleBulkDelete = async (jobs: JobRow[]) => {
+    const confirmed = await confirm({
+      title: `Delete ${plural(jobs.length)}?`,
+      description: "This action cannot be undone.",
+      confirmText: "Delete",
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+    const deleted = await runBulk(jobs, (job) => jobService.deleteJob(job.id), {
+      noun: "job",
+      nameOf: ({ title }) => title,
+      verb: "deleted",
+    });
+    if (deleted > 0) refresh();
+  };
+
+  const handleEditJob = (jobId: string) => {
+    navigate(`/dashboard/jobs/${jobId}/edit`);
   };
 
   const handleFindMatches = (jobId: string) => {
     navigate(`/dashboard/search?jobId=${jobId}`);
   };
 
-  const handleParseJobDescription = async () => {
-    if (!jdFile) {
-      toast.error("Please choose a job description file (PDF, DOC, DOCX, or TXT)");
-      return;
-    }
+  const createDraftJob = async (request: () => ReturnType<typeof jobService.parseJobText>) => {
     try {
-      setParsingJD(true);
-      const result = await jobService.parseJobDescription(jdFile);
-      const job = result.data.job;
-
-      // Briefly show the "done" state so the progress UI doesn't jump
-      // straight from mid-progress to a closed dialog.
-      setParseStepIndex(JD_PARSE_STEPS.length - 1);
-      setParseProgress(100);
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
+      const { job } = (await request()).data;
       toast.success(`Created draft job "${job.title}". Review and publish when ready.`);
-      setShowParseDialog(false);
-      setJdFile(null);
-      refresh();
       navigate(`/dashboard/jobs/${job.id}/edit`);
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || "Failed to parse job description");
-    } finally {
-      setParsingJD(false);
+      return true;
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't create the job"));
+      return false;
     }
   };
 
-  const openTextCreateDialog = (mode: "assistant" | "email") => {
-    setTextCreateMode(mode);
-    setJdText("");
-  };
+  const tableRows = useMemo(() => jobs.map(toJobRow), [jobs]);
 
-  const handleParseJobText = async () => {
-    if (!jdText.trim()) {
-      toast.error(
-        textCreateMode === "email"
-          ? "Please paste the job email"
-          : "Please describe the role you want to hire for"
-      );
-      return;
-    }
-    try {
-      setParsingJD(true);
-      const result = await jobService.parseJobText(jdText.trim());
-      const job = result.data.job;
-
-      setParseStepIndex(JD_PARSE_STEPS.length - 1);
-      setParseProgress(100);
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      toast.success(`Created draft job "${job.title}". Review and publish when ready.`);
-      setTextCreateMode(null);
-      setJdText("");
-      refresh();
-      navigate(`/dashboard/jobs/${job.id}/edit`);
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || "Failed to parse job description");
-    } finally {
-      setParsingJD(false);
-    }
-  };
-
-  const getStatusColor = (status: string) => {
-    const colors = {
-      active: "bg-green-100 text-green-800",
-      draft: "bg-gray-100 text-gray-800",
-      paused: "bg-yellow-100 text-yellow-800",
-      closed: "bg-red-100 text-red-800",
-    };
-    return colors[status as keyof typeof colors] || "bg-gray-100 text-gray-800";
-  };
-
-  const getPriorityColor = (priority: string) => {
-    const colors = {
-      high: "bg-red-100 text-red-800",
-      medium: "bg-yellow-100 text-yellow-800",
-      low: "bg-green-100 text-green-800",
-    };
-    return (
-      colors[priority as keyof typeof colors] || "bg-gray-100 text-gray-800"
-    );
-  };
-
-  const formatSalary = (job: Pick<typeof jobs[number], "job_type" | "salary_min" | "salary_max" | "bill_rate_min" | "bill_rate_max" | "salary_currency">) =>
-    job.job_type === "contract"
-      ? formatCompactRange(job.bill_rate_min, job.bill_rate_max, { suffix: "/hr", currency: job.salary_currency })
-      : formatCompactRange(job.salary_min, job.salary_max, { currency: job.salary_currency });
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
-  const tableRows = useMemo(
-    () =>
-      jobs.map((job) => ({
-        id: job.id,
-        jobId: job.job_id,
-        title: job.title,
-        company: job.company_name,
-        location:
-          job.location ||
-          [job.city, job.state, job.country].filter(Boolean).join(", "),
-        type: jobService.formatJobType(job.job_type),
-        salary: formatSalary(job),
-        status: job.status,
-        priority: job.priority,
-        assignedTo: formatPersonName(job.assignee) || "Unassigned",
-        submissions: job.submission_count || 0,
-        createdAt: job.created_at ? formatDate(job.created_at) : "—",
-        deadline: job.application_deadline
-          ? formatDate(job.application_deadline)
-          : "—",
-        vendorEligible: job.vendor_eligible ? "Yes" : "No",
-        remote: job.remote_work_allowed ? "Yes" : "No",
-      })),
-    [jobs]
-  );
-
-  const exportColumns: CsvColumn<(typeof tableRows)[number]>[] = [
+  const exportColumns: CsvColumn<JobRow>[] = [
     { header: "Job ID", accessor: (row) => row.jobId },
     { header: "Title", accessor: (row) => row.title },
     { header: "Client", accessor: (row) => row.company },
     { header: "Location", accessor: (row) => row.location },
     { header: "Type", accessor: (row) => row.type },
     { header: "Salary", accessor: (row) => row.salary },
-    { header: "Status", accessor: (row) => row.status },
-    { header: "Priority", accessor: (row) => row.priority },
+    { header: "Status", accessor: (row) => getStatusLabel("job", row.status) },
+    { header: "Priority", accessor: (row) => getStatusLabel("priority", row.priority) },
     { header: "Assigned To", accessor: (row) => row.assignedTo },
     { header: "Submissions", accessor: (row) => row.submissions },
     { header: "Created", accessor: (row) => row.createdAt },
     { header: "Deadline", accessor: (row) => row.deadline },
   ];
 
-  const { handleExportCsv, handleExportPdf, handleExportExcel, handleExportGoogleSheets } = useEntityExport({
-    rows: tableRows,
+  const exportOptions = {
+    fetchRows: async () => (await fetchAll()).map(toJobRow),
     columns: exportColumns,
-    filenameSlug: "jobs",
-    docTitle: "Jobs",
-    toastLabel: "Jobs",
-    toastLabelSingular: "Job",
-  });
+    fileName: "jobs",
+    name: "Jobs",
+  };
 
-  const columns = [
+  const columns: DataGridColumn<JobRow>[] = [
     {
       field: "jobId",
+      serverField: "job_id",
+      filterable: false,
       headerName: "Job ID",
-      width: 80,
-      renderCell: (value: string, row: any) => {
-        const short = formatShortId(value, row.id);
-        return (
-          <TooltipProvider delayDuration={100}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleViewJob(row.id);
-                  }}
-                  className="text-blue-600 hover:text-blue-800 hover:underline font-medium text-xs block"
-                >
-                  {short}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top" className="font-mono text-xs">
-                {value || row.id}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        );
-      },
+      width: 90,
+      format: (row) => formatShortId(row.jobId, row.id),
+      link: jobPage,
     },
     {
       field: "title",
+      filterable: false,
       headerName: "Title",
       width: 280,
-      renderCell: (value: string, row: any) => (
-        <TooltipProvider delayDuration={300}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleViewJob(row.id);
-                }}
-                className="text-gray-900 font-semibold hover:text-blue-800 hover:underline text-xs truncate max-w-[260px] block text-left"
-              >
-                {value}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" className="max-w-xs text-xs">
-              {value}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      ),
+      link: jobPage,
+    },
+    {
+      field: "status",
+      filterLabel: (value) => getStatusLabel("job", value),
+      headerName: "Status",
+      width: 120,
+      renderCell: (row) => <StatusBadge kind="job" value={row.status} />,
     },
     {
       field: "company",
+      serverField: "company_name",
       headerName: "Client",
       width: 170,
     },
@@ -570,377 +412,150 @@ const Jobs = () => {
     },
     {
       field: "type",
+      hidden: true,
+      serverField: "job_type",
+      filterLabel: (value) => getStatusLabel("jobType", value),
       headerName: "Type",
       width: 120,
     },
     {
-      field: "status",
-      headerName: "Status",
-      width: 120,
-      renderCell: (value: string) => (
-        <Badge
-          className={`${getStatusColor(value)} border font-medium text-xs`}
-        >
-          {value}
-        </Badge>
-      ),
-    },
-    {
       field: "priority",
+      filterLabel: (value) => getStatusLabel("priority", value),
       headerName: "Priority",
       width: 110,
-      renderCell: (value: string) => (
-        <Badge
-          className={`${getPriorityColor(value)} border font-medium text-xs`}
-        >
-          {value}
-        </Badge>
-      ),
+      renderCell: (row) => <StatusBadge kind="priority" value={row.priority} />,
     },
     {
       field: "salary",
+      filterable: false,
       headerName: "Salary",
       width: 150,
-      renderCell: (value: string) => (
-        <span className="whitespace-nowrap text-xs">{value}</span>
-      ),
     },
     {
       field: "assignedTo",
+      hidden: true,
+      serverField: "assigned_to",
       headerName: "Assigned To",
       width: 150,
-      renderCell: (value: string) => (
-        <span className="text-gray-700 text-xs truncate block max-w-[140px]">{value}</span>
-      ),
     },
     {
       field: "submissions",
+      filterable: false,
       headerName: "Submissions",
       width: 120,
-      renderCell: (value: number) => (
-        <span className="font-medium text-gray-800 text-xs">{value}</span>
-      ),
     },
     {
       field: "deadline",
+      hidden: true,
+      serverField: "application_deadline",
+      filterable: false,
       headerName: "Deadline",
       width: 130,
     },
     {
       field: "createdAt",
+      hidden: true,
+      serverField: "created_at",
+      filterable: false,
       headerName: "Created",
       width: 130,
     },
     {
       field: "actions",
       headerName: "Actions",
-      width: 150,
+      width: 95,
       sortable: false,
       filterable: false,
       sticky: "right",
-      renderCell: (_: any, row: any) => (
-        <TooltipProvider delayDuration={100}>
-          <div className="flex items-center gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 w-7 p-0"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleViewJob(row.id);
-                  }}
-                >
-                  <Eye className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" className="text-xs">
-                View
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 w-7 p-0 text-purple-600 hover:text-purple-700"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleFindMatches(row.id);
-                  }}
-                >
-                  <Sparkles className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" className="text-xs">
-                Find Matching Candidates
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 w-7 p-0"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleEditJob(row.id);
-                  }}
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" className="text-xs">
-                Edit
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 w-7 p-0 text-red-600 hover:text-red-700"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDeleteJob(row.id);
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" className="text-xs">
-                Delete
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        </TooltipProvider>
+      renderCell: (row) => (
+        <div className="flex items-center gap-1">
+          <IconButton
+            label="Find Matching Candidates"
+            icon={Sparkles}
+            size="icon-xs"
+            onClick={() => handleFindMatches(row.id)}
+          />
+          <IconButton label="Edit" icon={Pencil} size="icon-xs" onClick={() => handleEditJob(row.id)} />
+          {isAllowed(row, "job.delete") && (
+            <IconButton label="Delete" icon={Trash2} size="icon-xs" danger onClick={() => handleDeleteJob(row.id)} />
+          )}
+        </div>
       ),
     },
   ];
 
-  // Load initial data (once per role change)
-  const hasLoadedInitial = useRef(false);
-  useEffect(() => {
-    if (user?.role === "recruiter" && !hasLoadedInitial.current) {
-      const initialPayload = { page: 1, limit: defaultPageSize };
-      setFilters(initialPayload);
-      searchJobs(initialPayload);
-      hasLoadedInitial.current = true;
-    }
-  }, [user?.role, defaultPageSize, searchJobs, setFilters]);
-
-  if (user?.role !== "recruiter") {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <AlertCircle className="h-8 w-8 text-red-500 mx-auto mb-2" />
-          <p className="text-gray-600">
-            Access denied. Only recruiters can manage jobs.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const hasFilters = isFiltered || hasCard;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header with title */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-gray-900 font-roboto-slab">
-            Jobs{typeof pagination.totalItems === "number" && pagination.totalItems > 0 ? ` (${pagination.totalItems})` : ""}
-          </h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <Button
-            onClick={refresh}
-            variant="outline"
-            size="sm"
-            disabled={loading}
-            className="text-xs"
-          >
-            <RefreshCw className={`h-3 w-3 mr-1 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="text-xs flex items-center space-x-1">
-                <Download className="h-3 w-3" />
-                <span>Export</span>
-                <ChevronDown className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-white border border-gray-200 shadow-lg z-50">
-              <DropdownMenuItem onClick={handleExportCsv} className="cursor-pointer">
-                <FileText className="w-4 h-4 mr-2" />
-                Export as CSV
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleExportPdf} className="cursor-pointer">
-                <FileText className="w-4 h-4 mr-2" />
-                Export as PDF
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleExportExcel} className="cursor-pointer">
-                <FileSpreadsheet className="w-4 h-4 mr-2" />
-                Export as Excel
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleExportGoogleSheets} className="cursor-pointer">
-                <Sheet className="w-4 h-4 mr-2" />
-                Export to Google Sheets
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="flex items-center space-x-2">
-                <MoreHorizontal className="h-4 w-4" />
-                <span>Actions</span>
-                <ChevronDown className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 bg-white border border-gray-200 shadow-lg z-50">
-              <DropdownMenuItem className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                <Share2 className="w-4 h-4 mr-2" />
-                Post to Job Boards
-              </DropdownMenuItem>
-              <DropdownMenuItem className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                <UserCheck className="w-4 h-4 mr-2" />
-                Assign to recruiter
-              </DropdownMenuItem>
-              <DropdownMenuItem className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                <Activity className="w-4 h-4 mr-2" />
-                Change status
-              </DropdownMenuItem>
-              <DropdownMenuItem className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                <Trash2 className="w-4 h-4 mr-2" />
-                Mark for deletion
-              </DropdownMenuItem>
-              <DropdownMenuItem className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                <Users className="w-4 h-4 mr-2" />
-                Send to Vendors
-              </DropdownMenuItem>
-              <DropdownMenuItem className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                <Mail className="w-4 h-4 mr-2" />
-                Send Hotlist email
-              </DropdownMenuItem>
-              <DropdownMenuItem className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                <Bot className="w-4 h-4 mr-2" />
-                AI Recruiter
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer"
-                onClick={openPayRatePromptDialog}
-              >
-                <Sparkles className="w-4 h-4 mr-2" />
-                AI Pay Rate Prompt
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-gray-200" />
-              <DropdownMenuItem className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                <RotateCcw className="w-4 h-4 mr-2" />
-                Mass changes
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button className="flex items-center space-x-2">
-                <Plus className="h-4 w-4" />
-                <span>Create Job</span>
-                <ChevronDown className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-white border border-gray-200 shadow-lg z-50">
-              <DropdownMenuItem
-                className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer"
-                onClick={() => navigate("/dashboard/jobs/new")}
-              >
-                <PenTool className="w-4 h-4 mr-2" />
-                Manual Job
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer"
-                onClick={() => setShowParseDialog(true)}
-              >
-                <Import className="w-4 h-4 mr-2" />
-                Import From File
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer"
-                onClick={() => openTextCreateDialog("assistant")}
-              >
-                <Bot className="w-4 h-4 mr-2" />
-                AI Assistant
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="flex items-center px-3 py-2 hover:bg-gray-100 cursor-pointer"
-                onClick={() => openTextCreateDialog("email")}
-              >
-                <Mail className="w-4 h-4 mr-2" />
-                From Email
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+      <PageHeader
+        title="Jobs"
+        count={totalItems}
+        actions={
+          <>
+            <RefreshButton onClick={refresh} loading={loading} />
+            <ExportMenu {...exportOptions} />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <ActionsMenuTrigger />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <SoonMenuItem icon={Share2} label="Post to Job Boards" />
+                <SoonMenuItem icon={Users} label="Send to Vendors" />
+                <SoonMenuItem icon={Mail} label="Send Hotlist email" />
+                <SoonMenuItem icon={Bot} label="AI Recruiter" />
+                <DropdownMenuItem onClick={openPayRatePromptDialog}>
+                  <Sparkles />
+                  AI Pay Rate Prompt
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button>
+                  <Plus />
+                  <span>Create Job</span>
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => navigate("/dashboard/jobs/new")}>
+                  <Pencil />
+                  Manual Job
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setJobImport("file")}>
+                  <Import />
+                  Import From File
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setJobImport("assistant")}>
+                  <Bot />
+                  AI Assistant
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setJobImport("email")}>
+                  <Mail />
+                  From Email
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        }
+      />
 
       {/* Navigation Cards - updated to match previous UI */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-        {navigationCards.map((card) => {
-          const IconComponent = card.icon;
-          return (
-            <Card
-              key={card.title}
-              className={`relative overflow-hidden border-0 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 group cursor-pointer backdrop-blur-xl bg-white/20 ${
-                activeCardId === card.id ? "ring-2 ring-green-500 ring-offset-2 -translate-y-0.5 shadow-md" : ""
-              }`}
-              onClick={card.onClick}
-            >
-              <div className={`absolute inset-0 ${card.gradientOverlay}`}></div>
-              <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/20 to-transparent"></div>
-              <CardContent className="relative p-2">
-                <div className="flex flex-col items-center space-y-1">
-                  <div className="p-1.5 rounded-full bg-white/30 backdrop-blur-sm shadow-sm group-hover:bg-white/40 transition-all border border-white/20">
-                    <IconComponent className={`h-3 w-3 ${card.color}`} />
-                  </div>
-                  <div className="text-center">
-                    <p className="text-xs font-semibold text-gray-600 font-roboto-slab truncate">
-                      {card.title}
-                    </p>
-                    <p className="text-sm font-bold text-gray-900 font-roboto-slab">
-                      {card.value}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+      <StatCardGrid loading={statsLoading} missing={noStats} cards={navigationCards} activeId={activeCardId} />
 
       {/* Jobs Table */}
       <Card>
         <CardContent className="p-0">
-          {loading ? (
-            <div className="p-6 text-center">
-              <Loader2 className="h-6 w-6 animate-spin mx-auto text-blue-600 mb-2" />
-              <p className="text-gray-600 text-sm">Loading jobs...</p>
-            </div>
+          {loading && totalItems === 0 && !hasFilters ? (
+            <TableSkeleton label="Loading jobs" />
           ) : error ? (
-            <div className="p-6 text-center">
-              <AlertCircle className="h-6 w-6 text-red-500 mx-auto mb-2" />
-              <p className="text-gray-600 text-sm">{error}</p>
-              <Button
-                onClick={() => runSearch()}
-                variant="outline"
-                className="mt-3"
-              >
-                Try Again
-              </Button>
-            </div>
-          ) : tableRows.length === 0 ? (
+            <ErrorState message={error} onRetry={refresh} />
+          ) : totalItems === 0 && !loading && !hasFilters ? (
             <EmptyState
               icon={Briefcase}
-              iconClassName="h-10 w-10 text-gray-400 mx-auto mb-3"
+
               title="No jobs found"
               action={
                 <Button onClick={() => navigate("/dashboard/jobs/new")} className="mt-3">
@@ -952,234 +567,79 @@ const Jobs = () => {
             <DataGrid
               rows={tableRows}
               columns={columns}
-              checkboxSelection
-              pageSizeOptions={[10, 25, 50, 100]}
-              onRowClick={(row) => handleViewJob(row.id)}
-              initialFilters={{}}
+              onRowClick={(row) => navigate(jobPage(row))}
+              bulkActions={(jobs) => (
+                <>
+                  <AllowedRowsButton rows={jobs} rule="job.assign" onClick={openAssignDialog}>
+                    <UserCheck />
+                    Assign to recruiter
+                  </AllowedRowsButton>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedJobs(jobs);
+                      setBulkEdit("status");
+                    }}
+                  >
+                    <Activity />
+                    Change status
+                  </Button>
+                  <ExportMenu {...exportOptions} fetchRows={() => jobs} />
+                  <DeleteSelectedButton rows={jobs} rule="job.delete" onDelete={handleBulkDelete} />
+                </>
+              )}
+              server={server}
             />
           )}
         </CardContent>
       </Card>
 
-      {/* Parse Job Description Dialog */}
-      <Dialog
-        open={showParseDialog}
-        onOpenChange={(open) => {
-          if (!parsingJD) {
-            setShowParseDialog(open);
-            if (!open) setJdFile(null);
-          }
-        }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Parse Job Description</DialogTitle>
-            <DialogDescription>
-              Upload a job description (PDF, DOC, DOCX, or TXT). AI will
-              extract the role details and create a draft job for you to
-              review and publish.
-            </DialogDescription>
-          </DialogHeader>
-          <div>
-            <label className="text-sm font-medium text-gray-700 mb-1 block">
-              Job description file
-            </label>
-            <input
-              ref={jdInputRef}
-              type="file"
-              accept=".pdf,.doc,.docx,.txt"
-              disabled={parsingJD}
-              className="hidden"
-              onChange={(e) => setJdFile(e.target.files?.[0] || null)}
-            />
-            <div
-              role="button"
-              tabIndex={0}
-              aria-disabled={parsingJD}
-              onClick={() => !parsingJD && jdInputRef.current?.click()}
-              onKeyDown={(e) => {
-                if (!parsingJD && (e.key === "Enter" || e.key === " ")) {
-                  e.preventDefault();
-                  jdInputRef.current?.click();
-                }
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                if (!parsingJD) setIsDraggingJD(true);
-              }}
-              onDragLeave={() => setIsDraggingJD(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDraggingJD(false);
-                if (parsingJD) return;
-                const file = e.dataTransfer.files?.[0];
-                if (file) setJdFile(file);
-              }}
-              className={cn(
-                "flex flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors cursor-pointer",
-                isDraggingJD
-                  ? "border-primary bg-primary/5"
-                  : "border-gray-300 hover:border-primary hover:bg-gray-50",
-                parsingJD && "cursor-not-allowed opacity-60 hover:border-gray-300 hover:bg-transparent"
-              )}
-            >
-              {jdFile ? (
-                <>
-                  <FileText className="h-8 w-8 text-primary" />
-                  <p className="text-sm font-medium text-gray-800 truncate max-w-full">
-                    {jdFile.name}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {(jdFile.size / 1024).toFixed(0)} KB
-                    {!parsingJD && " · Click to change file"}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <UploadCloud className="h-8 w-8 text-gray-400" />
-                  <p className="text-sm font-medium text-gray-700">
-                    Click to choose a file, or drag and drop
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    PDF, DOC, DOCX, or TXT — up to 10MB
-                  </p>
-                  <Button type="button" variant="secondary" size="sm" className="mt-2 pointer-events-none">
-                    <Upload className="h-3.5 w-3.5 mr-1.5" />
-                    Browse files
-                  </Button>
-                </>
-              )}
-            </div>
+      <BulkUpdateDialog
+        open={bulkEdit !== null}
+        onOpenChange={(open) => !open && setBulkEdit(null)}
+        title={bulkEdit === "assigned_to" ? "Assign to recruiter" : "Change status"}
+        description={`Applies to ${plural(selectedJobs.length)}.`}
+        label={bulkEdit === "assigned_to" ? "Recruiter" : "New status"}
+        options={
+          bulkEdit === "assigned_to"
+            ? teamMembers.map((member) => ({ value: member.id, label: formatPersonName(member) || member.email }))
+            : JOB_STATUS_OPTIONS
+        }
+        onApply={handleBulkUpdate}
+      />
 
-            {parsingJD && (
-              <div className="mt-3 rounded-lg border bg-gray-50 p-3 space-y-2">
-                <div className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                  {(() => {
-                    const StepIcon = JD_PARSE_STEPS[parseStepIndex].icon;
-                    return <StepIcon className="h-4 w-4 text-primary animate-pulse" />;
-                  })()}
-                  {JD_PARSE_STEPS[parseStepIndex].label}
-                </div>
-                <Progress value={parseProgress} className="h-2" />
-                <p className="text-xs text-gray-500">
-                  AI is reading the job description — this usually takes 20–60 seconds.
-                </p>
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={parsingJD}
-              onClick={() => {
-                setShowParseDialog(false);
-                setJdFile(null);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button onClick={handleParseJobDescription} disabled={parsingJD || !jdFile}>
-              {parsingJD && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
-              Upload &amp; Create Draft Job
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {jobImport && (
+        <AiImportDialog
+          {...JOB_IMPORTS[jobImport]}
+          steps={JOB_IMPORT_STEPS}
+          submitLabel="Create draft job"
+          onClose={() => setJobImport(null)}
+          {...(jobImport === "file"
+            ? { onSubmitFile: (file: File) => createDraftJob(() => jobService.parseJobDescription(file)) }
+            : { onSubmitText: (text: string) => createDraftJob(() => jobService.parseJobText(text)) })}
+        />
+      )}
 
-      {/* AI Assistant / From Email create-job dialog */}
-      <Dialog
-        open={textCreateMode !== null}
-        onOpenChange={(open) => {
-          if (!parsingJD) {
-            setTextCreateMode(open ? textCreateMode : null);
-            if (!open) setJdText("");
-          }
-        }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{textCreateMode === "email" ? "Create Job From Email" : "AI Assistant"}</DialogTitle>
-            <DialogDescription>
-              {textCreateMode === "email"
-                ? "Paste the email thread or job request below. AI will extract the role details and create a draft job for you to review and publish."
-                : "Describe the role you want to hire for in your own words. AI will fill in the details and create a draft job for you to review and publish."}
-            </DialogDescription>
-          </DialogHeader>
-          <div>
-            <label className="text-sm font-medium text-gray-700 mb-1 block">
-              {textCreateMode === "email" ? "Email content" : "Role description"}
-            </label>
-            <Textarea
-              value={jdText}
-              onChange={(e) => setJdText(e.target.value)}
-              disabled={parsingJD}
-              rows={8}
-              placeholder={
-                textCreateMode === "email"
-                  ? "Forward: Hiring request — Senior Backend Engineer...\n\nHi team, we need to hire a..."
-                  : "e.g. We need a senior backend engineer based in Austin, contract, $90-110/hr, strong Node.js and Postgres experience..."
-              }
-            />
-
-            {parsingJD && (
-              <div className="mt-3 rounded-lg border bg-gray-50 p-3 space-y-2">
-                <div className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                  {(() => {
-                    const StepIcon = JD_PARSE_STEPS[parseStepIndex].icon;
-                    return <StepIcon className="h-4 w-4 text-primary animate-pulse" />;
-                  })()}
-                  {JD_PARSE_STEPS[parseStepIndex].label}
-                </div>
-                <Progress value={parseProgress} className="h-2" />
-                <p className="text-xs text-gray-500">
-                  AI is reading the description — this usually takes 20–60 seconds.
-                </p>
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={parsingJD}
-              onClick={() => {
-                setTextCreateMode(null);
-                setJdText("");
-              }}
-            >
-              Cancel
-            </Button>
-            <Button onClick={handleParseJobText} disabled={parsingJD || !jdText.trim()}>
-              {parsingJD && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
-              Create Draft Job
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* AI Pay Rate Estimation Prompt (admin/recruiter-editable) */}
+      {/* The recruiter's own AI pay rate estimation prompt */}
       <Dialog open={showPayRatePromptDialog} onOpenChange={setShowPayRatePromptDialog}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>AI Pay Rate Estimation Prompt</DialogTitle>
             <DialogDescription>
-              This prompt is sent to the AI (with the job's title, location, currency, skills,
-              experience level, work schedule, and description filled in) to estimate a pay/bill
-              rate range automatically when a new job is created. The estimate is always
-              expressed in the job's own salary currency, never converted to USD. Use{" "}
-              {"{{job_title}}"}, {"{{location}}"}, {"{{currency}}"}, {"{{skills}}"},{" "}
-              {"{{experience_level}}"}, {"{{work_schedule}}"}, and {"{{job_description}}"} as
+              This is your own prompt; other recruiters have theirs. It is sent to the AI (with the job's title,
+              location, currency, skills, experience level, work schedule, and description filled in) to estimate a
+              pay/bill rate range automatically when a new job is created. The estimate is always expressed in the job's
+              own salary currency, never converted to USD. Use {"{{job_title}}"}, {"{{location}}"}, {"{{currency}}"},{" "}
+              {"{{skills}}"}, {"{{experience_level}}"}, {"{{work_schedule}}"}, and {"{{job_description}}"} as
               placeholders.
             </DialogDescription>
           </DialogHeader>
           {loadingPayRatePrompt ? (
-            <div className="flex items-center justify-center py-10 text-gray-500">
-              <Loader2 className="w-5 h-5 animate-spin mr-2" />
-              Loading prompt...
-            </div>
+            <RowsSkeleton label="Loading prompt" />
           ) : (
             <Textarea
+              aria-label="Prompt"
               value={payRatePrompt}
               onChange={(e) => setPayRatePrompt(e.target.value)}
               className="min-h-[220px] font-mono text-sm"
@@ -1198,8 +658,8 @@ const Jobs = () => {
               <Button variant="outline" onClick={() => setShowPayRatePromptDialog(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleSavePayRatePrompt} disabled={!payRatePrompt.trim() || savingPayRatePrompt}>
-                {savingPayRatePrompt ? "Saving..." : "Save"}
+              <Button onClick={handleSavePayRatePrompt} disabled={!payRatePrompt.trim()} loading={savingPayRatePrompt}>
+                Save
               </Button>
             </div>
           </DialogFooter>

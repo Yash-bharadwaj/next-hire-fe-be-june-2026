@@ -16,11 +16,10 @@ export interface BusinessPartnerContactAttributes {
   updated_at?: Date;
 }
 
-export interface BusinessPartnerContactCreationAttributes
-  extends Optional<
-    BusinessPartnerContactAttributes,
-    "id" | "is_primary" | "created_at" | "updated_at"
-  > {}
+export type BusinessPartnerContactCreationAttributes = Optional<
+  BusinessPartnerContactAttributes,
+  "id" | "is_primary" | "created_at" | "updated_at"
+>;
 
 export class BusinessPartnerContact
   extends Model<BusinessPartnerContactAttributes, BusinessPartnerContactCreationAttributes>
@@ -107,5 +106,5 @@ BusinessPartnerContact.init(
         fields: ["business_partner_id"],
       },
     ],
-  }
+  },
 );

@@ -1,11 +1,11 @@
-import api, { apiClient, PaginatedResponse } from "@/lib/api";
-import { getPriorityColor as getPriorityColorUtil, formatCurrency } from "@/lib/format";
+import type { WithAccess } from "@/lib/access";
+import { type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
 
 export type JobType = "full_time" | "part_time" | "contract" | "temporary";
 export type JobStatus = "draft" | "active" | "paused" | "closed";
 export type JobPriority = "low" | "medium" | "high";
 
-export interface Job {
+export interface Job extends WithAccess {
   id: string;
   job_id: string;
   title: string;
@@ -32,6 +32,9 @@ export interface Job {
   positions_available: number;
   max_submissions_allowed?: number;
   submission_count?: number;
+  /** What the signed-in candidate did with this job. */
+  is_saved?: boolean;
+  has_applied?: boolean;
   vendor_eligible: boolean;
   remote_work_allowed: boolean;
   start_date?: string;
@@ -76,6 +79,15 @@ export interface JobSearchFilters {
   experience_max?: number;
   remote_work_allowed?: boolean;
   skills?: string;
+  sort_by?: "created_at" | "salary" | "application_deadline";
+  sort_order?: "ASC" | "DESC";
+}
+
+export interface CandidateJobFilters extends JobSearchFilters {
+  /** Only the jobs the candidate saved. */
+  saved?: boolean;
+  /** Only jobs that ask for one of the candidate's skills. */
+  for_me?: boolean;
 }
 
 export interface CreateJobRequest {
@@ -110,9 +122,12 @@ export interface CreateJobRequest {
   assigned_to?: string;
 }
 
-export interface UpdateJobRequest extends Partial<CreateJobRequest> {}
+export type UpdateJobRequest = Partial<CreateJobRequest>;
 
-export interface JobsResponse extends PaginatedResponse<Job, "jobs"> {}
+export type JobsResponse = PaginatedResponse<Job, "jobs">;
+
+/** `needs_skills`: the candidate asked for matching jobs but has no skills on their profile. */
+export type BrowseJobsResponse = JobsResponse & { data: { needs_skills?: boolean } };
 
 export interface AiJobSearchExtracted {
   keywords: string[];
@@ -171,49 +186,48 @@ class JobService {
 
   // Public job search (no auth required)
   async searchJobs(filters: JobSearchFilters = {}): Promise<JobsResponse> {
-    const params = new URLSearchParams();
-    
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") {
-        params.append(key, value.toString());
-      }
-    });
-
-    const response = await apiClient.get(`${this.baseUrl}?${params.toString()}`);
+    const response = await apiClient.get<JobsResponse["data"]>(this.baseUrl, filters);
     // Backend already returns pagination in the correct shape here
     return response.data;
+  }
+
+  /** The same search for a signed-in candidate, who also sees what they saved and applied to. */
+  async browseJobs(filters: CandidateJobFilters = {}): Promise<BrowseJobsResponse> {
+    const response = await apiClient.get<BrowseJobsResponse["data"]>("/candidate/jobs", filters);
+    return response.data;
+  }
+
+  async setJobSaved(id: string, saved: boolean): Promise<void> {
+    const address = `/candidate/jobs/${id}/saved`;
+    await (saved ? apiClient.put(address, {}) : apiClient.delete(address));
   }
 
   // AI-powered job search - extracts filters from free text, then runs the
   // exact same query manual search (searchJobs) does.
   async aiSearchJobs(query: string): Promise<AiJobSearchResponse> {
-    const response = await apiClient.post<AiJobSearchResponse["data"]>(
-      `${this.baseUrl}/ai-search`,
-      { query },
-      30000
-    );
+    const response = await apiClient.post<AiJobSearchResponse["data"]>(`${this.baseUrl}/ai-search`, { query }, 30000);
     return response.data as unknown as AiJobSearchResponse;
   }
 
   // Get job by ID (public)
   async getJobById(id: string, isPublic: boolean = true): Promise<SingleJobResponse> {
     const endpoint = isPublic ? `${this.baseUrl}/${id}/public` : `${this.baseUrl}/${id}`;
-    const response = await apiClient.get(endpoint);
+    const response = await apiClient.get<SingleJobResponse["data"]>(endpoint);
     return response.data;
   }
 
   // Recruiter-specific methods
   async createJob(data: CreateJobRequest): Promise<SingleJobResponse> {
-    const response = await apiClient.post(this.baseUrl, data);
+    const response = await apiClient.post<SingleJobResponse["data"]>(this.baseUrl, data);
     return response.data;
   }
 
   async updateJob(id: string, data: UpdateJobRequest): Promise<SingleJobResponse> {
-    const response = await apiClient.put(`${this.baseUrl}/${id}`, data);
+    const response = await apiClient.put<SingleJobResponse["data"]>(`${this.baseUrl}/${id}`, data);
     return response.data;
   }
 
-  async deleteJob(id: string): Promise<{ success: boolean; message: string }> {
+  async deleteJob(id: string): Promise<ApiResponse<unknown>> {
     const response = await apiClient.delete(`${this.baseUrl}/${id}`);
     return response.data;
   }
@@ -225,7 +239,7 @@ class JobService {
     const response = await apiClient.upload<ParseJobDescriptionResponse["data"]>(
       `${this.baseUrl}/parse`,
       formData,
-      60000
+      60000,
     );
     return response.data as unknown as ParseJobDescriptionResponse;
   }
@@ -237,47 +251,14 @@ class JobService {
     const response = await apiClient.post<ParseJobDescriptionResponse["data"]>(
       `${this.baseUrl}/parse-text`,
       { text },
-      60000
+      60000,
     );
     return response.data as unknown as ParseJobDescriptionResponse;
   }
 
   async getRecruiterJobs(filters: JobSearchFilters = {}): Promise<JobsResponse> {
-    const params = new URLSearchParams();
-    
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") {
-        params.append(key, value.toString());
-      }
-    });
-
-    const response = await apiClient.get(`/recruiter/jobs?${params.toString()}`);
-    const apiData = response.data;
-
-    const raw = apiData.data?.pagination || {};
-    const currentPage = Number(
-      raw.currentPage ?? raw.current_page ?? filters.page ?? 1
-    );
-    const totalPages = Number(raw.totalPages ?? raw.total_pages ?? 1);
-    const totalItems = Number(raw.totalItems ?? raw.total_items ?? 0);
-    const itemsPerPage = Number(
-      raw.itemsPerPage ?? raw.items_per_page ?? filters.limit ?? 10
-    );
-
-    return {
-      success: apiData.success,
-      data: {
-        jobs: apiData.data?.jobs || [],
-        pagination: {
-          currentPage,
-          totalPages,
-          totalItems,
-          itemsPerPage,
-          hasNextPage: currentPage < totalPages,
-          hasPrevPage: currentPage > 1,
-        },
-      },
-    };
+    const response = await apiClient.get<JobsResponse["data"]>("/recruiter/jobs", filters);
+    return response.data;
   }
 
   // KPI cards for the Jobs list page - real aggregates over the recruiter's
@@ -290,125 +271,19 @@ class JobService {
       activeJobs: number;
       onHoldJobs: number;
       highPriorityJobs: number;
+      quietJobs: number;
       totalSubmissions: number;
     };
   }> {
-    const response = await apiClient.get("/recruiter/jobs/stats");
+    const response = await apiClient.get<{
+      myJobs: number;
+      activeJobs: number;
+      onHoldJobs: number;
+      highPriorityJobs: number;
+      quietJobs: number;
+      totalSubmissions: number;
+    }>("/recruiter/jobs/stats");
     return response.data;
-  }
-
-  // Export recruiter jobs as CSV
-  async exportRecruiterJobs(filters: JobSearchFilters = {}): Promise<Blob> {
-    const params = new URLSearchParams();
-
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") {
-        params.append(key, value.toString());
-      }
-    });
-
-    // Recruiter export endpoint lives under /recruiter/jobs/export
-    const response = await api.get(`/recruiter/jobs/export`, {
-      params,
-      responseType: "blob",
-    });
-    return response.data as Blob;
-  }
-
-  // Vendor-specific methods
-  async getVendorEligibleJobs(filters: JobSearchFilters = {}): Promise<JobsResponse> {
-    const params = new URLSearchParams();
-    
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") {
-        params.append(key, value.toString());
-      }
-    });
-
-    const response = await apiClient.get(`/vendor/jobs?${params.toString()}`);
-    const apiData = response.data;
-
-    const raw = apiData.data?.pagination || {};
-    const currentPage = Number(
-      raw.currentPage ?? raw.current_page ?? filters.page ?? 1
-    );
-    const totalPages = Number(raw.totalPages ?? raw.total_pages ?? 1);
-    const totalItems = Number(raw.totalItems ?? raw.total_items ?? 0);
-    const itemsPerPage = Number(
-      raw.itemsPerPage ?? raw.items_per_page ?? filters.limit ?? 10
-    );
-
-    return {
-      success: apiData.success,
-      data: {
-        jobs: apiData.data?.jobs || [],
-        pagination: {
-          currentPage,
-          totalPages,
-          totalItems,
-          itemsPerPage,
-          hasNextPage: currentPage < totalPages,
-          hasPrevPage: currentPage > 1,
-        },
-      },
-    };
-  }
-
-  // Helper methods
-  formatSalaryRange(job: Job): string {
-    if (!job.salary_min && !job.salary_max) return "Salary not specified";
-
-    const currency = job.salary_currency || "USD";
-    const formatAmount = (amount: number) => formatCurrency(amount, currency);
-
-    if (job.salary_min && job.salary_max) {
-      return `${formatAmount(job.salary_min)} - ${formatAmount(job.salary_max)}`;
-    } else if (job.salary_min) {
-      return `From ${formatAmount(job.salary_min)}`;
-    } else {
-      return `Up to ${formatAmount(job.salary_max!)}`;
-    }
-  }
-
-  formatExperienceRange(job: Job): string {
-    if (!job.experience_min && !job.experience_max) return "Experience not specified";
-    
-    if (job.experience_min && job.experience_max) {
-      return `${job.experience_min}-${job.experience_max} years`;
-    } else if (job.experience_min) {
-      return `${job.experience_min}+ years`;
-    } else {
-      return `Up to ${job.experience_max} years`;
-    }
-  }
-
-  formatJobType(jobType: JobType): string {
-    const typeMap: Record<JobType, string> = {
-      full_time: "Full-time",
-      part_time: "Part-time",
-      contract: "Contract",
-      temporary: "Temporary",
-    };
-    return typeMap[jobType] || jobType;
-  }
-
-  getJobStatusColor(status: JobStatus): string {
-    const colorMap: Record<JobStatus, string> = {
-      draft: "bg-gray-100 text-gray-800",
-      active: "bg-green-100 text-green-800",
-      paused: "bg-yellow-100 text-yellow-800",
-      closed: "bg-red-100 text-red-800",
-    };
-    return colorMap[status] || "bg-gray-100 text-gray-800";
-  }
-
-  // Backward-compatible alias used by some components
-  getStatusColor(status: JobStatus): string {
-    return this.getJobStatusColor(status);
-  }
-
-  getPriorityColor(priority: JobPriority): string {
-    return getPriorityColorUtil(priority);
   }
 }
 

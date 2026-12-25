@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SoonMenuItem } from "@/components/SoonMenuItem";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataGrid } from "@/components/ui/data-grid";
@@ -21,9 +22,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
-  Plus,
-  Calendar as CalendarIcon,
-  Clock,
+  Plus, Clock,
   Users,
   CheckCircle,
   AlertCircle,
@@ -31,29 +30,21 @@ import {
   Eye,
   Edit,
   Trash2,
-  UserCheck,
-  RotateCcw,
-  Settings,
-  CalendarClock,
-  Filter,
-  Search,
-  User,
+  UserCheck, Settings,
+  CalendarClock, User,
   FileText,
   Phone,
   Building,
   Briefcase,
   Target,
   PlayCircle,
-  PauseCircle,
-  XCircle,
-  ArrowRight,
-  Zap,
+  PauseCircle, Zap,
   CalendarDays,
   SkipForward,
   TrendingUp,
   Brain,
   Sparkles,
-  ChevronDown,
+  ChevronDown
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import tasksData from "@/data/tasks.json";
@@ -648,22 +639,10 @@ const Calendar = () => {
                   Auto Schedule
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>
-                  <PlayCircle className="w-4 h-4 mr-2" />
-                  Mark In Progress
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <CheckCircle className="w-4 h-4 mr-2" />
-                  Mark Completed
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <PauseCircle className="w-4 h-4 mr-2" />
-                  Mark Pending
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <SkipForward className="w-4 h-4 mr-2" />
-                  Postpone All to Tomorrow
-                </DropdownMenuItem>
+                <SoonMenuItem icon={PlayCircle} label="Mark In Progress" />
+                <SoonMenuItem icon={CheckCircle} label="Mark Completed" />
+                <SoonMenuItem icon={PauseCircle} label="Mark Pending" />
+                <SoonMenuItem icon={SkipForward} label="Postpone All to Tomorrow" />
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -828,7 +807,6 @@ const Calendar = () => {
                 columns={columns}
                 pageSizeOptions={[10, 25, 50]}
                 checkboxSelection={false}
-                onRowClick={(row) => console.log('Row clicked:', row)}
                 initialFilters={activeFilters}
               />
             </div>

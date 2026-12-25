@@ -42,7 +42,7 @@ const sequelize = new Sequelize(
     : {
         // SQLite configuration for local development
         dialect: "sqlite",
-        storage: "./database.sqlite",
+        storage: process.env.SQLITE_FILE || "./database.sqlite",
         logging: (msg) => logger.debug(msg),
         define: {
           timestamps: true,
@@ -50,7 +50,7 @@ const sequelize = new Sequelize(
           createdAt: "created_at",
           updatedAt: "updated_at",
         },
-      }
+      },
 );
 
 export { sequelize };

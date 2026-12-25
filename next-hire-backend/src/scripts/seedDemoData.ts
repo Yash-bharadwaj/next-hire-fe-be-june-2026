@@ -1,25 +1,9 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-import { Op } from "sequelize";
 import bcrypt from "bcrypt";
-import {
-  sequelize,
-  applyAssociations,
-  User,
-  Candidate,
-  Recruiter,
-  Vendor,
-  Job,
-  Submission,
-  Interview,
-  Placement,
-} from "../models";
-import {
-  ensureCandidateCreatedByColumn,
-  ensureJobAndSubmissionJsonColumns,
-  ensureCandidateSkillsSchema,
-} from "../utils/schemaPatcher";
+import { User, Candidate, Recruiter, Vendor, Job, Submission, Interview, Placement } from "../models";
+import { runMigrations } from "../migrations";
 import { logger } from "../utils/logger";
 
 const DEFAULT_PASSWORD = "Password@123";
@@ -44,19 +28,13 @@ async function upsertUser(email: string, role: "candidate" | "recruiter" | "vend
 }
 
 async function main() {
-  await ensureCandidateCreatedByColumn();
-  await ensureJobAndSubmissionJsonColumns();
-  await ensureCandidateSkillsSchema();
-
-  applyAssociations();
-  await sequelize.authenticate();
-  await sequelize.sync({ alter: true });
+  await runMigrations();
 
   const recruiterUser = await upsertUser("recruiter_demo@next-hire.com", "recruiter");
   const candidateUser = await upsertUser("candidate_demo@next-hire.com", "candidate");
   const vendorUser = await upsertUser("vendor_demo@next-hire.com", "vendor");
 
-  const [recruiter] = await Recruiter.findOrCreate({
+  await Recruiter.findOrCreate({
     where: { user_id: recruiterUser.id },
     defaults: {
       user_id: recruiterUser.id,
@@ -80,7 +58,7 @@ async function main() {
     },
   });
 
-  const [vendor] = await Vendor.findOrCreate({
+  await Vendor.findOrCreate({
     where: { user_id: vendorUser.id },
     defaults: {
       user_id: vendorUser.id,
@@ -91,20 +69,9 @@ async function main() {
     },
   });
 
-  const jobYear = new Date().getFullYear();
-  const jobCount = await Job.count({
-    where: {
-      job_id: {
-        [Op.like]: `JOB-${jobYear}-%`,
-      },
-    },
-  });
-  const jobId = `JOB-${jobYear}-${String(jobCount + 1).padStart(3, "0")}`;
-
   const [job] = await Job.findOrCreate({
     where: { title: "Full Stack Engineer (Demo)", created_by: recruiterUser.id },
     defaults: {
-      job_id: jobId,
       created_by: recruiterUser.id,
       assigned_to: recruiterUser.id,
       title: "Full Stack Engineer (Demo)",
@@ -154,20 +121,9 @@ async function main() {
   });
 
   // Placement demo (offered -> hired)
-  const year = new Date().getFullYear();
-  const count = await Placement.count({
-    where: {
-      placement_id: {
-        [Op.like]: `PL-${year}-%`,
-      },
-    },
-  });
-  const placementId = `PL-${year}-${String(count + 1).padStart(3, "0")}`;
-
   const [placement] = await Placement.findOrCreate({
     where: { submission_id: submission.id },
     defaults: {
-      placement_id: placementId,
       job_id: job.id,
       candidate_id: candidate.id,
       submission_id: submission.id,
@@ -204,4 +160,3 @@ main()
     console.error(err);
     process.exit(1);
   });
-

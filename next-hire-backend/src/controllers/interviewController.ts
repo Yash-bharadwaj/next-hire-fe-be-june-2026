@@ -13,11 +13,11 @@ import {
   Education,
   CandidateSkill,
 } from "../models";
-import { isJobStaff } from "../utils/jobPermissions";
+import { interviewScope } from "../utils/jobPermissions";
 import { sequelize } from "../config/database";
+import { emailInterviewToCandidate, saveScheduledInterview } from "../services/hiringService";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
-import { logger } from "../utils/logger";
 import { sendEmail } from "../utils/email";
 import { scoreJobFit } from "../services/aiParsingService";
 import { buildCandidateProfileText, buildJobEmbeddingText } from "./candidateSearchController";
@@ -27,27 +27,20 @@ import {
   prepareNotesAndAttachmentsForResponse as prepareInterviewForResponse,
 } from "../utils/notesAndAttachments";
 import { createNoteHandlers } from "../utils/noteHandlers";
+import { buildPagination, parsePaging, searchAny } from "../utils/listQuery";
+import type { Conditions, IncludeOptions, CountRow } from "../types/records";
 
 // Get interviews (role-based access)
 export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
   const userRole = req.user?.role;
 
-  const {
-    page = 1,
-    limit = 20,
-    status,
-    interview_type,
-    date_from,
-    date_to,
-    search,
-    submission_id,
-  } = req.query;
+  const { status, interview_type, date_from, date_to, search, submission_id } = req.query;
 
-  const offset = (Number(page) - 1) * Number(limit);
+  const { page, limit, offset } = parsePaging(req.query, 20);
 
   // Build where conditions
-  const whereConditions: any = {};
+  const whereConditions: Conditions = {};
 
   if (status) {
     whereConditions.status = status;
@@ -76,18 +69,9 @@ export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response
   }
 
   // Role-based filtering
-  const andConditions: any[] = [];
+  const andConditions: Conditions[] = [];
   if (userRole === "recruiter") {
-    // Recruiters see interviews for jobs they're staffed on (created,
-    // assigned, or in a primary recruiter / account manager role)
-    andConditions.push({
-      [Op.or]: [
-        { "$submission.job.created_by$": userId },
-        { "$submission.job.assigned_to$": userId },
-        { "$submission.job.primary_recruiter_id$": userId },
-        { "$submission.job.account_manager_id$": userId },
-      ],
-    });
+    andConditions.push(interviewScope(userId));
   } else if (userRole === "candidate") {
     // Candidates see their own interviews
     whereConditions["$submission.candidate.user_id$"] = userId;
@@ -95,10 +79,11 @@ export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response
     throw createError("Access denied", 403);
   }
 
-  const includeConditions: any[] = [
+  const includeConditions: IncludeOptions[] = [
     {
       model: Submission,
       as: "submission",
+      attributes: ["id", "submission_id", "job_id", "candidate_id", "status", "ai_score", "submitted_at"],
       include: [
         {
           model: Job,
@@ -150,13 +135,9 @@ export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response
 
   // Add search functionality
   if (search) {
-    andConditions.push({
-      [Op.or]: [
-        { "$submission.job.title$": { [Op.iLike]: `%${search}%` } },
-        { "$submission.candidate.first_name$": { [Op.iLike]: `%${search}%` } },
-        { "$submission.candidate.last_name$": { [Op.iLike]: `%${search}%` } },
-      ],
-    });
+    andConditions.push(
+      searchAny(search, ["submission.job.title", "submission.candidate.first_name", "submission.candidate.last_name"]),
+    );
   }
 
   if (andConditions.length > 0) {
@@ -167,24 +148,48 @@ export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response
     where: whereConditions,
     include: includeConditions,
     order: [["scheduled_at", "ASC"]],
-    limit: Number(limit),
+    limit,
     offset,
   });
 
-  const totalPages = Math.ceil(count / Number(limit));
+  // The page groups interviews under their job. A job's interviews can span
+  // several pages, so its totals are counted here rather than from the rows.
+  const jobIds = [...new Set(interviews.map((interview) => interview.submission?.job_id).filter(Boolean))];
+  const countWhere: Conditions = { "$submission.job_id$": { [Op.in]: jobIds } };
+  if (status) countWhere.status = status;
+  if (interview_type) countWhere.interview_type = interview_type;
+  if (userRole === "candidate") countWhere["$submission.candidate.user_id$"] = userId;
+  const countRows = (jobIds.length
+    ? await Interview.findAll({
+        attributes: [
+          "status",
+          [sequelize.col("submission.job_id"), "job_id"],
+          [sequelize.fn("COUNT", sequelize.col("Interview.id")), "count"],
+        ],
+        where: countWhere,
+        include: [
+          {
+            model: Submission,
+            as: "submission",
+            attributes: [],
+            include: [{ model: Candidate, as: "candidate", attributes: [] }],
+          },
+        ],
+        group: ["Interview.status", "submission.job_id"],
+        raw: true,
+      })
+    : []) as unknown as CountRow<"job_id" | "status">[];
+  const statusCountsByJob: Record<string, Record<string, number>> = {};
+  countRows.forEach((row) => {
+    (statusCountsByJob[row.job_id] ??= {})[row.status] = Number(row.count);
+  });
 
   res.json({
     success: true,
     data: {
-      interviews: await Promise.all(interviews.map((i) => prepareInterviewForResponse(i, req.user?.role))),
-      pagination: {
-        currentPage: Number(page),
-        totalPages,
-        totalItems: count,
-        itemsPerPage: Number(limit),
-        hasNextPage: Number(page) < totalPages,
-        hasPrevPage: Number(page) > 1,
-      },
+      statusCountsByJob,
+      interviews: await Promise.all(interviews.map((i) => prepareInterviewForResponse(i))),
+      pagination: buildPagination(count, page, limit),
     },
   });
 });
@@ -209,9 +214,20 @@ export const getInterviewById = asyncHandler(async (req: AuthRequest, res: Respo
             model: Job,
             as: "job",
             attributes: [
-              "id", "job_id", "title", "company_name", "location",
-              "job_type", "salary_min", "salary_max", "bill_rate_min", "bill_rate_max",
-              "created_by", "assigned_to",
+              "id",
+              "job_id",
+              "title",
+              "company_name",
+              "location",
+              "job_type",
+              "salary_min",
+              "salary_max",
+              "bill_rate_min",
+              "bill_rate_max",
+              "created_by",
+              "assigned_to",
+              "primary_recruiter_id",
+              "account_manager_id",
             ],
             include: [
               {
@@ -232,13 +248,21 @@ export const getInterviewById = asyncHandler(async (req: AuthRequest, res: Respo
             model: Candidate,
             as: "candidate",
             attributes: [
-              "id", "first_name", "last_name", "phone", "user_id", "location",
-              "experience_years", "skills", "linkedin_url", "portfolio_url",
-              "resume_url", "current_salary", "expected_salary",
+              "id",
+              "first_name",
+              "last_name",
+              "phone",
+              "user_id",
+              "location",
+              "experience_years",
+              "skills",
+              "linkedin_url",
+              "portfolio_url",
+              "resume_url",
+              "current_salary",
+              "expected_salary",
             ],
-            include: [
-              { model: User, as: "user", attributes: ["id", "email"] },
-            ],
+            include: [{ model: User, as: "user", attributes: ["id", "email"] }],
           },
         ],
       },
@@ -275,40 +299,20 @@ export const getInterviewById = asyncHandler(async (req: AuthRequest, res: Respo
     throw createError("Interview not found", 404);
   }
 
-  // Access control: recruiter on their job, candidate on their submission
-  const submission = interview.submission;
-  const job = submission?.job;
-  const candidateUserId =
-    submission?.candidate?.user_id ||
-    submission?.candidate?.getDataValue("user_id");
-
-  if (userRole === "recruiter") {
-    if (job?.created_by !== userId && job?.assigned_to !== userId) {
-      throw createError("Access denied", 403);
-    }
-  } else if (userRole === "candidate") {
-    if (candidateUserId !== userId) {
-      throw createError("Access denied", 403);
-    }
-  } else {
-    throw createError("Access denied", 403);
-  }
-
   // One-time migration: persist normalized notes/attachments so legacy
   // entries (created before richer fields existed) get a stable id from
   // here on, instead of a fresh random one on every read.
-  const normalizedNotes = await normalizeNotesHistory((interview as any).notes_history);
-  const normalizedAttachments = normalizeAttachments((interview as any).attachments);
+  const normalizedNotes = await normalizeNotesHistory(interview.notes_history);
+  const normalizedAttachments = normalizeAttachments(interview.attachments);
   if (
-    JSON.stringify(normalizedNotes) !== JSON.stringify((interview as any).notes_history) ||
-    JSON.stringify(normalizedAttachments) !== JSON.stringify((interview as any).attachments)
+    JSON.stringify(normalizedNotes) !== JSON.stringify(interview.notes_history) ||
+    JSON.stringify(normalizedAttachments) !== JSON.stringify(interview.attachments)
   ) {
-    await interview.update({ notes_history: normalizedNotes, attachments: normalizedAttachments } as any);
+    await interview.update({ notes_history: normalizedNotes, attachments: normalizedAttachments });
   }
 
-  const responseInterview = interview.toJSON() as any;
-  responseInterview.notes_history =
-    userRole === "recruiter" ? normalizedNotes : normalizedNotes.filter((n) => !n.isPrivate);
+  const responseInterview = interview.toJSON() as Partial<Interview>;
+  responseInterview.notes_history = normalizedNotes;
   responseInterview.attachments = normalizedAttachments;
 
   res.json({
@@ -320,11 +324,6 @@ export const getInterviewById = asyncHandler(async (req: AuthRequest, res: Respo
 // Create interview (recruiters only)
 export const createInterview = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
-  const userRole = req.user?.role;
-
-  if (userRole !== "recruiter") {
-    throw createError("Only recruiters can create interviews", 403);
-  }
 
   const {
     submission_id,
@@ -343,61 +342,33 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
       {
         model: Job,
         as: "job",
-        where: {
-          [Op.or]: [
-            { created_by: userId },
-            { assigned_to: userId },
-          ],
-        },
+      },
+      {
+        model: Candidate,
+        as: "candidate",
+        attributes: ["id"],
+        include: [{ model: User, as: "user", attributes: ["id", "email"] }],
       },
     ],
   });
 
   if (!submission) {
-    throw createError("Submission not found or access denied", 404);
+    throw createError("Submission not found", 404);
   }
 
-  const sanitizedLink = (meeting_link || "").trim();
-  const finalMeetingLink =
-    sanitizedLink ||
-    `https://meet.jit.si/next-hire-${submission_id}-${Date.now()}`;
-
-  // Upsert: if an interview already exists for this submission in scheduled state, update it instead
-  const existingInterview = await Interview.findOne({
-    where: { submission_id, status: "scheduled" },
-  });
-
-  let interview: Interview;
-  if (existingInterview) {
-    interview = await existingInterview.update({
-      interview_type: interview_type || existingInterview.interview_type || "phone",
-      scheduled_at: new Date(scheduled_at),
-      duration_minutes: duration_minutes || existingInterview.duration_minutes || 60,
+  const { interview, isNew } = await saveScheduledInterview(
+    submission,
+    {
+      interviewer_id,
+      interview_type,
+      scheduled_at,
+      duration_minutes,
       location,
-      meeting_link: finalMeetingLink,
-      interviewer_id: interviewer_id || existingInterview.interviewer_id || userId!,
+      meeting_link,
       notes,
-      updated_at: new Date(),
-    });
-  } else {
-    interview = await Interview.create({
-      submission_id,
-      interview_type: interview_type || "phone",
-      scheduled_at: new Date(scheduled_at),
-      duration_minutes: duration_minutes || 60,
-      location,
-      meeting_link: finalMeetingLink,
-      interviewer_id: interviewer_id || userId!,
-      notes,
-      status: "scheduled",
-      created_by: userId!,
-    });
-  }
-
-  // Update submission status when scheduling (unless already terminal)
-  if (!["offered", "hired", "rejected"].includes((submission.status || "").toLowerCase())) {
-    await submission.update({ status: "interview_scheduled" });
-  }
+    },
+    userId!,
+  );
 
   // Fetch created interview with associations
   const createdInterview = await Interview.findByPk(interview.id, {
@@ -434,32 +405,22 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
     ],
   });
 
-  // Email candidate with meeting info if available
-  const candidateEmail = createdInterview?.submission?.candidate?.user?.email || submission.candidate?.user?.email;
-  if (candidateEmail) {
-    await sendEmail({
-      to: candidateEmail,
-      subject: "Interview Scheduled",
-      text: `Your interview for ${submission.job?.title} is scheduled at ${scheduled_at}. Meeting link: ${finalMeetingLink}`,
-    });
-  }
+  emailInterviewToCandidate(interview, {
+    to: submission.candidate?.user?.email,
+    jobTitle: submission.job?.title,
+    isNew,
+  });
 
-  res.status(existingInterview ? 200 : 201).json({
+  res.status(isNew ? 201 : 200).json({
     success: true,
     data: { interview: createdInterview },
-    message: existingInterview ? "Interview updated successfully" : "Interview scheduled successfully",
+    message: isNew ? "Interview scheduled" : "This submission's interview was moved",
   });
 });
 
 // Send a reminder email to the candidate about an upcoming interview
 export const sendInterviewReminder = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const userId = req.user?.userId;
-  const userRole = req.user?.role;
-
-  if (userRole !== "recruiter") {
-    throw createError("Only recruiters can send interview reminders", 403);
-  }
 
   const interview = await Interview.findByPk(id, {
     include: [
@@ -470,7 +431,15 @@ export const sendInterviewReminder = asyncHandler(async (req: AuthRequest, res: 
           {
             model: Job,
             as: "job",
-            attributes: ["id", "title", "company_name", "created_by", "assigned_to"],
+            attributes: [
+              "id",
+              "title",
+              "company_name",
+              "created_by",
+              "assigned_to",
+              "primary_recruiter_id",
+              "account_manager_id",
+            ],
           },
           {
             model: Candidate,
@@ -488,9 +457,6 @@ export const sendInterviewReminder = asyncHandler(async (req: AuthRequest, res: 
   }
 
   const job = interview.submission?.job;
-  if (job && job.created_by !== userId && job.assigned_to !== userId) {
-    throw createError("Access denied", 403);
-  }
 
   if (interview.status !== "scheduled") {
     throw createError("Reminders can only be sent for scheduled interviews", 400);
@@ -530,7 +496,6 @@ export const sendInterviewReminder = asyncHandler(async (req: AuthRequest, res: 
 // Update interview
 export const updateInterview = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const userId = req.user?.userId;
   const userRole = req.user?.role;
 
   const interview = await Interview.findByPk(id, {
@@ -543,6 +508,11 @@ export const updateInterview = asyncHandler(async (req: AuthRequest, res: Respon
             model: Job,
             as: "job",
           },
+          {
+            model: Candidate,
+            as: "candidate",
+            attributes: ["id", "user_id"],
+          },
         ],
       },
     ],
@@ -552,23 +522,15 @@ export const updateInterview = asyncHandler(async (req: AuthRequest, res: Respon
     throw createError("Interview not found", 404);
   }
 
-  // Check permissions
-  if (userRole === "recruiter") {
-    const job = interview.submission?.job;
-    if (job && job.created_by !== userId && job.assigned_to !== userId) {
-      throw createError("Access denied", 403);
-    }
-  } else if (userRole === "candidate") {
+  if (userRole === "candidate") {
     // Candidates can only update certain fields
     const allowedFields = ["notes"];
     const updateFields = Object.keys(req.body);
-    const hasDisallowedFields = updateFields.some(field => !allowedFields.includes(field));
-    
+    const hasDisallowedFields = updateFields.some((field) => !allowedFields.includes(field));
+
     if (hasDisallowedFields) {
       throw createError("Candidates can only update notes", 403);
     }
-  } else {
-    throw createError("Access denied", 403);
   }
 
   const {
@@ -644,16 +606,10 @@ export const updateInterview = asyncHandler(async (req: AuthRequest, res: Respon
   });
 });
 
-// Note/attachment CRUD for interviews - any recruiter staffing the
-// underlying job (via the interview's submission -> job) may manage these.
 const interviewNoteHandlers = createNoteHandlers<Interview>({
   entityLabel: "interview",
   mirrorToNotesField: true,
-  findRecord: (id) =>
-    Interview.findByPk(id, {
-      include: [{ model: Submission, as: "submission", include: [{ model: Job, as: "job" }] }],
-    }),
-  canManage: (interview, userId) => isJobStaff(interview.submission?.job, userId),
+  findRecord: (id) => Interview.findByPk(id),
 });
 
 export const addInterviewNote = interviewNoteHandlers.addNote;
@@ -667,12 +623,6 @@ export const addInterviewAttachment = interviewNoteHandlers.addAttachment;
 // + scoreJobFit), so this is never a fabricated number.
 export const assignInterviewAiAgent = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const userId = req.user?.userId;
-  const userRole = req.user?.role;
-
-  if (userRole !== "recruiter") {
-    throw createError("Only recruiters can assign the AI agent", 403);
-  }
 
   const interview = await Interview.findByPk(id, {
     include: [
@@ -701,9 +651,6 @@ export const assignInterviewAiAgent = asyncHandler(async (req: AuthRequest, res:
 
   const job = interview.submission?.job;
   const candidate = interview.submission?.candidate;
-  if (!isJobStaff(job, userId)) {
-    throw createError("You do not have permission to update this interview", 403);
-  }
   if (!job || !candidate) {
     throw createError("Job or candidate information is missing for this interview", 400);
   }
@@ -725,12 +672,6 @@ export const assignInterviewAiAgent = asyncHandler(async (req: AuthRequest, res:
 // Delete interview (recruiters only)
 export const deleteInterview = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const userId = req.user?.userId;
-  const userRole = req.user?.role;
-
-  if (userRole !== "recruiter") {
-    throw createError("Only recruiters can delete interviews", 403);
-  }
 
   const interview = await Interview.findByPk(id, {
     include: [
@@ -751,12 +692,6 @@ export const deleteInterview = asyncHandler(async (req: AuthRequest, res: Respon
     throw createError("Interview not found", 404);
   }
 
-  // Check permissions
-  const job = interview.submission?.job;
-  if (job && job.created_by !== userId && job.assigned_to !== userId) {
-    throw createError("Access denied", 403);
-  }
-
   await interview.destroy();
 
   res.json({
@@ -770,127 +705,52 @@ export const getInterviewStats = asyncHandler(async (req: AuthRequest, res: Resp
   const userId = req.user?.userId;
   const userRole = req.user?.role;
 
-  if (userRole !== "recruiter") {
-    throw createError("Only recruiters can view interview statistics", 403);
+  // Same visibility as the interview list.
+  let where: Conditions = {};
+  const include: IncludeOptions = { model: Submission, as: "submission", attributes: [], required: true };
+  if (userRole === "recruiter") {
+    include.include = [{ model: Job, as: "job", attributes: [], required: true }];
+    where = interviewScope(userId);
+  } else if (userRole === "candidate") {
+    include.include = [
+      { model: Candidate, as: "candidate", attributes: [], required: true, where: { user_id: userId } },
+    ];
+  } else {
+    throw createError("Access denied", 403);
   }
 
-  // Total interviews for recruiter's jobs
-  const totalInterviews = await Interview.count({
-    include: [
-      {
-        model: Submission,
-        as: "submission",
-        include: [
-          {
-            model: Job,
-            as: "job",
-            where: {
-              [Op.or]: [
-                { created_by: userId },
-                { assigned_to: userId },
-              ],
-            },
-          },
-        ],
-      },
-    ],
-  });
+  const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const [statusRows, upcomingInterviews, jobRows] = await Promise.all([
+    Interview.findAll({
+      attributes: ["status", [sequelize.fn("COUNT", sequelize.col("Interview.id")), "count"]],
+      where,
+      include: [include],
+      group: ["Interview.status"],
+      raw: true,
+    }),
+    Interview.count({
+      where: { ...where, status: "scheduled", scheduled_at: { [Op.between]: [new Date(), nextWeek] } },
+      include: [include],
+    }),
+    Interview.findAll({
+      attributes: [[sequelize.fn("COUNT", sequelize.fn("DISTINCT", sequelize.col("submission.job_id"))), "count"]],
+      where,
+      include: [include],
+      raw: true,
+    }),
+  ]);
 
-  // Interviews by status
-  const statusStats = await Interview.findAll({
-    attributes: [
-      "status",
-      [sequelize.fn("COUNT", sequelize.col("Interview.id")), "count"],
-    ],
-    include: [
-      {
-        model: Submission,
-        as: "submission",
-        include: [
-          {
-            model: Job,
-            as: "job",
-            where: {
-              [Op.or]: [
-                { created_by: userId },
-                { assigned_to: userId },
-              ],
-            },
-            attributes: [],
-          },
-        ],
-        attributes: [],
-      },
-    ],
-    group: ["Interview.status"],
-    raw: true,
-  });
-
-  // Interviews by type
-  const typeStats = await Interview.findAll({
-    attributes: [
-      "interview_type",
-      [sequelize.fn("COUNT", sequelize.col("Interview.id")), "count"],
-    ],
-    include: [
-      {
-        model: Submission,
-        as: "submission",
-        include: [
-          {
-            model: Job,
-            as: "job",
-            where: {
-              [Op.or]: [
-                { created_by: userId },
-                { assigned_to: userId },
-              ],
-            },
-            attributes: [],
-          },
-        ],
-        attributes: [],
-      },
-    ],
-    group: ["Interview.interview_type"],
-    raw: true,
-  });
-
-  // Upcoming interviews (next 7 days)
-  const upcomingInterviews = await Interview.count({
-    where: {
-      scheduled_at: {
-        [Op.between]: [new Date(), new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)],
-      },
-      status: "scheduled",
-    },
-    include: [
-      {
-        model: Submission,
-        as: "submission",
-        include: [
-          {
-            model: Job,
-            as: "job",
-            where: {
-              [Op.or]: [
-                { created_by: userId },
-                { assigned_to: userId },
-              ],
-            },
-          },
-        ],
-      },
-    ],
-  });
+  const byStatus: Record<string, number> = Object.fromEntries(
+    (statusRows as unknown as CountRow<"status">[]).map((row) => [row.status, Number(row.count)]),
+  );
 
   res.json({
     success: true,
     data: {
-      totalInterviews,
+      totalInterviews: Object.values(byStatus).reduce((sum, count) => sum + count, 0),
       upcomingInterviews,
-      statusStats,
-      typeStats,
+      jobCount: Number((jobRows as unknown as CountRow[])[0]?.count ?? 0),
+      byStatus,
     },
   });
 });

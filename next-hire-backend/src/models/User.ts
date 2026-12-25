@@ -1,4 +1,7 @@
 import { DataTypes, Model, Optional } from "sequelize";
+import type { Candidate } from "./Candidate";
+import type { Recruiter } from "./Recruiter";
+import type { Vendor } from "./Vendor";
 import { sequelize } from "../config/database";
 
 export interface UserAttributes {
@@ -9,26 +12,24 @@ export interface UserAttributes {
   status: "active" | "inactive" | "suspended";
   email_verified: boolean;
   email_verified_at?: Date;
-  otp?: string;
-  otp_expires_at?: Date;
-  reset_token?: string;
-  reset_token_expires_at?: Date;
+  otp?: string | null;
+  otp_expires_at?: Date | null;
+  reset_token?: string | null;
+  reset_token_expires_at?: Date | null;
   last_login_at?: Date;
   profile_image_url?: string;
+  /** Goes up with every password change, which ends the sign-ins from before it. */
+  session_version: number;
   created_at?: Date;
   updated_at?: Date;
 }
 
-export interface UserCreationAttributes
-  extends Optional<
-    UserAttributes,
-    "id" | "status" | "email_verified" | "created_at" | "updated_at"
-  > {}
+export type UserCreationAttributes = Optional<
+  UserAttributes,
+  "id" | "status" | "email_verified" | "session_version" | "created_at" | "updated_at"
+>;
 
-export class User
-  extends Model<UserAttributes, UserCreationAttributes>
-  implements UserAttributes
-{
+export class User extends Model<UserAttributes, UserCreationAttributes> implements UserAttributes {
   public id!: string;
   public email!: string;
   public password!: string;
@@ -36,21 +37,22 @@ export class User
   public status!: "active" | "inactive" | "suspended";
   public email_verified!: boolean;
   public email_verified_at?: Date;
-  public otp?: string;
-  public otp_expires_at?: Date;
-  public reset_token?: string;
-  public reset_token_expires_at?: Date;
+  public otp?: string | null;
+  public otp_expires_at?: Date | null;
+  public reset_token?: string | null;
+  public reset_token_expires_at?: Date | null;
   public last_login_at?: Date;
   public profile_image_url?: string;
+  public session_version!: number;
 
   // Timestamps
   public readonly created_at!: Date;
   public readonly updated_at!: Date;
 
   // Associations
-  public candidate?: any;
-  public recruiter?: any;
-  public vendor?: any;
+  public candidateProfile?: Candidate | null;
+  public recruiterProfile?: Recruiter | null;
+  public vendorProfile?: Vendor | null;
 }
 
 User.init(
@@ -117,6 +119,11 @@ User.init(
       type: DataTypes.STRING,
       allowNull: true,
     },
+    session_version: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
   },
   {
     sequelize,
@@ -134,5 +141,5 @@ User.init(
         fields: ["status"],
       },
     ],
-  }
+  },
 );

@@ -27,24 +27,71 @@ export class InfrastructureStack extends cdk.Stack {
     super(scope, id, props);
 
     // ------------------------------------------------------------------
-    // Networking: reuse the account's default VPC (avoids NAT Gateway cost
-    // since App Runner does not run inside this VPC).
+    // Networking: reuse the account's default VPC. The database only accepts
+    // connections from the backend, which joins the VPC through a connector.
     // ------------------------------------------------------------------
     const vpc = ec2.Vpc.fromLookup(this, 'DefaultVpc', { isDefault: true });
 
+    // The backend sends all its traffic through the VPC once it is connected,
+    // so its subnets need a NAT gateway to still reach Gemini and SES. This is
+    // the running cost of a private database (about $37 a month).
+    const natAddress = new ec2.CfnEIP(this, 'NatAddress', { domain: 'vpc' });
+    const natGateway = new ec2.CfnNatGateway(this, 'NatGateway', {
+      subnetId: vpc.publicSubnets[0].subnetId,
+      allocationId: natAddress.attrAllocationId,
+    });
+    const backendRouteTable = new ec2.CfnRouteTable(this, 'BackendRouteTable', { vpcId: vpc.vpcId });
+    new ec2.CfnRoute(this, 'BackendInternetRoute', {
+      routeTableId: backendRouteTable.ref,
+      destinationCidrBlock: '0.0.0.0/0',
+      natGatewayId: natGateway.ref,
+    });
+    // App Runner can't use the zone with ID use1-az3. Zone names map to IDs
+    // differently in each account, so change a name here if AWS rejects it.
+    const backendSubnets = [
+      { availabilityZone: 'us-east-1a', cidrBlock: '172.31.96.0/24' },
+      { availabilityZone: 'us-east-1b', cidrBlock: '172.31.97.0/24' },
+    ].map((subnetProps, index) => {
+      const subnet = new ec2.CfnSubnet(this, `BackendSubnet${index + 1}`, { vpcId: vpc.vpcId, ...subnetProps });
+      new ec2.CfnSubnetRouteTableAssociation(this, `BackendSubnetRoute${index + 1}`, {
+        subnetId: subnet.ref,
+        routeTableId: backendRouteTable.ref,
+      });
+      return subnet;
+    });
+    // Free, and keeps document uploads off the NAT gateway.
+    new ec2.CfnVPCEndpoint(this, 'S3Endpoint', {
+      vpcId: vpc.vpcId,
+      serviceName: `com.amazonaws.${this.region}.s3`,
+      vpcEndpointType: 'Gateway',
+      routeTableIds: [backendRouteTable.ref],
+    });
+
+    const backendSecurityGroup = new ec2.SecurityGroup(this, 'BackendSecurityGroup', {
+      vpc,
+      description: 'Next Hire backend (App Runner)',
+      allowAllOutbound: true,
+    });
+    const backendVpcConnector = new apprunner.CfnVpcConnector(this, 'BackendVpcConnector', {
+      vpcConnectorName: 'next-hire-backend',
+      subnets: backendSubnets.map((subnet) => subnet.ref),
+      securityGroups: [backendSecurityGroup.securityGroupId],
+    });
+
     const dbSecurityGroup = new ec2.SecurityGroup(this, 'DbSecurityGroup', {
       vpc,
+      // Out of date, but AWS replaces the whole group when this text changes.
       description: 'Next Hire RDS Postgres - allows TLS connections from anywhere',
       allowAllOutbound: true,
     });
     dbSecurityGroup.addIngressRule(
-      ec2.Peer.anyIpv4(),
+      backendSecurityGroup,
       ec2.Port.tcp(5432),
-      'Postgres (TLS enforced via parameter group)'
+      'Postgres from the backend (TLS enforced via parameter group)'
     );
 
     // ------------------------------------------------------------------
-    // RDS PostgreSQL (free-tier eligible db.t4g.micro, public subnet)
+    // RDS PostgreSQL (free-tier eligible db.t4g.micro, no public address)
     // ------------------------------------------------------------------
     const postgresEngine = rds.DatabaseInstanceEngine.postgres({
       version: rds.PostgresEngineVersion.VER_16,
@@ -64,7 +111,7 @@ export class InfrastructureStack extends cdk.Stack {
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
       securityGroups: [dbSecurityGroup],
-      publiclyAccessible: true,
+      publiclyAccessible: false,
       databaseName: 'nexthire',
       credentials: rds.Credentials.fromGeneratedSecret('nexthire_admin', {
         secretName: 'nexthire/db-credentials',
@@ -217,6 +264,12 @@ export class InfrastructureStack extends cdk.Stack {
           cpu: '0.25 vCPU',
           memory: '0.5 GB',
           instanceRoleArn: appRunnerInstanceRole.roleArn,
+        },
+        networkConfiguration: {
+          egressConfiguration: {
+            egressType: 'VPC',
+            vpcConnectorArn: backendVpcConnector.attrVpcConnectorArn,
+          },
         },
         healthCheckConfiguration: {
           protocol: 'HTTP',

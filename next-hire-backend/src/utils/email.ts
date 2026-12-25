@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { logger } from "./logger";
 
@@ -7,10 +7,7 @@ import { logger } from "./logger";
 // generic SMTP transport (nodemailer), used for local development.
 const EMAIL_PROVIDER = process.env.EMAIL_PROVIDER || "smtp";
 
-const sesClient =
-  EMAIL_PROVIDER === "ses"
-    ? new SESv2Client({ region: process.env.SES_REGION || "us-east-1" })
-    : null;
+const sesClient = EMAIL_PROVIDER === "ses" ? new SESv2Client({ region: process.env.SES_REGION || "us-east-1" }) : null;
 
 // Validate SMTP configuration
 const validateEmailConfig = () => {
@@ -25,7 +22,7 @@ const validateEmailConfig = () => {
 };
 
 // Create SMTP transporter with validation
-let transporter: nodemailer.Transporter | null = null;
+let transporter: Transporter | null = null;
 
 if (EMAIL_PROVIDER === "ses") {
   if (!process.env.FROM_EMAIL) {
@@ -83,13 +80,13 @@ const sendViaSES = async (options: EmailOptions): Promise<boolean> => {
             },
           },
         },
-      })
+      }),
     );
     logger.info(`Email sent successfully via SES to ${options.to}`);
     return true;
-  } catch (error: any) {
+  } catch (error) {
     logger.error("Failed to send email via SES:", {
-      error: error.message,
+      error: (error as Error).message,
       to: options.to,
       subject: options.subject,
     });
@@ -108,9 +105,7 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
   }
 
   if (!transporter) {
-    logger.error(
-      "Email transporter not configured. Please check your .env file."
-    );
+    logger.error("Email transporter not configured. Please check your .env file.");
     return false;
   }
 
@@ -129,28 +124,21 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
       messageId: info.messageId,
     });
     return true;
-  } catch (error: any) {
-    // Log detailed error information
-    const errorDetails: any = {
-      error: error.message,
+  } catch (error) {
+    // Mail servers add their own answer to the error.
+    const { message, response, responseCode } = error as Error & { response?: string; responseCode?: number };
+    logger.error("Failed to send email:", {
+      error: message,
       to: options.to,
       subject: options.subject,
-    };
-
-    // Include response details if available (for Resend/SMTP errors)
-    if (error.response) {
-      errorDetails.response = error.response;
-    }
-    if (error.responseCode) {
-      errorDetails.responseCode = error.responseCode;
-    }
-
-    logger.error("Failed to send email:", errorDetails);
+      ...(response && { response }),
+      ...(responseCode && { responseCode }),
+    });
 
     // If it's a Resend limitation error, provide helpful message
-    if (error.response && error.response.includes("only send testing emails")) {
+    if (response?.includes("only send testing emails")) {
       logger.error(
-        "Resend limitation: You can only send to verified email or need domain verification. See: https://resend.com/domains"
+        "Resend limitation: You can only send to verified email or need domain verification. See: https://resend.com/domains",
       );
     }
 
@@ -158,11 +146,7 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
   }
 };
 
-export const sendOTPEmail = async (
-  email: string,
-  otp: string,
-  name?: string
-): Promise<boolean> => {
+export const sendOTPEmail = async (email: string, otp: string, name?: string): Promise<boolean> => {
   const html = `
     <!DOCTYPE html>
     <html>
@@ -178,9 +162,7 @@ export const sendOTPEmail = async (
             <div style="background-color: #f4f4f4; padding: 20px; text-align: center; margin: 20px 0;">
                 <h1 style="font-size: 32px; color: #2c5530; margin: 0; letter-spacing: 5px;">${otp}</h1>
             </div>
-            <p>This code will expire in ${
-              process.env.OTP_EXPIRES_IN || 10
-            } minutes.</p>
+            <p>This code will expire in ${process.env.OTP_EXPIRES_IN || 10} minutes.</p>
             <p>If you didn't request this code, please ignore this email.</p>
             <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
             <p style="font-size: 12px; color: #666;">
@@ -195,19 +177,12 @@ export const sendOTPEmail = async (
     to: email,
     subject: "Your verification code",
     html,
-    text: `Your verification code is: ${otp}. This code will expire in ${
-      process.env.OTP_EXPIRES_IN || 10
-    } minutes.`,
+    text: `Your verification code is: ${otp}. This code will expire in ${process.env.OTP_EXPIRES_IN || 10} minutes.`,
   });
 };
 
-export const sendPasswordResetEmail = async (
-  email: string,
-  resetToken: string,
-  name?: string
-): Promise<boolean> => {
-  const frontendBase =
-    process.env.FRONTEND_URL?.trim() || "http://localhost:8080";
+export const sendPasswordResetEmail = async (email: string, resetToken: string, name?: string): Promise<boolean> => {
+  const frontendBase = process.env.FRONTEND_URL?.trim() || "http://localhost:8080";
   const resetUrl = `${frontendBase}/reset-password?token=${resetToken}`;
 
   const html = `

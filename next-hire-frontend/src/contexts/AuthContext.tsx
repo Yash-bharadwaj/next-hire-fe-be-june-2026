@@ -1,12 +1,7 @@
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-} from "react";
+import { getErrorMessage, getErrorStatus } from "@/lib/errors";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
+import { queryClient } from "@/lib/queryClient";
 import { authService } from "@/services/authService";
 import {
   User,
@@ -61,8 +56,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const storedUser = authService.getCurrentUser();
         const storedToken = authService.getToken();
 
-        if (storedUser && storedToken) {
+        // What was stored before people came with their access can't open a page yet.
+        if (storedUser?.may && storedToken) {
+          // Show the page straight away; the profile is refreshed behind it.
           setUserData(storedUser);
+          setToken(storedToken);
+          setIsLoading(false);
         }
 
         if (!storedToken) {
@@ -74,6 +73,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         await loadProfile();
       } catch (error) {
         console.error("Error initializing auth:", error);
+        // Anything but a refusal, such as a server that restarts, leaves people signed in.
+        if (getErrorStatus(error) !== 401) return;
         authService.clearAuthData();
         setUser(null);
         setToken(null);
@@ -92,19 +93,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const response = await authService.signup(data);
 
       // Check if email was sent successfully
-      if ((response as any).emailSent === false) {
-        toast.warning(
-          "Account created, but OTP email could not be sent. Please use the 'Resend OTP' option.",
-          { duration: 5000 }
-        );
+      if (response.emailSent === false) {
+        toast.warning("Account created, but the email didn't go out");
       } else {
-        toast.success(
-          "Account created successfully! Please check your email for verification code."
-        );
+        toast.success("Account created. Check your email for the code");
       }
       return response;
-    } catch (error: any) {
-      toast.error(error.message || "Signup failed");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Couldn't create your account"));
       throw error;
     } finally {
       setIsLoading(false);
@@ -112,73 +108,70 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, []);
 
   // Verify OTP
-  const verifyOTP = useCallback(async (data: VerifyOTPRequest) => {
-    try {
-      setIsLoading(true);
-      const response = await authService.verifyOTP(data);
-      setUserData(response.user);
-      // Handle both 'token' and 'accessToken' from backend
-      const token = (response as any).token || (response as any).accessToken;
-      setToken(token);
-      toast.success("Email verified successfully!");
-      return response;
-    } catch (error: any) {
-      toast.error(error.message || "OTP verification failed");
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  // Resend OTP
-  const resendOTP = useCallback(async (data: ResendOTPRequest) => {
-    try {
-      await authService.resendOTP(data);
-      toast.success("Verification code sent to your email!");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to resend OTP");
-      throw error;
-    }
-  }, []);
-
-  // Login
-  const login = useCallback(async (data: LoginRequest) => {
-    try {
-      setIsLoading(true);
-      const response = await authService.login(data);
-      console.log("AuthContext login - response:", response);
-      setUserData(response.user);
-      // Handle both 'token' and 'accessToken' from backend
-      const token = (response as any).token || (response as any).accessToken;
-      console.log("AuthContext login - extracted token:", token);
-      setToken(token);
-      console.log("AuthContext login - user and token set");
-      toast.success("Login successful!");
-      return response;
-    } catch (error: any) {
-      toast.error(error.message || "Login failed");
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  // Request login OTP
-  const requestLoginOTP = useCallback(
-    async (data: ResendOTPRequest) => {
+  const verifyOTP = useCallback(
+    async (data: VerifyOTPRequest) => {
       try {
         setIsLoading(true);
-        await authService.requestLoginOTP(data);
-        toast.success("Login code sent to your email");
-      } catch (error: any) {
-        toast.error(error.message || "Failed to send login code");
+        const response = await authService.verifyOTP(data);
+        setUserData(response.user);
+        setToken(response.token);
+        toast.success("Email verified");
+        return response;
+      } catch (error) {
+        toast.error(getErrorMessage(error, "Couldn't check the code"));
         throw error;
       } finally {
         setIsLoading(false);
       }
     },
-    []
+    [setUserData],
   );
+
+  // Resend OTP
+  const resendOTP = useCallback(async (data: ResendOTPRequest) => {
+    try {
+      await authService.resendOTP(data);
+      toast.success(
+        data.signupToken
+          ? "A new code is on its way"
+          : "If this email is still to be confirmed, a new code is on its way",
+      );
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Couldn't send a new code"));
+      throw error;
+    }
+  }, []);
+
+  // Login. The page shows what went wrong: an unconfirmed email is sent on to its own page.
+  const login = useCallback(
+    async (data: LoginRequest) => {
+      try {
+        setIsLoading(true);
+        const response = await authService.login(data);
+        setUserData(response.user);
+        setToken(response.token);
+        toast.success("Signed in");
+        return response;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [setUserData],
+  );
+
+  // Request login OTP
+  const requestLoginOTP = useCallback(async (data: ResendOTPRequest) => {
+    try {
+      setIsLoading(true);
+      await authService.requestLoginOTP(data);
+      toast.success("If this email has an account, a code is on its way");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Couldn't send login code"));
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   // Login with OTP
   const loginWithOTP = useCallback(
@@ -187,29 +180,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setIsLoading(true);
         const response = await authService.loginWithOTP(data);
         setUserData(response.user);
-        const token = (response as any).token || (response as any).accessToken;
-        setToken(token);
-        toast.success("Login successful!");
+        setToken(response.token);
+        toast.success("Signed in");
         return response;
-      } catch (error: any) {
-        toast.error(error.message || "Login failed");
-        throw error;
       } finally {
         setIsLoading(false);
       }
     },
-    [setUserData]
+    [setUserData],
   );
 
   // Logout
   const logout = useCallback(async () => {
+    // The next person to sign in must not see this person's data.
+    queryClient.clear();
     try {
       setIsLoading(true);
       await authService.logout();
       setUser(null);
       setToken(null);
-      toast.success("Logged out successfully");
-    } catch (error: any) {
+      toast.success("Signed out");
+    } catch (error) {
       console.error("Logout error:", error);
       // Clear local state even if API call fails
       setUser(null);
@@ -224,9 +215,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const forgotPassword = useCallback(async (data: ForgotPasswordRequest) => {
     try {
       await authService.forgotPassword(data);
-      toast.success("Password reset link sent to your email!");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to send reset email");
+      toast.success("Password reset link sent to your email");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Couldn't send reset email"));
       throw error;
     }
   }, []);
@@ -235,9 +226,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const resetPassword = useCallback(async (data: ResetPasswordRequest) => {
     try {
       await authService.resetPassword(data);
-      toast.success("Password reset successfully!");
-    } catch (error: any) {
-      toast.error(error.message || "Password reset failed");
+      toast.success("Password reset");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Couldn't reset your password"));
       throw error;
     }
   }, []);
@@ -246,23 +237,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const changePassword = useCallback(async (data: ChangePasswordRequest) => {
     try {
       await authService.changePassword(data);
-      toast.success("Password changed successfully!");
-    } catch (error: any) {
-      toast.error(error.message || "Password change failed");
-      throw error;
-    }
-  }, []);
-
-  // Refresh Token
-  const refreshTokenFn = useCallback(async () => {
-    try {
-      const newToken = await authService.refreshToken();
-      setToken(newToken);
-      return newToken;
-    } catch (error: any) {
-      console.error("Token refresh failed:", error);
-      setUser(null);
-      setToken(null);
+      toast.success("Password changed");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Couldn't change your password"));
       throw error;
     }
   }, []);
@@ -273,18 +250,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setToken(null);
     authService.clearAuthData();
   }, []);
-
-  // Update user role (for role selection)
-  const updateUserRole = useCallback(
-    (role: UserRole) => {
-      if (user) {
-        const updatedUser = { ...user, role };
-        setUser(updatedUser);
-        localStorage.setItem("user", JSON.stringify(updatedUser));
-      }
-    },
-    [user]
-  );
 
   // Memoized so consumers of useAuth() don't re-render on every AuthProvider
   // render (e.g. isLoading toggling during any in-flight auth call) - every
@@ -309,12 +274,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       forgotPassword,
       resetPassword,
       changePassword,
-      refreshToken: refreshTokenFn,
 
       // Utilities
       clearAuth,
       setUser: setUserData,
-      updateUserRole,
       loadProfile,
     }),
     [
@@ -331,12 +294,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       forgotPassword,
       resetPassword,
       changePassword,
-      refreshTokenFn,
       clearAuth,
       setUserData,
-      updateUserRole,
       loadProfile,
-    ]
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

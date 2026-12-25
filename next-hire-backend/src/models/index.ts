@@ -11,6 +11,7 @@ import { Interview } from "./Interview";
 import { Placement } from "./Placement";
 import { Task } from "./Task";
 import { JobTeamMember } from "./JobTeamMember";
+import { SavedJob } from "./SavedJob";
 import { Experience } from "./Experience";
 import { Education } from "./Education";
 import { CandidateSkill } from "./CandidateSkill";
@@ -181,6 +182,7 @@ export {
   Placement,
   Task,
   JobTeamMember,
+  SavedJob,
   Experience,
   Education,
   CandidateSkill,

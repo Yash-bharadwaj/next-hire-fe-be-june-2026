@@ -40,10 +40,7 @@ const PROFICIENCY_SCORE: Record<string, number> = {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export const computeSkillMatrix = (
-  job?: JobSkillsInput,
-  candidate?: CandidateSkillsInput
-): SkillComparisonRow[] => {
+export const computeSkillMatrix = (job?: JobSkillsInput, candidate?: CandidateSkillsInput): SkillComparisonRow[] => {
   const candidateSkills: CandidateSkillRecord[] = candidate?.candidateSkills?.length
     ? candidate.candidateSkills
     : (candidate?.skills || []).map((name) => ({ skill_name: name }));
@@ -54,7 +51,7 @@ export const computeSkillMatrix = (
   const buildRow = (name: string, requirement: "Required" | "Preferred"): SkillComparisonRow => {
     const match = findCandidateSkill(name);
     const proficiency = match?.proficiency_level;
-    const score = !match ? 0 : proficiency ? PROFICIENCY_SCORE[proficiency] ?? 60 : 60;
+    const score = !match ? 0 : proficiency ? (PROFICIENCY_SCORE[proficiency] ?? 60) : 60;
     return {
       skill: name,
       requirement,

@@ -1,12 +1,9 @@
 import { Response } from "express";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
-import { getFileUrl, readDocumentBuffer } from "../services/storageService";
-import {
-  extractTextFromBuffer,
-  UnsupportedFileTypeError,
-  EmptyDocumentError,
-} from "../services/aiParsingService";
+import { getFileUrl, isExternalUrl, readDocumentBuffer, toStoredKey } from "../services/storageService";
+import { canAccessFile } from "../services/fileAccessService";
+import { extractTextFromBuffer, UnsupportedFileTypeError, EmptyDocumentError } from "../services/aiParsingService";
 
 // Stored document keys/paths can go stale (S3 presigned URLs expire after an
 // hour; old code paths also sometimes stored a bare relative path). Rather
@@ -24,8 +21,19 @@ export const resolveFile = asyncHandler(async (req: AuthRequest, res: Response) 
     throw createError("A file key is required", 400);
   }
 
-  const url = await getFileUrl(key);
-  res.json({ success: true, data: { url } });
+  // Links people pasted themselves point outside the app; nothing to look up.
+  const storedKey = toStoredKey(key);
+  if (!storedKey && isExternalUrl(key)) {
+    res.json({ success: true, data: { url: key } });
+    return;
+  }
+
+  // Same answer for "doesn't exist" and "not yours", so keys can't be probed.
+  if (!storedKey || !(await canAccessFile(req.user!, storedKey))) {
+    throw createError("File not found", 404);
+  }
+
+  res.json({ success: true, data: { url: await getFileUrl(storedKey) } });
 });
 
 // Browsers can't render DOCX/legacy DOC inline (and a plain <iframe> on a
@@ -44,15 +52,23 @@ export const previewFileText = asyncHandler(async (req: AuthRequest, res: Respon
     throw createError("A file key is required", 400);
   }
 
+  const storedKey = toStoredKey(key);
+  if (!storedKey && isExternalUrl(key)) {
+    throw createError("Linked files can't be previewed here. Open the link instead.", 422);
+  }
+  if (!storedKey || !(await canAccessFile(req.user!, storedKey))) {
+    throw createError("Could not read this file", 404);
+  }
+
   let buffer: Buffer;
   try {
-    buffer = await readDocumentBuffer(key);
+    buffer = await readDocumentBuffer(storedKey);
   } catch {
     throw createError("Could not read this file", 404);
   }
 
   try {
-    const text = await extractTextFromBuffer(buffer, key);
+    const text = await extractTextFromBuffer(buffer, storedKey);
     const truncated = text.length > MAX_PREVIEW_TEXT_LENGTH;
     res.json({
       success: true,
@@ -61,7 +77,7 @@ export const previewFileText = asyncHandler(async (req: AuthRequest, res: Respon
         truncated,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof UnsupportedFileTypeError || error instanceof EmptyDocumentError) {
       throw createError(error.message, 422);
     }

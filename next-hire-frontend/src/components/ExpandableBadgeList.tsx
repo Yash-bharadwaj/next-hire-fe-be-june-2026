@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 interface ExpandableBadgeListProps {
   items: string[];
@@ -32,13 +33,20 @@ export const ExpandableBadgeList = ({
         </Badge>
       ))}
       {hiddenCount > 0 && (
-        <Badge
-          onClick={() => setExpanded((prev) => !prev)}
-          variant="outline"
-          className="cursor-pointer text-gray-600 hover:bg-gray-100"
+        <button
+          type="button"
+          aria-expanded={expanded}
+          // The list can sit on a card that is itself clickable.
+          onClick={(event) => {
+            event.stopPropagation();
+            setExpanded((prev) => !prev);
+          }}
+          className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {expanded ? "Show less" : `+${hiddenCount} more`}
-        </Badge>
+          <Badge variant="outline" className={cn(badgeClassName, "text-muted-foreground hover:bg-muted")}>
+            {expanded ? "Show less" : `+${hiddenCount} more`}
+          </Badge>
+        </button>
       )}
     </div>
   );

@@ -1,7 +1,10 @@
-import { DataTypes, Model, Optional, Op } from "sequelize";
+import { DEFAULT_COUNTRY } from "../utils/country";
+import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
-import { jsonArrayColumn } from "../utils/sequelizeFields";
+import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
+import { nextRecordNumber } from "../utils/recordNumbers";
+import type { StoredNote, StoredAttachment } from "../types/records";
 
 export interface JobAttributes {
   id: string;
@@ -52,30 +55,26 @@ export interface JobAttributes {
   account_manager_id?: string; // User ID of the account manager who owns the client relationship
   created_at?: Date;
   updated_at?: Date;
-  notes_history?: any;
-  attachments?: any;
+  notes_history?: StoredNote[];
+  attachments?: StoredAttachment[];
   embedding?: number[] | null; // Vector embedding for semantic matching
 }
 
-export interface JobCreationAttributes
-  extends Optional<
-    JobAttributes,
-    | "id"
-    | "job_id"
-    | "status"
-    | "priority"
-    | "positions_available"
-    | "vendor_eligible"
-    | "remote_work_allowed"
-    | "salary_currency"
-    | "created_at"
-    | "updated_at"
-  > {}
+export type JobCreationAttributes = Optional<
+  JobAttributes,
+  | "id"
+  | "job_id"
+  | "status"
+  | "priority"
+  | "positions_available"
+  | "vendor_eligible"
+  | "remote_work_allowed"
+  | "salary_currency"
+  | "created_at"
+  | "updated_at"
+>;
 
-export class Job
-  extends Model<JobAttributes, JobCreationAttributes>
-  implements JobAttributes
-{
+export class Job extends Model<JobAttributes, JobCreationAttributes> implements JobAttributes {
   public id!: string;
   public job_id!: string;
   public title!: string;
@@ -123,8 +122,8 @@ export class Job
   // Timestamps
   public readonly created_at!: Date;
   public readonly updated_at!: Date;
-  public notes_history?: any;
-  public attachments?: any;
+  public notes_history?: StoredNote[];
+  public attachments?: StoredAttachment[];
   public embedding?: number[] | null;
 
   // Associations
@@ -134,7 +133,7 @@ export class Job
   // Hide the raw embedding vector from API responses - it's large and only
   // used internally for similarity search.
   public toJSON(): object {
-    const values = { ...this.get() } as any;
+    const values: Partial<JobAttributes> = { ...this.get() };
     delete values.embedding;
     return values;
   }
@@ -186,33 +185,21 @@ Job.init(
     country: {
       type: DataTypes.STRING,
       allowNull: true,
-      defaultValue: "US",
+      defaultValue: DEFAULT_COUNTRY,
     },
     job_type: {
       type: DataTypes.ENUM("full_time", "part_time", "contract", "temporary"),
       allowNull: false,
     },
-    salary_min: {
-      type: DataTypes.DECIMAL(10, 2),
-      allowNull: true,
-    },
-    salary_max: {
-      type: DataTypes.DECIMAL(10, 2),
-      allowNull: true,
-    },
+    salary_min: decimalColumn("salary_min", 10, 2),
+    salary_max: decimalColumn("salary_max", 10, 2),
     salary_currency: {
       type: DataTypes.STRING(3),
       allowNull: false,
       defaultValue: "USD",
     },
-    bill_rate_min: {
-      type: DataTypes.DECIMAL(10, 2),
-      allowNull: true,
-    },
-    bill_rate_max: {
-      type: DataTypes.DECIMAL(10, 2),
-      allowNull: true,
-    },
+    bill_rate_min: decimalColumn("bill_rate_min", 10, 2),
+    bill_rate_max: decimalColumn("bill_rate_max", 10, 2),
     experience_min: {
       type: DataTypes.INTEGER,
       allowNull: true,
@@ -322,7 +309,7 @@ Job.init(
         }
       },
       set(value: number[] | null) {
-        this.setDataValue("embedding", (value ? JSON.stringify(value) : null) as any);
+        this.setDataValue("embedding", (value ? JSON.stringify(value) : null) as never);
       },
     },
     created_by: {
@@ -377,32 +364,16 @@ Job.init(
   {
     sequelize,
     modelName: "Job",
+    // The AI vector is about 15 KB of text per row. Matching reads it with
+    // `unscoped()`; nothing else needs it.
+    defaultScope: { attributes: { exclude: ["embedding"] } },
     tableName: "jobs",
     hooks: {
-      beforeCreate: async (job: Job) => {
-        // Generate job_id if not provided
-        if (!job.job_id) {
-          const year = new Date().getFullYear();
-          // Find the highest job number for this year
-          const lastJob = await Job.findOne({
-            where: {
-              job_id: {
-                [Op.like]: `JOB-${year}-%`,
-              },
-            },
-            order: [["job_id", "DESC"]],
-          });
-
-          let jobNumber = 1;
-          if (lastJob) {
-            const lastJobNumber = parseInt(
-              lastJob.job_id.split("-")[2] || "0"
-            );
-            jobNumber = lastJobNumber + 1;
-          }
-
-          // Format: JOB-YYYY-XXX (e.g., JOB-2024-001)
-          job.job_id = `JOB-${year}-${String(jobNumber).padStart(3, "0")}`;
+      // The number is NOT NULL and validation runs before beforeCreate, so it
+      // has to be filled in here.
+      beforeValidate: async (job: Job) => {
+        if (job.isNewRecord && !job.job_id) {
+          job.job_id = await nextRecordNumber(Job, "job_id", `JOB-${new Date().getFullYear()}-`, 3);
         }
       },
     },
@@ -442,5 +413,5 @@ Job.init(
         fields: ["account_manager_id"],
       },
     ],
-  }
+  },
 );

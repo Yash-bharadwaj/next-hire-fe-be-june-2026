@@ -1,18 +1,20 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
-import { jsonArrayColumn } from "../utils/sequelizeFields";
+import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
+import { nextRecordNumber } from "../utils/recordNumbers";
+import type { StoredNote, StoredAttachment } from "../types/records";
 
 export interface BusinessPartnerAttributes {
   id: string;
   business_partner_number: string; // BP001, BP002, etc.
   business_partner_guid: string;
-  
+
   // Partner types
   is_lead: boolean;
   is_client: boolean;
   is_vendor: boolean;
-  
+
   // Company information
   name: string;
   address1?: string;
@@ -23,29 +25,29 @@ export interface BusinessPartnerAttributes {
   postal_code?: string;
   geocode?: string; // lat,lng
   tax_id?: string;
-  
+
   // Contact information
   primary_email?: string;
   primary_phone?: string;
   website?: string;
   domain?: string;
-  
+
   // Business details
   industry?: string;
   company_size?: "startup" | "small" | "medium" | "large" | "enterprise";
   annual_revenue?: number;
-  
+
   // Relationship details
   source: "referral" | "website" | "cold_call" | "trade_show" | "linkedin" | "email_campaign" | "other";
   status: "active" | "prospect" | "inactive" | "on_hold";
   priority: "low" | "medium" | "high";
-  
+
   // Metadata
   logo_url?: string;
   notes?: string;
   tags?: string; // JSON array as string for SQLite
-  notes_history?: any;
-  attachments?: any;
+  notes_history?: StoredNote[];
+  attachments?: StoredAttachment[];
 
   // Tracking
   created_by: string; // User ID
@@ -56,15 +58,10 @@ export interface BusinessPartnerAttributes {
   updated_at?: Date;
 }
 
-export interface BusinessPartnerCreationAttributes
-  extends Optional<
-    BusinessPartnerAttributes,
-    | "id"
-    | "business_partner_number"
-    | "business_partner_guid"
-    | "created_at"
-    | "updated_at"
-  > {}
+export type BusinessPartnerCreationAttributes = Optional<
+  BusinessPartnerAttributes,
+  "id" | "business_partner_number" | "business_partner_guid" | "created_at" | "updated_at"
+>;
 
 export class BusinessPartner
   extends Model<BusinessPartnerAttributes, BusinessPartnerCreationAttributes>
@@ -73,11 +70,11 @@ export class BusinessPartner
   public id!: string;
   public business_partner_number!: string;
   public business_partner_guid!: string;
-  
+
   public is_lead!: boolean;
   public is_client!: boolean;
   public is_vendor!: boolean;
-  
+
   public name!: string;
   public address1?: string;
   public address2?: string;
@@ -87,30 +84,30 @@ export class BusinessPartner
   public postal_code?: string;
   public geocode?: string;
   public tax_id?: string;
-  
+
   public primary_email?: string;
   public primary_phone?: string;
   public website?: string;
   public domain?: string;
-  
+
   public industry?: string;
   public company_size?: "startup" | "small" | "medium" | "large" | "enterprise";
   public annual_revenue?: number;
-  
+
   public source!: "referral" | "website" | "cold_call" | "trade_show" | "linkedin" | "email_campaign" | "other";
   public status!: "active" | "prospect" | "inactive" | "on_hold";
   public priority!: "low" | "medium" | "high";
-  
+
   public logo_url?: string;
   public notes?: string;
   public tags?: string;
-  public notes_history?: any;
-  public attachments?: any;
+  public notes_history?: StoredNote[];
+  public attachments?: StoredAttachment[];
 
   public created_by!: string;
   public assigned_to?: string;
   public last_activity_at?: Date;
-  
+
   public readonly created_at!: Date;
   public readonly updated_at!: Date;
 
@@ -232,10 +229,7 @@ BusinessPartner.init(
       type: DataTypes.ENUM("startup", "small", "medium", "large", "enterprise"),
       allowNull: true,
     },
-    annual_revenue: {
-      type: DataTypes.DECIMAL(15, 2),
-      allowNull: true,
-    },
+    annual_revenue: decimalColumn("annual_revenue", 15, 2),
     source: {
       type: DataTypes.ENUM("referral", "website", "cold_call", "trade_show", "linkedin", "email_campaign", "other"),
       allowNull: false,
@@ -294,14 +288,11 @@ BusinessPartner.init(
     timestamps: true,
     underscored: true,
     hooks: {
-      // business_partner_number is NOT NULL, and Sequelize runs validation
-      // before beforeCreate - so it has to be filled in at beforeValidate,
-      // or the notNull check rejects the row before this ever runs.
+      // The number is NOT NULL and validation runs before beforeCreate, so it
+      // has to be filled in here.
       beforeValidate: async (partner: BusinessPartner) => {
-        // Generate business_partner_number if not provided (e.g. "BP001")
-        if (!partner.business_partner_number) {
-          const count = await BusinessPartner.count();
-          partner.business_partner_number = `BP${String(count + 1).padStart(3, "0")}`;
+        if (partner.isNewRecord && !partner.business_partner_number) {
+          partner.business_partner_number = await nextRecordNumber(BusinessPartner, "business_partner_number", "BP", 3);
         }
       },
     },
@@ -336,5 +327,5 @@ BusinessPartner.init(
         fields: ["assigned_to"],
       },
     ],
-  }
+  },
 );

@@ -1,43 +1,56 @@
-import { useEffect, useState } from "react";
+import { isAllowed } from "@/lib/access";
+import { getErrorMessage } from "@/lib/errors";
+import { useApiQuery } from "@/hooks/useApiQuery";
+import { Field } from "@/components/shared/Field";
+import { RowActionsTrigger } from "@/components/ActionsMenuTrigger";
+import { StatCardGrid } from "@/components/shared/StatCard";
+import { statusOptions, PRIORITY_OPTIONS } from "@/lib/status";
+import { RefreshButton } from "@/components/shared/RefreshButton";
+import { FilterBar, ALL } from "@/components/shared/FilterBar";
+import { useUrlFilters } from "@/hooks/useUrlFilters";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import {
   Ticket as TicketIcon,
   Plus,
-  Search,
   Clock,
   AlertCircle,
   CheckCircle,
   XCircle,
   User,
   Calendar,
-  MoreHorizontal,
   Eye,
-  Edit,
+  Pencil,
   Trash2,
-  Loader2,
-  RefreshCw,
 } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/components/EmptyState";
-import { useAuth } from "@/contexts/AuthContext";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { EmptyState, ErrorState } from "@/components/shared/States";
+import { useAccess } from "@/hooks/useAccess";
 import { useConfirm } from "@/hooks/use-confirm";
 import { formatDate } from "@/lib/format";
-import {
-  ticketService,
-  Ticket,
-  TicketAssignee,
-  TicketStatus,
-  TicketPriority,
-  TICKET_CATEGORIES,
-} from "@/services/ticketService";
+import { ticketService, Ticket, TicketStatus, TicketPriority, TICKET_CATEGORIES } from "@/services/ticketService";
+import { CardListSkeleton } from "@/components/Skeletons";
 
 interface TicketFormState {
   title: string;
@@ -55,19 +68,34 @@ const EMPTY_FORM: TicketFormState = {
   assignee_id: "",
 };
 
+const DEFAULT_FILTERS = { search: "", status: ALL, priority: ALL };
+
 const Tickets = () => {
-  const { user } = useAuth();
+  const { may } = useAccess();
   const confirm = useConfirm();
-  const isStaff = user?.role === "recruiter" || user?.role === "admin";
+  const isStaff = may("ticket.assign");
 
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [assignees, setAssignees] = useState<TicketAssignee[]>([]);
+  const {
+    data,
+    loading,
+    refreshing,
+    error,
+    refresh: loadTickets,
+  } = useApiQuery({
+    key: ["tickets"],
+    load: async () => (await ticketService.getTickets()).data.tickets,
+    failureMessage: "Couldn't load tickets",
+  });
+  const tickets = data ?? [];
+  const { data: assigneesData } = useApiQuery({
+    key: ["tickets", "assignees"],
+    load: async () => (await ticketService.getAssignees()).data.assignees,
+    enabled: isStaff,
+    failureMessage: "Couldn't load the people a ticket can be assigned to",
+  });
+  const assignees = assigneesData ?? [];
 
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("all");
-  const [selectedPriority, setSelectedPriority] = useState("all");
+  const { filters, setFilters, clearFilters } = useUrlFilters(DEFAULT_FILTERS);
 
   const [isNewTicketOpen, setIsNewTicketOpen] = useState(false);
   const [newTicket, setNewTicket] = useState<TicketFormState>(EMPTY_FORM);
@@ -81,32 +109,6 @@ const Tickets = () => {
   });
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  const loadTickets = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await ticketService.getTickets();
-      setTickets(response.data.tickets);
-    } catch (err: any) {
-      setError(err.response?.data?.message || err.message || "Failed to load tickets");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadTickets();
-    if (isStaff) {
-      ticketService
-        .getAssignees()
-        .then((res) => setAssignees(res.data.assignees))
-        .catch(() => {
-          // Non-fatal: assignee dropdown just stays empty
-        });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const resetNewTicketForm = () => setNewTicket(EMPTY_FORM);
 
@@ -124,12 +126,12 @@ const Tickets = () => {
         priority: newTicket.priority,
         assignee_id: isStaff && newTicket.assignee_id ? newTicket.assignee_id : undefined,
       });
-      toast.success("Ticket created successfully");
+      toast.success("Ticket created");
       setIsNewTicketOpen(false);
       resetNewTicketForm();
       loadTickets();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || "Failed to create ticket");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't create ticket"));
     } finally {
       setCreating(false);
     }
@@ -163,11 +165,11 @@ const Tickets = () => {
         status: editForm.status,
         assignee_id: editForm.assignee_id || null,
       });
-      toast.success("Ticket updated successfully");
+      toast.success("Ticket updated");
       setEditingTicket(null);
       loadTickets();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || "Failed to update ticket");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't update ticket"));
     } finally {
       setSaving(false);
     }
@@ -187,10 +189,10 @@ const Tickets = () => {
     try {
       setDeletingId(ticket.id);
       await ticketService.deleteTicket(ticket.id);
-      toast.success("Ticket deleted successfully");
+      toast.success("Ticket deleted");
       loadTickets();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || "Failed to delete ticket");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't delete ticket"));
     } finally {
       setDeletingId(null);
     }
@@ -199,45 +201,26 @@ const Tickets = () => {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "open":
-        return <AlertCircle className="w-4 h-4 text-red-500" />;
+        return <AlertCircle className="size-4 text-red-500" />;
       case "in-progress":
-        return <Clock className="w-4 h-4 text-yellow-500" />;
+        return <Clock className="size-4 text-yellow-500" />;
       case "resolved":
-        return <CheckCircle className="w-4 h-4 text-green-500" />;
+        return <CheckCircle className="size-4 text-green-500" />;
       case "closed":
-        return <XCircle className="w-4 h-4 text-gray-500" />;
+        return <XCircle className="size-4 text-muted-foreground" />;
       default:
-        return <TicketIcon className="w-4 h-4 text-gray-400" />;
+        return <TicketIcon className="size-4 text-muted-foreground/70" />;
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    const variants: Record<string, "destructive" | "secondary" | "default" | "outline"> = {
-      open: "destructive",
-      "in-progress": "secondary",
-      resolved: "default",
-      closed: "outline",
-    };
-    return <Badge variant={variants[status] || "outline"}>{status.replace("-", " ").toUpperCase()}</Badge>;
-  };
-
-  const getPriorityBadge = (priority: string) => {
-    const colors: Record<string, string> = {
-      high: "bg-red-100 text-red-800 border-red-200",
-      medium: "bg-yellow-100 text-yellow-800 border-yellow-200",
-      low: "bg-green-100 text-green-800 border-green-200",
-    };
-    return <Badge className={colors[priority] || "bg-gray-100 text-gray-800"}>{priority.toUpperCase()}</Badge>;
-  };
-
   const filteredTickets = tickets.filter((ticket) => {
-    const term = searchTerm.toLowerCase();
+    const term = filters.search.toLowerCase();
     const matchesSearch =
       ticket.title.toLowerCase().includes(term) ||
       ticket.description.toLowerCase().includes(term) ||
       ticket.ticket_number.toLowerCase().includes(term);
-    const matchesStatus = selectedStatus === "all" || ticket.status === selectedStatus;
-    const matchesPriority = selectedPriority === "all" || ticket.priority === selectedPriority;
+    const matchesStatus = filters.status === "all" || ticket.status === filters.status;
+    const matchesPriority = filters.priority === "all" || ticket.priority === filters.priority;
     return matchesSearch && matchesStatus && matchesPriority;
   });
 
@@ -251,21 +234,19 @@ const Tickets = () => {
 
   const renderTicketFormFields = (
     form: TicketFormState,
-    setForm: (updater: (f: TicketFormState) => TicketFormState) => void
+    setForm: (updater: (f: TicketFormState) => TicketFormState) => void,
   ) => (
     <>
       <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="title">Title</Label>
+        <Field label="Title" htmlFor="title">
           <Input
             id="title"
             placeholder="Brief description of the issue"
             value={form.title}
             onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="category">Category</Label>
+        </Field>
+        <Field label="Category" htmlFor="category">
           <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
             <SelectTrigger id="category">
               <SelectValue placeholder="Select category" />
@@ -278,11 +259,10 @@ const Tickets = () => {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="priority">Priority</Label>
+        <Field label="Priority" htmlFor="priority">
           <Select
             value={form.priority}
             onValueChange={(v) => setForm((f) => ({ ...f, priority: v as TicketPriority }))}
@@ -296,10 +276,9 @@ const Tickets = () => {
               <SelectItem value="low">Low</SelectItem>
             </SelectContent>
           </Select>
-        </div>
+        </Field>
         {isStaff && (
-          <div className="space-y-2">
-            <Label htmlFor="assignee">Assign to</Label>
+          <Field label="Assign to" htmlFor="assignee">
             <Select
               value={form.assignee_id || "unassigned"}
               onValueChange={(v) => setForm((f) => ({ ...f, assignee_id: v === "unassigned" ? "" : v }))}
@@ -316,11 +295,10 @@ const Tickets = () => {
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
         )}
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="description">Description</Label>
+      <Field label="Description" htmlFor="description">
         <Textarea
           id="description"
           placeholder="Detailed description of the issue..."
@@ -328,150 +306,104 @@ const Tickets = () => {
           value={form.description}
           onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
         />
-      </div>
+      </Field>
     </>
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-full bg-gradient-to-br from-blue-500/20 to-blue-600/30 backdrop-blur-sm border border-white/20">
-            <TicketIcon className="w-6 h-6 text-blue-600" />
-          </div>
-          <div>
-            <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 font-roboto-slab">Support Tickets</h1>
-            <p className="text-sm lg:text-base text-gray-600 font-roboto-slab">
-              {isStaff ? "Manage and track support requests" : "Track your support requests"}
-            </p>
-          </div>
-        </div>
-
-        <Dialog
-          open={isNewTicketOpen}
-          onOpenChange={(open) => {
-            setIsNewTicketOpen(open);
-            if (!open) resetNewTicketForm();
-          }}
-        >
-          <DialogTrigger asChild>
-            <Button className="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white shadow-md">
-              <Plus className="w-4 h-4 mr-2" />
-              New Ticket
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Create New Support Ticket</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-              {renderTicketFormFields(newTicket, setNewTicket)}
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setIsNewTicketOpen(false)} disabled={creating}>
-                  Cancel
+      <PageHeader
+        title="Support Tickets"
+        description={isStaff ? "Manage and track support requests" : "Track your support requests"}
+        actions={
+          <>
+            <RefreshButton onClick={loadTickets} loading={refreshing} />
+            <Dialog
+              open={isNewTicketOpen}
+              onOpenChange={(open) => {
+                setIsNewTicketOpen(open);
+                if (!open) resetNewTicketForm();
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus />
+                  New Ticket
                 </Button>
-                <Button
-                  className="bg-gradient-to-r from-blue-600 to-blue-500"
-                  onClick={handleCreateTicket}
-                  disabled={creating}
-                >
-                  {creating && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  Create Ticket
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        {[
-          { label: "Total", value: ticketStats.total, color: "from-blue-400/30 to-blue-600/30", icon: TicketIcon },
-          { label: "Open", value: ticketStats.open, color: "from-red-400/30 to-red-600/30", icon: AlertCircle },
-          { label: "In Progress", value: ticketStats.inProgress, color: "from-yellow-400/30 to-yellow-600/30", icon: Clock },
-          { label: "Resolved", value: ticketStats.resolved, color: "from-green-400/30 to-green-600/30", icon: CheckCircle },
-          { label: "Closed", value: ticketStats.closed, color: "from-gray-400/30 to-gray-600/30", icon: XCircle },
-        ].map((stat, index) => (
-          <Card key={index} className="relative overflow-hidden border-0 shadow-md backdrop-blur-xl bg-white/30">
-            <div className={`absolute inset-0 bg-gradient-to-br ${stat.color}`}></div>
-            <CardContent className="relative p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">{stat.label}</p>
-                  <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
+              </DialogTrigger>
+              <DialogContent size="lg">
+                <DialogHeader>
+                  <DialogTitle>Create New Support Ticket</DialogTitle>
+                  <DialogDescription>Tell us what went wrong and how urgent it is.</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  {renderTicketFormFields(newTicket, setNewTicket)}
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsNewTicketOpen(false)} disabled={creating}>
+                      Cancel
+                    </Button>
+                    <Button onClick={handleCreateTicket} loading={creating}>
+                      Create Ticket
+                    </Button>
+                  </DialogFooter>
                 </div>
-                <stat.icon className="w-8 h-8 text-gray-500" />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+              </DialogContent>
+            </Dialog>
+          </>
+        }
+      />
 
-      {/* Filters */}
-      <Card className="backdrop-blur-xl bg-white/30 border border-white/20 shadow-md">
-        <CardContent className="p-4">
-          <div className="flex flex-col lg:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <Input
-                  placeholder="Search tickets..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                <SelectTrigger className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="open">Open</SelectItem>
-                  <SelectItem value="in-progress">In Progress</SelectItem>
-                  <SelectItem value="resolved">Resolved</SelectItem>
-                  <SelectItem value="closed">Closed</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={selectedPriority} onValueChange={setSelectedPriority}>
-                <SelectTrigger className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Priority</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="low">Low</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button variant="outline" onClick={loadTickets} disabled={loading}>
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <StatCardGrid
+        loading={loading}
+        activeId={filters.status}
+        cards={[
+          { id: ALL, title: "Total", value: ticketStats.total, icon: TicketIcon, tone: "blue" as const },
+          { id: "open", title: "Open", value: ticketStats.open, icon: AlertCircle, tone: "red" as const },
+          {
+            id: "in-progress",
+            title: "In Progress",
+            value: ticketStats.inProgress,
+            icon: Clock,
+            tone: "amber" as const,
+          },
+          { id: "resolved", title: "Resolved", value: ticketStats.resolved, icon: CheckCircle, tone: "green" as const },
+          { id: "closed", title: "Closed", value: ticketStats.closed, icon: XCircle, tone: "gray" as const },
+        ].map((card) => ({ ...card, onClick: () => setFilters({ status: card.id }) }))}
+      />
+
+      <FilterBar
+        search={{
+          value: filters.search,
+          onChange: (search) => setFilters({ search }),
+          placeholder: "Search tickets...",
+        }}
+        filters={[
+          {
+            label: "Status",
+            allLabel: "All statuses",
+            value: filters.status,
+            onChange: (status) => setFilters({ status }),
+            options: statusOptions("ticket"),
+          },
+          {
+            label: "Priority",
+            allLabel: "All priorities",
+            value: filters.priority,
+            onChange: (priority) => setFilters({ priority }),
+            options: PRIORITY_OPTIONS,
+          },
+        ]}
+        onClear={clearFilters}
+      ></FilterBar>
 
       {/* Tickets List */}
       {loading ? (
-        <Card className="backdrop-blur-xl bg-white/30 border border-white/20 shadow-md">
-          <CardContent className="p-8 text-center">
-            <Loader2 className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
-            <p className="text-gray-600 text-sm">Loading tickets...</p>
-          </CardContent>
-        </Card>
+        <CardListSkeleton label="Loading tickets" />
       ) : error ? (
         <Card className="backdrop-blur-xl bg-white/30 border border-white/20 shadow-md">
-          <CardContent className="p-8 text-center">
-            <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-2" />
-            <p className="text-gray-600 text-sm mb-3">{error}</p>
-            <Button onClick={loadTickets} variant="outline">
-              Try Again
-            </Button>
+          <CardContent className="p-0">
+            <ErrorState message={error} onRetry={loadTickets} />
           </CardContent>
         </Card>
       ) : (
@@ -487,59 +419,51 @@ const Tickets = () => {
                     <div className="flex items-center gap-3">
                       {getStatusIcon(ticket.status)}
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-sm text-gray-500 shrink-0">{ticket.ticket_number}</span>
-                        <h3 className="font-semibold text-gray-900 truncate">{ticket.title}</h3>
+                        <span className="font-mono text-sm text-muted-foreground shrink-0">{ticket.ticket_number}</span>
+                        <h2 className="font-semibold text-foreground truncate">{ticket.title}</h2>
                       </div>
                     </div>
 
-                    <p className="text-gray-600 text-sm line-clamp-2">{ticket.description}</p>
+                    <p className="text-muted-foreground text-sm line-clamp-2">{ticket.description}</p>
 
-                    <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500">
+                    <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
                       <div className="flex items-center gap-1">
-                        <User className="w-4 h-4" />
-                        <span>
-                          {ticket.assignee_name ? `Assigned to ${ticket.assignee_name}` : "Unassigned"}
-                        </span>
+                        <User className="size-4" />
+                        <span>{ticket.assignee_name ? `Assigned to ${ticket.assignee_name}` : "Unassigned"}</span>
                       </div>
                       <div className="flex items-center gap-1">
-                        <Calendar className="w-4 h-4" />
+                        <Calendar className="size-4" />
                         <span>Created {formatDate(ticket.created_at)}</span>
                       </div>
-                      <span className="text-gray-400">·</span>
+                      <span className="text-muted-foreground">·</span>
                       <span>Reported by {ticket.reporter_name}</span>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3 shrink-0">
                     <div className="flex flex-col gap-2">
-                      {getStatusBadge(ticket.status)}
-                      {getPriorityBadge(ticket.priority)}
+                      <StatusBadge kind="ticket" value={ticket.status} />
+                      <StatusBadge kind="priority" value={ticket.priority} />
                     </div>
 
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" disabled={deletingId === ticket.id}>
-                          {deletingId === ticket.id ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <MoreHorizontal className="w-4 h-4" />
-                          )}
-                        </Button>
+                        <RowActionsTrigger disabled={deletingId === ticket.id} />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => setViewingTicket(ticket)}>
-                          <Eye className="w-4 h-4 mr-2" />
+                          <Eye />
                           View Details
                         </DropdownMenuItem>
-                        {isStaff && (
+                        {isAllowed(ticket, "ticket.manage") && (
                           <DropdownMenuItem onClick={() => openEditDialog(ticket)}>
-                            <Edit className="w-4 h-4 mr-2" />
+                            <Pencil />
                             Edit Ticket
                           </DropdownMenuItem>
                         )}
-                        {isStaff && (
-                          <DropdownMenuItem className="text-red-600" onClick={() => handleDeleteTicket(ticket)}>
-                            <Trash2 className="w-4 h-4 mr-2" />
+                        {isAllowed(ticket, "ticket.delete") && (
+                          <DropdownMenuItem variant="destructive" onClick={() => handleDeleteTicket(ticket)}>
+                            <Trash2 />
                             Delete
                           </DropdownMenuItem>
                         )}
@@ -556,7 +480,7 @@ const Tickets = () => {
               <CardContent className="p-8">
                 <EmptyState
                   icon={TicketIcon}
-                  iconClassName="w-12 h-12 text-gray-400 mx-auto mb-4"
+
                   title="No tickets found"
                   description={
                     tickets.length === 0
@@ -574,43 +498,43 @@ const Tickets = () => {
 
       {/* View Ticket Dialog */}
       <Dialog open={!!viewingTicket} onOpenChange={(open) => !open && setViewingTicket(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent>
           {viewingTicket && (
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
-                  <span className="font-mono text-sm text-gray-500">{viewingTicket.ticket_number}</span>
+                  <span className="font-mono text-sm text-muted-foreground">{viewingTicket.ticket_number}</span>
                   {viewingTicket.title}
                 </DialogTitle>
                 <DialogDescription>{viewingTicket.category}</DialogDescription>
               </DialogHeader>
               <div className="space-y-4 text-sm">
                 <div className="flex items-center gap-2">
-                  {getStatusBadge(viewingTicket.status)}
-                  {getPriorityBadge(viewingTicket.priority)}
+                  <StatusBadge kind="ticket" value={viewingTicket.status} />
+                  <StatusBadge kind="priority" value={viewingTicket.priority} />
                 </div>
-                <p className="text-gray-700 whitespace-pre-wrap">{viewingTicket.description}</p>
-                <div className="space-y-1 text-gray-600">
+                <p className="text-foreground/80 whitespace-pre-wrap">{viewingTicket.description}</p>
+                <div className="space-y-1 text-muted-foreground">
                   <div className="flex items-center gap-2">
-                    <User className="w-4 h-4" /> Reported by {viewingTicket.reporter_name}
+                    <User className="size-4" /> Reported by {viewingTicket.reporter_name}
                   </div>
                   <div className="flex items-center gap-2">
-                    <User className="w-4 h-4" />
+                    <User className="size-4" />
                     {viewingTicket.assignee_name ? `Assigned to ${viewingTicket.assignee_name}` : "Unassigned"}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4" /> Created {formatDate(viewingTicket.created_at)}
+                    <Calendar className="size-4" /> Created {formatDate(viewingTicket.created_at)}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4" /> Updated {formatDate(viewingTicket.updated_at)}
+                    <Calendar className="size-4" /> Updated {formatDate(viewingTicket.updated_at)}
                   </div>
                 </div>
               </div>
-              <div className="flex justify-end pt-2">
+              <DialogFooter>
                 <Button variant="outline" onClick={() => setViewingTicket(null)}>
                   Close
                 </Button>
-              </div>
+              </DialogFooter>
             </>
           )}
         </DialogContent>
@@ -618,14 +542,14 @@ const Tickets = () => {
 
       {/* Edit Ticket Dialog (staff only) */}
       <Dialog open={!!editingTicket} onOpenChange={(open) => !open && setEditingTicket(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>Edit Ticket {editingTicket?.ticket_number}</DialogTitle>
+            <DialogDescription>Change the details or move it to another status.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             {renderTicketFormFields(editForm, (updater) => setEditForm((f) => ({ ...updater(f), status: f.status })))}
-            <div className="space-y-2">
-              <Label htmlFor="status">Status</Label>
+            <Field label="Status" htmlFor="status">
               <Select
                 value={editForm.status}
                 onValueChange={(v) => setEditForm((f) => ({ ...f, status: v as TicketStatus }))}
@@ -640,16 +564,15 @@ const Tickets = () => {
                   <SelectItem value="closed">Closed</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
-            <div className="flex justify-end gap-2">
+            </Field>
+            <DialogFooter>
               <Button variant="outline" onClick={() => setEditingTicket(null)} disabled={saving}>
                 Cancel
               </Button>
-              <Button className="bg-gradient-to-r from-blue-600 to-blue-500" onClick={handleSaveEdit} disabled={saving}>
-                {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              <Button onClick={handleSaveEdit} loading={saving}>
                 Save Changes
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </DialogContent>
       </Dialog>

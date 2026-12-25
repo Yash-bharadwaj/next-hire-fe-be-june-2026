@@ -1,8 +1,10 @@
-import { DataTypes, Model, Optional, Op } from "sequelize";
+import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
 import { Submission } from "./Submission";
 import { jsonArrayColumn } from "../utils/sequelizeFields";
+import { nextRecordNumber } from "../utils/recordNumbers";
+import type { StoredNote, StoredAttachment } from "../types/records";
 
 export interface InterviewAttributes {
   id: string;
@@ -18,23 +20,19 @@ export interface InterviewAttributes {
   notes?: string;
   rating?: number; // 1-5 rating
   feedback?: string;
-  attachments?: any;
-  notes_history?: any;
+  attachments?: StoredAttachment[];
+  notes_history?: StoredNote[];
   created_by: string;
   created_at?: Date;
   updated_at?: Date;
 }
 
-export interface InterviewCreationAttributes
-  extends Optional<
-    InterviewAttributes,
-    "id" | "interview_id" | "status" | "duration_minutes" | "created_at" | "updated_at"
-  > {}
+export type InterviewCreationAttributes = Optional<
+  InterviewAttributes,
+  "id" | "interview_id" | "status" | "duration_minutes" | "created_at" | "updated_at"
+>;
 
-export class Interview
-  extends Model<InterviewAttributes, InterviewCreationAttributes>
-  implements InterviewAttributes
-{
+export class Interview extends Model<InterviewAttributes, InterviewCreationAttributes> implements InterviewAttributes {
   public id!: string;
   public interview_id!: string;
   public submission_id!: string;
@@ -48,8 +46,8 @@ export class Interview
   public notes?: string;
   public rating?: number;
   public feedback?: string;
-  public attachments?: any;
-  public notes_history?: any;
+  public attachments?: StoredAttachment[];
+  public notes_history?: StoredNote[];
   public created_by!: string;
 
   // Timestamps
@@ -155,20 +153,7 @@ Interview.init(
     hooks: {
       beforeCreate: async (interview: Interview) => {
         if (!interview.interview_id) {
-          const lastInterview = await Interview.findOne({
-            where: {
-              interview_id: {
-                [Op.like]: `INT-%`,
-              },
-            },
-            order: [["interview_id", "DESC"]],
-          });
-          let num = 1;
-          if (lastInterview) {
-            const parts = lastInterview.interview_id.split("-");
-            num = parseInt(parts[parts.length - 1] || "0") + 1;
-          }
-          interview.interview_id = `INT-${String(num).padStart(4, "0")}`;
+          interview.interview_id = await nextRecordNumber(Interview, "interview_id", "INT-", 4);
         }
       },
     },
@@ -193,5 +178,5 @@ Interview.init(
         fields: ["created_by"],
       },
     ],
-  }
+  },
 );

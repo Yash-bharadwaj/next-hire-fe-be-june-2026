@@ -20,21 +20,17 @@ export interface TaskAttributes {
   job_id?: string; // Optional link to job
   submission_id?: string; // Optional link to submission
   business_partner_id?: string; // Optional link to a business partner (client)
-  completed_at?: Date;
+  completed_at?: Date | null;
   created_at?: Date;
   updated_at?: Date;
 }
 
-export interface TaskCreationAttributes
-  extends Optional<
-    TaskAttributes,
-    "id" | "priority" | "status" | "created_at" | "updated_at"
-  > {}
+export type TaskCreationAttributes = Optional<
+  TaskAttributes,
+  "id" | "priority" | "status" | "created_at" | "updated_at"
+>;
 
-export class Task
-  extends Model<TaskAttributes, TaskCreationAttributes>
-  implements TaskAttributes
-{
+export class Task extends Model<TaskAttributes, TaskCreationAttributes> implements TaskAttributes {
   public id!: string;
   public title!: string;
   public description?: string;
@@ -47,7 +43,7 @@ export class Task
   public job_id?: string;
   public submission_id?: string;
   public business_partner_id?: string;
-  public completed_at?: Date;
+  public completed_at?: Date | null;
 
   // Timestamps
   public readonly created_at!: Date;
@@ -158,7 +154,7 @@ Task.init(
           task.completed_at = new Date();
         }
         if (task.status !== "completed" && task.completed_at) {
-          task.completed_at = null as any;
+          task.completed_at = null;
         }
       },
     },
@@ -188,5 +184,5 @@ Task.init(
         fields: ["business_partner_id"],
       },
     ],
-  }
+  },
 );

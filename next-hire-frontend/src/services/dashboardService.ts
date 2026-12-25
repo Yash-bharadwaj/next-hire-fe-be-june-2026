@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/api";
-import { formatDateTime as formatDateTimeUtil } from "@/lib/format";
+
+export type ProfilePart = "phone" | "location" | "bio" | "skills" | "experience" | "resume";
 
 export interface DashboardStats {
   overview: {
@@ -7,12 +8,17 @@ export interface DashboardStats {
     activeJobs?: number;
     totalSubmissions?: number;
     newSubmissions?: number;
+    activeSubmissions?: number;
     totalInterviews?: number;
     upcomingInterviews?: number;
     interviewsToday?: number;
+    quietJobs?: number;
+    overdueTasks?: number;
+    inInterviews?: number;
     activeCandidates?: number;
     pendingSubmissions?: number;
     totalPlacements?: number;
+    activePlacements?: number;
     totalApplications?: number;
     activeApplications?: number;
     interviews?: number;
@@ -26,68 +32,16 @@ export interface DashboardStats {
     avgResponseHours?: number | null;
     responseTimeChangePercent?: number | null;
   };
-  submissionsByStatus?: Array<{
-    status: string;
-    count: number;
-  }>;
-  applicationsByStatus?: Array<{
-    status: string;
-    count: number;
-  }>;
-  recentSubmissions?: Array<{
-    id: string;
-    status: string;
-    submitted_at: string;
-    job?: {
-      id: string;
-      job_id: string;
-      title: string;
-      company_name: string;
-    };
-    candidate?: {
-      id: string;
-      first_name: string;
-      last_name: string;
-      email: string;
-    };
-  }>;
-  recentApplications?: Array<{
-    id: string;
-    status: string;
-    submitted_at: string;
-    job?: {
-      id: string;
-      job_id: string;
-      title: string;
-      company_name: string;
-      location: string;
-    };
-  }>;
-  upcomingInterviews?: Array<{
-    id: string;
-    scheduled_at: string;
-    interview_type: string;
-    submission?: {
-      job?: {
-        id: string;
-        job_id: string;
-        title: string;
-        company_name: string;
-      };
-    };
-  }>;
-  topJobs?: Array<{
-    id: string;
-    job_id: string;
-    title: string;
-    status: string;
-    submission_count: number;
-  }>;
+  /** The candidate's next interview, if one is planned. */
+  nextInterview?: { id: string; scheduled_at: string; job_title?: string; company_name?: string } | null;
+  /** How complete the candidate's profile is. */
+  profile?: { percent: number; missing: ProfilePart[] };
 }
 
 export interface Activity {
   type: string;
   action: string;
+  submission_id?: string;
   candidate?: string;
   job?: string;
   company?: string;
@@ -111,87 +65,13 @@ class DashboardService {
   private baseUrl = "/dashboard";
 
   async getDashboardStats(): Promise<DashboardStatsResponse> {
-    const response = await apiClient.get(`${this.baseUrl}/stats`);
+    const response = await apiClient.get<DashboardStatsResponse["data"]>(`${this.baseUrl}/stats`);
     return response.data;
   }
 
   async getRecentActivity(limit: number = 20): Promise<ActivityResponse> {
-    const response = await apiClient.get(`${this.baseUrl}/activity?limit=${limit}`);
+    const response = await apiClient.get<ActivityResponse["data"]>(`${this.baseUrl}/activity?limit=${limit}`);
     return response.data;
-  }
-
-  // Helper methods for formatting
-  formatNumber(num: number): string {
-    if (num >= 1000000) {
-      return (num / 1000000).toFixed(1) + "M";
-    } else if (num >= 1000) {
-      return (num / 1000).toFixed(1) + "K";
-    }
-    return num.toString();
-  }
-
-  calculatePercentageChange(current: number, previous: number): number {
-    if (previous === 0) return current > 0 ? 100 : 0;
-    return ((current - previous) / previous) * 100;
-  }
-
-  getStatusColor(status: string): string {
-    const colorMap: Record<string, string> = {
-      submitted: "bg-blue-100 text-blue-800",
-      under_review: "bg-yellow-100 text-yellow-800",
-      shortlisted: "bg-green-100 text-green-800",
-      interview_scheduled: "bg-purple-100 text-purple-800",
-      interviewed: "bg-indigo-100 text-indigo-800",
-      offered: "bg-emerald-100 text-emerald-800",
-      hired: "bg-green-100 text-green-800",
-      rejected: "bg-red-100 text-red-800",
-      active: "bg-green-100 text-green-800",
-      draft: "bg-gray-100 text-gray-800",
-      paused: "bg-yellow-100 text-yellow-800",
-      closed: "bg-red-100 text-red-800",
-    };
-    return colorMap[status] || "bg-gray-100 text-gray-800";
-  }
-
-  getStatusLabel(status: string): string {
-    const labelMap: Record<string, string> = {
-      submitted: "Submitted",
-      under_review: "Under Review",
-      shortlisted: "Shortlisted",
-      interview_scheduled: "Interview Scheduled",
-      interviewed: "Interviewed",
-      offered: "Offered",
-      hired: "Hired",
-      rejected: "Rejected",
-      active: "Active",
-      draft: "Draft",
-      paused: "Paused",
-      closed: "Closed",
-    };
-    return labelMap[status] || status;
-  }
-
-  formatTimeAgo(dateString: string): string {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60));
-    
-    if (diffInHours < 1) {
-      return "Just now";
-    } else if (diffInHours < 24) {
-      return `${diffInHours} hours ago`;
-    } else {
-      const diffInDays = Math.floor(diffInHours / 24);
-      if (diffInDays < 7) {
-        return `${diffInDays} days ago`;
-      } else {
-        return date.toLocaleDateString();
-      }
-    }
-  }
-
-  formatDateTime(dateString: string): string {
-    return formatDateTimeUtil(dateString);
   }
 }
 

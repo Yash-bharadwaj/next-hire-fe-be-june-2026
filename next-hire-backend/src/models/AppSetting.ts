@@ -12,8 +12,7 @@ export interface AppSettingAttributes {
   updated_at?: Date;
 }
 
-export interface AppSettingCreationAttributes
-  extends Optional<AppSettingAttributes, "id" | "created_at" | "updated_at"> {}
+export type AppSettingCreationAttributes = Optional<AppSettingAttributes, "id" | "created_at" | "updated_at">;
 
 export class AppSetting
   extends Model<AppSettingAttributes, AppSettingCreationAttributes>
@@ -59,5 +58,5 @@ AppSetting.init(
     tableName: "app_settings",
     timestamps: true,
     underscored: true,
-  }
+  },
 );

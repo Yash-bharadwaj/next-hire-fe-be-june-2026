@@ -1,52 +1,55 @@
-import jwt from "jsonwebtoken";
+import jwt, { type SignOptions } from "jsonwebtoken";
 import { logger } from "./logger";
 
 export interface JWTPayload {
   userId: string;
   email: string;
   role: "candidate" | "recruiter" | "vendor" | "admin";
+  /** The account's session_version when this sign-in was given. */
+  session?: number;
   iat?: number;
   exp?: number;
 }
 
+const PLACEHOLDER_SECRET = /^(default|your-super-secret|changeme|secret$)/i;
+
+const requireSecret = (name: "JWT_SECRET" | "JWT_REFRESH_SECRET"): string => {
+  const secret = process.env[name];
+  if (!secret) throw new Error(`${name} is not set. Add it to the backend's environment settings.`);
+  if (process.env.NODE_ENV === "production" && PLACEHOLDER_SECRET.test(secret)) {
+    throw new Error(`${name} is still a placeholder. Set a long random value before going live.`);
+  }
+  return secret;
+};
+
+export const getJwtSecret = () => requireSecret("JWT_SECRET");
+const getJwtRefreshSecret = () => requireSecret("JWT_REFRESH_SECRET");
+
+/** Called at startup, so a missing secret stops the server instead of weakening logins. */
+export const assertJwtConfig = () => {
+  getJwtSecret();
+  getJwtRefreshSecret();
+};
+
 export const generateTokens = (payload: Omit<JWTPayload, "iat" | "exp">) => {
-  const jwtSecret = process.env.JWT_SECRET || "default-secret";
-  const jwtRefreshSecret =
-    process.env.JWT_REFRESH_SECRET || "default-refresh-secret";
+  const accessToken = jwt.sign(payload, getJwtSecret(), {
+    expiresIn: (process.env.JWT_EXPIRES_IN || "15m") as SignOptions["expiresIn"],
+  });
 
-  const accessToken = jwt.sign(payload as any, jwtSecret, {
-    expiresIn: process.env.JWT_EXPIRES_IN || "15m",
-  } as any);
-
-  const refreshToken = jwt.sign(payload as any, jwtRefreshSecret, {
-    expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
-  } as any);
+  const refreshToken = jwt.sign(payload, getJwtRefreshSecret(), {
+    expiresIn: (process.env.JWT_REFRESH_EXPIRES_IN || "7d") as SignOptions["expiresIn"],
+  });
 
   return { accessToken, refreshToken };
 };
 
-export const verifyToken = (
-  token: string,
-  isRefreshToken = false
-): JWTPayload | null => {
+export const verifyToken = (token: string, isRefreshToken = false): JWTPayload | null => {
   try {
-    const secret = isRefreshToken
-      ? process.env.JWT_REFRESH_SECRET!
-      : process.env.JWT_SECRET!;
+    const secret = isRefreshToken ? getJwtRefreshSecret() : getJwtSecret();
     const decoded = jwt.verify(token, secret) as JWTPayload;
     return decoded;
   } catch (error) {
     logger.error("Token verification failed:", error);
-    return null;
-  }
-};
-
-export const decodeToken = (token: string): JWTPayload | null => {
-  try {
-    const decoded = jwt.decode(token) as JWTPayload;
-    return decoded;
-  } catch (error) {
-    logger.error("Token decoding failed:", error);
     return null;
   }
 };

@@ -1,24 +1,15 @@
-
 import { Outlet, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { pageAfterSignIn } from "@/lib/signIn";
 
 const AuthLayout = () => {
   const { isAuthenticated } = useAuth();
-  const location = useLocation();
+  const { search } = useLocation();
 
-  if (isAuthenticated) {
-    // If already logged in, push to dashboard but keep the original intent in state
-    return (
-      <Navigate
-        to="/dashboard"
-        replace
-        state={{ from: location }}
-      />
-    );
-  }
+  if (isAuthenticated) return <Navigate to={pageAfterSignIn(search)} replace />;
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-surface">
       <Outlet />
     </div>
   );

@@ -1,8 +1,10 @@
-import axios, { AxiosInstance, AxiosResponse, AxiosError } from "axios";
+import axios, { InternalAxiosRequestConfig, AxiosInstance, AxiosResponse, AxiosError } from "axios";
+import { getErrorStatus } from "@/lib/errors";
+import { signInUrl } from "@/lib/signIn";
+import { queryClient } from "@/lib/queryClient";
 
 // API Configuration
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5001";
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001";
 const API_VERSION = "v1";
 
 // Create axios instance
@@ -25,7 +27,7 @@ api.interceptors.request.use(
   },
   (error) => {
     return Promise.reject(error);
-  }
+  },
 );
 
 // On these endpoints a 401 means "invalid credentials" / "not verified", not
@@ -43,26 +45,38 @@ const AUTH_ENDPOINTS_WITHOUT_REFRESH = [
   "/auth/reset-password",
 ];
 
+/** The server said no, rather than being unreachable, broken or too busy. */
+const isRefused = (error: unknown) => {
+  const status = getErrorStatus(error) ?? 0;
+  return status >= 400 && status < 500 && status !== 429;
+};
+
 // Refresh queue — prevents multiple concurrent 401s each triggering a separate refresh
 let isRefreshing = false;
-let failedQueue: Array<{ resolve: (token: string) => void; reject: (err: any) => void }> = [];
+let failedQueue: Array<{ resolve: (token: string) => void; reject: (error: unknown) => void }> = [];
 
-const processQueue = (error: any, token: string | null = null) => {
+const processQueue = (error: unknown, token: string | null = null) => {
   failedQueue.forEach(({ resolve, reject }) => (error ? reject(error) : resolve(token!)));
   failedQueue = [];
 };
 
 // Response interceptor to handle errors and token refresh
 api.interceptors.response.use(
-  (response: AxiosResponse) => response,
-  async (error: AxiosError) => {
-    const originalRequest = error.config as any;
+  (response: AxiosResponse) => {
+    // After any change, whatever we remember may be out of date. Pages refresh
+    // what they show themselves; the rest reloads when it is next opened.
+    if (response.config.method !== "get") {
+      queryClient.invalidateQueries({ refetchType: "none" });
+    }
+    return response;
+  },
+  async (error: AxiosError<{ message?: string }>) => {
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+    if (!originalRequest) return Promise.reject(error);
 
     // Handle 401 errors (unauthorized)
     if (error.response?.status === 401 && !originalRequest._retry) {
-      const isAuthEndpoint = AUTH_ENDPOINTS_WITHOUT_REFRESH.some((path) =>
-        originalRequest.url?.includes(path)
-      );
+      const isAuthEndpoint = AUTH_ENDPOINTS_WITHOUT_REFRESH.some((path) => originalRequest.url?.includes(path));
       if (isAuthEndpoint) {
         return Promise.reject(error);
       }
@@ -80,34 +94,38 @@ api.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
 
+      let accessToken: string;
       try {
         const storedRefreshToken = localStorage.getItem("refreshToken");
-        if (!storedRefreshToken) throw new Error("No refresh token");
+        if (!storedRefreshToken)
+          throw new AxiosError("No refresh token", undefined, undefined, undefined, error.response);
 
         // Use a raw axios call — not the intercepted `api` instance — to avoid loops
-        const response = await axios.post(
-          `${API_BASE_URL}/api/${API_VERSION}/auth/refresh-token`,
-          { refreshToken: storedRefreshToken }
-        );
+        const response = await axios.post(`${API_BASE_URL}/api/${API_VERSION}/auth/refresh-token`, {
+          refreshToken: storedRefreshToken,
+        });
 
         // Backend returns { accessToken, refreshToken } (not { token })
-        const { accessToken, refreshToken: newRefreshToken } = response.data.data;
+        accessToken = response.data.data.accessToken;
         localStorage.setItem("token", accessToken);
-        if (newRefreshToken) localStorage.setItem("refreshToken", newRefreshToken);
-
+        if (response.data.data.refreshToken) localStorage.setItem("refreshToken", response.data.data.refreshToken);
         processQueue(null, accessToken);
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-        return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        localStorage.removeItem("token");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("user");
-        window.location.href = "/auth/login";
+        // Only a refused sign-in has ended. A server that restarts or a lost connection comes back.
+        if (isRefused(refreshError)) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("refreshToken");
+          localStorage.removeItem("user");
+          const { pathname, search } = window.location;
+          window.location.href = `${signInUrl(pathname + search)}&signed-out`;
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
       }
+      originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+      return api(originalRequest);
     }
 
     // Handle other errors
@@ -119,19 +137,19 @@ api.interceptors.response.use(
       // Some 5xx responses carry a specific, actionable message (e.g. "AI
       // parsing is temporarily unavailable") - prefer that over the generic
       // fallback so the user isn't left with a black-box error.
-      const backendMessage = (error.response?.data as any)?.message;
+      const backendMessage = error.response?.data?.message;
       throw new Error(backendMessage || "Server error. Please try again later.");
     }
 
     return Promise.reject(error);
-  }
+  },
 );
 
 // API Response Types
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   success: boolean;
   message?: string;
-  data?: T;
+  data: T;
   errors?: Array<{
     field: string;
     message: string;
@@ -163,34 +181,40 @@ export interface PaginatedResponse<T, K extends string = never> {
   };
 }
 
+// Filters that are not set stay out of the address, and lists become "a,b".
+const cleanParams = (params?: object) =>
+  params &&
+  Object.fromEntries(
+    Object.entries(params)
+      .filter(([, value]) => value !== undefined && value !== null && value !== "")
+      .map(([key, value]) => [key, Array.isArray(value) ? value.join(",") : value]),
+  );
+
 // Generic API methods
 export const apiClient = {
   // `timeout` can be overridden for slow operations (e.g. AI-powered match
   // reranking, which makes LLM calls per candidate and can take longer than
-  // the default).
-  get: <T>(url: string, params?: any, timeout?: number): Promise<AxiosResponse<ApiResponse<T>>> =>
-    api.get(url, { params, timeout }),
+  // the default). `signal` cancels a request that is no longer needed.
+  get: <T>(
+    url: string,
+    params?: object,
+    timeout?: number,
+    signal?: AbortSignal,
+  ): Promise<AxiosResponse<ApiResponse<T>>> => api.get(url, { params: cleanParams(params), timeout, signal }),
 
-  post: <T>(url: string, data?: any, timeout?: number): Promise<AxiosResponse<ApiResponse<T>>> =>
+  post: <T>(url: string, data?: unknown, timeout?: number): Promise<AxiosResponse<ApiResponse<T>>> =>
     api.post(url, data, { timeout }),
 
-  put: <T>(url: string, data?: any): Promise<AxiosResponse<ApiResponse<T>>> =>
-    api.put(url, data),
+  put: <T>(url: string, data?: unknown): Promise<AxiosResponse<ApiResponse<T>>> => api.put(url, data),
 
-  delete: <T>(url: string): Promise<AxiosResponse<ApiResponse<T>>> =>
-    api.delete(url),
+  delete: <T>(url: string): Promise<AxiosResponse<ApiResponse<T>>> => api.delete(url),
 
-  patch: <T>(url: string, data?: any): Promise<AxiosResponse<ApiResponse<T>>> =>
-    api.patch(url, data),
+  patch: <T>(url: string, data?: unknown): Promise<AxiosResponse<ApiResponse<T>>> => api.patch(url, data),
 
   // For multipart/form-data uploads. Unsets the default JSON Content-Type so
   // axios/the browser can set the correct multipart boundary automatically.
   // `timeout` can be overridden for slow operations (e.g. AI document parsing).
-  upload: <T>(
-    url: string,
-    formData: FormData,
-    timeout?: number
-  ): Promise<AxiosResponse<ApiResponse<T>>> =>
+  upload: <T>(url: string, formData: FormData, timeout?: number): Promise<AxiosResponse<ApiResponse<T>>> =>
     api.post(url, formData, { headers: { "Content-Type": undefined }, timeout }),
 };
 
@@ -225,17 +249,6 @@ export const resolveDocumentUrl = async (key?: string | null): Promise<string> =
 export const fetchDocumentPreviewText = async (key: string): Promise<{ text: string; truncated: boolean }> => {
   const response = await apiClient.get<{ text: string; truncated: boolean }>("/files/preview-text", { key });
   return response.data.data!;
-};
-
-// Health check
-export const healthCheck = async (): Promise<boolean> => {
-  try {
-    const response = await axios.get(`${API_BASE_URL}/health`);
-    return response.data.status === "OK";
-  } catch (error) {
-    console.error("Health check failed:", error);
-    return false;
-  }
 };
 
 export default api;

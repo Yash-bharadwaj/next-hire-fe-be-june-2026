@@ -24,13 +24,9 @@ export interface RecruiterAttributes {
   updated_at?: Date;
 }
 
-export interface RecruiterCreationAttributes
-  extends Optional<RecruiterAttributes, "id" | "created_at" | "updated_at"> {}
+export type RecruiterCreationAttributes = Optional<RecruiterAttributes, "id" | "created_at" | "updated_at">;
 
-export class Recruiter
-  extends Model<RecruiterAttributes, RecruiterCreationAttributes>
-  implements RecruiterAttributes
-{
+export class Recruiter extends Model<RecruiterAttributes, RecruiterCreationAttributes> implements RecruiterAttributes {
   public id!: string;
   public user_id!: string;
   public first_name?: string;
@@ -115,7 +111,7 @@ Recruiter.init(
         }
       },
       set(value: RecruiterGoals | null) {
-        this.setDataValue("monthly_goals", (value ? JSON.stringify(value) : null) as any);
+        this.setDataValue("monthly_goals", (value ? JSON.stringify(value) : null) as never);
       },
     },
   },
@@ -132,5 +128,5 @@ Recruiter.init(
         fields: ["company_name"],
       },
     ],
-  }
+  },
 );

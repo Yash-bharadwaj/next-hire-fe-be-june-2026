@@ -1,6 +1,5 @@
-import { Router } from "express";
+import { accessRouter } from "../access/accessRouter";
 import { body, param, query } from "express-validator";
-import { auth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { generalDocumentUpload } from "../middleware/upload";
 import {
@@ -24,152 +23,83 @@ import {
   addPlacementAttachment,
 } from "../controllers/placementController";
 
-const router = Router();
+const router = accessRouter();
 
 // Validation rules
 const paginationValidation = [
-  query("page")
-    .optional()
-    .isInt({ min: 1 })
-    .withMessage("Page must be a positive integer"),
-  query("limit")
-    .optional()
-    .isInt({ min: 1, max: 100 })
-    .withMessage("Limit must be between 1 and 100"),
-  query("status")
-    .optional()
-    .isIn(["active", "completed", "terminated", "on_hold"])
-    .withMessage("Invalid status"),
+  query("page").optional().isInt({ min: 1 }).withMessage("Page must be a positive integer"),
+  query("limit").optional().isInt({ min: 1, max: 100 }).withMessage("Limit must be between 1 and 100"),
+  query("status").optional().isIn(["active", "completed", "terminated", "on_hold"]).withMessage("Invalid status"),
   query("placement_type")
     .optional()
     .isIn(["permanent", "contract", "temporary", "temp_to_perm"])
     .withMessage("Invalid placement type"),
-  query("start_date_from")
-    .optional()
-    .isISO8601()
-    .withMessage("Invalid date format for start_date_from"),
-  query("start_date_to")
-    .optional()
-    .isISO8601()
-    .withMessage("Invalid date format for start_date_to"),
-  query("sort_by")
-    .optional()
-    .isIn(["created_at", "start_date", "salary", "status", "placement_type"])
-    .withMessage("Invalid sort field"),
-  query("sort_order")
-    .optional()
-    .isIn(["ASC", "DESC"])
-    .withMessage("Sort order must be ASC or DESC"),
+  query("start_date_from").optional().isISO8601().withMessage("Invalid date format for start_date_from"),
+  query("start_date_to").optional().isISO8601().withMessage("Invalid date format for start_date_to"),
+  query("sort_order").optional().isIn(["ASC", "DESC"]).withMessage("Sort order must be ASC or DESC"),
 ];
 
 const createPlacementValidation = [
-  body("job_id")
-    .isUUID()
-    .withMessage("Valid job ID is required"),
-  body("candidate_id")
-    .isUUID()
-    .withMessage("Valid candidate ID is required"),
-  body("submission_id")
-    .isUUID()
-    .withMessage("Valid submission ID is required"),
-  body("start_date")
-    .isISO8601()
-    .withMessage("Valid start date is required"),
-  body("end_date")
-    .optional()
-    .isISO8601()
-    .withMessage("Valid end date required if provided"),
+  body("job_id").isUUID().withMessage("Valid job ID is required"),
+  body("candidate_id").isUUID().withMessage("Valid candidate ID is required"),
+  body("submission_id").isUUID().withMessage("Valid submission ID is required"),
+  body("start_date").isISO8601().withMessage("Valid start date is required"),
+  body("end_date").optional().isISO8601().withMessage("Valid end date required if provided"),
   body("placement_type")
     .optional()
     .isIn(["permanent", "contract", "temporary", "temp_to_perm"])
     .withMessage("Invalid placement type"),
-  body("salary")
-    .isNumeric()
-    .withMessage("Valid salary amount is required"),
-  body("salary_currency")
-    .optional()
-    .isLength({ min: 3, max: 3 })
-    .withMessage("Currency must be 3 characters"),
-  body("billing_rate")
-    .optional()
-    .isNumeric()
-    .withMessage("Billing rate must be numeric"),
-  body("commission_amount")
-    .optional()
-    .isNumeric()
-    .withMessage("Commission amount must be numeric"),
-  body("commission_percentage")
-    .optional()
-    .isNumeric()
-    .withMessage("Commission percentage must be numeric"),
-  body("location")
-    .notEmpty()
-    .withMessage("Location is required"),
-  body("work_arrangement")
-    .optional()
-    .isIn(["onsite", "remote", "hybrid"])
-    .withMessage("Invalid work arrangement"),
+  body("salary").isNumeric().withMessage("Valid salary amount is required"),
+  body("salary_currency").optional().isLength({ min: 3, max: 3 }).withMessage("Currency must be 3 characters"),
+  body("billing_rate").optional().isNumeric().withMessage("Billing rate must be numeric"),
+  body("commission_amount").optional().isNumeric().withMessage("Commission amount must be numeric"),
+  body("commission_percentage").optional().isNumeric().withMessage("Commission percentage must be numeric"),
+  body("location").notEmpty().withMessage("Location is required"),
+  body("work_arrangement").optional().isIn(["onsite", "remote", "hybrid"]).withMessage("Invalid work arrangement"),
 ];
 
 const updatePlacementValidation = [
   param("id").isUUID().withMessage("Valid placement ID is required"),
-  body("start_date")
-    .optional()
-    .isISO8601()
-    .withMessage("Valid start date required if provided"),
-  body("end_date")
-    .optional()
-    .isISO8601()
-    .withMessage("Valid end date required if provided"),
+  body("start_date").optional({ values: "null" }).isISO8601().withMessage("Valid start date required if provided"),
+  body("end_date").optional({ values: "null" }).isISO8601().withMessage("Valid end date required if provided"),
   body("placement_type")
-    .optional()
+    .optional({ values: "null" })
     .isIn(["permanent", "contract", "temporary", "temp_to_perm"])
     .withMessage("Invalid placement type"),
-  body("salary")
-    .optional()
-    .isNumeric()
-    .withMessage("Salary must be numeric"),
+  body("salary").optional({ values: "null" }).isNumeric().withMessage("Salary must be numeric"),
   body("salary_currency")
-    .optional()
+    .optional({ values: "null" })
     .isLength({ min: 3, max: 3 })
     .withMessage("Currency must be 3 characters"),
-  body("billing_rate")
-    .optional()
-    .isNumeric()
-    .withMessage("Billing rate must be numeric"),
-  body("commission_amount")
-    .optional()
-    .isNumeric()
-    .withMessage("Commission amount must be numeric"),
+  body("billing_rate").optional({ values: "null" }).isNumeric().withMessage("Billing rate must be numeric"),
+  body("commission_amount").optional({ values: "null" }).isNumeric().withMessage("Commission amount must be numeric"),
   body("commission_percentage")
-    .optional()
+    .optional({ values: "null" })
     .isNumeric()
     .withMessage("Commission percentage must be numeric"),
   body("status")
-    .optional()
+    .optional({ values: "null" })
     .isIn(["active", "completed", "terminated", "on_hold"])
     .withMessage("Invalid status"),
   body("work_arrangement")
-    .optional()
+    .optional({ values: "null" })
     .isIn(["onsite", "remote", "hybrid"])
     .withMessage("Invalid work arrangement"),
   body("onboarding_status")
-    .optional()
+    .optional({ values: "null" })
     .isIn(["pending", "in_progress", "completed"])
     .withMessage("Invalid onboarding status"),
   body("performance_rating")
-    .optional()
+    .optional({ values: "null" })
     .isInt({ min: 1, max: 5 })
     .withMessage("Performance rating must be between 1 and 5"),
   body("renewal_status")
-    .optional()
+    .optional({ values: "null" })
     .isIn(["pending", "renewed", "not_renewed"])
     .withMessage("Invalid renewal status"),
 ];
 
-const placementIdValidation = [
-  param("id").isUUID().withMessage("Valid placement ID is required"),
-];
+const placementIdValidation = [param("id").isUUID().withMessage("Valid placement ID is required")];
 
 // Accepts either the internal UUID or the human-readable placement_id (e.g. PL-2026-001),
 // since detail-page URLs use the human-readable ID.
@@ -181,20 +111,13 @@ const getPlacementValidation = [
 
 const terminatePlacementValidation = [
   param("id").isUUID().withMessage("Valid placement ID is required"),
-  body("termination_reason")
-    .notEmpty()
-    .withMessage("Termination reason is required"),
-  body("termination_date")
-    .optional()
-    .isISO8601()
-    .withMessage("Valid termination date required if provided"),
+  body("termination_reason").notEmpty().withMessage("Termination reason is required"),
+  body("termination_date").optional().isISO8601().withMessage("Valid termination date required if provided"),
 ];
 
 const onboardingStatusValidation = [
   param("id").isUUID().withMessage("Valid placement ID is required"),
-  body("onboarding_status")
-    .isIn(["pending", "in_progress", "completed"])
-    .withMessage("Invalid onboarding status"),
+  body("onboarding_status").isIn(["pending", "in_progress", "completed"]).withMessage("Invalid onboarding status"),
 ];
 
 const addNoteValidation = buildAddNoteValidation("placement");
@@ -202,45 +125,43 @@ const updateNoteValidation = buildUpdateNoteValidation("placement");
 const noteIdValidation = buildNoteIdValidation("placement");
 const attachmentValidation = buildAttachmentValidation("placement");
 
-// All routes require authentication
-router.use(auth);
-
 // Get placements with filters and pagination
-router.get("/", paginationValidation, validate, getPlacements);
+router.get("/", "placement.list", paginationValidation, validate, getPlacements);
 
 // Get placement statistics
-router.get("/stats", getPlacementStats);
+router.get("/stats", "placement.list", getPlacementStats);
 
 // Get placement by ID
-router.get("/:id", getPlacementValidation, validate, getPlacementById);
+router.get("/:id", "placement.view", getPlacementValidation, validate, getPlacementById);
 
 // Create placement (recruiters only)
-router.post("/", createPlacementValidation, validate, createPlacement);
+router.post("/", "placement.create", createPlacementValidation, validate, createPlacement);
 
 // Update placement (recruiters only)
-router.put("/:id", updatePlacementValidation, validate, updatePlacement);
+router.put("/:id", "placement.manage", updatePlacementValidation, validate, updatePlacement);
 
 // Delete placement (recruiters only)
-router.delete("/:id", placementIdValidation, validate, deletePlacement);
+router.delete("/:id", "placement.manage", placementIdValidation, validate, deletePlacement);
 
 // Terminate placement (recruiters only)
-router.patch("/:id/terminate", terminatePlacementValidation, validate, terminatePlacement);
+router.patch("/:id/terminate", "placement.manage", terminatePlacementValidation, validate, terminatePlacement);
 
 // Update onboarding status (recruiters only)
-router.patch("/:id/onboarding", onboardingStatusValidation, validate, updateOnboardingStatus);
+router.patch("/:id/onboarding", "placement.manage", onboardingStatusValidation, validate, updateOnboardingStatus);
 
 // Notes
-router.post("/:id/notes", addNoteValidation, validate, addPlacementNote);
-router.put("/:id/notes/:noteId", updateNoteValidation, validate, updatePlacementNote);
-router.delete("/:id/notes/:noteId", noteIdValidation, validate, deletePlacementNote);
+router.post("/:id/notes", "placement.manage", addNoteValidation, validate, addPlacementNote);
+router.put("/:id/notes/:noteId", "placement.manage", updateNoteValidation, validate, updatePlacementNote);
+router.delete("/:id/notes/:noteId", "placement.manage", noteIdValidation, validate, deletePlacementNote);
 
 // Documents (uploaded file or pasted URL)
 router.post(
   "/:id/attachments",
+  "placement.manage",
   generalDocumentUpload.single("file"),
   attachmentValidation,
   validate,
-  addPlacementAttachment
+  addPlacementAttachment,
 );
 
 export default router;

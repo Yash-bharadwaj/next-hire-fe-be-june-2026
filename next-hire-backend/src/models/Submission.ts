@@ -1,9 +1,11 @@
-import { DataTypes, Model, Optional, Op } from "sequelize";
+import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
 import { Job } from "./Job";
 import { Candidate } from "./Candidate";
-import { jsonArrayColumn } from "../utils/sequelizeFields";
+import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
+import { nextRecordNumber } from "../utils/recordNumbers";
+import type { StoredNote, StoredAttachment, StatusChange } from "../types/records";
 
 export interface SubmissionAttributes {
   id: string;
@@ -34,20 +36,19 @@ export interface SubmissionAttributes {
   expected_salary?: number;
   availability_date?: Date;
   submitted_at: Date;
-  reviewed_at?: Date;
+  reviewed_at?: Date | null;
   reviewed_by?: string; // User ID of reviewer
   created_at?: Date;
   updated_at?: Date;
-  attachments?: any;
-  notes_history?: any;
-  status_history?: any;
+  attachments?: StoredAttachment[];
+  notes_history?: StoredNote[];
+  status_history?: StatusChange[];
 }
 
-export interface SubmissionCreationAttributes
-  extends Optional<
-    SubmissionAttributes,
-    "id" | "submission_id" | "status" | "submitted_at" | "created_at" | "updated_at"
-  > {}
+export type SubmissionCreationAttributes = Optional<
+  SubmissionAttributes,
+  "id" | "submission_id" | "status" | "submitted_at" | "created_at" | "updated_at"
+>;
 
 export class Submission
   extends Model<SubmissionAttributes, SubmissionCreationAttributes>
@@ -81,11 +82,11 @@ export class Submission
   public expected_salary?: number;
   public availability_date?: Date;
   public submitted_at!: Date;
-  public reviewed_at?: Date;
+  public reviewed_at?: Date | null;
   public reviewed_by?: string;
-  public attachments?: any;
-  public notes_history?: any;
-  public status_history?: any;
+  public attachments?: StoredAttachment[];
+  public notes_history?: StoredNote[];
+  public status_history?: StatusChange[];
 
   // Timestamps
   public readonly created_at!: Date;
@@ -151,7 +152,7 @@ Submission.init(
         "shortlisted",
         "interview_scheduled",
         "interviewed",
-        "offered"
+        "offered",
       ),
       allowNull: false,
       defaultValue: "new_candidate",
@@ -180,10 +181,7 @@ Submission.init(
       type: DataTypes.STRING,
       allowNull: true,
     },
-    expected_salary: {
-      type: DataTypes.DECIMAL(10, 2),
-      allowNull: true,
-    },
+    expected_salary: decimalColumn("expected_salary", 10, 2),
     availability_date: {
       type: DataTypes.DATE,
       allowNull: true,
@@ -216,20 +214,7 @@ Submission.init(
     hooks: {
       beforeCreate: async (submission: Submission) => {
         if (!submission.submission_id) {
-          const lastSubmission = await Submission.findOne({
-            where: {
-              submission_id: {
-                [Op.like]: `SUB-%`,
-              },
-            },
-            order: [["submission_id", "DESC"]],
-          });
-          let num = 1;
-          if (lastSubmission) {
-            const parts = lastSubmission.submission_id.split("-");
-            num = parseInt(parts[parts.length - 1] || "0") + 1;
-          }
-          submission.submission_id = `SUB-${String(num).padStart(4, "0")}`;
+          submission.submission_id = await nextRecordNumber(Submission, "submission_id", "SUB-", 4);
         }
       },
     },
@@ -255,5 +240,5 @@ Submission.init(
         fields: ["submitted_at"],
       },
     ],
-  }
+  },
 );

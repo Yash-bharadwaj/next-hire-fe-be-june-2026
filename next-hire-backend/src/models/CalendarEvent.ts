@@ -21,11 +21,10 @@ export interface CalendarEventAttributes {
   updated_at?: Date;
 }
 
-export interface CalendarEventCreationAttributes
-  extends Optional<
-    CalendarEventAttributes,
-    "id" | "event_type" | "status" | "task_type" | "created_at" | "updated_at"
-  > {}
+export type CalendarEventCreationAttributes = Optional<
+  CalendarEventAttributes,
+  "id" | "event_type" | "status" | "task_type" | "created_at" | "updated_at"
+>;
 
 export class CalendarEvent
   extends Model<CalendarEventAttributes, CalendarEventCreationAttributes>
@@ -107,9 +106,6 @@ CalendarEvent.init(
     sequelize,
     modelName: "CalendarEvent",
     tableName: "calendar_events",
-    indexes: [
-      { fields: ["created_by"] },
-      { fields: ["date"] },
-    ],
-  }
+    indexes: [{ fields: ["created_by"] }, { fields: ["date"] }],
+  },
 );

@@ -1,7 +1,11 @@
-import { DataTypes, Model, Optional, Op } from "sequelize";
+import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
-import { jsonArrayColumn } from "../utils/sequelizeFields";
+import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
+import { nextRecordNumber } from "../utils/recordNumbers";
+import type { CandidateSkill } from "./CandidateSkill";
+import type { Experience } from "./Experience";
+import type { Education } from "./Education";
 
 export interface CandidateAttributes {
   id: string;
@@ -15,7 +19,7 @@ export interface CandidateAttributes {
   current_salary?: number;
   expected_salary?: number;
   experience_years?: number;
-  resume_url?: string;
+  resume_url?: string | null;
   linkedin_url?: string;
   portfolio_url?: string;
   skills?: string[]; // Array of skill names
@@ -29,16 +33,12 @@ export interface CandidateAttributes {
   updated_at?: Date;
 }
 
-export interface CandidateCreationAttributes
-  extends Optional<
-    CandidateAttributes,
-    "id" | "candidate_id" | "availability_status" | "created_at" | "updated_at" | "created_by"
-  > {}
+export type CandidateCreationAttributes = Optional<
+  CandidateAttributes,
+  "id" | "candidate_id" | "availability_status" | "created_at" | "updated_at" | "created_by"
+>;
 
-export class Candidate
-  extends Model<CandidateAttributes, CandidateCreationAttributes>
-  implements CandidateAttributes
-{
+export class Candidate extends Model<CandidateAttributes, CandidateCreationAttributes> implements CandidateAttributes {
   public id!: string;
   public candidate_id!: string;
   public user_id!: string;
@@ -50,7 +50,7 @@ export class Candidate
   public current_salary?: number;
   public expected_salary?: number;
   public experience_years?: number;
-  public resume_url?: string;
+  public resume_url?: string | null;
   public linkedin_url?: string;
   public portfolio_url?: string;
   public skills?: string[];
@@ -67,11 +67,14 @@ export class Candidate
 
   // Associations
   public user?: User;
+  public candidateSkills?: CandidateSkill[];
+  public experiences?: Experience[];
+  public education?: Education[];
 
   // Hide the raw embedding vector from API responses - it's large and only
   // used internally for similarity search.
   public toJSON(): object {
-    const values = { ...this.get() } as any;
+    const values: Partial<CandidateAttributes> = { ...this.get() };
     delete values.embedding;
     return values;
   }
@@ -123,14 +126,8 @@ Candidate.init(
       type: DataTypes.STRING,
       allowNull: true,
     },
-    current_salary: {
-      type: DataTypes.DECIMAL(10, 2),
-      allowNull: true,
-    },
-    expected_salary: {
-      type: DataTypes.DECIMAL(10, 2),
-      allowNull: true,
-    },
+    current_salary: decimalColumn("current_salary", 10, 2),
+    expected_salary: decimalColumn("expected_salary", 10, 2),
     experience_years: {
       type: DataTypes.INTEGER,
       allowNull: true,
@@ -169,18 +166,7 @@ Candidate.init(
       type: DataTypes.TEXT,
       allowNull: true,
     },
-    rating: {
-      type: DataTypes.DECIMAL(2, 1),
-      allowNull: true,
-      validate: {
-        min: 0,
-        max: 5,
-      },
-      get() {
-        const value = this.getDataValue("rating");
-        return value === null || value === undefined ? null : Number(value);
-      },
-    },
+    rating: decimalColumn("rating", 2, 1, { validate: { min: 0, max: 5 } }),
     embedding: {
       type: DataTypes.TEXT,
       allowNull: true,
@@ -194,32 +180,26 @@ Candidate.init(
         }
       },
       set(value: number[] | null) {
-        this.setDataValue("embedding", (value ? JSON.stringify(value) : null) as any);
+        this.setDataValue("embedding", (value ? JSON.stringify(value) : null) as never);
       },
     },
   },
   {
     sequelize,
     modelName: "Candidate",
+    // The AI vector is about 15 KB of text per row. Matching reads it with
+    // `unscoped()`; nothing else needs it.
+    defaultScope: { attributes: { exclude: ["embedding"] } },
     tableName: "candidates",
     hooks: {
       beforeCreate: async (candidate: Candidate) => {
         if (!candidate.candidate_id) {
-          const year = new Date().getFullYear();
-          const lastCandidate = await Candidate.findOne({
-            where: {
-              candidate_id: {
-                [Op.like]: `CAND-${year}-%`,
-              },
-            },
-            order: [["candidate_id", "DESC"]],
-          });
-          let num = 1;
-          if (lastCandidate) {
-            const parts = lastCandidate.candidate_id.split("-");
-            num = parseInt(parts[parts.length - 1] || "0") + 1;
-          }
-          candidate.candidate_id = `CAND-${year}-${String(num).padStart(4, "0")}`;
+          candidate.candidate_id = await nextRecordNumber(
+            Candidate,
+            "candidate_id",
+            `CAND-${new Date().getFullYear()}-`,
+            4,
+          );
         }
       },
     },
@@ -245,5 +225,5 @@ Candidate.init(
         fields: ["created_by"],
       },
     ],
-  }
+  },
 );

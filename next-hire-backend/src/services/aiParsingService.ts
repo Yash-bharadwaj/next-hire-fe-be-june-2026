@@ -3,6 +3,7 @@ import path from "path";
 import pdfParse from "pdf-parse";
 import mammoth from "mammoth";
 import { logger } from "../utils/logger";
+import { setTimeout as sleep } from "node:timers/promises";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -11,14 +12,7 @@ const EMBEDDING_MODEL = "gemini-embedding-001";
 export const EMBEDDING_DIMENSIONS = 768;
 
 // Tried in order; first model that returns a usable response wins.
-const GENERATION_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.0-flash-001",
-  "gemini-2.0-flash",
-  "gemini-flash-latest",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash-lite",
-];
+const GENERATION_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"];
 
 export class UnsupportedFileTypeError extends Error {}
 export class EmptyDocumentError extends Error {}
@@ -52,19 +46,15 @@ export async function extractTextFromBuffer(buffer: Buffer, originalName: string
   } else if (ext === ".txt") {
     text = buffer.toString("utf-8");
   } else if (ext === ".doc") {
-    throw new UnsupportedFileTypeError(
-      "Legacy .doc files are not supported. Please upload a PDF, DOCX, or TXT file."
-    );
+    throw new UnsupportedFileTypeError("Legacy .doc files are not supported. Please upload a PDF, DOCX, or TXT file.");
   } else {
-    throw new UnsupportedFileTypeError(
-      "Unsupported file type. Please upload a PDF, DOCX, or TXT file."
-    );
+    throw new UnsupportedFileTypeError("Unsupported file type. Please upload a PDF, DOCX, or TXT file.");
   }
 
   const trimmed = text.trim();
   if (!trimmed) {
     throw new EmptyDocumentError(
-      "No readable text found in this file. If this is a scanned or image-based PDF, please upload a text-based PDF or DOCX instead."
+      "No readable text found in this file. If this is a scanned or image-based PDF, please upload a text-based PDF or DOCX instead.",
     );
   }
 
@@ -86,46 +76,53 @@ export async function getEmbedding(text: string): Promise<number[] | null> {
   }
 
   try {
-    const response = await fetch(
-      `${GEMINI_BASE_URL}/${EMBEDDING_MODEL}:embedContent?key=${GEMINI_API_KEY}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: `models/${EMBEDDING_MODEL}`,
-          content: { parts: [{ text: input.slice(0, 8000) }] },
-          outputDimensionality: EMBEDDING_DIMENSIONS,
-        }),
-      }
-    );
+    const response = await fetch(`${GEMINI_BASE_URL}/${EMBEDDING_MODEL}:embedContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+      body: JSON.stringify({
+        model: `models/${EMBEDDING_MODEL}`,
+        content: { parts: [{ text: input.slice(0, 8000) }] },
+        outputDimensionality: EMBEDDING_DIMENSIONS,
+      }),
+    });
 
     if (!response.ok) {
       logger.error(`Gemini embedding request failed (${response.status}): ${await response.text()}`);
       return null;
     }
 
-    const data: any = await response.json();
+    const data = (await response.json()) as { embedding?: { values?: number[] } };
     const values = data?.embedding?.values;
     if (!Array.isArray(values) || values.length === 0) {
       logger.error("Gemini embedding response missing values");
       return null;
     }
-    return values as number[];
+    return values;
   } catch (error) {
     logger.error("Failed to generate embedding", error);
     return null;
   }
 }
 
+/** What the model wrote, before each field is checked. */
+type JsonObject = Record<string, unknown>;
+
+interface GeminiAnswer {
+  candidates?: { content?: { parts?: { text?: string }[] } }[];
+}
+
 /**
  * Strip markdown code fences and extract the first {...} block as a fallback,
  * so minor formatting quirks in the model's response don't break parsing.
  */
-function parseJsonFromText(text: string): any {
+function parseJsonFromText(text: string): JsonObject {
   let cleaned = text.trim();
 
   if (cleaned.startsWith("```")) {
-    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+    cleaned = cleaned
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/```\s*$/, "")
+      .trim();
   }
 
   try {
@@ -139,44 +136,43 @@ function parseJsonFromText(text: string): any {
   }
 }
 
-async function callGeminiJSON(prompt: string, maxOutputTokens = 4096): Promise<any> {
+const BUSY_PAUSE_MS = 1500;
+
+async function callGeminiJSON(prompt: string, maxOutputTokens = 4096): Promise<JsonObject> {
   if (!GEMINI_API_KEY) {
-    throw new AIParsingError(
-      "AI parsing is not configured on this server (missing GEMINI_API_KEY)."
-    );
+    throw new AIParsingError("AI parsing is not configured on this server (missing GEMINI_API_KEY).");
   }
 
   let lastError: unknown = null;
 
   for (const model of GENERATION_MODELS) {
     try {
-      const response = await fetch(
-        `${GEMINI_BASE_URL}/${model}:generateContent?key=${GEMINI_API_KEY}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature: 0.1,
-              maxOutputTokens,
-            },
-          }),
-          // A slow/overloaded model can otherwise hang for tens of seconds
-          // before the underlying connection times out, which - multiplied
-          // across the model fallback chain - made callers wait minutes.
-          signal: AbortSignal.timeout(15000),
-        }
-      );
+      const response = await fetch(`${GEMINI_BASE_URL}/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.1,
+            maxOutputTokens,
+          },
+        }),
+        // A slow/overloaded model can otherwise hang for tens of seconds
+        // before the underlying connection times out, which - multiplied
+        // across the model fallback chain - made callers wait minutes.
+        signal: AbortSignal.timeout(15000),
+      });
 
       if (!response.ok) {
         lastError = new Error(`Gemini model ${model} returned ${response.status}: ${await response.text()}`);
         logger.warn(`AI parsing: model ${model} failed with status ${response.status}`);
+        // Too many requests, or overloaded: the next one is refused too without a pause.
+        if ([429, 503].includes(response.status)) await sleep(BUSY_PAUSE_MS);
         continue;
       }
 
-      const data: any = await response.json();
+      const data = (await response.json()) as GeminiAnswer;
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!text) {
         lastError = new Error(`Gemini model ${model} returned no content`);
@@ -193,7 +189,7 @@ async function callGeminiJSON(prompt: string, maxOutputTokens = 4096): Promise<a
 
   logger.error("AI parsing: all Gemini models failed", lastError);
   throw new AIParsingError(
-    "AI parsing is temporarily unavailable. Please try again later or enter the details manually."
+    "AI parsing is temporarily unavailable. Please try again later or enter the details manually.",
   );
 }
 
@@ -243,31 +239,34 @@ export interface ParsedResume {
   summary?: string;
 }
 
-const str = (value: any): string | undefined =>
+const str = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() ? value.trim() : undefined;
 
-const strArray = (value: any): string[] =>
+const strArray = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.trim().length > 0) : [];
 
-const num = (value: any): number | undefined =>
+const num = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
+/** The value if it is one of the allowed ones. */
+const oneOf = <T extends string>(allowed: readonly T[], value: unknown): T | undefined =>
+  allowed.find((option) => option === value);
 
 const VALID_SKILL_CATEGORIES: SkillCategory[] = ["technical", "soft", "language", "certification", "other"];
 
-const normalizeSkillCategory = (value: any): SkillCategory =>
-  VALID_SKILL_CATEGORIES.includes(value) ? value : "technical";
+const normalizeSkillCategory = (value: unknown): SkillCategory => oneOf(VALID_SKILL_CATEGORIES, value) ?? "technical";
 
 /**
  * Normalize the AI's "skills" array: accepts either plain strings or
  * { name, category } objects, trims, and de-duplicates case-insensitively.
  */
-const skillArray = (value: any): ParsedResumeSkill[] => {
+const skillArray = (value: unknown): ParsedResumeSkill[] => {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   const result: ParsedResumeSkill[] = [];
   for (const item of value) {
     let name: string | undefined;
-    let category: any;
+    let category: unknown;
     if (typeof item === "string") {
       name = item;
     } else if (item && typeof item === "object") {
@@ -285,7 +284,7 @@ const skillArray = (value: any): ParsedResumeSkill[] => {
 };
 
 /** Drop education entries that have neither a degree nor an institution. */
-const educationArray = (value: any): ParsedResumeEducation[] => {
+const educationArray = (value: unknown): ParsedResumeEducation[] => {
   if (!Array.isArray(value)) return [];
   return value
     .map((item): ParsedResumeEducation | null => {
@@ -307,7 +306,7 @@ const educationArray = (value: any): ParsedResumeEducation[] => {
 };
 
 /** Drop experience entries that have neither an employer nor a title. */
-const experienceArray = (value: any): ParsedResumeExperience[] => {
+const experienceArray = (value: unknown): ParsedResumeExperience[] => {
   if (!Array.isArray(value)) return [];
   return value
     .map((item): ParsedResumeExperience | null => {
@@ -331,13 +330,43 @@ const experienceArray = (value: any): ParsedResumeExperience[] => {
 };
 
 const PRESENT_KEYWORDS = new Set([
-  "present", "current", "currently", "ongoing", "now", "till date", "to date", "n/a", "na", "tbd",
+  "present",
+  "current",
+  "currently",
+  "ongoing",
+  "now",
+  "till date",
+  "to date",
+  "n/a",
+  "na",
+  "tbd",
 ]);
 
 const MONTH_NAMES: Record<string, number> = {
-  jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3,
-  may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7,
-  sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
+  jan: 0,
+  january: 0,
+  feb: 1,
+  february: 1,
+  mar: 2,
+  march: 2,
+  apr: 3,
+  april: 3,
+  may: 4,
+  jun: 5,
+  june: 5,
+  jul: 6,
+  july: 6,
+  aug: 7,
+  august: 7,
+  sep: 8,
+  sept: 8,
+  september: 8,
+  oct: 9,
+  october: 9,
+  nov: 10,
+  november: 10,
+  dec: 11,
+  december: 11,
 };
 
 /**
@@ -489,7 +518,7 @@ export interface ParsedJobDescription {
   positions_available?: number;
 }
 
-const VALID_JOB_TYPES = ["full_time", "part_time", "contract", "temporary"];
+const VALID_JOB_TYPES = ["full_time", "part_time", "contract", "temporary"] as const;
 
 /**
  * Parse a job description document into structured job fields using Gemini.
@@ -533,7 +562,7 @@ ${truncated}
 
   const result = await callGeminiJSON(prompt);
 
-  const jobType = VALID_JOB_TYPES.includes(result.job_type) ? result.job_type : undefined;
+  const jobType = oneOf(VALID_JOB_TYPES, result.job_type);
   const currency = str(result.salary_currency);
 
   return {
@@ -543,7 +572,7 @@ ${truncated}
     city: str(result.city),
     state: str(result.state),
     country: str(result.country),
-    job_type: jobType as ParsedJobDescription["job_type"],
+    job_type: jobType,
     salary_min: num(result.salary_min),
     salary_max: num(result.salary_max),
     salary_currency: currency ? currency.toUpperCase().slice(0, 3) : undefined,
@@ -571,9 +600,30 @@ export interface ParsedJobSearchQuery {
 }
 
 const SEARCH_QUERY_STOPWORDS = new Set([
-  "the", "and", "for", "with", "who", "have", "this", "that", "from",
-  "find", "looking", "need", "want", "ideal", "candidate", "position",
-  "role", "job", "someone", "person", "good", "strong", "able", "years",
+  "the",
+  "and",
+  "for",
+  "with",
+  "who",
+  "have",
+  "this",
+  "that",
+  "from",
+  "find",
+  "looking",
+  "need",
+  "want",
+  "ideal",
+  "candidate",
+  "position",
+  "role",
+  "job",
+  "someone",
+  "person",
+  "good",
+  "strong",
+  "able",
+  "years",
 ]);
 
 // Deterministic, no-AI keyword split - used when Gemini is unavailable so
@@ -585,8 +635,8 @@ function fallbackParseJobSearchQuery(query: string): ParsedJobSearchQuery {
       query
         .toLowerCase()
         .split(/[^a-z0-9+#]+/)
-        .filter((word) => word.length > 2 && !SEARCH_QUERY_STOPWORDS.has(word))
-    )
+        .filter((word) => word.length > 2 && !SEARCH_QUERY_STOPWORDS.has(word)),
+    ),
   );
   return {
     keywords,
@@ -627,13 +677,13 @@ ${query.slice(0, 1000)}
 
   try {
     const result = await callGeminiJSON(prompt, 1024);
-    const jobType = VALID_JOB_TYPES.includes(result.job_type) ? result.job_type : undefined;
+    const jobType = oneOf(VALID_JOB_TYPES, result.job_type);
     const keywords = strArray(result.keywords);
 
     return {
       keywords: keywords.length > 0 ? keywords : fallbackParseJobSearchQuery(query).keywords,
       location: str(result.location),
-      job_type: jobType as ParsedJobSearchQuery["job_type"],
+      job_type: jobType,
       remote_work_allowed: typeof result.remote_work_allowed === "boolean" ? result.remote_work_allowed : undefined,
       experience_min: num(result.experience_min_years),
       salary_min: num(result.salary_min),
@@ -686,11 +736,11 @@ Respond with ONLY a JSON object of this exact shape: {"score": <integer 0-100>, 
 
   try {
     const result = await callGeminiJSON(prompt, 2048);
-    const score = num(result?.score);
+    const score = num(result.score);
     if (score === undefined) return null;
     return {
       score: Math.round(Math.min(100, Math.max(0, score))),
-      reasoning: str(result?.reasoning) || "",
+      reasoning: str(result.reasoning) || "",
     };
   } catch (error) {
     logger.error("AI job-fit scoring failed", error);
@@ -706,7 +756,7 @@ export interface PayRateEstimate {
   rationale: string;
 }
 
-const VALID_PAY_BASIS = ["hourly", "annual"];
+const VALID_PAY_BASIS = ["hourly", "annual"] as const;
 
 /**
  * Use Gemini to estimate a market pay/bill rate range from job details
@@ -719,10 +769,7 @@ const VALID_PAY_BASIS = ["hourly", "annual"];
  * own salary/bill-rate range. Returns null (non-fatal) if AI estimation
  * is unavailable, so job creation never fails because of this.
  */
-export async function estimatePayRate(
-  instructions: string,
-  currency: string = "USD"
-): Promise<PayRateEstimate | null> {
+export async function estimatePayRate(instructions: string, currency: string = "USD"): Promise<PayRateEstimate | null> {
   if (!GEMINI_API_KEY) return null;
 
   const normalizedCurrency = currency.toUpperCase().slice(0, 3);
@@ -738,16 +785,16 @@ Respond with ONLY a JSON object of this exact shape: {"min": <number>, "max": <n
 
   try {
     const result = await callGeminiJSON(prompt, 1024);
-    const min = num(result?.min);
-    const max = num(result?.max);
+    const min = num(result.min);
+    const max = num(result.max);
     if (min === undefined || max === undefined) return null;
-    const basis = VALID_PAY_BASIS.includes(result?.basis) ? result.basis : "hourly";
+    const basis = oneOf(VALID_PAY_BASIS, result.basis) ?? "hourly";
     return {
       min: Math.min(min, max),
       max: Math.max(min, max),
       currency: normalizedCurrency,
       basis,
-      rationale: str(result?.rationale) || "",
+      rationale: str(result.rationale) || "",
     };
   } catch (error) {
     logger.error("AI pay rate estimation failed", error);

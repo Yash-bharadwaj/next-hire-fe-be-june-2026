@@ -1,29 +1,32 @@
-import { useTheme } from "next-themes"
-import { Toaster as Sonner, toast } from "sonner"
+import { AlertTriangle, Check, Info, X, type LucideIcon } from "lucide-react";
+import { Toaster as Sonner } from "sonner";
+import { Spinner } from "@/components/ui/spinner";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 
-type ToasterProps = React.ComponentProps<typeof Sonner>
+const ToastIcon = ({ icon: Icon, className }: { icon: LucideIcon; className: string }) => (
+  <span className={cn("flex size-7 items-center justify-center rounded-full", className)}>
+    <Icon aria-hidden className="size-4" strokeWidth={2.5} />
+  </span>
+);
 
-const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
-
+/** Shows every message sent with `toast` from "sonner". Its look is in index.css, under "Toasts". */
+export const Toaster = () => {
+  // On a phone the buttons of a form are at the bottom, so messages come from the top.
+  const isMobile = useIsMobile();
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
-      className="toaster group"
-      toastOptions={{
-        classNames: {
-          toast:
-            "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-          description: "group-[.toast]:text-muted-foreground",
-          actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton:
-            "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
-        },
+      position={isMobile ? "top-center" : "bottom-right"}
+      theme="light"
+      closeButton
+      gap={10}
+      icons={{
+        success: <ToastIcon icon={Check} className="bg-green-100 text-green-700" />,
+        error: <ToastIcon icon={X} className="bg-red-100 text-red-600" />,
+        warning: <ToastIcon icon={AlertTriangle} className="bg-amber-100 text-amber-700" />,
+        info: <ToastIcon icon={Info} className="bg-blue-100 text-blue-700" />,
+        loading: <Spinner className="size-6 text-primary" />,
       }}
-      {...props}
     />
-  )
-}
-
-export { Toaster, toast }
+  );
+};

@@ -9,11 +9,7 @@ interface ExpandableTextProps {
 // Truncates long body text (job descriptions, summaries, bios) to a preview
 // with a "Show more"/"Show less" toggle, so detail pages surface more useful
 // content above the fold instead of one section eating the whole page.
-export const ExpandableText = ({
-  text,
-  maxLength = 320,
-  className = "",
-}: ExpandableTextProps) => {
+export const ExpandableText = ({ text, maxLength = 320, className = "" }: ExpandableTextProps) => {
   const [expanded, setExpanded] = useState(false);
 
   if (!text) return null;

@@ -4,7 +4,9 @@ import { User } from "./User";
 import { Job } from "./Job";
 import { Candidate } from "./Candidate";
 import { Submission } from "./Submission";
-import { jsonArrayColumn } from "../utils/sequelizeFields";
+import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
+import { nextRecordNumber } from "../utils/recordNumbers";
+import type { StoredNote, StoredAttachment } from "../types/records";
 
 export interface PlacementAttributes {
   id: string;
@@ -14,59 +16,58 @@ export interface PlacementAttributes {
   submission_id: string;
   recruiter_id: string; // User ID of recruiter who made the placement
   vendor_id?: string; // User ID of vendor if placement was through vendor
-  
+
   // Placement details
   start_date: Date;
   end_date?: Date; // For contract positions
   placement_type: "permanent" | "contract" | "temporary" | "temp_to_perm";
-  
+
   // Financial details
   salary: number;
   salary_currency: string;
   billing_rate?: number; // For contract positions
   commission_amount?: number;
   commission_percentage?: number;
-  
+
   // Status and tracking
   status: "active" | "completed" | "terminated" | "on_hold";
   termination_reason?: string;
   termination_date?: Date;
-  
+
   // Additional details
   location: string;
   work_arrangement: "onsite" | "remote" | "hybrid";
   reporting_manager?: string;
   department?: string;
   notes?: string;
-  
+
   // Onboarding tracking
   onboarding_status: "pending" | "in_progress" | "completed";
   onboarding_completed_at?: Date;
-  
+
   // Performance tracking
   performance_rating?: number; // 1-5 scale
   performance_notes?: string;
-  
+
   // Renewal tracking (for contracts)
   renewal_date?: Date;
   renewal_status?: "pending" | "renewed" | "not_renewed";
 
   // Notes & documents
-  notes_history?: any;
-  attachments?: any;
+  notes_history?: StoredNote[];
+  attachments?: StoredAttachment[];
 
   created_by: string;
   created_at?: Date;
   updated_at?: Date;
 }
 
-export interface PlacementCreationAttributes
-  extends Optional<PlacementAttributes, "id" | "placement_id" | "created_at" | "updated_at"> {}
+export type PlacementCreationAttributes = Optional<
+  PlacementAttributes,
+  "id" | "placement_id" | "created_at" | "updated_at"
+>;
 
-export class Placement
-  extends Model<PlacementAttributes, PlacementCreationAttributes>
-  implements PlacementAttributes
-{
+export class Placement extends Model<PlacementAttributes, PlacementCreationAttributes> implements PlacementAttributes {
   public id!: string;
   public placement_id!: string;
   public job_id!: string;
@@ -74,38 +75,38 @@ export class Placement
   public submission_id!: string;
   public recruiter_id!: string;
   public vendor_id?: string;
-  
+
   public start_date!: Date;
   public end_date?: Date;
   public placement_type!: "permanent" | "contract" | "temporary" | "temp_to_perm";
-  
+
   public salary!: number;
   public salary_currency!: string;
   public billing_rate?: number;
   public commission_amount?: number;
   public commission_percentage?: number;
-  
+
   public status!: "active" | "completed" | "terminated" | "on_hold";
   public termination_reason?: string;
   public termination_date?: Date;
-  
+
   public location!: string;
   public work_arrangement!: "onsite" | "remote" | "hybrid";
   public reporting_manager?: string;
   public department?: string;
   public notes?: string;
-  
+
   public onboarding_status!: "pending" | "in_progress" | "completed";
   public onboarding_completed_at?: Date;
-  
+
   public performance_rating?: number;
   public performance_notes?: string;
-  
+
   public renewal_date?: Date;
   public renewal_status?: "pending" | "renewed" | "not_renewed";
 
-  public notes_history?: any;
-  public attachments?: any;
+  public notes_history?: StoredNote[];
+  public attachments?: StoredAttachment[];
 
   public created_by!: string;
   public readonly created_at!: Date;
@@ -185,47 +186,15 @@ Placement.init(
       allowNull: false,
       defaultValue: "permanent",
     },
-    salary: {
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: false,
-      // node-postgres returns DECIMAL columns as strings (to avoid precision
-      // loss on values beyond JS's safe integer range), which silently breaks
-      // "+" arithmetic on the frontend (string concatenation instead of
-      // addition). Coercing to a number here fixes it for every consumer.
-      get() {
-        const value = this.getDataValue("salary") as unknown as string | number;
-        return value == null ? value : parseFloat(value as string);
-      },
-    },
+    salary: decimalColumn("salary", 12, 2, { allowNull: false }),
     salary_currency: {
       type: DataTypes.STRING(3),
       allowNull: false,
       defaultValue: "USD",
     },
-    billing_rate: {
-      type: DataTypes.DECIMAL(10, 2),
-      allowNull: true,
-      get() {
-        const value = this.getDataValue("billing_rate") as unknown as string | number;
-        return value == null ? value : parseFloat(value as string);
-      },
-    },
-    commission_amount: {
-      type: DataTypes.DECIMAL(10, 2),
-      allowNull: true,
-      get() {
-        const value = this.getDataValue("commission_amount") as unknown as string | number;
-        return value == null ? value : parseFloat(value as string);
-      },
-    },
-    commission_percentage: {
-      type: DataTypes.DECIMAL(5, 2),
-      allowNull: true,
-      get() {
-        const value = this.getDataValue("commission_percentage") as unknown as string | number;
-        return value == null ? value : parseFloat(value as string);
-      },
-    },
+    billing_rate: decimalColumn("billing_rate", 10, 2),
+    commission_amount: decimalColumn("commission_amount", 10, 2),
+    commission_percentage: decimalColumn("commission_percentage", 5, 2),
     status: {
       type: DataTypes.ENUM("active", "completed", "terminated", "on_hold"),
       allowNull: false,
@@ -304,6 +273,20 @@ Placement.init(
     sequelize,
     modelName: "Placement",
     tableName: "placements",
+    hooks: {
+      // The number is NOT NULL and validation runs before beforeCreate, so it
+      // has to be filled in here.
+      beforeValidate: async (placement: Placement) => {
+        if (placement.isNewRecord && !placement.placement_id) {
+          placement.placement_id = await nextRecordNumber(
+            Placement,
+            "placement_id",
+            `PL-${new Date().getFullYear()}-`,
+            3,
+          );
+        }
+      },
+    },
     indexes: [
       {
         unique: true,
@@ -331,5 +314,5 @@ Placement.init(
         fields: ["start_date"],
       },
     ],
-  }
+  },
 );

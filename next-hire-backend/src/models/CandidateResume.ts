@@ -12,8 +12,10 @@ export interface CandidateResumeAttributes {
   updated_at?: Date;
 }
 
-export interface CandidateResumeCreationAttributes
-  extends Optional<CandidateResumeAttributes, "id" | "is_primary" | "created_at" | "updated_at"> {}
+export type CandidateResumeCreationAttributes = Optional<
+  CandidateResumeAttributes,
+  "id" | "is_primary" | "created_at" | "updated_at"
+>;
 
 export class CandidateResume
   extends Model<CandidateResumeAttributes, CandidateResumeCreationAttributes>
@@ -70,5 +72,5 @@ CandidateResume.init(
         fields: ["candidate_id"],
       },
     ],
-  }
+  },
 );

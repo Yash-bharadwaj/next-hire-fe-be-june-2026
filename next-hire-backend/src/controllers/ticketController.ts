@@ -1,8 +1,10 @@
 import { Response } from "express";
 import { Op } from "sequelize";
+import { RULES } from "../access/rules";
 import { Ticket, User, Candidate, Recruiter, Vendor } from "../models";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
+import type { Conditions } from "../types/records";
 
 // Sequelize mutates include objects in place, so a fresh array must be
 // built per usage - sharing one array reference across the reporter and
@@ -14,7 +16,7 @@ const profileIncludes = () => [
 ];
 
 // Resolve a single display name for a User across whichever role profile it has
-const resolveName = (user: any): string => {
+const resolveName = (user?: User | null): string => {
   if (!user) return "Unknown";
   const candidate = user.candidateProfile;
   const recruiter = user.recruiterProfile;
@@ -26,7 +28,7 @@ const resolveName = (user: any): string => {
 };
 
 const serializeTicket = (ticket: Ticket) => {
-  const json = ticket.toJSON() as any;
+  const json = ticket.toJSON() as Ticket;
   return {
     ...json,
     reporter_name: resolveName(json.reporter),
@@ -34,15 +36,16 @@ const serializeTicket = (ticket: Ticket) => {
   };
 };
 
-// List tickets visible to the current user - recruiters/admins see everything,
-// everyone else only sees tickets they personally reported.
-export const listTickets = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const userId = req.user?.userId;
-  const userRole = req.user?.role;
-  const isStaff = userRole === "recruiter" || userRole === "admin";
+/** The tickets someone may see. Goes with the "ticket.manage" rule. */
+const ticketScope = ({ userId, role }: NonNullable<AuthRequest["user"]>): Conditions => {
+  if (role === "admin") return {};
+  if (role !== "recruiter") return { reporter_id: userId };
+  return { [Op.or]: [{ reporter_id: userId }, { assignee_id: userId }, { assignee_id: null }] };
+};
 
+export const listTickets = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tickets = await Ticket.findAll({
-    where: isStaff ? {} : { reporter_id: userId },
+    where: ticketScope(req.user!),
     include: [
       { model: User, as: "reporter", attributes: ["id", "email"], include: profileIncludes() },
       { model: User, as: "assignee", attributes: ["id", "email"], include: profileIncludes() },
@@ -57,35 +60,20 @@ const CATEGORIES = ["Technical", "Bug", "Feature Request", "Performance", "Integ
 
 export const createTicket = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
-  const userRole = req.user?.role;
-  const isStaff = userRole === "recruiter" || userRole === "admin";
   const { title, description, category, priority, assignee_id } = req.body;
 
   if (!CATEGORIES.includes(category)) {
     throw createError(`Category must be one of: ${CATEGORIES.join(", ")}`, 400);
   }
 
-  // Only staff can assign a ticket directly at creation time
-  let resolvedAssigneeId: string | undefined;
-  if (isStaff && assignee_id) {
-    const assignee = await User.findOne({ where: { id: assignee_id, role: "recruiter" } });
-    if (!assignee) {
-      throw createError("Assignee must be an existing recruiter", 400);
-    }
-    resolvedAssigneeId = assignee_id;
-  }
-
-  const count = await Ticket.count();
-  const ticket_number = `TKT-${String(count + 1).padStart(3, "0")}`;
-
+  const mayAssign = (RULES["ticket.assign"] as readonly string[]).includes(req.user!.role);
   const ticket = await Ticket.create({
-    ticket_number,
     title,
     description,
     category,
     priority: priority || "medium",
     reporter_id: userId!,
-    assignee_id: resolvedAssigneeId,
+    assignee_id: mayAssign ? assignee_id : undefined,
   });
 
   const created = await Ticket.findByPk(ticket.id, {
@@ -95,10 +83,12 @@ export const createTicket = asyncHandler(async (req: AuthRequest, res: Response)
     ],
   });
 
-  res.status(201).json({ success: true, message: "Ticket created successfully", data: { ticket: serializeTicket(created!) } });
+  res
+    .status(201)
+    .json({ success: true, message: "Ticket created successfully", data: { ticket: serializeTicket(created!) } });
 });
 
-// Staff-only: update status, priority, category, assignee, title, description
+// Update status, priority, category, assignee, title, description
 export const updateTicket = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { ticketId } = req.params;
   const { title, description, category, priority, status, assignee_id } = req.body;
@@ -110,13 +100,6 @@ export const updateTicket = asyncHandler(async (req: AuthRequest, res: Response)
 
   if (category !== undefined && !CATEGORIES.includes(category)) {
     throw createError(`Category must be one of: ${CATEGORIES.join(", ")}`, 400);
-  }
-
-  if (assignee_id !== undefined && assignee_id !== null) {
-    const assignee = await User.findOne({ where: { id: assignee_id, role: "recruiter" } });
-    if (!assignee) {
-      throw createError("Assignee must be an existing recruiter", 400);
-    }
   }
 
   await ticket.update({
@@ -138,7 +121,6 @@ export const updateTicket = asyncHandler(async (req: AuthRequest, res: Response)
   res.json({ success: true, message: "Ticket updated successfully", data: { ticket: serializeTicket(updated!) } });
 });
 
-// Staff-only
 export const deleteTicket = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { ticketId } = req.params;
 
@@ -152,7 +134,7 @@ export const deleteTicket = asyncHandler(async (req: AuthRequest, res: Response)
   res.json({ success: true, message: "Ticket deleted successfully" });
 });
 
-// Staff-only: recruiters available to assign tickets to
+// Recruiters available to assign tickets to
 export const listAssignableUsers = asyncHandler(async (_req: AuthRequest, res: Response) => {
   const recruiters = await User.findAll({
     where: { role: "recruiter", status: "active" },
@@ -162,8 +144,7 @@ export const listAssignableUsers = asyncHandler(async (_req: AuthRequest, res: R
   });
 
   const assignees = recruiters.map((user) => {
-    const json = user.toJSON() as any;
-    return { id: json.id, name: resolveName(json) };
+    return { id: user.id, name: resolveName(user) };
   });
 
   res.json({ success: true, data: { assignees } });

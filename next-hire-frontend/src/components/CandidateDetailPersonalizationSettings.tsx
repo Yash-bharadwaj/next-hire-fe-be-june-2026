@@ -1,4 +1,8 @@
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field } from "@/components/shared/Field";
+import { IconButton } from "@/components/shared/IconButton";
 import { useState } from "react";
+import { showNotAvailableYet } from "@/lib/bulk";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Save, RotateCcw, Settings, Plus } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 interface PersonalizationItem {
   id: string;
@@ -81,7 +85,6 @@ const CandidateDetailPersonalizationSettings = ({
   const [newFieldName, setNewFieldName] = useState("");
   const [newFieldType, setNewFieldType] = useState<"text" | "email" | "telephone" | "number" | "date">("text");
   const [newFieldCategory, setNewFieldCategory] = useState<"header" | "tabs" | "overview" | "statistics">("overview");
-  const { toast } = useToast();
 
   const handleAddCustomField = () => {
     if (!newFieldName.trim()) return;
@@ -103,24 +106,19 @@ const CandidateDetailPersonalizationSettings = ({
     setNewFieldType("text");
     setNewFieldCategory("overview");
     
-    toast({
-      title: "Custom Field Added",
+    toast.success("Custom field added", {
       description: `${newFieldName} has been added as a custom field.`,
     });
   };
 
   const handleRemoveCustomField = (id: string) => {
     setSettings(prev => prev.filter(item => item.id !== id));
-    toast({
-      title: "Custom Field Removed",
-      description: "Custom field has been removed.",
-    });
+    toast.success("Custom field removed", { description: "Custom field has been removed." });
   };
 
   const handleSave = () => {
     onSave(settings);
-    toast({
-      title: "Settings Saved",
+    toast.success("Settings saved", {
       description: "Your candidate personalization settings have been updated successfully.",
     });
     onClose();
@@ -128,8 +126,7 @@ const CandidateDetailPersonalizationSettings = ({
 
   const handleReset = () => {
     setSettings(defaultSettings);
-    toast({
-      title: "Settings Reset",
+    toast.success("Settings reset", {
       description: "All settings have been reset to default values.",
     });
   };
@@ -150,7 +147,7 @@ const CandidateDetailPersonalizationSettings = ({
       case "tabs": return "bg-green-50 text-green-700 border-green-200";
       case "overview": return "bg-purple-50 text-purple-700 border-purple-200";
       case "statistics": return "bg-orange-50 text-orange-700 border-orange-200";
-      default: return "bg-gray-50 text-gray-700 border-gray-200";
+      default: return "bg-surface text-foreground/80 border-border";
     }
   };
 
@@ -166,7 +163,7 @@ const CandidateDetailPersonalizationSettings = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-7xl max-h-[90vh] overflow-hidden flex flex-col">
+      <DialogContent size="full" className="overflow-hidden flex flex-col">
         <DialogHeader className="border-b pb-4">
           <DialogTitle className="text-xl font-semibold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent flex items-center gap-2">
             <Settings className="w-5 h-5 text-blue-600" />
@@ -274,16 +271,11 @@ const CandidateDetailPersonalizationSettings = ({
                       </Select>
                     </TableCell>
                     <TableCell>
-                      <input 
-                        type="checkbox"
-                        checked={item.defaultFromProfile || false}
-                        onChange={(e) => {
+                      <Checkbox aria-label="Fill in from the profile" checked={item.defaultFromProfile || false} onCheckedChange={(checked) => {
                           setSettings(prev => prev.map(setting => 
-                            setting.id === item.id ? { ...setting, defaultFromProfile: e.target.checked } : setting
+                            setting.id === item.id ? { ...setting, defaultFromProfile: checked === true } : setting
                           ));
-                        }}
-                        className="rounded border-gray-300"
-                      />
+                        }} />
                     </TableCell>
                     <TableCell>
                       <Select 
@@ -312,10 +304,7 @@ const CandidateDetailPersonalizationSettings = ({
                         variant="outline"
                         size="sm"
                         disabled={!(item.properties === "lov-single" || item.properties === "lov-multiselect")}
-                        onClick={() => {
-                          console.log("Manage LOV for", item.name);
-                        }}
-                        className="text-xs"
+                        onClick={showNotAvailableYet}
                       >
                         {(item.properties === "lov-single" || item.properties === "lov-multiselect") ? "Link" : "Manage"}
                       </Button>
@@ -371,9 +360,7 @@ const CandidateDetailPersonalizationSettings = ({
                       <SelectItem value="statistics">Statistics</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Button onClick={handleAddCustomField} size="sm">
-                    <Plus className="w-4 h-4" />
-                  </Button>
+                  <IconButton label="Add" icon={Plus} onClick={handleAddCustomField} variant="default" />
                 </div>
               </div>
             </CardContent>
@@ -384,9 +371,8 @@ const CandidateDetailPersonalizationSettings = ({
           <Button
             variant="outline"
             onClick={handleReset}
-            className="flex items-center gap-2"
           >
-            <RotateCcw className="w-4 h-4" />
+            <RotateCcw />
             Reset to Default
           </Button>
           
@@ -394,8 +380,8 @@ const CandidateDetailPersonalizationSettings = ({
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button onClick={handleSave} className="bg-gradient-to-r from-blue-600 to-purple-600 text-white">
-              <Save className="w-4 h-4 mr-2" />
+            <Button onClick={handleSave}>
+              <Save />
               Save Settings
             </Button>
           </div>

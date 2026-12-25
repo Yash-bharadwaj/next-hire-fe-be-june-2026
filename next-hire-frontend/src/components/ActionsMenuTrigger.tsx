@@ -1,25 +1,21 @@
+import { IconButton } from "@/components/shared/IconButton";
 import { forwardRef } from "react";
-import { MoreHorizontal, ChevronDown } from "lucide-react";
-import { Button, ButtonProps } from "@/components/ui/button";
+import { ChevronDown, MoreHorizontal } from "lucide-react";
+import { Button, type ButtonProps } from "@/components/ui/button";
 
-interface ActionsMenuTriggerProps extends ButtonProps {
-  iconClassName?: string;
-  chevronClassName?: string;
-}
-
-// Forwards ref and spreads all extra props (onClick, aria-*, data-state, etc.)
-// through to the underlying Button, since Radix's <DropdownMenuTrigger asChild>
-// clones this element and injects those props - dropping them silently breaks
-// the dropdown's open/close behavior.
-export const ActionsMenuTrigger = forwardRef<HTMLButtonElement, ActionsMenuTriggerProps>(
-  ({ iconClassName = "h-4 w-4 mr-2", chevronClassName = "h-3 w-3 ml-1", ...buttonProps }, ref) => {
-    return (
-      <Button ref={ref} {...buttonProps}>
-        <MoreHorizontal className={iconClassName} />
-        Actions
-        <ChevronDown className={chevronClassName} />
-      </Button>
-    );
-  }
-);
+// Passes on the ref and every other prop: the menu around it needs them to
+// open and close.
+export const ActionsMenuTrigger = forwardRef<HTMLButtonElement, ButtonProps>((props, ref) => (
+  <Button ref={ref} variant="outline" size="sm" {...props}>
+    <MoreHorizontal />
+    Actions
+    <ChevronDown />
+  </Button>
+));
 ActionsMenuTrigger.displayName = "ActionsMenuTrigger";
+
+/** The three-dot button at the end of a table row or card. */
+export const RowActionsTrigger = forwardRef<HTMLButtonElement, Omit<ButtonProps, "children"> & { label?: string }>(
+  ({ label = "Actions", ...props }, ref) => <IconButton ref={ref} label={label} icon={MoreHorizontal} {...props} />,
+);
+RowActionsTrigger.displayName = "RowActionsTrigger";

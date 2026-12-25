@@ -17,13 +17,9 @@ export interface EducationAttributes {
   updated_at?: Date;
 }
 
-export interface EducationCreationAttributes
-  extends Optional<EducationAttributes, "id" | "created_at" | "updated_at"> {}
+export type EducationCreationAttributes = Optional<EducationAttributes, "id" | "created_at" | "updated_at">;
 
-export class Education
-  extends Model<EducationAttributes, EducationCreationAttributes>
-  implements EducationAttributes
-{
+export class Education extends Model<EducationAttributes, EducationCreationAttributes> implements EducationAttributes {
   public id!: string;
   public candidate_id!: string;
   public institution_name!: string;
@@ -108,5 +104,5 @@ Education.init(
         fields: ["is_current"],
       },
     ],
-  }
+  },
 );

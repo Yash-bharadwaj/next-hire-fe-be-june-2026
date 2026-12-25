@@ -2,10 +2,10 @@ import fs from "fs";
 import path from "path";
 import multer from "multer";
 import { RequestHandler } from "express";
+import { uploadsRoot } from "../config/uploads";
 import { createError } from "./errorHandler";
 import { AuthenticatedRequest } from "./auth";
 
-const uploadsRoot = path.join(__dirname, "../../uploads");
 const avatarsDir = path.join(uploadsRoot, "avatars");
 const documentsTmpDir = path.join(uploadsRoot, "documents_tmp");
 
@@ -15,22 +15,34 @@ const documentsTmpDir = path.join(uploadsRoot, "documents_tmp");
   }
 });
 
+/**
+ * Files are named after what they are, not after the name they came with:
+ * a web page sent as a "picture" would otherwise be served as a web page.
+ */
+const EXTENSIONS: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+  "application/pdf": ".pdf",
+  "application/msword": ".doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+  "text/plain": ".txt",
+};
+
 const makeStorage = (destination: string) =>
   multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, destination),
     filename: (req, file, cb) => {
-      const userId =
-        (req as unknown as AuthenticatedRequest).user?.userId || "anon";
-      const ext = path.extname(file.originalname);
-      cb(null, `${userId}-${Date.now()}${ext}`);
+      const userId = (req as unknown as AuthenticatedRequest).user?.userId || "anon";
+      cb(null, `${userId}-${Date.now()}${EXTENSIONS[file.mimetype] ?? ""}`);
     },
   });
 
 // multer's bundled @types/express differs from the project's, so its
 // RequestHandler isn't directly assignable to express.Router methods.
 const wrapUpload = (instance: multer.Multer) => ({
-  single: (fieldName: string): RequestHandler =>
-    instance.single(fieldName) as unknown as RequestHandler,
+  single: (fieldName: string): RequestHandler => instance.single(fieldName) as unknown as RequestHandler,
 });
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -51,16 +63,13 @@ export const avatarUpload = wrapUpload(
         cb(createError("Only JPG, PNG, GIF, or WEBP images are allowed", 400));
       }
     },
-  })
+  }),
 );
 
 // Accepts PDF/DOC/DOCX/TXT for AI parsing (résumés and job descriptions).
 // .doc is allowed through here so aiParsingService can return a clear,
 // user-facing "unsupported format" error instead of a generic multer rejection.
-const ALLOWED_AI_DOCUMENT_TYPES = [
-  ...ALLOWED_DOCUMENT_TYPES,
-  "text/plain",
-];
+const ALLOWED_AI_DOCUMENT_TYPES = [...ALLOWED_DOCUMENT_TYPES, "text/plain"];
 
 export const documentUpload = wrapUpload(
   multer({
@@ -73,7 +82,7 @@ export const documentUpload = wrapUpload(
         cb(createError("Only PDF, DOC, DOCX, or TXT files are allowed", 400));
       }
     },
-  })
+  }),
 );
 
 // General-purpose file attachments (e.g. interview documents) where, unlike
@@ -91,5 +100,5 @@ export const generalDocumentUpload = wrapUpload(
         cb(createError("Only PDF, DOC, DOCX, TXT, or image files are allowed", 400));
       }
     },
-  })
+  }),
 );

@@ -1,25 +1,24 @@
-import { Router } from "express";
+import { accessRouter } from "../access/accessRouter";
 import { query } from "express-validator";
-import { auth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { resolveFile, previewFileText } from "../controllers/fileController";
 
-const router = Router();
-
-router.use(auth);
+const router = accessRouter();
 
 router.get(
   "/resolve",
+  "file.open",
   [query("key").notEmpty().withMessage("A file key is required")],
   validate,
-  resolveFile
+  resolveFile,
 );
 
 router.get(
   "/preview-text",
+  "file.open",
   [query("key").notEmpty().withMessage("A file key is required")],
   validate,
-  previewFileText
+  previewFileText,
 );
 
 export default router;

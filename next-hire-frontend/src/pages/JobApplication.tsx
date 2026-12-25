@@ -1,41 +1,57 @@
-import { useState, useEffect } from "react";
+import { isAxiosError } from "axios";
+import { useApiQuery } from "@/hooks/useApiQuery";
+import { getErrorMessage } from "@/lib/errors";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Banner } from "@/components/shared/Banner";
+import { Field } from "@/components/shared/Field";
+import { DatePicker } from "@/components/shared/DatePicker";
+import { ErrorState } from "@/components/shared/States";
+import { getStatusLabel } from "@/lib/status";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { 
-  Briefcase, 
-  MapPin, 
-  DollarSign, 
-  Clock, 
-  Building2, 
-  Users, 
-  Calendar,
+import {
+  Briefcase,
+  MapPin,
+  DollarSign,
+  Clock,
+  Building2,
+  Users,
   FileText,
   Send,
   ArrowLeft,
-  Loader2,
-  CheckCircle
+  CheckCircle,
 } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
-import { jobService, Job } from "@/services/jobService";
+import { jobService } from "@/services/jobService";
 import { submissionService } from "@/services/submissionService";
 import { toast } from "sonner";
+import { DetailSkeleton } from "@/components/Skeletons";
+import { toDayValue, formatDate, formatSalaryRange, formatExperienceRange } from "@/lib/format";
 
 export default function JobApplication() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
-  
-  const [job, setJob] = useState<Job | null>(null);
-  const [loading, setLoading] = useState(true);
+
+  const {
+    data: job,
+    loading,
+    error,
+    refresh,
+  } = useApiQuery({
+    key: ["public-job", id],
+    load: async () => (await jobService.getJobById(id!, true)).data.job,
+    enabled: Boolean(id),
+    failureMessage: "Couldn't load job details",
+  });
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  
+
   // Form state
   const [formData, setFormData] = useState({
     cover_letter: "",
@@ -43,34 +59,8 @@ export default function JobApplication() {
     availability_date: "",
   });
 
-  useEffect(() => {
-    if (id) {
-      loadJobDetails();
-    }
-  }, [id]);
-
-  const loadJobDetails = async () => {
-    try {
-      setLoading(true);
-      const response = await jobService.getJobById(id!, true);
-      setJob(response.data.job);
-    } catch (error: any) {
-      console.error("Failed to load job details:", error);
-      toast.error("Failed to load job details");
-      navigate("/jobs");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!user || user.role !== "candidate") {
-      toast.error("Only candidates can apply for jobs");
-      navigate("/auth/login");
-      return;
-    }
 
     if (!id) {
       toast.error("Invalid job ID");
@@ -79,42 +69,27 @@ export default function JobApplication() {
 
     try {
       setSubmitting(true);
-      
+
       const applicationData = {
         cover_letter: formData.cover_letter.trim() || undefined,
         expected_salary: formData.expected_salary ? parseFloat(formData.expected_salary) : undefined,
         availability_date: formData.availability_date || undefined,
       };
 
-      console.log("Submitting application:", { jobId: id, applicationData });
-      
-      const response = await submissionService.applyToJob(id, applicationData);
-      console.log("Application response:", response);
-      
+      await submissionService.applyToJob(id, applicationData);
+
       setSubmitted(true);
-      toast.success("Application submitted successfully!");
-      
+      toast.success("Application submitted");
+
       // Redirect after a short delay
       setTimeout(() => {
         navigate("/dashboard/my-submissions");
       }, 2000);
-      
-    } catch (error: any) {
-      console.error("Failed to submit application:", error);
-      
-      // More detailed error handling
-      let errorMessage = "Failed to submit application";
-      if (error.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      } else if (error.response?.data?.errors?.length > 0) {
-        errorMessage = error.response.data.errors[0].message;
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-      
-      if (error.response?.status === 409) {
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, "Couldn't submit application");
+      if (isAxiosError(error) && error.response?.status === 409) {
         // Duplicate application
-        toast.info(errorMessage || "You have already applied to this job.");
+        toast.info(errorMessage);
         setSubmitted(true);
         setTimeout(() => {
           navigate("/dashboard/my-submissions");
@@ -128,60 +103,51 @@ export default function JobApplication() {
   };
 
   const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin text-green-600 mx-auto mb-4" />
-          <p className="text-gray-600">Loading job details...</p>
-        </div>
+      <div className="space-y-6">
+        <DetailSkeleton label="Loading job details" />
       </div>
     );
   }
 
   if (!job) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">Job Not Found</h1>
-          <p className="text-gray-600 mb-6">The job you're looking for doesn't exist or has been removed.</p>
+      <ErrorState
+        title="Job not found"
+        message={error || "The job you're looking for doesn't exist or has been removed."}
+        onRetry={error ? refresh : undefined}
+        action={
           <Button onClick={() => navigate("/jobs")} variant="outline">
-            <ArrowLeft className="w-4 h-4 mr-2" />
+            <ArrowLeft />
             Back to Jobs
           </Button>
-        </div>
-      </div>
+        }
+      />
     );
   }
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 via-white to-green-50/50">
+      <div className="flex min-h-[60vh] items-center justify-center">
         <Card className="w-full max-w-md text-center">
           <CardContent className="pt-6">
             <CheckCircle className="w-16 h-16 text-green-600 mx-auto mb-4" />
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Application Submitted!</h1>
-            <p className="text-gray-600 mb-6">
+            <h1 className="text-2xl font-bold text-foreground mb-2">Application Submitted!</h1>
+            <p className="text-muted-foreground mb-6">
               Your application for <strong>{job.title}</strong> has been submitted successfully.
             </p>
             <div className="space-y-2">
-              <Button 
-                onClick={() => navigate("/dashboard/my-submissions")}
-                className="w-full bg-green-600 hover:bg-green-700"
-              >
+              <Button onClick={() => navigate("/dashboard/my-submissions")} className="w-full">
                 View My Applications
               </Button>
-              <Button 
-                onClick={() => navigate("/jobs")}
-                variant="outline"
-                className="w-full"
-              >
+              <Button onClick={() => navigate("/jobs")} variant="outline" className="w-full">
                 Browse More Jobs
               </Button>
             </div>
@@ -192,210 +158,171 @@ export default function JobApplication() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-green-50/50">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="mb-6">
-          <Button 
-            onClick={() => navigate(`/job/${id}`)}
-            variant="ghost"
-            className="mb-4"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Job Details
+    <div className="space-y-4">
+      {/* Header */}
+      <PageHeader
+        title="Apply for this job"
+        description="Send your application for this role"
+        actions={
+          <Button onClick={() => navigate(`/job/${id}`)} variant="outline">
+            <ArrowLeft />
+            Back to job
           </Button>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Apply for Position</h1>
-          <p className="text-gray-600">Submit your application for this role</p>
+        }
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Job Summary */}
+        <div className="lg:col-span-1">
+          <Card className="sticky top-6">
+            <CardHeader>
+              <CardTitle>{job.title}</CardTitle>
+              <CardDescription className="flex items-center gap-2">
+                <Building2 className="size-4" />
+                {job.company_name}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <MapPin className="size-4" />
+                <span>{job.location}</span>
+              </div>
+
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Briefcase className="size-4" />
+                <span>{getStatusLabel("jobType", job.job_type)}</span>
+              </div>
+
+              {(job.salary_min || job.salary_max) && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <DollarSign className="size-4" />
+                  <span>{formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency)}</span>
+                </div>
+              )}
+
+              {(job.experience_min || job.experience_max) && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="size-4" />
+                  <span>{formatExperienceRange(job.experience_min, job.experience_max)}</span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Clock className="size-4" />
+                <span>Posted {formatDate(job.created_at)}</span>
+              </div>
+
+              <Separator />
+
+              <div>
+                <h4 className="font-medium text-foreground mb-2">Required Skills</h4>
+                <div className="flex flex-wrap gap-1">
+                  {job.required_skills.slice(0, 6).map((skill, index) => (
+                    <Badge key={index} variant="secondary">
+                      {skill}
+                    </Badge>
+                  ))}
+                  {job.required_skills.length > 6 && (
+                    <Badge variant="secondary">+{job.required_skills.length - 6} more</Badge>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <StatusBadge kind="job" value={job.status} />
+                {job.remote_work_allowed && <Badge variant="outline">Remote</Badge>}
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Job Summary */}
-          <div className="lg:col-span-1">
-            <Card className="sticky top-6">
-              <CardHeader>
-                <CardTitle className="text-xl">{job.title}</CardTitle>
-                <CardDescription className="flex items-center gap-2">
-                  <Building2 className="w-4 h-4" />
-                  {job.company_name}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <MapPin className="w-4 h-4" />
-                  <span>{job.location}</span>
-                </div>
-                
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Briefcase className="w-4 h-4" />
-                  <span>{jobService.formatJobType(job.job_type)}</span>
-                </div>
+        {/* Application Form */}
+        <div className="lg:col-span-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="size-5" />
+                Application Details
+              </CardTitle>
+              <CardDescription>Fill out the form below to submit your application</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {/* Cover Letter */}
+                <Field
+                  label="Cover Letter (optional)"
+                  htmlFor="cover_letter"
+                  hint={<>{formData.cover_letter.length}/2000 characters</>}
+                >
+                  <Textarea
+                    id="cover_letter"
+                    value={formData.cover_letter}
+                    onChange={(e) => handleInputChange("cover_letter", e.target.value)}
+                    placeholder="Tell us why you're interested in this position and what makes you a great fit..."
+                    rows={6}
+                    className="resize-none"
+                  />
+                </Field>
 
-                {(job.salary_min || job.salary_max) && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <DollarSign className="w-4 h-4" />
-                    <span>{jobService.formatSalaryRange(job)}</span>
-                  </div>
-                )}
+                {/* Expected Salary */}
+                <Field
+                  label="Expected salary, USD (optional)"
+                  htmlFor="expected_salary"
+                  hint={
+                    job.salary_min &&
+                    job.salary_max &&
+                    `Salary range for this position: ${formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency)}`
+                  }
+                >
+                  <Input
+                    id="expected_salary"
+                    type="number"
+                    min="0"
+                    step="1000"
+                    value={formData.expected_salary}
+                    onChange={(e) => handleInputChange("expected_salary", e.target.value)}
+                    placeholder="e.g., 75000"
+                  />
+                </Field>
 
-                {(job.experience_min || job.experience_max) && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Users className="w-4 h-4" />
-                    <span>{jobService.formatExperienceRange(job)}</span>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Clock className="w-4 h-4" />
-                  <span>Posted {new Date(job.created_at).toLocaleDateString()}</span>
-                </div>
+                {/* Availability Date */}
+                <Field
+                  label="Availability Date (optional)"
+                  htmlFor="availability_date"
+                  hint="When can you start working if selected?"
+                >
+                  <DatePicker
+                    id="availability_date"
+                    value={formData.availability_date}
+                    onChange={(value) => handleInputChange("availability_date", value)}
+                    min={toDayValue(new Date())}
+                  />
+                </Field>
 
                 <Separator />
 
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-2">Required Skills</h4>
-                  <div className="flex flex-wrap gap-1">
-                    {job.required_skills.slice(0, 6).map((skill, index) => (
-                      <Badge key={index} variant="secondary" className="text-xs">
-                        {skill}
-                      </Badge>
-                    ))}
-                    {job.required_skills.length > 6 && (
-                      <Badge variant="secondary" className="text-xs">
-                        +{job.required_skills.length - 6} more
-                      </Badge>
-                    )}
-                  </div>
+                {/* Submit Button */}
+                <div className="flex gap-4">
+                  <Button type="button" variant="outline" onClick={() => navigate(`/job/${id}`)} disabled={submitting}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" className="flex-1" loading={submitting}>
+                    <Send />
+                    Submit Application
+                  </Button>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <Badge className={jobService.getJobStatusColor(job.status)}>
-                    {job.status}
-                  </Badge>
-                  {job.remote_work_allowed && (
-                    <Badge variant="outline">Remote</Badge>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Application Form */}
-          <div className="lg:col-span-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FileText className="w-5 h-5" />
-                  Application Details
-                </CardTitle>
-                <CardDescription>
-                  Fill out the form below to submit your application
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  {/* Cover Letter */}
-                  <div className="space-y-2">
-                    <Label htmlFor="cover_letter">
-                      Cover Letter
-                      <span className="text-sm text-gray-500 ml-2">(Optional)</span>
-                    </Label>
-                    <Textarea
-                      id="cover_letter"
-                      value={formData.cover_letter}
-                      onChange={(e) => handleInputChange("cover_letter", e.target.value)}
-                      placeholder="Tell us why you're interested in this position and what makes you a great fit..."
-                      rows={6}
-                      className="resize-none"
-                    />
-                    <p className="text-xs text-gray-500">
-                      {formData.cover_letter.length}/2000 characters
-                    </p>
-                  </div>
-
-                  {/* Expected Salary */}
-                  <div className="space-y-2">
-                    <Label htmlFor="expected_salary">
-                      Expected Salary (USD)
-                      <span className="text-sm text-gray-500 ml-2">(Optional)</span>
-                    </Label>
-                    <Input
-                      id="expected_salary"
-                      type="number"
-                      min="0"
-                      step="1000"
-                      value={formData.expected_salary}
-                      onChange={(e) => handleInputChange("expected_salary", e.target.value)}
-                      placeholder="e.g., 75000"
-                    />
-                    {job.salary_min && job.salary_max && (
-                      <p className="text-xs text-gray-500">
-                        Salary range for this position: {jobService.formatSalaryRange(job)}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Availability Date */}
-                  <div className="space-y-2">
-                    <Label htmlFor="availability_date">
-                      Availability Date
-                      <span className="text-sm text-gray-500 ml-2">(Optional)</span>
-                    </Label>
-                    <Input
-                      id="availability_date"
-                      type="date"
-                      value={formData.availability_date}
-                      onChange={(e) => handleInputChange("availability_date", e.target.value)}
-                      min={new Date().toISOString().split('T')[0]}
-                    />
-                    <p className="text-xs text-gray-500">
-                      When can you start working if selected?
-                    </p>
-                  </div>
-
-                  <Separator />
-
-                  {/* Submit Button */}
-                  <div className="flex gap-4">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => navigate(`/job/${id}`)}
-                      disabled={submitting}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="submit"
-                      className="bg-green-600 hover:bg-green-700 flex-1"
-                      disabled={submitting}
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Submitting Application...
-                        </>
-                      ) : (
-                        <>
-                          <Send className="w-4 h-4 mr-2" />
-                          Submit Application
-                        </>
-                      )}
-                    </Button>
-                  </div>
-
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <h4 className="font-medium text-blue-900 mb-2">Before you apply:</h4>
-                    <ul className="text-sm text-blue-800 space-y-1">
-                      <li>• Make sure your profile is complete and up-to-date</li>
-                      <li>• Upload your latest resume in your profile</li>
-                      <li>• Review the job requirements carefully</li>
-                      <li>• You can track your application status in "My Applications"</li>
-                    </ul>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
+                <Banner title="Before you apply">
+                  <ul className="list-disc space-y-1 pl-4">
+                    <li>Make sure your profile is complete and up to date.</li>
+                    <li>Upload your latest resume in your profile.</li>
+                    <li>Read the job requirements carefully.</li>
+                    <li>You can follow your application under My Submissions.</li>
+                  </ul>
+                </Banner>
+              </form>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

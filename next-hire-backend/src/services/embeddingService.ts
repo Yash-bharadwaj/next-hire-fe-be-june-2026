@@ -17,7 +17,7 @@ export interface MatchResults {
 interface EmbeddableInstance {
   id: string;
   embedding?: number[] | null;
-  save: (options?: { transaction?: Transaction }) => Promise<any>;
+  save: (options?: { transaction?: Transaction }) => Promise<unknown>;
 }
 
 /**
@@ -50,17 +50,17 @@ export async function persistEmbedding(
   instance: EmbeddableInstance,
   table: EmbeddingTable,
   vector: number[] | null,
-  transaction?: Transaction
+  transaction?: Transaction,
 ): Promise<void> {
   instance.embedding = vector;
   await instance.save({ transaction });
 
   if (vector && sequelize.getDialect() === "postgres") {
     try {
-      await sequelize.query(
-        `UPDATE ${table} SET embedding_vector = :vector::vector WHERE id = :id`,
-        { replacements: { vector: `[${vector.join(",")}]`, id: instance.id }, transaction }
-      );
+      await sequelize.query(`UPDATE ${table} SET embedding_vector = :vector::vector WHERE id = :id`, {
+        replacements: { vector: `[${vector.join(",")}]`, id: instance.id },
+        transaction,
+      });
     } catch (error) {
       logger.error(`Failed to sync ${table}.embedding_vector for ${instance.id}`, error);
     }
@@ -75,7 +75,7 @@ export async function persistEmbedding(
 export async function findTopMatches(
   table: EmbeddingTable,
   queryVector: number[],
-  limit: number
+  limit: number,
 ): Promise<MatchResults> {
   if (sequelize.getDialect() === "postgres") {
     try {
@@ -91,7 +91,7 @@ export async function findTopMatches(
 async function findTopMatchesPostgres(
   table: EmbeddingTable,
   queryVector: number[],
-  limit: number
+  limit: number,
 ): Promise<MatchResults> {
   const vectorLiteral = `[${queryVector.join(",")}]`;
 
@@ -112,12 +112,11 @@ async function findTopMatchesPostgres(
        WHERE t.embedding_vector IS NOT NULL
        ORDER BY t.embedding_vector <=> :vector::vector
        LIMIT :limit`,
-      { replacements: { vector: vectorLiteral, limit }, type: QueryTypes.SELECT }
+      { replacements: { vector: vectorLiteral, limit }, type: QueryTypes.SELECT },
     ),
-    sequelize.query<{ count: string }>(
-      `SELECT COUNT(*) AS count FROM ${from} WHERE t.embedding_vector IS NULL`,
-      { type: QueryTypes.SELECT }
-    ),
+    sequelize.query<{ count: string }>(`SELECT COUNT(*) AS count FROM ${from} WHERE t.embedding_vector IS NULL`, {
+      type: QueryTypes.SELECT,
+    }),
   ]);
 
   return {
@@ -129,11 +128,11 @@ async function findTopMatchesPostgres(
 async function findTopMatchesInMemory(
   table: EmbeddingTable,
   queryVector: number[],
-  limit: number
+  limit: number,
 ): Promise<MatchResults> {
   const rows: Array<{ id: string; get: (key: string) => unknown }> =
     table === "candidates"
-      ? await Candidate.findAll({
+      ? await Candidate.unscoped().findAll({
           attributes: ["id", "embedding"],
           include: [
             {
@@ -145,7 +144,7 @@ async function findTopMatchesInMemory(
             },
           ],
         })
-      : await Job.findAll({ attributes: ["id", "embedding"] });
+      : await Job.unscoped().findAll({ attributes: ["id", "embedding"] });
 
   const scored: MatchResult[] = [];
   let skippedCount = 0;

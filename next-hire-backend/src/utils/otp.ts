@@ -1,19 +1,13 @@
 import crypto from "crypto";
 
 export const generateOTP = (length: number = 6): string => {
-  // For automated tests we can force a fixed OTP via env var
-  if (process.env.FIXED_TEST_OTP) {
+  // For local testing without email. Ignored in production, where it would
+  // let anyone into any account.
+  if (process.env.FIXED_TEST_OTP && process.env.NODE_ENV !== "production") {
     return process.env.FIXED_TEST_OTP;
   }
 
-  const digits = "0123456789";
-  let otp = "";
-
-  for (let i = 0; i < length; i++) {
-    otp += digits[Math.floor(Math.random() * digits.length)];
-  }
-
-  return otp;
+  return Array.from({ length }, () => crypto.randomInt(10)).join("");
 };
 
 export const generateOTPExpiry = (minutes: number = 10): Date => {

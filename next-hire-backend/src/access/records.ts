@@ -1,0 +1,193 @@
+import { Op, type WhereOptions } from "sequelize";
+import {
+  BusinessPartner,
+  CalendarEvent,
+  Candidate,
+  CandidateSkill,
+  Experience,
+  Interview,
+  Job,
+  JobTeamMember,
+  Placement,
+  Submission,
+  Task,
+  Ticket,
+} from "../models";
+import { createError } from "../middleware/errorHandler";
+import { JOB_STAFF_FIELDS } from "../utils/jobPermissions";
+import type { JWTPayload } from "../utils/jwt";
+
+export type Role = JWTPayload["role"];
+export type Viewer = Pick<JWTPayload, "userId" | "role">;
+
+/** Says whether a record belongs to this person. */
+type Belongs<T> = (record: T, userId: string) => boolean;
+
+/** A kind of record that rules can be about. */
+export interface RecordKind<T extends { id: string }> {
+  /** How it is called in messages. */
+  label: string;
+  /** Its id in a route such as "/jobs/:jobId", or in the request as "job_id". A plain ":id" works too. */
+  param: string;
+  /** The names it goes by in responses: one of them, and a list. */
+  sentAs: readonly [one: string, list: string];
+  /** Loads only what `Belongs` needs to decide. */
+  load: (where: WhereOptions) => Promise<T[]>;
+  /** A readable number that a route takes in place of the id. */
+  numberField?: string;
+}
+
+/** "These people, on the records that belong to them." */
+export interface RecordRule {
+  roles: readonly Role[];
+  param: string;
+  sentAs: readonly [one: string, list: string];
+  /** Loads records of this kind to ask `belongs` about, so several rules can judge them after one query. */
+  load: (ids: string[]) => Promise<{ id: string }[]>;
+  belongs: (viewer: Viewer, record: { id: string }) => boolean;
+  isAllowed: (viewer: Viewer, id: string) => Promise<boolean>;
+  /** Throws 404 when there is no such record and 403 when it isn't theirs. */
+  assertAllowed: (viewer: Viewer, id: string) => Promise<void>;
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
+
+const JOB_FIELDS = ["id", ...JOB_STAFF_FIELDS];
+// Made anew each time: Sequelize mixes up two includes that are the same object.
+const theJob = () => ({ model: Job, as: "job", attributes: JOB_FIELDS });
+const theCandidate = () => ({ model: Candidate, as: "candidate", attributes: ["id", "user_id"] });
+
+export const job: RecordKind<Job> = {
+  label: "job",
+  param: "job",
+  sentAs: ["job", "jobs"],
+  load: (where) => Job.findAll({ where, attributes: JOB_FIELDS }),
+};
+
+export const teamMember: RecordKind<JobTeamMember> = {
+  label: "team member",
+  param: "teamMember",
+  sentAs: ["teamMember", "teamMembers"],
+  load: (where) => JobTeamMember.findAll({ where, attributes: ["id"], include: [theJob()] }),
+};
+
+export const submission: RecordKind<Submission> = {
+  label: "submission",
+  param: "submission",
+  sentAs: ["submission", "submissions"],
+  load: (where) =>
+    Submission.findAll({ where, attributes: ["id", "submitted_by"], include: [theJob(), theCandidate()] }),
+};
+
+export const interview: RecordKind<Interview> = {
+  label: "interview",
+  param: "interview",
+  sentAs: ["interview", "interviews"],
+  load: (where) =>
+    Interview.findAll({
+      where,
+      attributes: ["id", "interviewer_id"],
+      include: [{ model: Submission, as: "submission", attributes: ["id"], include: [theJob(), theCandidate()] }],
+    }),
+};
+
+export const placement: RecordKind<Placement> = {
+  label: "placement",
+  param: "placement",
+  sentAs: ["placement", "placements"],
+  numberField: "placement_id",
+  load: (where) =>
+    Placement.findAll({
+      where,
+      attributes: ["id", "recruiter_id", "vendor_id"],
+      include: [theCandidate()],
+    }),
+};
+
+export const client: RecordKind<BusinessPartner> = {
+  label: "business partner",
+  param: "client",
+  sentAs: ["businessPartner", "businessPartners"],
+  load: (where) => BusinessPartner.findAll({ where, attributes: ["id", "created_by", "assigned_to"] }),
+};
+
+export const task: RecordKind<Task> = {
+  label: "task",
+  param: "task",
+  sentAs: ["task", "tasks"],
+  load: (where) =>
+    Task.findAll({
+      where,
+      attributes: ["id", "created_by", "assigned_to"],
+      include: [
+        theJob(),
+        { model: Submission, as: "submission", attributes: ["id"], include: [theJob()] },
+        { model: BusinessPartner, as: "businessPartner", attributes: ["id", "created_by", "assigned_to"] },
+      ],
+    }),
+};
+
+export const candidate: RecordKind<Candidate> = {
+  label: "candidate",
+  param: "candidate",
+  sentAs: ["candidate", "candidates"],
+  load: (where) => Candidate.findAll({ where, attributes: ["id", "user_id", "created_by"] }),
+};
+
+export const skill: RecordKind<CandidateSkill> = {
+  label: "skill",
+  param: "skill",
+  sentAs: ["skill", "skills"],
+  load: (where) => CandidateSkill.findAll({ where, attributes: ["id"], include: [theCandidate()] }),
+};
+
+export const experience: RecordKind<Experience> = {
+  label: "experience",
+  param: "experience",
+  sentAs: ["experience", "experiences"],
+  load: (where) => Experience.findAll({ where, attributes: ["id"], include: [theCandidate()] }),
+};
+
+export const ticket: RecordKind<Ticket> = {
+  label: "ticket",
+  param: "ticket",
+  sentAs: ["ticket", "tickets"],
+  load: (where) => Ticket.findAll({ where, attributes: ["id", "reporter_id", "assignee_id"] }),
+};
+
+export const calendarEvent: RecordKind<CalendarEvent> = {
+  label: "event",
+  param: "event",
+  sentAs: ["event", "events"],
+  load: (where) => CalendarEvent.findAll({ where, attributes: ["id", "created_by"] }),
+};
+
+/** One rule about one kind of record: which roles, and for each of them which records. */
+export const on = <T extends { id: string }>(
+  { label, param, sentAs, load, numberField }: RecordKind<T>,
+  who: Partial<Record<Role, Belongs<T>>>,
+): RecordRule => {
+  const belongs = (record: T, { role, userId }: Viewer) => !!who[role]?.(record, userId);
+  const find = async (id: string): Promise<T | undefined> => {
+    // Anything that doesn't look like an id can only be a number, or Postgres refuses the query.
+    const where = [...(isUuid(id) ? [{ id }] : []), ...(numberField ? [{ [numberField]: id }] : [])];
+    return where.length > 0 ? (await load({ [Op.or]: where }))[0] : undefined;
+  };
+  return {
+    roles: Object.keys(who) as Role[],
+    param,
+    sentAs,
+    load: (ids) => load({ id: ids }),
+    belongs: (viewer, record) => belongs(record as T, viewer),
+    isAllowed: async (viewer, id) => {
+      const record = await find(id);
+      return !!record && belongs(record, viewer);
+    },
+    assertAllowed: async (viewer, id) => {
+      const record = await find(id);
+      if (!record) throw createError(`${label.charAt(0).toUpperCase()}${label.slice(1)} not found`, 404);
+      if (!belongs(record, viewer)) throw createError(`You don't have access to this ${label}`, 403);
+    },
+  };
+};

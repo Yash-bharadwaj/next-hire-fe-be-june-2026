@@ -1,4 +1,5 @@
-import { apiClient, PaginatedResponse } from "@/lib/api";
+import type { WithAccess } from "@/lib/access";
+import { type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
 import { Job } from "./jobService";
 
 export type SubmissionStatus =
@@ -53,7 +54,7 @@ export interface SubmissionStatusChange {
   notes?: string;
 }
 
-export interface Submission {
+export interface Submission extends WithAccess {
   id: string;
   submission_id?: string;
   job_id: string;
@@ -180,21 +181,30 @@ export interface SingleSubmissionResponse {
   message?: string;
 }
 
+export interface SubmissionStats {
+  total: number;
+  /** How many different jobs those submissions are for. */
+  jobCount: number;
+  byStatus: Partial<Record<SubmissionStatus | "withdrawn", number>>;
+  companies: string[];
+}
+
 class SubmissionService {
   private baseUrl = "/submissions";
 
   // Apply to job (for candidates)
-  async applyToJob(jobId: string, data: {
-    cover_letter?: string;
-    expected_salary?: number;
-    availability_date?: string;
-  }): Promise<SingleSubmissionResponse> {
+  async applyToJob(
+    jobId: string,
+    data: {
+      cover_letter?: string;
+      expected_salary?: number;
+      availability_date?: string;
+    },
+  ): Promise<SingleSubmissionResponse> {
     try {
-      console.log(`Applying to job ${jobId} with data:`, data);
-      const response = await apiClient.post(`/candidate/jobs/${jobId}/apply`, data);
-      console.log("Application API response:", response.data);
+      const response = await apiClient.post<SingleSubmissionResponse["data"]>(`/candidate/jobs/${jobId}/apply`, data);
       return response.data;
-    } catch (error: any) {
+    } catch (error) {
       console.error("Application API error:", error);
       throw error;
     }
@@ -202,154 +212,59 @@ class SubmissionService {
 
   // Create submission (general)
   async createSubmission(data: CreateSubmissionRequest): Promise<SingleSubmissionResponse> {
-    const response = await apiClient.post(this.baseUrl, data);
+    const response = await apiClient.post<SingleSubmissionResponse["data"]>(this.baseUrl, data);
     return response.data;
   }
 
   // Get candidate's applications
   async getCandidateSubmissions(filters: SubmissionFilters = {}): Promise<SubmissionsResponse> {
-    const params = new URLSearchParams();
-    
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") {
-        params.append(key, value.toString());
-      }
-    });
-
-    const response = await apiClient.get(`/candidate/submissions?${params.toString()}`);
+    const response = await apiClient.get<SubmissionsResponse["data"]>(
+      "/submissions/candidate/my-applications",
+      filters,
+    );
     return response.data;
   }
 
   // Get vendor's submissions
   async getVendorSubmissions(filters: SubmissionFilters = {}): Promise<SubmissionsResponse> {
-    const params = new URLSearchParams();
-    
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") {
-        params.append(key, value.toString());
-      }
-    });
-
-    const response = await apiClient.get(`${this.baseUrl}/vendor/my-submissions?${params.toString()}`);
+    const response = await apiClient.get<SubmissionsResponse["data"]>(`${this.baseUrl}/vendor/my-submissions`, filters);
     return response.data;
   }
 
-  // Get submissions across every job the recruiter is staffed on (or a
-  // single job via filters.job_id) - shows everything by default.
-  async getAllSubmissions(filters: SubmissionFilters = {}): Promise<SubmissionsResponse> {
-    const params = new URLSearchParams();
-
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") {
-        params.append(key, value.toString());
-      }
+  // Totals for the summary cards, counted over everything the person can see.
+  async getSubmissionStats(companyName?: string): Promise<SubmissionStats> {
+    const response = await apiClient.get<SubmissionStats>(`${this.baseUrl}/stats`, {
+      company_name: companyName,
     });
-
-    const response = await apiClient.get(`${this.baseUrl}?${params.toString()}`);
-    return response.data;
+    return response.data.data!;
   }
 
   // Get submissions for a job (recruiters)
   async getJobSubmissions(jobId: string, filters: SubmissionFilters = {}): Promise<SubmissionsResponse> {
-    const params = new URLSearchParams();
-    
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") {
-        params.append(key, value.toString());
-      }
-    });
-
-    const response = await apiClient.get(`${this.baseUrl}/job/${jobId}?${params.toString()}`);
+    const response = await apiClient.get<SubmissionsResponse["data"]>(`${this.baseUrl}/job/${jobId}`, filters);
     return response.data;
   }
 
   // Get single submission
   async getSubmissionById(id: string): Promise<SingleSubmissionResponse> {
-    const response = await apiClient.get(`${this.baseUrl}/${id}`);
+    const response = await apiClient.get<SingleSubmissionResponse["data"]>(`${this.baseUrl}/${id}`);
     return response.data;
   }
 
   // Update submission status (recruiters)
   async updateSubmissionStatus(id: string, data: UpdateSubmissionStatusRequest): Promise<SingleSubmissionResponse> {
-    const response = await apiClient.put(`${this.baseUrl}/${id}/status`, data);
+    const response = await apiClient.put<SingleSubmissionResponse["data"]>(`${this.baseUrl}/${id}/status`, data);
     return response.data;
   }
 
   // Withdraw application (candidates)
-  async withdrawSubmission(id: string): Promise<{ success: boolean; message: string }> {
+  async withdrawSubmission(id: string): Promise<ApiResponse<unknown>> {
     const response = await apiClient.delete(`${this.baseUrl}/${id}/withdraw`);
     return response.data;
   }
 
-  // Helper methods
-  getStatusColor(status: SubmissionStatus): string {
-    const colorMap: Record<SubmissionStatus, string> = {
-      submitted: "bg-blue-100 text-blue-800",
-      under_review: "bg-yellow-100 text-yellow-800",
-      shortlisted: "bg-green-100 text-green-800",
-      interview_scheduled: "bg-purple-100 text-purple-800",
-      interviewed: "bg-indigo-100 text-indigo-800",
-      offered: "bg-emerald-100 text-emerald-800",
-      hired: "bg-green-100 text-green-800",
-      rejected: "bg-red-100 text-red-800",
-    };
-    return colorMap[status] || "bg-gray-100 text-gray-800";
-  }
-
-  getStatusLabel(status: SubmissionStatus): string {
-    const labelMap: Record<SubmissionStatus, string> = {
-      submitted: "Submitted",
-      under_review: "Under Review",
-      shortlisted: "Shortlisted",
-      interview_scheduled: "Interview Scheduled",
-      interviewed: "Interviewed",
-      offered: "Offered",
-      hired: "Hired",
-      rejected: "Rejected",
-    };
-    return labelMap[status] || status;
-  }
-
-  getNextPossibleStatuses(currentStatus: SubmissionStatus): SubmissionStatus[] {
-    const transitions: Record<SubmissionStatus, SubmissionStatus[]> = {
-      submitted: ["under_review", "rejected"],
-      under_review: ["shortlisted", "rejected"],
-      shortlisted: ["interview_scheduled", "rejected"],
-      interview_scheduled: ["interviewed", "rejected"],
-      interviewed: ["offered", "rejected"],
-      offered: ["hired", "rejected"],
-      hired: [],
-      rejected: [],
-    };
-    return transitions[currentStatus] || [];
-  }
-
   canWithdraw(status: SubmissionStatus): boolean {
     return !["hired", "rejected"].includes(status);
-  }
-
-  formatSubmissionDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
-
-  getSubmissionProgress(status: SubmissionStatus): number {
-    const progressMap: Record<SubmissionStatus, number> = {
-      submitted: 10,
-      under_review: 25,
-      shortlisted: 40,
-      interview_scheduled: 60,
-      interviewed: 75,
-      offered: 90,
-      hired: 100,
-      rejected: 0,
-    };
-    return progressMap[status] || 0;
   }
 }
 

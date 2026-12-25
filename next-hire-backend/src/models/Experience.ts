@@ -19,8 +19,7 @@ export interface ExperienceAttributes {
   updated_at?: Date;
 }
 
-export interface ExperienceCreationAttributes
-  extends Optional<ExperienceAttributes, "id" | "created_at" | "updated_at"> {}
+export type ExperienceCreationAttributes = Optional<ExperienceAttributes, "id" | "created_at" | "updated_at">;
 
 export class Experience
   extends Model<ExperienceAttributes, ExperienceCreationAttributes>
@@ -109,5 +108,5 @@ Experience.init(
         fields: ["is_current"],
       },
     ],
-  }
+  },
 );

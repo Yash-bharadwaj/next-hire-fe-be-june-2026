@@ -1,5 +1,6 @@
+import { getErrorMessage } from "@/lib/errors";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { recruiterService, JobProfitability } from "@/services/recruiterService";
 
 export interface ProfitabilityTotals {
@@ -8,7 +9,7 @@ export interface ProfitabilityTotals {
   totalOverheads: number;
   totalOneTimeCosts: number;
   grossMargin: number;
-  netMarginAfterOverheads: number;
+  operatingMargin: number;
   netMargin: number;
 }
 
@@ -18,7 +19,7 @@ const ZERO_TOTALS: ProfitabilityTotals = {
   totalOverheads: 0,
   totalOneTimeCosts: 0,
   grossMargin: 0,
-  netMarginAfterOverheads: 0,
+  operatingMargin: 0,
   netMargin: 0,
 };
 
@@ -42,10 +43,18 @@ export function computeProfitabilityTotals(profitability: JobProfitability | nul
     overheads.recruiterCommission + overheads.employeeBenefits + overheads.perDiems + (overheads.employerTaxes ?? 0);
   const totalOneTimeCosts = one_time_costs.reduce((sum, c) => sum + (c.amount || 0), 0);
   const grossMargin = totalRevenue - totalDirectCost;
-  const netMarginAfterOverheads = grossMargin - totalOverheads;
-  const netMargin = netMarginAfterOverheads - totalOneTimeCosts;
+  const operatingMargin = grossMargin - totalOverheads;
+  const netMargin = operatingMargin - totalOneTimeCosts;
 
-  return { totalRevenue, totalDirectCost, totalOverheads, totalOneTimeCosts, grossMargin, netMarginAfterOverheads, netMargin };
+  return {
+    totalRevenue,
+    totalDirectCost,
+    totalOverheads,
+    totalOneTimeCosts,
+    grossMargin,
+    operatingMargin,
+    netMargin,
+  };
 }
 
 // % of total revenue, edge-case-safe for zero/missing revenue (no NaN/Infinity).
@@ -54,7 +63,6 @@ export function formatPct(amount: number, totalRevenue: number): string {
 }
 
 export function useJobProfitability(jobId: string | undefined) {
-  const { toast } = useToast();
   const [profitability, setProfitability] = useState<JobProfitability | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -68,16 +76,11 @@ export function useJobProfitability(jobId: string | undefined) {
       const res = await recruiterService.getJobProfitability(jobId);
       setProfitability(res.data.profitability);
       savedSnapshotRef.current = JSON.stringify(res.data.profitability);
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message || "Failed to load profitability",
-        variant: "destructive",
-      });
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't load profitability"));
     } finally {
       setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId]);
 
   useEffect(() => {
@@ -100,14 +103,10 @@ export function useJobProfitability(jobId: string | undefined) {
       });
       setProfitability(res.data.profitability);
       savedSnapshotRef.current = JSON.stringify(res.data.profitability);
-      toast({ title: "Profitability saved" });
+      toast.success("Profitability saved");
       return true;
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message || "Failed to save profitability",
-        variant: "destructive",
-      });
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't save profitability"));
       return false;
     } finally {
       setSaving(false);

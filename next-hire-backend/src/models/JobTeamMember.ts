@@ -7,12 +7,7 @@ import { Job } from "./Job";
 // on Job (created_by/assigned_to/primary_recruiter_id/account_manager_id).
 // Lets multiple people of any role (sourcers, coordinators, a second
 // recruiter, etc.) be added to or removed from a job's team.
-export type JobTeamMemberRole =
-  | "recruiter"
-  | "sourcer"
-  | "account_manager"
-  | "coordinator"
-  | "other";
+export type JobTeamMemberRole = "recruiter" | "sourcer" | "account_manager" | "coordinator" | "other";
 
 export interface JobTeamMemberAttributes {
   id: string;
@@ -24,8 +19,10 @@ export interface JobTeamMemberAttributes {
   updated_at?: Date;
 }
 
-export interface JobTeamMemberCreationAttributes
-  extends Optional<JobTeamMemberAttributes, "id" | "role" | "created_at" | "updated_at"> {}
+export type JobTeamMemberCreationAttributes = Optional<
+  JobTeamMemberAttributes,
+  "id" | "role" | "created_at" | "updated_at"
+>;
 
 export class JobTeamMember
   extends Model<JobTeamMemberAttributes, JobTeamMemberCreationAttributes>
@@ -41,6 +38,7 @@ export class JobTeamMember
   public readonly updated_at!: Date;
 
   // Associations
+  public job?: Job;
   public member?: User;
   public addedBy?: User;
 }
@@ -88,9 +86,6 @@ JobTeamMember.init(
     sequelize,
     modelName: "JobTeamMember",
     tableName: "job_team_members",
-    indexes: [
-      { fields: ["job_id"] },
-      { unique: true, fields: ["job_id", "user_id"] },
-    ],
-  }
+    indexes: [{ fields: ["job_id"] }, { unique: true, fields: ["job_id", "user_id"] }],
+  },
 );

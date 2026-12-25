@@ -1,4 +1,7 @@
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field } from "@/components/shared/Field";
 import { useState } from "react";
+import { showNotAvailableYet } from "@/lib/bulk";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -109,13 +112,13 @@ const BusinessPartnerDetailPersonalizationSettings = ({ isOpen, onClose, onSave,
       case "tabs": return "text-green-600";
       case "overview": return "text-purple-600";
       case "statistics": return "text-orange-600";
-      default: return "text-gray-600";
+      default: return "text-muted-foreground";
     }
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-7xl max-h-[90vh] overflow-hidden flex flex-col">
+      <DialogContent size="full" className="overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>Business Partner Detail Personalization Settings</DialogTitle>
         </DialogHeader>
@@ -212,16 +215,11 @@ const BusinessPartnerDetailPersonalizationSettings = ({ isOpen, onClose, onSave,
                     </Select>
                   </TableCell>
                   <TableCell>
-                    <input 
-                      type="checkbox"
-                      checked={setting.defaultFromProfile || false}
-                      onChange={(e) => {
+                    <Checkbox aria-label="Fill in from the profile" checked={setting.defaultFromProfile || false} onCheckedChange={(checked) => {
                         setSettings(settings.map(s => 
-                          s.id === setting.id ? { ...s, defaultFromProfile: e.target.checked } : s
+                          s.id === setting.id ? { ...s, defaultFromProfile: checked === true } : s
                         ));
-                      }}
-                      className="rounded border-gray-300"
-                    />
+                      }} />
                   </TableCell>
                   <TableCell>
                     <Select 
@@ -250,10 +248,7 @@ const BusinessPartnerDetailPersonalizationSettings = ({ isOpen, onClose, onSave,
                       variant="outline"
                       size="sm"
                       disabled={!(setting.properties === "lov-single" || setting.properties === "lov-multiselect")}
-                      onClick={() => {
-                        console.log("Manage LOV for", setting.name);
-                      }}
-                      className="text-xs"
+                      onClick={showNotAvailableYet}
                     >
                       {(setting.properties === "lov-single" || setting.properties === "lov-multiselect") ? "Link" : "Manage"}
                     </Button>
@@ -269,7 +264,7 @@ const BusinessPartnerDetailPersonalizationSettings = ({ isOpen, onClose, onSave,
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-medium">Custom Fields</h3>
             <Button onClick={() => setShowAddField(true)} variant="outline" size="sm">
-              <Plus className="h-4 w-4 mr-2" />
+              <Plus />
               Add Field
             </Button>
           </div>
@@ -277,18 +272,16 @@ const BusinessPartnerDetailPersonalizationSettings = ({ isOpen, onClose, onSave,
           {showAddField && (
             <div className="space-y-4 p-4 border rounded-lg bg-muted/50">
               <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <Label htmlFor="field-name">Field Name</Label>
-                  <Input
+                <Field label="Field Name" htmlFor="field-name">
+<Input
                     id="field-name"
                     value={newFieldName}
                     onChange={(e) => setNewFieldName(e.target.value)}
                     placeholder="Enter field name"
                   />
-                </div>
-                <div>
-                  <Label htmlFor="field-type">Field Type</Label>
-                  <Select value={newFieldType} onValueChange={(value: any) => setNewFieldType(value)}>
+</Field>
+                <Field label="Field Type">
+<Select value={newFieldType} onValueChange={(value: any) => setNewFieldType(value)}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -300,10 +293,9 @@ const BusinessPartnerDetailPersonalizationSettings = ({ isOpen, onClose, onSave,
                       <SelectItem value="number">Number</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
-                <div>
-                  <Label htmlFor="field-category">Section</Label>
-                  <Select value={newFieldCategory} onValueChange={(value: any) => setNewFieldCategory(value)}>
+</Field>
+                <Field label="Section">
+<Select value={newFieldCategory} onValueChange={(value: any) => setNewFieldCategory(value)}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -314,7 +306,7 @@ const BusinessPartnerDetailPersonalizationSettings = ({ isOpen, onClose, onSave,
                       <SelectItem value="statistics">Statistics</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
+</Field>
               </div>
               <div className="flex gap-2">
                 <Button onClick={handleAddCustomField} size="sm">

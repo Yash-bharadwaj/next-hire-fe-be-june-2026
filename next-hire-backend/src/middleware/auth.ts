@@ -1,4 +1,8 @@
 import { Request, Response, NextFunction } from "express";
+import type { RecordRule } from "../access/records";
+import { RULES, type Audience, type RuleName } from "../access/rules";
+import { assertRecruiters } from "../access/people";
+import { User } from "../models";
 import { verifyToken, JWTPayload } from "../utils/jwt";
 import { createError } from "./errorHandler";
 
@@ -9,64 +13,55 @@ export interface AuthenticatedRequest extends Request {
 // Export alias for AuthRequest
 export type AuthRequest = AuthenticatedRequest;
 
-export const authenticate = (
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): void => {
-  try {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      throw createError("Access token required", 401);
-    }
-
-    const token = authHeader.substring(7); // Remove 'Bearer ' prefix
-    const decoded = verifyToken(token);
-
-    if (!decoded) {
-      throw createError("Invalid or expired token", 401);
-    }
-
-    req.user = decoded;
-    next();
-  } catch (error) {
-    next(error);
-  }
+/**
+ * The person behind a sign-in, or null when it no longer counts: it expired,
+ * the account is not active, or the password was changed since.
+ */
+export const findSignedIn = async (token: string, isRefreshToken = false): Promise<User | null> => {
+  const claims = verifyToken(token, isRefreshToken);
+  if (!claims) return null;
+  const user = await User.findByPk(claims.userId, {
+    attributes: ["id", "email", "role", "status", "session_version"],
+  });
+  const isCurrent = user?.status === "active" && user.session_version === (claims.session ?? 0);
+  return isCurrent ? user : null;
 };
 
-export const authorize = (...roles: string[]) => {
-  return (
-    req: AuthenticatedRequest,
-    res: Response,
-    next: NextFunction
-  ): void => {
-    if (!req.user) {
-      return next(createError("Authentication required", 401));
-    }
+/** Fields that put a person on a record. Whatever the route, that person has to be a recruiter. */
+const PEOPLE_FIELDS = ["assigned_to", "primary_recruiter_id", "account_manager_id", "interviewer_id", "assignee_id"];
 
-    if (!roles.includes(req.user.role)) {
-      return next(createError("Insufficient permissions", 403));
-    }
+/** The id of the record a request is about: "/jobs/:jobId", "/jobs/:id", or `submission_id` sent along. */
+const namedRecord = ({ params, body }: Request, { param }: RecordRule): string =>
+  params[`${param}Id`] ?? params.id ?? String(body?.[`${param}_id`] ?? "");
 
-    next();
+/**
+ * The one place that decides whether a request goes through: who is asking,
+ * whether the rule names them, whether the record is theirs, and whether the
+ * people they put on it may be there. Used by accessRouter.
+ */
+export const requireAccess = (rule: RuleName) => {
+  const audience: Audience = RULES[rule];
+
+  return async (req: AuthenticatedRequest, _res: Response, next: NextFunction): Promise<void> => {
+    if (audience === "visitor") return next();
+    try {
+      const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+      const user = token ? await findSignedIn(token) : null;
+      if (user) req.user = { userId: user.id, email: user.email, role: user.role };
+
+      // An expired sign-in still gets the visitor's view.
+      if (audience === "anyone") return next();
+      if (!token) throw createError("Access token required", 401);
+      if (!user) throw createError("Invalid or expired token", 401);
+
+      const isRecordRule = "assertAllowed" in audience;
+      const roles = isRecordRule ? audience.roles : audience;
+      if (!roles.includes(user.role)) throw createError("Insufficient permissions", 403);
+      if (isRecordRule) await audience.assertAllowed({ userId: user.id, role: user.role }, namedRecord(req, audience));
+      if (req.method !== "GET") await assertRecruiters(PEOPLE_FIELDS.map((field) => req.body?.[field]));
+      next();
+    } catch (error) {
+      next(error);
+    }
   };
 };
-
-// Middleware to check if user is candidate
-export const candidateOnly = authorize("candidate");
-
-// Middleware to check if user is recruiter
-export const recruiterOnly = authorize("recruiter");
-
-// Middleware to check if user is vendor
-export const vendorOnly = authorize("vendor");
-
-// Middleware to check if user is recruiter or admin
-export const recruiterOrAdmin = authorize("recruiter", "admin");
-
-// Export alias for auth
-export const auth = authenticate;
-
-// Export alias for protect
-export const protect = authenticate;

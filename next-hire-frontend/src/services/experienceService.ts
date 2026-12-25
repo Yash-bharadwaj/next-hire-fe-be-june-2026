@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api";
+import { type ApiResponse, apiClient } from "@/lib/api";
 
 export interface Experience {
   id: string;
@@ -21,15 +21,14 @@ export interface CreateExperienceRequest {
   company_name: string;
   location?: string;
   start_date: string;
-  end_date?: string;
+  end_date?: string | null;
   is_current: boolean;
   description?: string;
   achievements?: string[];
   technologies?: string[];
 }
 
-export interface UpdateExperienceRequest
-  extends Partial<CreateExperienceRequest> {}
+export type UpdateExperienceRequest = Partial<CreateExperienceRequest>;
 
 export interface ExperienceResponse {
   success: boolean;
@@ -50,28 +49,21 @@ class ExperienceService {
   private baseUrl = "/experience";
 
   async getExperiences(): Promise<ExperienceResponse> {
-    const response = await apiClient.get(this.baseUrl);
+    const response = await apiClient.get<ExperienceResponse["data"]>(this.baseUrl);
     return response.data;
   }
 
-  async createExperience(
-    data: CreateExperienceRequest
-  ): Promise<SingleExperienceResponse> {
-    const response = await apiClient.post(this.baseUrl, data);
+  async createExperience(data: CreateExperienceRequest): Promise<SingleExperienceResponse> {
+    const response = await apiClient.post<SingleExperienceResponse["data"]>(this.baseUrl, data);
     return response.data;
   }
 
-  async updateExperience(
-    id: string,
-    data: UpdateExperienceRequest
-  ): Promise<SingleExperienceResponse> {
-    const response = await apiClient.put(`${this.baseUrl}/${id}`, data);
+  async updateExperience(id: string, data: UpdateExperienceRequest): Promise<SingleExperienceResponse> {
+    const response = await apiClient.put<SingleExperienceResponse["data"]>(`${this.baseUrl}/${id}`, data);
     return response.data;
   }
 
-  async deleteExperience(
-    id: string
-  ): Promise<{ success: boolean; message: string }> {
+  async deleteExperience(id: string): Promise<ApiResponse<unknown>> {
     const response = await apiClient.delete(`${this.baseUrl}/${id}`);
     return response.data;
   }

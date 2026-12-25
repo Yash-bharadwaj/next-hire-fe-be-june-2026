@@ -1,0 +1,39 @@
+import type { AccessRouter } from "../access/accessRouter";
+import authRoutes from "./auth";
+import candidateRoutes from "./candidate";
+import recruiterRoutes from "./recruiter";
+import vendorRoutes from "./vendor";
+import jobRoutes from "./jobs";
+import submissionRoutes from "./submissions";
+import experienceRoutes from "./experience";
+import skillsRoutes from "./skills";
+import candidateSearchRoutes from "./candidateSearch";
+import interviewRoutes from "./interviews";
+import placementRoutes from "./placements";
+import businessPartnerRoutes from "./businessPartners";
+import dashboardRoutes from "./dashboard";
+import fileRoutes from "./files";
+import calendarEventRoutes from "./calendarEvents";
+import ticketRoutes from "./tickets";
+import locationRoutes from "./locations";
+
+/** The whole API. Only routers that name a rule for every route fit in here. */
+export const API: Record<string, AccessRouter> = {
+  "/auth": authRoutes,
+  "/candidate": candidateRoutes,
+  "/recruiter": recruiterRoutes,
+  "/vendor": vendorRoutes,
+  "/jobs": jobRoutes,
+  "/submissions": submissionRoutes,
+  "/experience": experienceRoutes,
+  "/skills": skillsRoutes,
+  "/candidate-search": candidateSearchRoutes,
+  "/interviews": interviewRoutes,
+  "/placements": placementRoutes,
+  "/business-partners": businessPartnerRoutes,
+  "/dashboard": dashboardRoutes,
+  "/files": fileRoutes,
+  "/calendar-events": calendarEventRoutes,
+  "/tickets": ticketRoutes,
+  "/locations": locationRoutes,
+};

@@ -1,6 +1,6 @@
-import { Router } from "express";
+import { accessRouter } from "../access/accessRouter";
+import { aiLimiter } from "../middleware/rateLimits";
 import { body, param, query } from "express-validator";
-import { auth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { generalDocumentUpload } from "../middleware/upload";
 import {
@@ -24,18 +24,12 @@ import {
   assignInterviewAiAgent,
 } from "../controllers/interviewController";
 
-const router = Router();
+const router = accessRouter();
 
 // Validation rules
 const paginationValidation = [
-  query("page")
-    .optional()
-    .isInt({ min: 1 })
-    .withMessage("Page must be a positive integer"),
-  query("limit")
-    .optional()
-    .isInt({ min: 1, max: 100 })
-    .withMessage("Limit must be between 1 and 100"),
+  query("page").optional().isInt({ min: 1 }).withMessage("Page must be a positive integer"),
+  query("limit").optional().isInt({ min: 1, max: 100 }).withMessage("Limit must be between 1 and 100"),
   query("status")
     .optional()
     .isIn(["scheduled", "in_progress", "completed", "cancelled", "no_show"])
@@ -44,18 +38,9 @@ const paginationValidation = [
     .optional()
     .isIn(["phone", "video", "in_person", "technical", "behavioral"])
     .withMessage("Invalid interview type"),
-  query("date_from")
-    .optional()
-    .isISO8601()
-    .withMessage("Invalid date format for date_from"),
-  query("date_to")
-    .optional()
-    .isISO8601()
-    .withMessage("Invalid date format for date_to"),
-  query("submission_id")
-    .optional()
-    .isUUID()
-    .withMessage("Valid submission ID is required"),
+  query("date_from").optional().isISO8601().withMessage("Invalid date format for date_from"),
+  query("date_to").optional().isISO8601().withMessage("Invalid date format for date_to"),
+  query("submission_id").optional().isUUID().withMessage("Valid submission ID is required"),
 ];
 
 const addNoteValidation = buildAddNoteValidation("interview");
@@ -64,106 +49,83 @@ const noteIdValidation = buildNoteIdValidation("interview");
 const attachmentValidation = buildAttachmentValidation("interview");
 
 const createInterviewValidation = [
-  body("submission_id")
-    .isUUID()
-    .withMessage("Valid submission ID is required"),
+  body("submission_id").isUUID().withMessage("Valid submission ID is required"),
   body("interview_type")
     .optional()
     .isIn(["phone", "video", "in_person", "technical", "behavioral"])
     .withMessage("Invalid interview type"),
-  body("scheduled_at")
-    .isISO8601()
-    .withMessage("Valid scheduled date/time is required"),
+  body("scheduled_at").isISO8601().withMessage("Valid scheduled date/time is required"),
   body("duration_minutes")
     .optional()
     .isInt({ min: 15, max: 480 })
     .withMessage("Duration must be between 15 and 480 minutes"),
-  body("interviewer_id")
-    .optional()
-    .isUUID()
-    .withMessage("Valid interviewer ID required"),
-  body("location")
-    .optional()
-    .isString()
-    .withMessage("Location must be a string"),
-  body("meeting_link")
-    .optional()
-    .isURL()
-    .withMessage("Meeting link must be a valid URL"),
+  body("interviewer_id").optional().isUUID().withMessage("Valid interviewer ID required"),
+  body("location").optional().isString().withMessage("Location must be a string"),
+  body("meeting_link").optional().isURL().withMessage("Meeting link must be a valid URL"),
 ];
 
 const updateInterviewValidation = [
   param("id").isUUID().withMessage("Valid interview ID is required"),
   body("interview_type")
-    .optional()
+    .optional({ values: "null" })
     .isIn(["phone", "video", "in_person", "technical", "behavioral"])
     .withMessage("Invalid interview type"),
-  body("scheduled_at")
-    .optional()
-    .isISO8601()
-    .withMessage("Valid scheduled date/time required"),
+  body("scheduled_at").optional({ values: "null" }).isISO8601().withMessage("Valid scheduled date/time required"),
   body("duration_minutes")
-    .optional()
+    .optional({ values: "null" })
     .isInt({ min: 15, max: 480 })
     .withMessage("Duration must be between 15 and 480 minutes"),
   body("status")
-    .optional()
+    .optional({ values: "null" })
     .isIn(["scheduled", "in_progress", "completed", "cancelled", "no_show"])
     .withMessage("Invalid status"),
-  body("rating")
-    .optional()
-    .isInt({ min: 1, max: 5 })
-    .withMessage("Rating must be between 1 and 5"),
-  body("location").optional().isString().withMessage("Location must be a string"),
-  body("meeting_link").optional().isURL().withMessage("Meeting link must be a valid URL"),
-  body("interviewer_id").optional().isUUID().withMessage("Valid interviewer ID is required"),
-  body("notes").optional().isString().withMessage("Notes must be a string"),
-  body("feedback").optional().isString().withMessage("Feedback must be a string"),
+  body("rating").optional({ values: "null" }).isInt({ min: 1, max: 5 }).withMessage("Rating must be between 1 and 5"),
+  body("location").optional({ values: "null" }).isString().withMessage("Location must be a string"),
+  body("meeting_link").optional({ values: "null" }).isURL().withMessage("Meeting link must be a valid URL"),
+  body("interviewer_id").optional({ values: "null" }).isUUID().withMessage("Valid interviewer ID is required"),
+  body("notes").optional({ values: "null" }).isString().withMessage("Notes must be a string"),
+  body("feedback").optional({ values: "null" }).isString().withMessage("Feedback must be a string"),
 ];
 
-const interviewIdValidation = [
-  param("id").isUUID().withMessage("Valid interview ID is required"),
-];
-
-// All routes require authentication
-router.use(auth);
+const interviewIdValidation = [param("id").isUUID().withMessage("Valid interview ID is required")];
 
 // Get interviews with filters
-router.get("/", paginationValidation, validate, getInterviews);
+router.get("/", "interview.list", paginationValidation, validate, getInterviews);
 
 // Get interview statistics
-router.get("/stats", getInterviewStats);
+router.get("/stats", "interview.list", getInterviewStats);
 
 // Get single interview
-router.get("/:id", getInterviewById);
+router.get("/:id", "interview.view", getInterviewById);
 
 // Create interview (recruiters only)
-router.post("/", createInterviewValidation, validate, createInterview);
+router.post("/", "interview.schedule", createInterviewValidation, validate, createInterview);
 
 // Update interview
-router.put("/:id", updateInterviewValidation, validate, updateInterview);
+router.put("/:id", "interview.edit", updateInterviewValidation, validate, updateInterview);
 
 // Delete interview (recruiters only)
-router.delete("/:id", interviewIdValidation, validate, deleteInterview);
+router.delete("/:id", "interview.manage", interviewIdValidation, validate, deleteInterview);
 
 // Send a reminder email to the candidate (recruiters only)
-router.post("/:id/send-reminder", interviewIdValidation, validate, sendInterviewReminder);
+router.post("/:id/send-reminder", "interview.manage", interviewIdValidation, validate, sendInterviewReminder);
 
 // Have the AI agent (re-)score this candidate against the job (recruiters only)
-router.post("/:id/ai-score", interviewIdValidation, validate, assignInterviewAiAgent);
+router.post("/:id/ai-score", "interview.manage", aiLimiter, interviewIdValidation, validate, assignInterviewAiAgent);
 
 // Notes
-router.post("/:id/notes", addNoteValidation, validate, addInterviewNote);
-router.put("/:id/notes/:noteId", updateNoteValidation, validate, updateInterviewNote);
-router.delete("/:id/notes/:noteId", noteIdValidation, validate, deleteInterviewNote);
+router.post("/:id/notes", "interview.comment", addNoteValidation, validate, addInterviewNote);
+router.put("/:id/notes/:noteId", "interview.comment", updateNoteValidation, validate, updateInterviewNote);
+router.delete("/:id/notes/:noteId", "interview.comment", noteIdValidation, validate, deleteInterviewNote);
 
 // Documents (uploaded file or pasted URL)
 router.post(
   "/:id/attachments",
+  "interview.comment",
   generalDocumentUpload.single("file"),
   attachmentValidation,
   validate,
-  addInterviewAttachment
+  addInterviewAttachment,
 );
 
 export default router;

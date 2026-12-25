@@ -1,29 +1,9 @@
 export type CsvColumn<T> = {
   header: string;
-  accessor: (row: T) => any;
+  accessor: (row: T) => string | number | boolean | null | undefined;
 };
 
-const escapeCsv = (value: any) => {
-  if (value === null || value === undefined) return "";
-  const str = String(value);
-  if (/[",\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-};
-
-export const downloadCsv = <T>(
-  filename: string,
-  rows: T[],
-  columns: CsvColumn<T>[]
-) => {
-  const header = columns.map((col) => escapeCsv(col.header)).join(",");
-  const body = rows
-    .map((row) => columns.map((col) => escapeCsv(col.accessor(row))).join(","))
-    .join("\n");
-
-  const csvContent = `${header}\n${body}`;
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+export const downloadBlob = (filename: string, blob: Blob) => {
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -34,3 +14,22 @@ export const downloadCsv = <T>(
   window.URL.revokeObjectURL(url);
 };
 
+/** Spreadsheets run text that starts like this as a formula. Phone numbers and amounts are fine. */
+const looksLikeFormula = (text: string) => /^[=@\t\r]|^[+-](?![\d\s().-]*$)/.test(text);
+
+const escapeCsv = (value: unknown) => {
+  if (value === null || value === undefined) return "";
+  const str = looksLikeFormula(String(value)) ? `'${value}` : String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+};
+
+export const buildCsv = <T>(rows: T[], columns: CsvColumn<T>[]) =>
+  [columns.map((col) => col.header), ...rows.map((row) => columns.map((col) => col.accessor(row)))]
+    .map((cells) => cells.map(escapeCsv).join(","))
+    .join("\n");
+
+export const downloadCsv = <T>(filename: string, rows: T[], columns: CsvColumn<T>[]) =>
+  downloadBlob(filename, new Blob([buildCsv(rows, columns)], { type: "text/csv;charset=utf-8;" }));

@@ -141,12 +141,12 @@ used for three distinct jobs:
 ### 4.2 Model fallback chain
 
 For (2) and (3), the backend tries several models **in order** and uses the
-first one that responds successfully — this protects against any single
+first one that responds successfully (the list is `GENERATION_MODELS` in
+`next-hire-backend/src/services/aiParsingService.ts`) — this protects against any single
 model being temporarily overloaded or rate-limited:
 
 ```
-gemini-2.5-flash → gemini-2.0-flash-001 → gemini-2.0-flash
-  → gemini-flash-latest → gemini-2.5-flash-lite → gemini-2.0-flash-lite
+gemini-3.5-flash-lite → gemini-flash-lite-latest → gemini-flash-latest
 ```
 
 Each attempt has a 15-second timeout. If **all** models fail (e.g. the

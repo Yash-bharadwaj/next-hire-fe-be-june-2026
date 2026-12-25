@@ -1,21 +1,12 @@
+import { Spinner } from "@/components/ui/spinner";
 import * as React from "react";
-import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
+import { Check, ChevronsUpDown } from "lucide-react";
 
+import { useFieldProps } from "@/components/ui/field-context";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export interface ComboboxOption {
   value: string;
@@ -32,6 +23,7 @@ interface ComboboxProps {
   disabled?: boolean;
   loading?: boolean;
   className?: string;
+  id?: string;
   maxResults?: number;
 }
 
@@ -48,15 +40,14 @@ export function Combobox({
   disabled,
   loading,
   className,
+  id,
   maxResults = 150,
 }: ComboboxProps) {
+  const field = useFieldProps(id);
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
 
-  const selected = React.useMemo(
-    () => options.find((o) => o.value === value),
-    [options, value]
-  );
+  const selected = React.useMemo(() => options.find((o) => o.value === value), [options, value]);
 
   const filtered = React.useMemo(() => {
     if (!search.trim()) return options.slice(0, maxResults);
@@ -82,36 +73,29 @@ export function Combobox({
     >
       <PopoverTrigger asChild>
         <Button
+          {...field}
           type="button"
           variant="outline"
           role="combobox"
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            "w-full justify-between font-normal",
+            "w-full justify-between font-normal aria-[invalid=true]:border-red-500",
             !selected && "text-muted-foreground",
-            className
+            className,
           )}
         >
           <span className="truncate">{selected ? selected.label : placeholder}</span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        className="p-0"
-        style={{ width: "var(--radix-popover-trigger-width)" }}
-        align="start"
-      >
+      <PopoverContent className="p-0" style={{ width: "var(--radix-popover-trigger-width)" }} align="start">
         <Command shouldFilter={false}>
-          <CommandInput
-            placeholder={searchPlaceholder}
-            value={search}
-            onValueChange={setSearch}
-          />
+          <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={setSearch} />
           <CommandList>
             {loading ? (
               <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner className="text-primary" />
                 Loading...
               </div>
             ) : (
@@ -128,12 +112,7 @@ export function Combobox({
                         setOpen(false);
                       }}
                     >
-                      <Check
-                        className={cn(
-                          "mr-2 h-4 w-4",
-                          value === option.value ? "opacity-100" : "opacity-0"
-                        )}
-                      />
+                      <Check className={cn("mr-2 h-4 w-4", value === option.value ? "opacity-100" : "opacity-0")} />
                       <span className="truncate">{option.label}</span>
                     </CommandItem>
                   ))}
