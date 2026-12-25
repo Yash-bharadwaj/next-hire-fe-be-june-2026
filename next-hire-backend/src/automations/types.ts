@@ -38,6 +38,17 @@ export interface Timing {
 interface AnyAction {
   /** How long after the event it is done. Left out: right away. */
   wait?: Pick<Timing, "amount" | "unit">;
+  /** It is prepared, and only done once the owner says yes. */
+  approve?: true;
+}
+
+/** A detail to keep from a receiver's answer, for the actions that come after. */
+export interface KeptDetail {
+  /** How texts refer to it: "{{answer.employee_number}}". */
+  key: string;
+  label: string;
+  /** Where it is in the answer, such as "data.employee.id". */
+  path: string;
 }
 
 export interface WebhookAction extends AnyAction {
@@ -45,6 +56,11 @@ export interface WebhookAction extends AnyAction {
   connection_id: string;
   /** Private fields to send as well, such as "candidate.phone". They are left out unless named here. */
   include?: string[];
+  /** Our details under the receiver's own names. Then only those are sent. */
+  mapping_id?: string;
+  /** The actions after it wait until the receiver has answered. */
+  awaits_answer?: true;
+  keep?: KeptDetail[];
 }
 
 /** Who an action is for: the automation's owner, the job's recruiter, or the id of someone in the team. */
@@ -73,18 +89,77 @@ export interface NoticeAction extends AnyAction {
 export interface EmailAction extends AnyAction {
   kind: "email";
   to: Person | "candidate";
-  title: string;
-  text: string;
+  /** Either a template, or a subject and text of its own. */
+  template_id?: string;
+  title?: string;
+  text?: string;
+  /** A document template whose document comes along as a PDF. */
+  attachment_id?: string;
+  /** Also between evening and morning, when candidates normally get no emails. */
+  at_night?: true;
+}
+
+export interface DocumentAction extends AnyAction {
+  kind: "document";
+  template_id: string;
 }
 
 export const TIME_UNITS: Record<Timing["unit"], number> = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 
 /** What an automation does. AI agents become a further kind of this. */
-export type Action = WebhookAction | TaskAction | NoticeAction | EmailAction;
+export type Action = WebhookAction | TaskAction | NoticeAction | EmailAction | DocumentAction;
 export type ActionKind = Action["kind"];
 
+/** One place of a template or mapping, with what filled it. Null: the record has no such detail. */
+export interface FilledPlace {
+  name: string;
+  value: string | null;
+}
+
+/** A part of an email or document. Its texts can hold fields. */
+export type Block =
+  | { type: "heading" | "text"; text: string }
+  | { type: "details"; rows: { label: string; text: string }[] }
+  /** The entries of a list field, or the records of a list. See RECORD_LISTS in catalogue.ts. */
+  | { type: "list"; list: string }
+  /** A QR code of a text, such as the link of an interview. */
+  | { type: "code"; text: string; label?: string }
+  | { type: "line" };
+
+export interface Paper {
+  size: "A4" | "Letter";
+  direction: "portrait" | "landscape";
+}
+
+export interface TemplateContent {
+  blocks: Block[];
+  /** Above and below a document, such as the agency's address. */
+  header?: string;
+  footer?: string;
+  paper?: Paper;
+}
+
+/** The names a receiver expects, each with the text that goes there. */
+export interface MappingContent {
+  fields: { name: string; text: string }[];
+}
+
+export type FilledBlock =
+  | Exclude<Block, { type: "list" }>
+  | { type: "bullets"; items: string[] }
+  | { type: "table"; columns: string[]; rows: string[][] };
+
+/** A finished email or document, kept as it was so that it can always be shown again. */
+export interface FilledDocument extends Omit<TemplateContent, "blocks"> {
+  title: string;
+  blocks: FilledBlock[];
+}
+
 /** What an action sent or made, for the run's page. */
-export type ActionRequest = { url: string; body: string } | { to: string; title: string; text?: string };
+export type ActionRequest = { places?: FilledPlace[] } & (
+  | { url: string; body: string }
+  | { to?: string; title: string; text?: string; document?: FilledDocument; attachment?: FilledDocument }
+);
 
 export type ProblemCode =
   | "timeout"
@@ -106,6 +181,13 @@ export type ProblemCode =
   | "email_off"
   | "email_failed"
   | "email_limit"
+  | "no_template"
+  | "to_approve"
+  | "details_missing"
+  | "declined"
+  | "opted_out"
+  | "night"
+  | "not_reached"
   | "internal";
 
 export interface RunProblem {

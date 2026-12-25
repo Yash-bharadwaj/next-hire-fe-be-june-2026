@@ -1,53 +1,17 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:net";
-import { after, test } from "node:test";
-import { startServer } from "./helpers.mjs";
+import { test } from "node:test";
+import { startMailServer, startServer } from "./helpers.mjs";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-/** A mail server that keeps what it gets. */
-const mails = [];
-const mailServer = createServer((socket) => {
-  let text = "";
-  let isMessage = false;
-  const say = (line) => socket.write(`${line}\r\n`);
-  say("220 test");
-  socket.on("error", () => {});
-  socket.on("data", (part) => {
-    text += part;
-    for (;;) {
-      const end = text.indexOf(isMessage ? "\r\n.\r\n" : "\r\n");
-      if (end < 0) return;
-      const line = text.slice(0, end);
-      text = text.slice(end + (isMessage ? 5 : 2));
-      if (isMessage) {
-        mails.push(line);
-        isMessage = false;
-        say("250 kept");
-      } else if (/^EHLO/i.test(line)) {
-        say("250-test");
-        say("250 AUTH PLAIN");
-      } else if (/^AUTH/i.test(line)) say("235 welcome");
-      else if (/^DATA/i.test(line)) {
-        isMessage = true;
-        say("354 go on");
-      } else if (/^QUIT/i.test(line)) socket.end("221 bye\r\n");
-      else say("250 fine");
-    }
-  });
-});
-await new Promise((resolve) => mailServer.listen(0, "127.0.0.1", resolve));
-after(() => mailServer.close());
+const { mails, settings: mailSettings } = await startMailServer();
 
 const { call, get, newAccount, runSql, recruiter, candidate } = await startServer({
   AUTOMATION_RETRY_MS: "50,50",
   AUTOMATION_EMAILS_PER_DAY: "4",
-  SMTP_HOST: "127.0.0.1",
-  SMTP_PORT: String(mailServer.address().port),
-  SMTP_USER: "test",
-  SMTP_PASS: "test",
-  FROM_EMAIL: "app@example.com",
+  AUTOMATION_NIGHT: "off",
+  ...mailSettings,
 });
 const colleague = await newAccount("recruiter");
 

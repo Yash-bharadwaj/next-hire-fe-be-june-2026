@@ -1,8 +1,9 @@
-import { findField, type ModuleKey } from "./catalogue";
-import type { AutomationContext } from "./types";
+import { findField, MODULES, type ModuleKey } from "./catalogue";
+import type { AutomationContext, FilledPlace } from "./types";
 
 /** "{{candidate.first_name}}" in a text stands for that detail of the record. */
 const PLACE = /\{\{\s*([\w.]+)\s*\}\}/g;
+const ONLY_A_PLACE = /^\s*\{\{\s*([\w.]+)\s*\}\}\s*$/;
 
 /** The fields that a text mentions, such as "candidate.first_name". */
 export const fieldsIn = (text: string): string[] => [...text.matchAll(PLACE)].map(([, path]) => path);
@@ -34,18 +35,47 @@ const inWords = (path: string, value: unknown, type: string | undefined, timeZon
     case "number":
       return Number(value).toLocaleString("en-US");
     default:
-      return String(value);
+      return typeof value === "object" ? JSON.stringify(value) : String(value);
   }
 };
 
-/** A text with the record's details in place of the fields it mentions. */
-export const fillIn = (text: string, module: ModuleKey, context: AutomationContext, timeZone = "UTC"): string =>
-  text
-    .replace(PLACE, (_whole, path: string) => {
-      const [part, name] = path.split(".");
-      return inWords(path, context[part]?.[name], findField(module, path)?.type, timeZone);
-    })
-    .trim();
+/** "Candidate: First name" */
+export const nameOf = (module: ModuleKey, path: string): string => {
+  const [part] = path.split(".");
+  const field = findField(module, path);
+  return field ? `${MODULES[part as ModuleKey].label}: ${field.label}` : path;
+};
+
+/** Puts a record's details in texts, and remembers which places it filled and with what. */
+export const createFiller = (module: ModuleKey, context: AutomationContext, timeZone = "UTC") => {
+  const filled = new Map<string, string>();
+
+  const raw = (path: string): unknown => {
+    const [part, name] = path.split(".");
+    return context[part]?.[name] ?? null;
+  };
+  const words = (path: string) => inWords(path, raw(path), findField(module, path)?.type, timeZone);
+
+  return {
+    fill: (text: string): string =>
+      text
+        .replace(PLACE, (_whole, path: string) => {
+          const value = words(path);
+          filled.set(path, value);
+          return value;
+        })
+        .trim(),
+    /** For a text that is nothing but one detail: that detail as it is stored, so a number stays a number. */
+    valueOf: (text: string): unknown => {
+      const path = ONLY_A_PLACE.exec(text)?.[1];
+      return path ? raw(path) : undefined;
+    },
+    places: (): FilledPlace[] =>
+      [...filled].map(([path, value]) => ({ name: nameOf(module, path), value: value || null })),
+  };
+};
+
+export type Filler = ReturnType<typeof createFiller>;
 
 export const isTimeZone = (value: unknown): value is string => {
   try {
@@ -61,4 +91,23 @@ export const dayFromNow = (days: number, timeZone = "UTC"): Date => {
   const day = new Date(`${today}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() + days);
   return day;
+};
+
+/** Candidates get no automatic emails between these hours. "off" sends them at any time. */
+const nightHours = (): [number, number] | undefined => {
+  const [from, to] = (process.env.AUTOMATION_NIGHT ?? "21-8").split("-").map(Number);
+  return Number.isInteger(from) && Number.isInteger(to) ? [from, to] : undefined;
+};
+
+/** When it is night in this time zone: the moment it ends. */
+export const endOfNight = (timeZone = "UTC", now = new Date()): Date | undefined => {
+  const night = nightHours();
+  if (!night) return undefined;
+  const [from, to] = night;
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const [hour, minute] = parts.format(now).split(":").map(Number);
+  const isNight = from > to ? hour >= from || hour < to : hour >= from && hour < to;
+  if (!isNight) return undefined;
+  const minutes = (to * 60 - (hour * 60 + minute) + 24 * 60) % (24 * 60);
+  return new Date(Math.floor(now.getTime() / 60_000) * 60_000 + minutes * 60_000);
 };

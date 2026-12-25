@@ -5,6 +5,7 @@ import {
   automationConnection,
   automationEventType,
   automationRun,
+  automationTemplate,
   calendarEvent,
   candidate,
   client,
@@ -52,6 +53,7 @@ export const RULES = {
   "account.enter": "visitor", // signing up, signing in and resetting a password
   "account.own": EVERYONE_SIGNED_IN,
   "location.view": "visitor",
+  "candidate.stopEmails": "visitor", // from the link in an email, which holds its own proof
   "dashboard.view": ["candidate", "recruiter", "vendor"],
   "file.open": EVERYONE_SIGNED_IN,
 
@@ -170,6 +172,7 @@ export const RULES = {
   "automation.manage": on(automation, { recruiter: (record, me) => record.created_by === me }),
   "automation.manageConnection": on(automationConnection, { recruiter: (record, me) => record.created_by === me }),
   "automation.manageEventType": on(automationEventType, { recruiter: (record, me) => record.created_by === me }),
+  "automation.manageTemplate": on(automationTemplate, { recruiter: (record, me) => record.created_by === me }),
   "automation.manageRun": on(automationRun, { recruiter: (record, me) => record.automation?.created_by === me }),
 } as const satisfies Record<string, Audience>;
 

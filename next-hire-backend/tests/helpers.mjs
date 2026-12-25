@@ -86,7 +86,9 @@ export const startServer = async (settings = {}) => {
   execFileSync(process.execPath, [TS_NODE, "-T", "src/scripts/seedDemoData.ts"], { cwd: root, env, stdio: "pipe" });
   const server = spawn(process.execPath, [TS_NODE, "-T", "src/server.ts"], { cwd: root, env, stdio: "ignore" });
   after(async () => {
-    server.kill();
+    const stopped = new Promise((resolve) => server.once("exit", resolve));
+    // A server that ended before has nothing left to wait for.
+    if (server.exitCode === null && server.kill()) await stopped;
     rmSync(folder, { recursive: true, force: true });
     if (postgres) await runOnPostgres("postgres", `DROP DATABASE ${postgres.DB_NAME} WITH (FORCE)`);
   });
@@ -161,4 +163,48 @@ export const startServer = async (settings = {}) => {
     ["recruiter", "candidate", "vendor"].map((role) => login(`${role}_demo@next-hire.com`)),
   );
   return { origin, call, get, login, newAccount, runSql, recruiter, candidate, vendor };
+};
+
+/** A mail server that keeps what it gets, and the settings with which the app uses it. */
+export const startMailServer = async () => {
+  const mails = [];
+  const mailServer = createServer((socket) => {
+    let text = "";
+    let isMessage = false;
+    const say = (line) => socket.write(`${line}\r\n`);
+    say("220 test");
+    socket.on("error", () => {});
+    socket.on("data", (part) => {
+      text += part;
+      for (;;) {
+        const end = text.indexOf(isMessage ? "\r\n.\r\n" : "\r\n");
+        if (end < 0) return;
+        const line = text.slice(0, end);
+        text = text.slice(end + (isMessage ? 5 : 2));
+        if (isMessage) {
+          mails.push(line);
+          isMessage = false;
+          say("250 kept");
+        } else if (/^EHLO/i.test(line)) {
+          say("250-test");
+          say("250 AUTH PLAIN");
+        } else if (/^AUTH/i.test(line)) say("235 welcome");
+        else if (/^DATA/i.test(line)) {
+          isMessage = true;
+          say("354 go on");
+        } else if (/^QUIT/i.test(line)) socket.end("221 bye\r\n");
+        else say("250 fine");
+      }
+    });
+  });
+  await new Promise((resolve) => mailServer.listen(0, "127.0.0.1", resolve));
+  after(() => mailServer.close());
+  const settings = {
+    SMTP_HOST: "127.0.0.1",
+    SMTP_PORT: String(mailServer.address().port),
+    SMTP_USER: "test",
+    SMTP_PASS: "test",
+    FROM_EMAIL: "app@example.com",
+  };
+  return { mails, settings };
 };

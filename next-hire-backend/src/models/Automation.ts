@@ -6,9 +6,11 @@ import type {
   ActionRequest,
   AutomationContext,
   Condition,
+  MappingContent,
   RecordedChanges,
   RunProblem,
   StepAttempt,
+  TemplateContent,
   Timing,
 } from "../automations/types";
 import { User } from "./User";
@@ -188,6 +190,56 @@ AutomationConnection.init(
   },
 );
 
+export const TEMPLATE_KINDS = ["email", "document", "mapping"] as const;
+
+/** Written once and filled with a record's details each time: an email, a document, or the names a receiver expects. */
+export interface AutomationTemplateAttributes {
+  id: string;
+  created_by: string;
+  kind: (typeof TEMPLATE_KINDS)[number];
+  name: string;
+  /** What the record is about whose details fill it, such as "interview". */
+  module: string;
+  /** The subject of an email or the title of a document. Empty for a mapping. */
+  title: string;
+  content: TemplateContent | MappingContent;
+  created_at?: Date;
+  updated_at?: Date;
+}
+
+export class AutomationTemplate extends Model<
+  AutomationTemplateAttributes,
+  Optional<AutomationTemplateAttributes, "id">
+> {
+  declare id: string;
+  declare created_by: string;
+  declare kind: AutomationTemplateAttributes["kind"];
+  declare name: string;
+  declare module: string;
+  declare title: string;
+  declare content: TemplateContent | MappingContent;
+  declare readonly created_at: Date;
+  declare readonly updated_at: Date;
+}
+
+AutomationTemplate.init(
+  {
+    id,
+    created_by: owner,
+    kind: { type: DataTypes.STRING(20), allowNull: false },
+    name: { type: DataTypes.STRING(120), allowNull: false },
+    module: { type: DataTypes.STRING(40), allowNull: false },
+    title: { type: DataTypes.STRING(250), allowNull: false },
+    content: { type: DataTypes.JSON, allowNull: false },
+  },
+  {
+    sequelize,
+    modelName: "AutomationTemplate",
+    tableName: "automation_templates",
+    indexes: [{ fields: ["created_by"] }],
+  },
+);
+
 /** "When this happens, if these conditions are met, then do these actions." */
 export interface AutomationAttributes {
   id: string;
@@ -247,7 +299,7 @@ Automation.init(
   },
 );
 
-export const RUN_STATUSES = ["waiting", "retrying", "done", "failed", "not_met"] as const;
+export const RUN_STATUSES = ["waiting", "retrying", "to_approve", "done", "failed", "skipped", "not_met"] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
 
 /** One event going through one automation. */
@@ -328,7 +380,8 @@ AutomationRun.init(
   },
 );
 
-export type StepStatus = "waiting" | "retrying" | "done" | "failed";
+/** "to_approve": waits for a person. "skipped": not done on purpose. */
+export type StepStatus = "waiting" | "retrying" | "to_approve" | "done" | "failed" | "skipped";
 
 /** One action of a run, with every attempt to do it. */
 export interface AutomationStepAttributes {
@@ -344,7 +397,10 @@ export interface AutomationStepAttributes {
   /** Attempts since the start, or since someone pressed Retry. Decides how long to wait. */
   tries: number;
   problem?: RunProblem | null;
+  /** Empty while it waits for a person, or for the answer to an action before it. */
   next_attempt_at?: Date | null;
+  /** When a person said yes to what is in `request`. */
+  approved_at?: Date | null;
   locked_until?: Date | null;
   finished_at?: Date | null;
   created_at?: Date;
@@ -365,6 +421,7 @@ export class AutomationStep extends Model<
   declare tries: number;
   declare problem: RunProblem | null;
   declare next_attempt_at: Date | null;
+  declare approved_at: Date | null;
   declare locked_until: Date | null;
   declare finished_at: Date | null;
   declare readonly created_at: Date;
@@ -391,6 +448,7 @@ AutomationStep.init(
     tries: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     problem: { type: DataTypes.JSON, allowNull: true },
     next_attempt_at: { type: DataTypes.DATE, allowNull: true },
+    approved_at: { type: DataTypes.DATE, allowNull: true },
     locked_until: { type: DataTypes.DATE, allowNull: true },
     finished_at: { type: DataTypes.DATE, allowNull: true },
   },

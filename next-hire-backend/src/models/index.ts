@@ -29,6 +29,7 @@ import {
   AutomationEventType,
   AutomationRun,
   AutomationStep,
+  AutomationTemplate,
   AutomationTimer,
 } from "./Automation";
 import { Notification } from "./Notification";
@@ -215,6 +216,7 @@ export {
   AutomationEventType,
   AutomationRun,
   AutomationStep,
+  AutomationTemplate,
   AutomationTimer,
   Notification,
   sequelize,
