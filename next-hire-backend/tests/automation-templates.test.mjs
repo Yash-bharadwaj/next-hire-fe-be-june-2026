@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, test } from "node:test";
-import pdfParse from "pdf-parse/lib/pdf-parse.js";
+import { extractText } from "unpdf";
 import { startMailServer, startServer } from "./helpers.mjs";
+
+const readPdf = async (content) => {
+  const { text, totalPages } = await extractText(new Uint8Array(content), { mergePages: false });
+  return { text: text.join("\n"), pages: totalPages };
+};
 
 /** Keeps what it gets. Answers with a number, or with an error at /down until `isUp`. */
 const received = [];
@@ -139,7 +144,7 @@ test("a document is filled in, and comes as a page and as a PDF on the paper ask
 
   const pdf = await download(`${path}?format=pdf`);
   assert.match(pdf.type, /application\/pdf/);
-  const read = await pdfParse(pdf.content);
+  const read = await readPdf(pdf.content);
   for (const words of [
     "Acme",
     "Offer for Paper job",
@@ -175,9 +180,9 @@ test("a long document goes over several pages, with nothing lost", async () => {
     }),
   });
   assert.equal(reply.status, 200);
-  const { text: read, numpages } = await pdfParse(Buffer.from(await reply.arrayBuffer()));
-  assert(numpages >= 4 && numpages <= 9, `${numpages} pages`);
-  for (const words of ["end1.", "end55.", "Row 1", "Value 50", `${numpages} / ${numpages}`])
+  const { text: read, pages } = await readPdf(await reply.arrayBuffer());
+  assert(pages >= 4 && pages <= 9, `${pages} pages`);
+  for (const words of ["end1.", "end55.", "Row 1", "Value 50", `${pages} / ${pages}`])
     assert(read.includes(words), words);
 });
 

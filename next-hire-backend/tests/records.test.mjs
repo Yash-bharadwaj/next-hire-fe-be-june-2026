@@ -157,6 +157,51 @@ test("a file opens for whoever may open its record", async () => {
   for (const stranger of [other, candidate, vendor]) assert((await call(stranger, path)).status >= 400);
 });
 
+/** A small PDF with two lines. Without `index` the list of its parts is missing, as some programs leave it. */
+const pdfWith = (lines, { index = true } = {}) => {
+  const text = `BT /F1 18 Tf 72 720 Td ${lines.map((line) => `(${line}) Tj 0 -24 Td`).join(" ")} ET`;
+  const parts = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>",
+    `<</Length ${text.length}>>\nstream\n${text}\nendstream`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+  ];
+  const places = [];
+  let file = "%PDF-1.4\n";
+  parts.forEach((part, at) => {
+    places.push(`${String(file.length).padStart(10, "0")} 00000 n \n`);
+    file += `${at + 1} 0 obj\n${part}\nendobj\n`;
+  });
+  const start = file.length;
+  if (index) file += `xref\n0 6\n0000000000 65535 f \n${places.join("")}`;
+  return `${file}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`;
+};
+
+test("documents are read, and a damaged one says what to do", async () => {
+  const textOf = async (content, name = "plan.pdf") => {
+    const form = new FormData();
+    form.append("file", new Blob([content], { type: "application/pdf" }), name);
+    const { attachments } = await get(owner, `/interviews/${interview.id}/attachments`, { form });
+    return call(owner, `/files/preview-text?key=${encodeURIComponent(attachments.at(-1).url)}`);
+  };
+  const lines = ["Priya Nair", "Data Analyst"];
+  for (const file of [pdfWith(lines), pdfWith(lines, { index: false })]) {
+    const reply = await textOf(file);
+    assert.equal(reply.status, 200, reply.text);
+    assert.match(reply.text, /Priya Nair\\nData Analyst/);
+  }
+  const damaged = await textOf(pdfWith(lines).slice(0, 200));
+  assert.equal(damaged.status, 422, damaged.text);
+  assert.match(damaged.text, /can't be read/);
+
+  const resume = new FormData();
+  resume.append("resume", new Blob(["%PDF-1.4 half"], { type: "application/pdf" }), "resume.pdf");
+  const refused = await call(owner, "/candidate-search/parse-resume", { form: resume });
+  assert.equal(refused.status, 400, refused.text);
+  assert.match(refused.text, /can't be read/);
+});
+
 test("a replaced profile picture is not kept", async () => {
   const upload = async () => {
     const form = new FormData();

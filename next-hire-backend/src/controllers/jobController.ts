@@ -11,8 +11,7 @@ import {
   parseJobDescription,
   parseJobSearchQuery,
   ParsedJobDescription,
-  UnsupportedFileTypeError,
-  EmptyDocumentError,
+  UnreadableFileError,
   AIParsingError,
 } from "../services/aiParsingService";
 import { persistEmbedding } from "../services/embeddingService";
@@ -503,7 +502,7 @@ export const parseJobDescriptionAndCreateJob = asyncHandler(async (req: AuthRequ
     text = await extractText(tempFilePath, req.file.originalname);
   } catch (error) {
     await cleanupTempFile();
-    if (error instanceof UnsupportedFileTypeError || error instanceof EmptyDocumentError) {
+    if (error instanceof UnreadableFileError) {
       throw createError(error.message, 400);
     }
     throw error;

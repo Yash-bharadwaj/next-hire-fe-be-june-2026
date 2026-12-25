@@ -28,8 +28,7 @@ import {
   parseFlexibleDate,
   ParsedResume,
   SkillCategory,
-  UnsupportedFileTypeError,
-  EmptyDocumentError,
+  UnreadableFileError,
   AIParsingError,
   scoreJobFit,
 } from "../services/aiParsingService";
@@ -544,7 +543,7 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
     text = await extractText(tempFilePath, req.file.originalname);
   } catch (error) {
     await cleanupTempFile();
-    if (error instanceof UnsupportedFileTypeError || error instanceof EmptyDocumentError) {
+    if (error instanceof UnreadableFileError) {
       throw createError(error.message, 400);
     }
     throw error;
