@@ -24,7 +24,7 @@ export const EventDialog = ({ catalogue, onSaved, onClose }: EventDialogProps) =
   const [name, setName] = useState("");
   const { busy, run } = useAction();
 
-  const fields = fieldsOf(catalogue, module).filter(({ type }) => type !== "list");
+  const fields = fieldsOf(catalogue, module).filter(({ type, isElsewhere }) => type !== "list" && !isElsewhere);
   const field = fields.find((known) => known.name === fieldName);
   const moduleName = catalogue.modules.find(({ key }) => key === module)?.label;
   const suggestion = field

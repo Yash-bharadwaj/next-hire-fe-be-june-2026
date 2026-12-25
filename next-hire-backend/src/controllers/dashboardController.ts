@@ -7,6 +7,7 @@ import {
   CandidateSkill,
   Experience,
   Job,
+  Notification,
   Submission,
   Interview,
   Placement,
@@ -282,7 +283,7 @@ const getVendorStats = async (userId: string) => {
 };
 
 interface Activity {
-  type: "submission" | "application" | "automation";
+  type: "submission" | "application" | "automation" | "notice";
   submission_id?: string;
   /** The newest failed run of an automation. */
   run_id?: string;
@@ -290,6 +291,10 @@ interface Activity {
   candidate?: string;
   /** What the automation was about. */
   record?: string;
+  /** A message from an automation: its id, and the kind of record it is about with its id. */
+  notice_id?: string;
+  module?: string;
+  record_id?: string;
   job?: string;
   company?: string;
   status?: string;
@@ -315,6 +320,23 @@ const failedAutomations = async (userId: string, limit: number): Promise<Activit
     action: `Automation failed: ${run.automation?.name}`,
     record: run.record_label,
     timestamp: run.finished_at ?? undefined,
+  }));
+};
+
+/** What automations wanted this person to know. */
+const notices = async (userId: string, limit: number): Promise<Activity[]> => {
+  const newest = await Notification.findAll({
+    where: { user_id: userId },
+    order: [["created_at", "DESC"]],
+    limit,
+  });
+  return newest.map(({ id, title, module, record_id, created_at }) => ({
+    type: "notice",
+    notice_id: id,
+    action: title,
+    module,
+    record_id,
+    timestamp: created_at,
   }));
 };
 
@@ -359,7 +381,11 @@ export const getRecentActivity = asyncHandler(async (req: AuthRequest, res: Resp
       status: submission.status,
       timestamp: submission.updated_at,
     }));
-    activities = [...fromSubmissions, ...(await failedAutomations(userId!, Number(limit)))]
+    activities = [
+      ...fromSubmissions,
+      ...(await failedAutomations(userId!, Number(limit))),
+      ...(await notices(userId!, Number(limit))),
+    ]
       .sort((a, b) => Number(b.timestamp) - Number(a.timestamp))
       .slice(0, Number(limit));
   } else if (userRole === "candidate") {

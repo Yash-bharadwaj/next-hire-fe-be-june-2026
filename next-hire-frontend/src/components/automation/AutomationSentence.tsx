@@ -1,25 +1,32 @@
+import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { automationParts } from "@/lib/automations";
 import type { AutomationInput, Catalogue, Connection } from "@/services/automationService";
 
 interface AutomationSentenceProps {
   catalogue: Catalogue;
   connections: Connection[];
-  automation: Pick<AutomationInput, "event_type" | "match" | "conditions" | "actions">;
+  automation: Pick<AutomationInput, "event_type" | "timing" | "match" | "conditions" | "actions">;
 }
+
+const Part = ({ children }: { children: string }) => (
+  <strong className="font-medium text-foreground">{children}</strong>
+);
 
 /** An automation as one sentence. What isn't chosen yet shows as dots. */
 export const AutomationSentence = ({ catalogue, connections, automation }: AutomationSentenceProps) => {
-  const { event, conditions, receivers } = automationParts(catalogue, connections, automation);
+  const team = useTeamMembers();
+  const { event, isMoment, conditions, actions } = automationParts(catalogue, { connections, team }, automation);
   return (
     <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      When <strong className="font-medium text-foreground">{event ?? "…"}</strong>
+      {!isMoment && "When "}
+      <Part>{event ?? "…"}</Part>
       {conditions && (
         <>
-          {" "}
-          and <strong className="font-medium text-foreground">{conditions}</strong>
+          {isMoment ? ", if " : " and "}
+          <Part>{conditions}</Part>
         </>
       )}
-      , send a webhook to <strong className="font-medium text-foreground">{receivers || "…"}</strong>.
+      , <Part>{actions || "…"}</Part>.
     </p>
   );
 };

@@ -28,13 +28,63 @@ export interface Condition {
   value?: string | number | boolean;
 }
 
-/** What an automation does. Messages and AI agents become further kinds of this. */
-export interface Action {
+/** How far from a date, or for how long nothing has happened. "On the day itself" is 0 days after. */
+export interface Timing {
+  amount: number;
+  unit: "minutes" | "hours" | "days";
+  direction: "before" | "after";
+}
+
+interface AnyAction {
+  /** How long after the event it is done. Left out: right away. */
+  wait?: Pick<Timing, "amount" | "unit">;
+}
+
+export interface WebhookAction extends AnyAction {
   kind: "webhook";
   connection_id: string;
   /** Private fields to send as well, such as "candidate.phone". They are left out unless named here. */
   include?: string[];
 }
+
+/** Who an action is for: the automation's owner, the job's recruiter, or the id of someone in the team. */
+export type Person = "me" | "recruiter" | (string & {});
+
+/*
+ * Texts can hold fields, as in "Call {{candidate.first_name}}". See texts.ts.
+ */
+
+export interface TaskAction extends AnyAction {
+  kind: "task";
+  to: Person;
+  title: string;
+  text?: string;
+  priority: "low" | "medium" | "high";
+  /** How many days after it is made the task is due. */
+  due_in_days?: number;
+}
+
+export interface NoticeAction extends AnyAction {
+  kind: "notice";
+  to: Person;
+  title: string;
+}
+
+export interface EmailAction extends AnyAction {
+  kind: "email";
+  to: Person | "candidate";
+  title: string;
+  text: string;
+}
+
+export const TIME_UNITS: Record<Timing["unit"], number> = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
+
+/** What an automation does. AI agents become a further kind of this. */
+export type Action = WebhookAction | TaskAction | NoticeAction | EmailAction;
+export type ActionKind = Action["kind"];
+
+/** What an action sent or made, for the run's page. */
+export type ActionRequest = { url: string; body: string } | { to: string; title: string; text?: string };
 
 export type ProblemCode =
   | "timeout"
@@ -52,6 +102,10 @@ export type ProblemCode =
   | "no_connection"
   | "no_access"
   | "turned_off"
+  | "no_person"
+  | "email_off"
+  | "email_failed"
+  | "email_limit"
   | "internal";
 
 export interface RunProblem {

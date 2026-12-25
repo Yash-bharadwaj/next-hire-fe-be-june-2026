@@ -10,7 +10,11 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
     case "done":
       return (
         <Banner tone="success" title={run.is_test ? "The test worked" : "Everything worked"}>
-          {run.steps.length > 1 ? "All receivers accepted their webhook." : "The receiver accepted the webhook."}
+          {run.steps.some(({ action }) => action.kind !== "webhook")
+            ? "Every action was done."
+            : run.steps.length > 1
+              ? "All receivers accepted their webhook."
+              : "The receiver accepted the webhook."}
         </Banner>
       );
     case "failed":
@@ -33,11 +37,19 @@ export const RunOutcome = ({ run, action }: { run: AutomationRunDetail; action?:
     }
     case "not_met":
       return (
-        <Banner title="Nothing was sent">
+        <Banner title="Nothing was done">
           <p>The conditions were not met, so the automation stopped there. This is not an error.</p>
         </Banner>
       );
-    default:
-      return <Banner title="Working on it">This page updates by itself.</Banner>;
+    default: {
+      const planned = run.steps.find(({ status, action }) => status === "waiting" && action.wait)?.next_attempt_at;
+      return planned ? (
+        <Banner title={`Waiting until ${formatDateTime(planned)}`}>
+          <p>The automation was told to wait before its next action.</p>
+        </Banner>
+      ) : (
+        <Banner title="Working on it">This page updates by itself.</Banner>
+      );
+    }
   }
 };

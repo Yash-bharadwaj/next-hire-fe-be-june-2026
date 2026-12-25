@@ -60,7 +60,7 @@ export const requireAccess = (rule: RuleName) => {
       if (!roles.includes(user.role)) throw createError("Insufficient permissions", 403);
       if (isRecordRule) await audience.assertAllowed({ userId: user.id, role: user.role }, namedRecord(req, audience));
       if (req.method !== "GET") await assertRecruiters(PEOPLE_FIELDS.map((field) => req.body?.[field]));
-      actAs(user.id, next);
+      actAs({ userId: user.id }, next);
     } catch (error) {
       next(error);
     }

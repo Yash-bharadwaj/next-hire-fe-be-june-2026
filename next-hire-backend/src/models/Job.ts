@@ -1,6 +1,7 @@
 import { DEFAULT_COUNTRY } from "../utils/country";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
+import { statusChangedAt, trackStatusChanges } from "./statusChangedAt";
 import { User } from "./User";
 import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
@@ -55,6 +56,7 @@ export interface JobAttributes {
   client_contact_id?: string; // Contact at the client (BusinessPartnerContact)
   primary_recruiter_id?: string; // User ID of the recruiter who owns sourcing for this job
   account_manager_id?: string; // User ID of the account manager who owns the client relationship
+  status_changed_at?: Date | null;
   created_at?: Date;
   updated_at?: Date;
   notes_history?: StoredNote[];
@@ -124,6 +126,7 @@ export class Job extends Model<JobAttributes, JobCreationAttributes> implements 
   public account_manager_id?: string;
 
   // Timestamps
+  public status_changed_at?: Date | null;
   public readonly created_at!: Date;
   public readonly updated_at!: Date;
   public notes_history?: StoredNote[];
@@ -370,6 +373,7 @@ Job.init(
         key: "id",
       },
     },
+    status_changed_at: statusChangedAt,
   },
   {
     sequelize,
@@ -425,3 +429,5 @@ Job.init(
     ],
   },
 );
+
+trackStatusChanges(Job);

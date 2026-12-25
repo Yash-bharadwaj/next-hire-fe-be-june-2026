@@ -62,7 +62,12 @@ export interface EmailOptions {
   subject: string;
   html?: string;
   text?: string;
+  /** Where an answer goes. Left out: to the app's own address. */
+  replyTo?: string;
 }
+
+/** Whether emails can go out at all. */
+export const canSendEmail = () => !!process.env.FROM_EMAIL && (EMAIL_PROVIDER === "ses" || !!transporter);
 
 const sendViaSES = async (options: EmailOptions): Promise<boolean> => {
   try {
@@ -71,6 +76,7 @@ const sendViaSES = async (options: EmailOptions): Promise<boolean> => {
       new SendEmailCommand({
         FromEmailAddress: `${fromName} <${process.env.FROM_EMAIL}>`,
         Destination: { ToAddresses: [options.to] },
+        ...(options.replyTo && { ReplyToAddresses: [options.replyTo] }),
         Content: {
           Simple: {
             Subject: { Data: options.subject, Charset: "UTF-8" },
@@ -117,6 +123,7 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
       subject: options.subject,
       html: options.html,
       text: options.text,
+      replyTo: options.replyTo,
     };
 
     const info = await transporter.sendMail(mailOptions);

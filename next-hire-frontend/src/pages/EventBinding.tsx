@@ -14,14 +14,14 @@ import { automationUrls, findEvent } from "@/lib/automations";
 import type { Automation, Catalogue } from "@/services/automationService";
 
 /** Where many people start. */
-const FIRST_IDEAS = ["submission.hired", "interview.scheduled", "job.published", "candidate.created"];
+const FIRST_IDEAS = ["interview.time", "submission.waiting", "submission.created", "submission.hired", "job.quiet"];
 
 const NoAutomations = ({ catalogue }: { catalogue: Catalogue }) => (
   <SectionCard title="Automations">
     <EmptyState
       icon={Workflow}
       title="Let the app do something by itself"
-      description="Pick an event to start with. You choose the conditions and the receiver on the next page."
+      description="Pick an event to start with. You choose the conditions and what has to happen on the next page."
       action={FIRST_IDEAS.map((type) => (
         <Button key={type} asChild variant="outline" size="sm">
           <Link to={automationUrls.create(type)}>{findEvent(catalogue, type)?.label}</Link>
@@ -46,7 +46,7 @@ const Bindings = () => {
     <div className="space-y-4">
       <PageHeader
         title="Event Binding"
-        description="When something happens in the app, tell another system about it"
+        description="When something happens, let the app do the follow-up by itself"
         actions={
           <Button asChild>
             <Link to={automationUrls.create()}>

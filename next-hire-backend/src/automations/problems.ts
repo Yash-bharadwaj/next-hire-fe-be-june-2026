@@ -75,6 +75,24 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     title: "The automation was turned off before this was sent",
     advice: "Turn it on, then retry.",
   },
+  no_person: {
+    title: "There was nobody to do this for",
+    advice: "The person left, or the record has no such person with an email address. Choose someone else, then retry.",
+  },
+  email_off: {
+    title: "Emails are not set up yet",
+    advice: "Ask an administrator to set up the app's email account, then retry.",
+  },
+  email_failed: {
+    title: "The email could not be sent",
+    advice: "Nothing to do yet. If it keeps happening, check the person's email address.",
+    passes: true,
+  },
+  email_limit: {
+    title: "Your automations have sent as many emails as they can in one day",
+    advice: "Nothing to do. We send it when there is room again.",
+    passes: true,
+  },
   internal: {
     title: "Something went wrong on our side",
     advice: "Nothing to do yet. If it keeps happening, open a ticket.",

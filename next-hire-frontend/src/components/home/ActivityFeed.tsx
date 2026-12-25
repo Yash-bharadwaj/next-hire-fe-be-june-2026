@@ -11,6 +11,7 @@ import {
   TriangleAlert,
   Users,
   FileText,
+  Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -87,6 +88,7 @@ const ACTIVITY_ICONS: Record<string, LucideIcon> = {
   application: Briefcase,
   interview: Users,
   automation: TriangleAlert,
+  notice: Zap,
 };
 
 const NEWS_ICONS: Record<string, LucideIcon> = {
@@ -176,7 +178,7 @@ export const ActivityFeed = () => {
     switch (data.kind) {
       case "activity":
         return data.items.map((item, index) => (
-          <ActivityRow key={item.submission_id ?? item.run_id ?? index} item={item} />
+          <ActivityRow key={item.submission_id ?? item.run_id ?? item.notice_id ?? index} item={item} />
         ));
       case "customers":
         return data.items.map((partner) => (

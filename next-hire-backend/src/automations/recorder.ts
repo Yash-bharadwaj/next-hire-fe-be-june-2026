@@ -2,7 +2,7 @@ import type { InstanceDestroyOptions, Model, SaveOptions, Transaction } from "se
 import { AutomationEvent, sequelize } from "../models";
 import { automationOwnersWhoSee } from "./access";
 import { currentActor } from "./actor";
-import { MODULES, plainFields, type ModuleKey } from "./catalogue";
+import { MODULES, ownFields, plainFields, type ModuleKey } from "./catalogue";
 import { wakeEngine } from "./engine";
 import type { RecordedChanges } from "./types";
 
@@ -27,15 +27,16 @@ const store = async (
   transaction: Transaction,
   event: Pick<AutomationEvent, "module" | "action" | "record_id" | "changes" | "snapshot"> & { visible_to?: string[] },
 ) => {
-  await AutomationEvent.create({ ...event, actor_id: currentActor() }, { transaction });
+  const actor = currentActor();
+  await AutomationEvent.create({ ...event, actor_id: actor?.userId, chain: actor?.chain }, { transaction });
   // Outside the transaction the event only exists once it is committed.
   const outermost = (transaction as Transaction & { parent?: Transaction }).parent ?? transaction;
   outermost.afterCommit(() => wakeEngine());
 };
 
 const recordModule = (key: ModuleKey) => {
-  const { model, fields } = MODULES[key];
-  const names = fields.map(({ name }) => name);
+  const { model, keptWhenDeleted } = MODULES[key];
+  const names = ownFields(key).map(({ name }) => name);
   const { save, destroy } = model.prototype;
 
   /** All fields after a save. A record that was loaded in part is read again. */
@@ -75,7 +76,8 @@ const recordModule = (key: ModuleKey) => {
     // Read before the record is gone, and before this holds the database.
     const visible_to = await automationOwnersWhoSee(key, record_id);
     return withTransaction(options.transaction, async (transaction) => {
-      const snapshot = await snapshotOf(this, transaction);
+      const whole = await snapshotOf(this, transaction);
+      const snapshot = keptWhenDeleted ? Object.fromEntries(keptWhenDeleted.map((name) => [name, whole[name]])) : whole;
       await destroy.call(this, { ...options, transaction });
       await store(transaction, { module: key, action: "deleted", record_id, changes: {}, snapshot, visible_to });
     });

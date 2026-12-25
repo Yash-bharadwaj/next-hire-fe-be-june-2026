@@ -1,4 +1,4 @@
-import { DataTypes, type Model, type ModelStatic } from "sequelize";
+import { col, DataTypes, fn, type Model, type ModelStatic } from "sequelize";
 import { isUuid } from "../utils/uuid";
 import {
   AutomationEventType,
@@ -13,7 +13,8 @@ import {
   type AutomationEvent,
 } from "../models";
 import type { RuleName } from "../access/rules";
-import type { FieldType } from "./types";
+import { findCandidateEmail, findRecruiter } from "./people";
+import type { FieldType, Timing } from "./types";
 
 /**
  * Everything automations can react to. To offer another field or event, add a
@@ -31,6 +32,8 @@ export interface ModuleField {
   options?: readonly string[];
   /** Personal or pay details. Only sent when the automation asks for them by name. */
   isPrivate?: boolean;
+  /** Kept on another record, such as a candidate's email on their account. A change of it is no event. */
+  isElsewhere?: boolean;
 }
 
 export interface Module {
@@ -42,6 +45,10 @@ export interface Module {
   fields: ModuleField[];
   /** The records it belongs to, whose fields come along: the module, and the column with its id. */
   parents: Partial<Record<ModuleKey, string>>;
+  /** Reads the fields that are kept elsewhere, for the record with this id. */
+  readElsewhere?: (id: string) => Promise<Record<string, unknown>>;
+  /** All that is remembered of a record once it is deleted. Left out: every field. */
+  keptWhenDeleted?: string[];
 }
 
 export type ModuleKey = "job" | "candidate" | "submission" | "interview" | "placement" | "client" | "task" | "ticket";
@@ -66,45 +73,73 @@ const describe = (
   model: ModelStatic<Model>,
   rule: RuleName,
   names: Record<string, string>,
-  { parents = {}, privateFields = [] }: { parents?: Module["parents"]; privateFields?: string[] } = {},
+  {
+    parents = {},
+    privateFields = [],
+    elsewhere = [],
+    ...rest
+  }: Partial<Pick<Module, "parents" | "readElsewhere" | "keptWhenDeleted">> & {
+    privateFields?: string[];
+    elsewhere?: Omit<ModuleField, "isElsewhere">[];
+  } = {},
 ): Module => ({
   key,
   label,
   model,
   rule,
   parents,
-  fields: Object.entries(names).map(([name, fieldLabel]) => ({
-    name,
-    label: fieldLabel,
-    ...typeOf(model, name),
-    ...(privateFields.includes(name) && { isPrivate: true }),
-  })),
+  ...rest,
+  fields: [
+    ...Object.entries(names).map(([name, fieldLabel]) => ({
+      name,
+      label: fieldLabel,
+      ...typeOf(model, name),
+      ...(privateFields.includes(name) && { isPrivate: true }),
+    })),
+    ...elsewhere.map((field) => ({ ...field, isElsewhere: true })),
+  ],
 });
 
 export const MODULES: Record<ModuleKey, Module> = {
-  job: describe("job", "Job", Job, "job.manage", {
-    job_id: "Job number",
-    title: "Title",
-    status: "Status",
-    priority: "Priority",
-    job_type: "Job type",
-    company_name: "Company",
-    location: "Location",
-    city: "City",
-    state: "State",
-    country: "Country",
-    remote_work_allowed: "Remote work allowed",
-    positions_available: "Open positions",
-    required_skills: "Required skills",
-    experience_min: "Minimum experience (years)",
-    experience_max: "Maximum experience (years)",
-    salary_min: "Minimum salary",
-    salary_max: "Maximum salary",
-    salary_currency: "Salary currency",
-    vendor_eligible: "Open to vendors",
-    start_date: "Start date",
-    application_deadline: "Application deadline",
-  }),
+  job: describe(
+    "job",
+    "Job",
+    Job,
+    "job.manage",
+    {
+      job_id: "Job number",
+      title: "Title",
+      status: "Status",
+      priority: "Priority",
+      job_type: "Job type",
+      company_name: "Company",
+      location: "Location",
+      city: "City",
+      state: "State",
+      country: "Country",
+      remote_work_allowed: "Remote work allowed",
+      positions_available: "Open positions",
+      required_skills: "Required skills",
+      experience_min: "Minimum experience (years)",
+      experience_max: "Maximum experience (years)",
+      salary_min: "Minimum salary",
+      salary_max: "Maximum salary",
+      salary_currency: "Salary currency",
+      vendor_eligible: "Open to vendors",
+      start_date: "Start date",
+      application_deadline: "Application deadline",
+    },
+    {
+      elsewhere: [
+        { name: "recruiter", label: "Recruiter", type: "text" },
+        { name: "recruiter_email", label: "Recruiter's email", type: "text", isPrivate: true },
+      ],
+      readElsewhere: async (id) => {
+        const recruiter = await findRecruiter(id);
+        return { recruiter: recruiter?.name, recruiter_email: recruiter?.email };
+      },
+    },
+  ),
   candidate: describe(
     "candidate",
     "Candidate",
@@ -123,7 +158,12 @@ export const MODULES: Record<ModuleKey, Module> = {
       current_salary: "Current salary",
       expected_salary: "Expected salary",
     },
-    { privateFields: ["phone", "linkedin_url", "current_salary", "expected_salary"] },
+    {
+      privateFields: ["phone", "linkedin_url", "current_salary", "expected_salary"],
+      elsewhere: [{ name: "email", label: "Email", type: "text", isPrivate: true }],
+      readElsewhere: async (id) => ({ email: await findCandidateEmail(id) }),
+      keptWhenDeleted: ["candidate_id"],
+    },
   ),
   submission: describe(
     "submission",
@@ -224,7 +264,38 @@ export interface EventDefinition {
   field?: string;
   from?: string;
   to?: readonly string[];
+  /** For an event that time brings about. What was recorded never starts it: timers.ts looks for it. */
+  time?: TimedEvent;
 }
+
+export interface TimedEvent {
+  /** The event in a sentence, with the person's timing in place of "{time}". */
+  phrase: string;
+  /** Whether the timing counts from a date, or measures how long nothing has happened. */
+  kind: "date" | "silence";
+  units: readonly Timing["unit"][];
+  /** What the editor starts with. */
+  usual: Timing;
+  /** The date that the timing counts from. */
+  since: string;
+  /** Only records with one of these statuses, so nobody is reminded of what is over. */
+  statuses: readonly string[];
+  /** A later moment that counts instead of `since`, for each of these records that has one. */
+  readLater?: (ids: string[]) => Promise<Map<string, Date>>;
+}
+
+const newestSubmissions = async (jobIds: string[]) => {
+  const rows = (await Submission.findAll({
+    where: { job_id: jobIds },
+    attributes: ["job_id", [fn("MAX", col("submitted_at")), "newest"]],
+    group: ["job_id"],
+    raw: true,
+  })) as unknown as { job_id: string; newest: string }[];
+  return new Map(rows.map(({ job_id, newest }) => [job_id, new Date(newest)]));
+};
+
+const DAYS = ["days"] as const;
+const SOON = ["minutes", "hours", "days"] as const;
 
 const becomes = (field: string, ...to: string[]) => ({ field, to });
 
@@ -310,6 +381,112 @@ export const EVENTS: EventDefinition[] = [
 
   { type: "ticket.created", module: "ticket", label: "Ticket is created", action: "created" },
   { type: "ticket.status_changed", module: "ticket", label: "Ticket changes status", field: "status" },
+
+  {
+    type: "interview.time",
+    module: "interview",
+    label: "Before or after an interview",
+    time: {
+      phrase: "{time} an interview",
+      kind: "date",
+      units: SOON,
+      usual: { amount: 1, unit: "days", direction: "before" },
+      since: "scheduled_at",
+      statuses: ["scheduled", "in_progress", "completed"],
+    },
+  },
+  {
+    type: "submission.waiting",
+    module: "submission",
+    label: "Submission waits too long",
+    time: {
+      phrase: "a submission keeps the same status for {time}",
+      kind: "silence",
+      units: DAYS,
+      usual: { amount: 3, unit: "days", direction: "after" },
+      since: "status_changed_at",
+      statuses: typeOf(Submission, "status").options!.filter((status) => !["hired", "rejected"].includes(status)),
+    },
+  },
+  {
+    type: "job.quiet",
+    module: "job",
+    label: "Job gets no submissions",
+    time: {
+      phrase: "a published job gets no submissions for {time}",
+      kind: "silence",
+      units: DAYS,
+      usual: { amount: 7, unit: "days", direction: "after" },
+      since: "status_changed_at",
+      statuses: ["active"],
+      readLater: newestSubmissions,
+    },
+  },
+  {
+    type: "job.deadline",
+    module: "job",
+    label: "Before or after an application deadline",
+    time: {
+      phrase: "{time} the application deadline of a job",
+      kind: "date",
+      units: DAYS,
+      usual: { amount: 3, unit: "days", direction: "before" },
+      since: "application_deadline",
+      statuses: ["active"],
+    },
+  },
+  {
+    type: "placement.start",
+    module: "placement",
+    label: "Before or after a placement's first day",
+    time: {
+      phrase: "{time} the first day of a placement",
+      kind: "date",
+      units: DAYS,
+      usual: { amount: 7, unit: "days", direction: "after" },
+      since: "start_date",
+      statuses: ["active", "on_hold"],
+    },
+  },
+  {
+    type: "placement.end",
+    module: "placement",
+    label: "Before or after a placement's last day",
+    time: {
+      phrase: "{time} the last day of a placement",
+      kind: "date",
+      units: DAYS,
+      usual: { amount: 30, unit: "days", direction: "before" },
+      since: "end_date",
+      statuses: ["active", "on_hold", "completed"],
+    },
+  },
+  {
+    type: "task.due",
+    module: "task",
+    label: "Before or after a task is due",
+    time: {
+      phrase: "{time} the due date of an open task",
+      kind: "date",
+      units: DAYS,
+      usual: { amount: 1, unit: "days", direction: "after" },
+      since: "due_date",
+      statuses: ["not_started", "in_progress"],
+    },
+  },
+  {
+    type: "ticket.waiting",
+    module: "ticket",
+    label: "Ticket waits too long",
+    time: {
+      phrase: "a ticket keeps the same status for {time}",
+      kind: "silence",
+      units: DAYS,
+      usual: { amount: 2, unit: "days", direction: "after" },
+      since: "status_changed_at",
+      statuses: ["open", "in-progress"],
+    },
+  },
 ];
 
 const CUSTOM = "custom:";
@@ -337,7 +514,7 @@ type Recorded = Pick<AutomationEvent, "module" | "action" | "changes" | "snapsho
 const isValue = (one: unknown, other: string) => String(one).trim().toLowerCase() === other.trim().toLowerCase();
 
 const matches = (event: EventDefinition, { module, action, changes, snapshot }: Recorded): boolean => {
-  if (event.module !== module) return false;
+  if (event.module !== module || event.time) return false;
   if (!event.field) return event.action === action;
   if (action === "deleted") return false;
   const change = changes[event.field];
@@ -389,9 +566,12 @@ const toPlain = (value: unknown, type: FieldType): unknown => {
   return value;
 };
 
-/** The record's fields from the list above, and its id. */
+/** The fields on the record itself, which are the ones that are recorded. */
+export const ownFields = (key: ModuleKey) => MODULES[key].fields.filter(({ isElsewhere }) => !isElsewhere);
+
+/** The record's own fields from the list above. */
 export const plainFields = (key: ModuleKey, read: (field: string) => unknown): Record<string, unknown> =>
-  Object.fromEntries(MODULES[key].fields.map(({ name, type }) => [name, toPlain(read(name), type)]));
+  Object.fromEntries(ownFields(key).map(({ name, type }) => [name, toPlain(read(name), type)]));
 
 /** How a record is called in the activity list. */
 export const labelOf = (key: ModuleKey, context: Record<string, Record<string, unknown>>): string => {
@@ -406,7 +586,7 @@ export const labelOf = (key: ModuleKey, context: Record<string, Record<string, u
   const label =
     {
       job: job,
-      candidate: person,
+      candidate: person || named(own, "candidate_id"),
       client: named(own, "name"),
       task: named(own, "title"),
       ticket: named(own, "title"),

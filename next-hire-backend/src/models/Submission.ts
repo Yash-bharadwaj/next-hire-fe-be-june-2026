@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
+import { statusChangedAt, trackStatusChanges } from "./statusChangedAt";
 import { User } from "./User";
 import { Job } from "./Job";
 import { Candidate } from "./Candidate";
@@ -38,6 +39,7 @@ export interface SubmissionAttributes {
   submitted_at: Date;
   reviewed_at?: Date | null;
   reviewed_by?: string; // User ID of reviewer
+  status_changed_at?: Date | null;
   created_at?: Date;
   updated_at?: Date;
   attachments?: StoredAttachment[];
@@ -89,6 +91,7 @@ export class Submission
   public status_history?: StatusChange[];
 
   // Timestamps
+  public status_changed_at?: Date | null;
   public readonly created_at!: Date;
   public readonly updated_at!: Date;
 
@@ -206,6 +209,7 @@ Submission.init(
     attachments: jsonArrayColumn("attachments"),
     notes_history: jsonArrayColumn("notes_history"),
     status_history: jsonArrayColumn("status_history"),
+    status_changed_at: statusChangedAt,
   },
   {
     sequelize,
@@ -242,3 +246,5 @@ Submission.init(
     ],
   },
 );
+
+trackStatusChanges(Submission);

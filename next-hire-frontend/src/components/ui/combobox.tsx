@@ -25,6 +25,10 @@ interface ComboboxProps {
   className?: string;
   id?: string;
   maxResults?: number;
+  /** For a list that is wider than its button. */
+  listClassName?: string;
+  /** After the list closes. Prevent the default to put the focus somewhere else than on the button. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 // A searchable single-select dropdown built on cmdk + Popover. Filtering is
@@ -42,6 +46,8 @@ export function Combobox({
   className,
   id,
   maxResults = 150,
+  listClassName,
+  onCloseAutoFocus,
 }: ComboboxProps) {
   const field = useFieldProps(id);
   const [open, setOpen] = React.useState(false);
@@ -89,7 +95,12 @@ export function Combobox({
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="p-0" style={{ width: "var(--radix-popover-trigger-width)" }} align="start">
+      <PopoverContent
+        className={cn("p-0", listClassName)}
+        style={listClassName ? undefined : { width: "var(--radix-popover-trigger-width)" }}
+        align={listClassName ? "end" : "start"}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <Command shouldFilter={false}>
           <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={setSearch} />
           <CommandList>

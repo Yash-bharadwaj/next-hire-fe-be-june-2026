@@ -2,11 +2,14 @@ import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import type {
   Action,
+  ActionKind,
+  ActionRequest,
   AutomationContext,
   Condition,
   RecordedChanges,
   RunProblem,
   StepAttempt,
+  Timing,
 } from "../automations/types";
 import { User } from "./User";
 
@@ -37,6 +40,8 @@ export interface AutomationEventAttributes {
   /** The record's own fields right after the change. */
   snapshot: Record<string, unknown>;
   actor_id?: string | null;
+  /** The automations that led to it, one after the other. None of them starts again because of it. */
+  chain?: string[] | null;
   /** Only for a deletion: who could see the record, because later nobody can check. */
   visible_to?: string[] | null;
   status: "new" | "done";
@@ -55,6 +60,7 @@ export class AutomationEvent extends Model<
   declare changes: RecordedChanges;
   declare snapshot: Record<string, unknown>;
   declare actor_id: string | null;
+  declare chain: string[] | null;
   declare visible_to: string[] | null;
   declare status: AutomationEventAttributes["status"];
   declare locked_until: Date | null;
@@ -70,6 +76,7 @@ AutomationEvent.init(
     changes: { type: DataTypes.JSON, allowNull: false },
     snapshot: { type: DataTypes.JSON, allowNull: false },
     actor_id: { type: DataTypes.UUID, allowNull: true },
+    chain: { type: DataTypes.JSON, allowNull: true },
     visible_to: { type: DataTypes.JSON, allowNull: true },
     status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "new" },
     locked_until: { type: DataTypes.DATE, allowNull: true },
@@ -187,10 +194,14 @@ export interface AutomationAttributes {
   created_by: string;
   name: string;
   event_type: string;
+  /** Only for an event that is about time. */
+  timing?: Timing | null;
   /** Whether every condition has to be met, or one of them. */
   match: "all" | "any";
   conditions: Condition[];
   actions: Action[];
+  /** Where the owner is, such as "Asia/Kolkata", for the dates and times in texts. */
+  time_zone?: string | null;
   is_active: boolean;
   /** Events from before this moment don't start it. */
   active_since?: Date | null;
@@ -203,9 +214,11 @@ export class Automation extends Model<AutomationAttributes, Optional<AutomationA
   declare created_by: string;
   declare name: string;
   declare event_type: string;
+  declare timing: Timing | null;
   declare match: AutomationAttributes["match"];
   declare conditions: Condition[];
   declare actions: Action[];
+  declare time_zone: string | null;
   declare is_active: boolean;
   declare active_since: Date | null;
   declare readonly created_at: Date;
@@ -218,9 +231,11 @@ Automation.init(
     created_by: owner,
     name: { type: DataTypes.STRING(120), allowNull: false },
     event_type: { type: DataTypes.STRING(80), allowNull: false },
+    timing: { type: DataTypes.JSON, allowNull: true },
     match: { type: DataTypes.STRING(10), allowNull: false, defaultValue: "all" },
     conditions: { type: DataTypes.JSON, allowNull: false },
     actions: { type: DataTypes.JSON, allowNull: false },
+    time_zone: { type: DataTypes.STRING(64), allowNull: true },
     is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     active_since: { type: DataTypes.DATE, allowNull: true },
   },
@@ -239,7 +254,7 @@ export type RunStatus = (typeof RUN_STATUSES)[number];
 export interface AutomationRunAttributes {
   id: string;
   automation_id: string;
-  /** Empty for a test. */
+  /** Empty for a test, and when it was time that started the run. */
   event_id?: string | null;
   event_type: string;
   record_id: string;
@@ -320,10 +335,11 @@ export interface AutomationStepAttributes {
   id: string;
   run_id: string;
   position: number;
+  kind: ActionKind;
   action: Action;
   status: StepStatus;
-  /** What was sent, kept so that every attempt sends exactly the same. */
-  request?: { url: string; body: string } | null;
+  /** What was sent or made. A webhook sends exactly this again on every attempt. */
+  request?: ActionRequest | null;
   attempts: StepAttempt[];
   /** Attempts since the start, or since someone pressed Retry. Decides how long to wait. */
   tries: number;
@@ -341,9 +357,10 @@ export class AutomationStep extends Model<
   declare id: string;
   declare run_id: string;
   declare position: number;
+  declare kind: ActionKind;
   declare action: Action;
   declare status: StepStatus;
-  declare request: { url: string; body: string } | null;
+  declare request: ActionRequest | null;
   declare attempts: StepAttempt[];
   declare tries: number;
   declare problem: RunProblem | null;
@@ -366,6 +383,7 @@ AutomationStep.init(
       onDelete: "CASCADE",
     },
     position: { type: DataTypes.INTEGER, allowNull: false },
+    kind: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "webhook" },
     action: { type: DataTypes.JSON, allowNull: false },
     status: { type: DataTypes.STRING(20), allowNull: false },
     request: { type: DataTypes.JSON, allowNull: true },
@@ -382,5 +400,59 @@ AutomationStep.init(
     tableName: "automation_steps",
     updatedAt: false,
     indexes: [{ fields: ["run_id"] }, { fields: ["status", "next_attempt_at"] }],
+  },
+);
+
+/**
+ * Remembers that an automation has handled a moment, such as one day before one
+ * interview, so that it does so once. An interview that moves is a new moment.
+ */
+export interface AutomationTimerAttributes {
+  id: string;
+  automation_id: string;
+  event_type: string;
+  record_id: string;
+  /** The date the timing counts from. */
+  moment: Date;
+  /** While the owner may not see the record: when to look again. */
+  look_again_at?: Date | null;
+  /** From here on the moment can't come up any more, so this can be removed. */
+  expires_at: Date;
+}
+
+export class AutomationTimer extends Model<AutomationTimerAttributes, Optional<AutomationTimerAttributes, "id">> {
+  declare id: string;
+  declare automation_id: string;
+  declare event_type: string;
+  declare record_id: string;
+  declare moment: Date;
+  declare look_again_at: Date | null;
+  declare expires_at: Date;
+}
+
+AutomationTimer.init(
+  {
+    id,
+    automation_id: {
+      type: DataTypes.UUID,
+      allowNull: false,
+      references: { model: Automation, key: "id" },
+      onDelete: "CASCADE",
+    },
+    event_type: { type: DataTypes.STRING(80), allowNull: false },
+    record_id: { type: DataTypes.UUID, allowNull: false },
+    moment: { type: DataTypes.DATE, allowNull: false },
+    look_again_at: { type: DataTypes.DATE, allowNull: true },
+    expires_at: { type: DataTypes.DATE, allowNull: false },
+  },
+  {
+    sequelize,
+    modelName: "AutomationTimer",
+    tableName: "automation_timers",
+    timestamps: false,
+    indexes: [
+      { unique: true, fields: ["automation_id", "event_type", "record_id", "moment"] },
+      { fields: ["expires_at"] },
+    ],
   },
 );

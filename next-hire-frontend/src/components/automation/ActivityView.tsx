@@ -41,7 +41,7 @@ export const ActivityView = ({ catalogue }: { catalogue: Catalogue }) => {
 
   const handleRetry = async (runs: AutomationRun[]) => {
     const nameOf = ({ event_label, record_label }: AutomationRun) => `${event_label} (${record_label})`;
-    await runBulk(runs, ({ id }) => automationService.retry(id), { noun: "webhook run", verb: "sent again", nameOf });
+    await runBulk(runs, ({ id }) => automationService.retry(id), { noun: "run", verb: "tried again", nameOf });
     refresh();
     refreshStats();
   };
