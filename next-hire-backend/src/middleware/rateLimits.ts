@@ -88,6 +88,14 @@ export const aiLimiter = rateLimit({
   message: { success: false, message: "That's a lot of AI requests at once. Please wait 15 minutes and try again." },
 });
 
+/** A test calls another system for real, so nobody should be able to flood one with it. */
+export const testLimiter = rateLimit({
+  windowMs,
+  max: envInt("TEST_RATE_LIMIT_MAX", 30),
+  keyGenerator: (req) => `test:${(req as unknown as AuthRequest).user?.userId}`,
+  message: { success: false, message: "That's a lot of tests at once. Please wait 15 minutes and try again." },
+});
+
 /** The same allowance for AI work that comes with something else, such as the estimate on a new job. */
 export const mayUseAi = async (userId?: string) =>
   (await aiStore.increment(aiKey(userId))).totalHits <= AI_REQUESTS_MAX;

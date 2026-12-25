@@ -41,9 +41,7 @@ import {
   Key,
   FileText,
   CreditCard,
-  Zap,
   Plus,
-  ExternalLink,
   TrendingUp,
   Briefcase,
   Building2,
@@ -254,7 +252,6 @@ const UserDetail = () => {
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="preferences">Preferences</TabsTrigger>
           <TabsTrigger value="defaults">Defaults</TabsTrigger>
-          <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="credits">Credits</TabsTrigger>
         </TabsList>
 
@@ -664,174 +661,6 @@ const UserDetail = () => {
 
               <div className="p-6 border-t border-border/50 bg-muted/20">
                 <Button className="shadow-slate-500/30">Save Defaults</Button>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="integrations" className="space-y-6">
-          {/* User Integrations */}
-          <Card className="border-border shadow-sm bg-gradient-to-br from-blue-50/30 to-white">
-            <CardHeader className="border-b border-blue-100/50">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
-                    <Zap className="size-5 text-white" />
-                  </div>
-                  <div>
-                    <CardTitle>User Integrations</CardTitle>
-                    <p className="text-sm text-blue-600/70 font-medium">Manage connected services and APIs</p>
-                  </div>
-                </div>
-                <Button>
-                  <Plus />
-                  Add Integration
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="grid gap-4">
-                {/* Active Integrations */}
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-foreground">Active Integrations</h3>
-
-                  <div className="grid gap-3">
-                    {/* LinkedIn Integration */}
-                    <div className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-surface transition-colors">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                          <Briefcase className="size-5 text-blue-600" />
-                        </div>
-                        <div>
-                          <h4 className="font-medium text-foreground">LinkedIn Recruiter</h4>
-                          <p className="text-sm text-muted-foreground">Connected for talent sourcing</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <ToneBadge tone="green">Active</ToneBadge>
-                        <IconButton label="Settings" icon={Settings} />
-                      </div>
-                    </div>
-
-                    {/* Email Integration */}
-                    <div className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-surface transition-colors">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
-                          <Mail className="size-5 text-orange-600" />
-                        </div>
-                        <div>
-                          <h4 className="font-medium text-foreground">Email Marketing</h4>
-                          <p className="text-sm text-muted-foreground">Automated email campaigns</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <ToneBadge tone="green">Active</ToneBadge>
-                        <IconButton label="Settings" icon={Settings} />
-                      </div>
-                    </div>
-
-                    {/* Calendar Integration */}
-                    <div className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-surface transition-colors">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                          <Calendar className="size-5 text-purple-600" />
-                        </div>
-                        <div>
-                          <h4 className="font-medium text-foreground">Google Calendar</h4>
-                          <p className="text-sm text-muted-foreground">Interview scheduling</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <ToneBadge tone="yellow">Limited</ToneBadge>
-                        <IconButton label="Settings" icon={Settings} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Available Integrations */}
-                <div className="space-y-4 pt-6 border-t border-border">
-                  <h3 className="font-semibold text-foreground">Available Integrations</h3>
-
-                  <div className="grid md:grid-cols-2 gap-3">
-                    <div className="flex items-center justify-between p-4 border border-dashed border-input rounded-lg hover:border-gray-400 transition-colors">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-muted rounded-lg flex items-center justify-center">
-                          <Database className="size-5 text-muted-foreground" />
-                        </div>
-                        <div>
-                          <h4 className="font-medium text-foreground">CRM System</h4>
-                          <p className="text-sm text-muted-foreground">Sync candidate data</p>
-                        </div>
-                      </div>
-                      <Button variant="outline" size="sm">
-                        Connect
-                      </Button>
-                    </div>
-
-                    <div className="flex items-center justify-between p-4 border border-dashed border-input rounded-lg hover:border-gray-400 transition-colors">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-muted rounded-lg flex items-center justify-center">
-                          <Building2 className="size-5 text-muted-foreground" />
-                        </div>
-                        <div>
-                          <h4 className="font-medium text-foreground">HRIS Platform</h4>
-                          <p className="text-sm text-muted-foreground">Employee data sync</p>
-                        </div>
-                      </div>
-                      <Button variant="outline" size="sm">
-                        Connect
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* API Access */}
-          <Card className="border-border shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Key className="size-5 text-foreground/80" />
-                API Access
-              </CardTitle>
-              <p className="text-sm text-muted-foreground">Manage API keys and access tokens</p>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 bg-surface rounded-lg">
-                  <div>
-                    <p className="font-medium text-foreground">Personal API Key</p>
-                    <p className="text-sm text-muted-foreground">Last used: 2 hours ago</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline">Active</Badge>
-                    <IconButton label="View" icon={Eye} />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between p-3 bg-surface rounded-lg">
-                  <div>
-                    <p className="font-medium text-foreground">Webhook Token</p>
-                    <p className="text-sm text-muted-foreground">For automated notifications</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline">Active</Badge>
-                    <IconButton label="View" icon={Eye} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t">
-                <Button variant="outline" className="mr-2">
-                  <Plus />
-                  Generate New Key
-                </Button>
-                <Button variant="outline">
-                  <ExternalLink />
-                  API Documentation
-                </Button>
               </div>
             </CardContent>
           </Card>

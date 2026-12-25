@@ -143,6 +143,8 @@ const EXPECTED = [
      POST /automation-templates/read-file
      POST /automation-templates/sample
      PUT /automation-templates/hourly-cost
+     GET /integrations
+     POST /integrations/:key/test
      GET /automation-templates/logos
      POST /automation-templates/logos`,
   ],
@@ -259,7 +261,9 @@ const EXPECTED = [
      GET /automation-templates/:id/incoming
      PUT /automation-templates/:id/incoming
      POST /automation-templates/:id/incoming/key
-     POST /automation-connections/:id/resume`,
+     POST /automation-connections/:id/pause
+     POST /automation-connections/:id/resume
+     POST /automation-connections/:id/test`,
   ],
   [
     "admin owner",

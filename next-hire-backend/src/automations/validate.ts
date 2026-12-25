@@ -17,6 +17,7 @@ import {
 } from "./catalogue";
 import { findChangeable, optionsOf } from "./changeable";
 import { CHOICES } from "./choices";
+import { findIntegration } from "./integrations";
 import { findTeamMember } from "./people";
 import { urlProblem } from "./sendWebhook";
 import { findTemplate, isMappingName } from "./templates";
@@ -690,6 +691,17 @@ export const readUrl = (value: unknown): string => {
   const url = String(value ?? "").trim();
   const wrong = url.length > 2000 ? "The address is too long" : urlProblem(url);
   return wrong ? refuse(wrong) : url;
+};
+
+/** The key of an integration that is connected with an address, which has to be one of its own. */
+export const readIntegration = (value: unknown, url: string): string => {
+  const integration = findIntegration(value);
+  if (!integration?.address) return refuse("Choose what to connect");
+  const { name, address } = integration;
+  if (address.host && !address.host.test(new URL(url).hostname)) {
+    refuse(`This is not an address of ${name}. It looks like ${address.placeholder}`);
+  }
+  return integration.key;
 };
 
 /** The optional header with a key. Left out: undefined. Emptied: null. */

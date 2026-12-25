@@ -14,6 +14,7 @@ import {
   listConnections,
   listSharedAutomations,
   listVersions,
+  pauseConnection,
   replaceSigningSecret,
   resumeOneConnection,
   testAutomation,
@@ -56,6 +57,8 @@ import {
   updateTemplate,
 } from "../controllers/automationTemplateController";
 import { getEmailChoice, saveEmailChoice } from "../controllers/emailChoiceController";
+import { getIntegrations, testOneConnection, testOneService } from "../controllers/integrationController";
+import { testLimiter } from "../middleware/rateLimits";
 import { validate } from "../middleware/validate";
 
 const byId = [param("id").isUUID().withMessage("Valid id is required"), validate];
@@ -78,7 +81,15 @@ connectionRoutes.post("/", "automation.use", createConnection);
 connectionRoutes.put("/:id", "automation.manageConnection", byId, updateConnection);
 connectionRoutes.delete("/:id", "automation.manageConnection", byId, deleteConnection);
 connectionRoutes.post("/:id/signing-secret", "automation.manageConnection", byId, replaceSigningSecret);
+connectionRoutes.post("/:id/pause", "automation.manageConnection", byId, pauseConnection);
 connectionRoutes.post("/:id/resume", "automation.manageConnection", byId, resumeOneConnection);
+
+connectionRoutes.post("/:id/test", "automation.manageConnection", byId, testLimiter, testOneConnection);
+
+/** What the app can be connected to, and how that is doing. */
+export const integrationRoutes = accessRouter();
+integrationRoutes.get("/", "automation.use", getIntegrations);
+integrationRoutes.post("/:key/test", "automation.use", testLimiter, testOneService);
 
 export const eventRoutes = accessRouter();
 eventRoutes.get("/", "automation.use", listEvents);

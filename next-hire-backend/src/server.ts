@@ -17,6 +17,7 @@ import { apiLimiter } from "./middleware/rateLimits";
 import { isValidLocalLink } from "./services/storageService";
 import { assertJwtConfig } from "./utils/jwt";
 import { findMissingColumns, runMigrations } from "./migrations";
+import { renewSecrets } from "./automations/renewSecrets";
 import { startEngine, stopEngine } from "./automations/engine";
 import { startRecording } from "./automations/recorder";
 
@@ -142,6 +143,7 @@ const startServer = async () => {
       }
     }
 
+    await renewSecrets();
     startRecording();
     startEngine();
 

@@ -10,13 +10,22 @@ import { explain } from "../automations/problems";
 import { CHANGEABLE, optionsOf } from "../automations/changeable";
 import { CHOICES } from "../automations/choices";
 import { IDEAS } from "../automations/ideas";
+import { integrationOf } from "../automations/integrations";
 import { resultsOf } from "../automations/results";
 import { sampleEvent } from "../automations/sample";
 import { encrypt, newSigningSecret } from "../automations/secrets";
 import { copyAutomation, listShared } from "../automations/sharing";
 import { isTimeZone } from "../automations/texts";
 import { OPERATORS } from "../automations/types";
-import { readAuthHeader, readAutomation, readEventType, readName, readSample, readUrl } from "../automations/validate";
+import {
+  readAuthHeader,
+  readAutomation,
+  readEventType,
+  readIntegration,
+  readName,
+  readSample,
+  readUrl,
+} from "../automations/validate";
 import { createWithVersion, deleteWithVersions, updateWithVersion, versionsOf } from "../automations/versions";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
@@ -216,10 +225,13 @@ export const createConnection = asyncHandler(async (req: AuthRequest, res: Respo
   const secret = newSigningSecret();
   const header = readAuthHeader(req.body);
   if (header && !header.value) throw createError("Enter the value of the header too", 400);
+  const url = readUrl(req.body.url);
+  const { integration } = req.body;
   const connection = await AutomationConnection.create({
     created_by: req.user!.userId,
+    integration: integration === undefined ? integrationOf(url) : readIntegration(integration, url),
     name: readName(req.body.name),
-    url: readUrl(req.body.url),
+    url,
     signing_secret: encrypt(secret),
     auth_header_name: header?.name,
     auth_header_value: header && encrypt(header.value),
@@ -247,6 +259,7 @@ export const updateConnection = asyncHandler(async (req: AuthRequest, res: Respo
   await connection.update({
     name: name === undefined ? connection.name : readName(name),
     url: newUrl,
+    integration: integrationOf(newUrl) === "webhook" ? connection.integration : integrationOf(newUrl),
     ...(header === null && { auth_header_name: null, auth_header_value: null }),
     ...(header && {
       auth_header_name: header.name,
@@ -260,7 +273,14 @@ export const updateConnection = asyncHandler(async (req: AuthRequest, res: Respo
   res.json({ success: true, message, data: { connection: describeConnection(connection) } });
 });
 
-/** Goes on with a connection that paused itself. */
+/** What should be sent waits until its owner turns it on again. */
+export const pauseConnection = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const connection = (await AutomationConnection.findByPk(req.params.id))!;
+  if (!connection.paused_at) await connection.update({ paused_at: new Date(), paused_by: null });
+  res.json({ success: true, message: "Paused", data: { connection: describeConnection(connection) } });
+});
+
+/** Goes on with a connection that paused itself, or that its owner paused. */
 export const resumeOneConnection = asyncHandler(async (req: AuthRequest, res: Response) => {
   const connection = (await AutomationConnection.findByPk(req.params.id))!;
   const sent = await resumeConnection(connection);

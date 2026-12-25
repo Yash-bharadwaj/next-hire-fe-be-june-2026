@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
+import { Banner } from "@/components/shared/Banner";
 import { Field } from "@/components/shared/Field";
 import { IconButton } from "@/components/shared/IconButton";
 import { OptionSelect } from "@/components/shared/OptionSelect";
@@ -48,6 +48,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
   const { minutes_saved, hourly_cost: _old, ...others } = agent?.content.parameters ?? {};
   const [minutes, setMinutes] = useState(minutes_saved === undefined ? "" : String(minutes_saved));
   const [parameters, setParameters] = useState(Object.keys(others).length ? JSON.stringify(others) : "");
+  const [problem, setProblem] = useState<string>();
   // Automations rely on the record that an agent reads, so that one stays.
   const areas = catalogue.choices.agent_areas.filter((one) => !agent || one.module === agent.module);
   const area = content.area ?? (agent ? (areaOf(catalogue, agent)?.key ?? "") : "");
@@ -55,8 +56,8 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
 
   const handleSubmit = async () => {
     const gap = agentFormGap({ name, module, content, parameters, isNew: !agent });
+    setProblem(gap);
     if (gap) {
-      toast.error(gap);
       return;
     }
     const input: TemplateInput = {
@@ -204,6 +205,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
               />
             </Field>
           )}
+          {problem && <Banner tone="error" title={problem} />}
           <DialogFooter className="gap-2">
             {saved && (
               <div className="flex flex-wrap items-center gap-1 sm:mr-auto">

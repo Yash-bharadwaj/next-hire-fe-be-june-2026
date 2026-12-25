@@ -80,7 +80,7 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
               <Banner
                 key={connection.id}
                 tone="warning"
-                title={`${connection.name} is paused: ${connection.paused_by?.title}`}
+                title={`${connection.name} is paused${connection.paused_by ? `: ${connection.paused_by.title}` : ""}`}
                 action={
                   <Button variant="outline" size="sm" onClick={() => handleResume(connection)}>
                     <Play />

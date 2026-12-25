@@ -293,6 +293,7 @@ export type ProblemCode =
   | "moved"
   | "rejected"
   | "no_connection"
+  | "nothing_used"
   | "no_access"
   | "no_permission"
   | "turned_off"

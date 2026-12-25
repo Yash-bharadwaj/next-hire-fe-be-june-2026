@@ -1,5 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
 
+const keyFrom = (source: string) => Buffer.from(hkdfSync("sha256", source, "", "automation-connections", 32));
+
 /**
  * SECRETS_KEY encrypts what people store for their connections. Without it the
  * key follows from JWT_SECRET, so changing JWT_SECRET then makes them unreadable.
@@ -7,7 +9,7 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } f
 const key = () => {
   const source = process.env.SECRETS_KEY || process.env.JWT_SECRET;
   if (!source) throw new Error("SECRETS_KEY or JWT_SECRET is needed to store secrets");
-  return Buffer.from(hkdfSync("sha256", source, "", "automation-connections", 32));
+  return keyFrom(source);
 };
 
 export const encrypt = (text: string): string => {
@@ -17,12 +19,25 @@ export const encrypt = (text: string): string => {
   return [iv, cipher.getAuthTag(), sealed].map((part) => part.toString("base64")).join(".");
 };
 
-export const decrypt = (stored: string): string => {
+const decryptWith = (key: Buffer, stored: string): string => {
   const [iv, tag, sealed] = stored.split(".").map((part) => Buffer.from(part, "base64"));
-  const decipher = createDecipheriv("aes-256-gcm", key(), iv);
+  const decipher = createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(sealed), decipher.final()]).toString("utf8");
 };
+
+/** The text of a secret from before SECRETS_KEY was set, or undefined when it isn't one. */
+export const readOldSecret = (stored: string): string | undefined => {
+  const { SECRETS_KEY, JWT_SECRET } = process.env;
+  if (!SECRETS_KEY || !JWT_SECRET) return undefined;
+  try {
+    return decryptWith(keyFrom(JWT_SECRET), stored);
+  } catch {
+    return undefined;
+  }
+};
+
+export const decrypt = (stored: string): string => readOldSecret(stored) ?? decryptWith(key(), stored);
 
 /** A signing secret in the form of the Standard Webhooks specification. */
 export const newSigningSecret = () => `whsec_${randomBytes(32).toString("base64")}`;

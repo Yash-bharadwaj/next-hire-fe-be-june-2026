@@ -182,6 +182,8 @@ AutomationEventType.init(
 export interface AutomationConnectionAttributes {
   id: string;
   created_by: string;
+  /** The key of what it connects to. See integrations.ts. */
+  integration: string;
   name: string;
   url: string;
   /** Encrypted, like the header value. Neither is ever sent to the app again. */
@@ -194,16 +196,18 @@ export interface AutomationConnectionAttributes {
   /** While this is set nothing is sent, and what should be waits. */
   paused_at?: Date | null;
   paused_by?: RunProblem | null;
+  last_test?: Omit<StepAttempt, "answer"> | null;
   created_at?: Date;
   updated_at?: Date;
 }
 
 export class AutomationConnection extends Model<
   AutomationConnectionAttributes,
-  Optional<AutomationConnectionAttributes, "id" | "failures">
+  Optional<AutomationConnectionAttributes, "id" | "integration" | "failures">
 > {
   declare id: string;
   declare created_by: string;
+  declare integration: string;
   declare name: string;
   declare url: string;
   declare signing_secret: string;
@@ -213,6 +217,7 @@ export class AutomationConnection extends Model<
   declare failing_since: Date | null;
   declare paused_at: Date | null;
   declare paused_by: RunProblem | null;
+  declare last_test: Omit<StepAttempt, "answer"> | null;
   declare readonly created_at: Date;
   declare readonly updated_at: Date;
 
@@ -227,6 +232,7 @@ AutomationConnection.init(
   {
     id,
     created_by: owner,
+    integration: { type: DataTypes.STRING(40), allowNull: false, defaultValue: "webhook" },
     name: { type: DataTypes.STRING(120), allowNull: false },
     url: { type: DataTypes.TEXT, allowNull: false },
     signing_secret: { type: DataTypes.TEXT, allowNull: false },
@@ -236,6 +242,7 @@ AutomationConnection.init(
     failing_since: { type: DataTypes.DATE, allowNull: true },
     paused_at: { type: DataTypes.DATE, allowNull: true },
     paused_by: { type: DataTypes.JSON, allowNull: true },
+    last_test: { type: DataTypes.JSON, allowNull: true },
   },
   {
     sequelize,

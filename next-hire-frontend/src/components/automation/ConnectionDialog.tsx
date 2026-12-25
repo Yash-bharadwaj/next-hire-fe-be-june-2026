@@ -18,6 +18,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/useAction";
 import { automationService, type Connection } from "@/services/automationService";
+import type { Integration } from "@/services/integrationService";
+import { StepList } from "./integrations/StepList";
 
 /** Shows the signing secret, which can't be read again later. */
 export const SecretDialog = ({ secret, onClose }: { secret: string; onClose: () => void }) => {
@@ -50,6 +52,8 @@ export const SecretDialog = ({ secret, onClose }: { secret: string; onClose: () 
 };
 
 interface ConnectionDialogProps {
+  /** What it connects to, with the steps to get its address. Left out: any system. */
+  integration?: Integration;
   /** Left out for a new one. */
   connection?: Connection;
   onSaved: (connection: Connection) => void;
@@ -57,8 +61,8 @@ interface ConnectionDialogProps {
 }
 
 /** Where webhooks go: a name, an address, and a key when the receiver wants one. */
-export const ConnectionDialog = ({ connection, onSaved, onClose }: ConnectionDialogProps) => {
-  const [name, setName] = useState(connection?.name ?? "");
+export const ConnectionDialog = ({ integration, connection, onSaved, onClose }: ConnectionDialogProps) => {
+  const [name, setName] = useState(connection?.name ?? integration?.name ?? "");
   const [url, setUrl] = useState(connection?.url ?? "");
   const [hasKey, setHasKey] = useState(connection?.has_auth_header ?? false);
   const [header, setHeader] = useState(connection?.auth_header_name ?? "Authorization");
@@ -68,6 +72,7 @@ export const ConnectionDialog = ({ connection, onSaved, onClose }: ConnectionDia
 
   const handleSave = async () => {
     const input = {
+      ...(integration && !connection && { integration: integration.key }),
       name: name.trim(),
       url: url.trim(),
       ...(hasKey
@@ -81,29 +86,39 @@ export const ConnectionDialog = ({ connection, onSaved, onClose }: ConnectionDia
       return;
     }
     const made = await run(() => automationService.createConnection(input), messages);
-    if (made) setCreated({ connection: made.connection, secret: made.signing_secret });
+    if (!made) return;
+    if (integration && !integration.checks_signature) onSaved(made.connection);
+    else setCreated({ connection: made.connection, secret: made.signing_secret });
   };
 
   if (created) return <SecretDialog secret={created.secret} onClose={() => onSaved(created.connection)} />;
 
   return (
     <FormDialog
-      title={connection ? "Edit connection" : "New connection"}
-      description="The system that receives your webhooks, such as Zapier, Make, n8n or your own server."
-      confirmText={connection ? "Save" : "Add connection"}
+      title={connection ? `Edit ${connection.name}` : integration ? `Connect ${integration.name}` : "New connection"}
+      description={
+        integration?.description ??
+        "The system that receives your webhooks, such as Zapier, Make, n8n or your own server."
+      }
+      confirmText={connection ? "Save" : integration ? "Connect" : "Add connection"}
       disabled={!name.trim() || !url.trim() || (hasKey && (!header.trim() || (!key && !connection?.has_auth_header)))}
       busy={busy}
       onConfirm={handleSave}
       onClose={onClose}
     >
+      {integration && !connection && <StepList steps={integration.steps} />}
       <Field label="Name" required>
         <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Zapier" maxLength={120} />
       </Field>
-      <Field label="Webhook address" required hint="Copy it from the receiving system. It starts with https://">
+      <Field
+        label={integration?.address?.label ?? "Webhook address"}
+        required
+        hint="Copy it from the receiving system. It starts with https://"
+      >
         <Input
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          placeholder="https://hooks.zapier.com/hooks/catch/…"
+          placeholder={integration?.address?.placeholder ?? "https://hooks.zapier.com/hooks/catch/…"}
           inputMode="url"
           autoComplete="off"
         />

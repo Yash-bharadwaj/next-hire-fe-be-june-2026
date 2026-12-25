@@ -24,6 +24,7 @@ import {
   eventRoutes,
   eventTypeRoutes,
   incomingRoutes,
+  integrationRoutes,
   outputRoutes,
   runRoutes,
   simulatorRoutes,
@@ -60,4 +61,5 @@ export const API: Record<string, AccessRouter> = {
   "/automation-templates": templateRoutes,
   "/email-choice": emailChoiceRoutes,
   "/incoming": incomingRoutes,
+  "/integrations": integrationRoutes,
 };

@@ -173,6 +173,10 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "Nothing to do. We ask again when there is room.",
     passes: true,
   },
+  nothing_used: {
+    title: "The last message had no record that could be used",
+    advice: "Open the mapping to see why, and link the fields again if the sender changed them.",
+  },
   internal: {
     title: "Something went wrong on our side",
     advice: "Nothing to do yet. If it keeps happening, open a ticket.",

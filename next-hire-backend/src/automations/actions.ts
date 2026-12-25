@@ -14,13 +14,13 @@ import { answersInWords, askAgent, mayRun, readFor } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
 import { findChangeable } from "./changeable";
 import { noteResult } from "./connectionHealth";
+import { headersFor } from "./connectionTest";
 import { withoutPrivate } from "./context";
 import { layOutEmail } from "./documents/email";
 import type { StopLink } from "./documents/html";
 import { fileName, toPdf } from "./documents/pdf";
 import { toPlainText } from "./documents/text";
 import { findRecruiter, findTeamMember, type KnownPerson } from "./people";
-import { decrypt, signatureHeaders } from "./secrets";
 import { sendWebhook, type SendResult } from "./sendWebhook";
 import { stopUrl, wantsNoEmails } from "./stopEmails";
 import { fillMapping, fillTemplate, findTemplate } from "./templates";
@@ -248,15 +248,7 @@ const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | Pu
   const { fullAnswer, ...result } = await sendWebhook(
     connection.url,
     body,
-    {
-      ...(connection.auth_header_name &&
-        connection.auth_header_value && {
-          [connection.auth_header_name]: decrypt(connection.auth_header_value),
-        }),
-      ...signatureHeaders(decrypt(connection.signing_secret), step.id, body),
-      // Also with a mapping, when nothing in the body can say so.
-      ...(run.is_test && { "webhook-test": "true" }),
-    },
+    headersFor(connection, step.id, body, run.is_test),
     { needsAnswer: !!action.keep?.length },
   );
   if (!run.is_test) await noteResult(connection, result.attempt.problem);

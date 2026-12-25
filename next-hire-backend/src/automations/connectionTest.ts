@@ -1,0 +1,104 @@
+import { randomUUID } from "node:crypto";
+import type { AutomationConnection } from "../models";
+import { AIParsingError, askForJson } from "../services/aiParsingService";
+import { deliverEmail } from "../utils/email";
+import { noteResult } from "./connectionHealth";
+import { withoutPrivate } from "./context";
+import { findTeamMember } from "./people";
+import { explain } from "./problems";
+import { sampleEvent } from "./sample";
+import { decrypt, signatureHeaders } from "./secrets";
+import { sendWebhook } from "./sendWebhook";
+import type { ProblemCode, StepAttempt } from "./types";
+
+/** What goes along with every message through a connection. */
+export const headersFor = (connection: AutomationConnection, id: string, body: string, isTest: boolean) => ({
+  ...(connection.auth_header_name &&
+    connection.auth_header_value && { [connection.auth_header_name]: decrypt(connection.auth_header_value) }),
+  ...signatureHeaders(decrypt(connection.signing_secret), id, body),
+  // Also with a mapping, when nothing in the body can say so.
+  ...(isTest && { "webhook-test": "true" }),
+});
+
+/** What a test finds out, in this order, and which problems mean that it stopped there. */
+const CHECKS: { key: string; label: string; stops: ProblemCode[] }[] = [
+  {
+    key: "reached",
+    label: "Reached the system",
+    stops: ["unsafe_address", "unknown_address", "unreachable", "timeout", "bad_certificate", "ai_off", "email_off"],
+  },
+  { key: "accepted", label: "It let us in", stops: ["moved", "refused_key", "not_found", "gone", "email_unverified"] },
+  { key: "delivered", label: "It took the message", stops: [] },
+];
+
+/** A test in steps, so that the person sees how far it got. */
+export const describeTest = ({ problem, ...attempt }: StepAttempt) => {
+  const stop = problem && CHECKS.findIndex(({ key, stops }) => key === "delivered" || stops.includes(problem.code));
+  return {
+    ...attempt,
+    problem: explain(problem) ?? null,
+    checks: CHECKS.map(({ key, label }, index) => ({
+      key,
+      label,
+      state: stop === undefined || index < stop ? "passed" : index === stop ? "failed" : "not_tried",
+    })),
+  };
+};
+
+/**
+ * Sends a real message, marked as a test, and remembers how it went. With an
+ * event it holds the person's newest record, as the event would send it. That
+ * lets the receiver learn the details.
+ */
+export const testConnection = async (connection: AutomationConnection, eventType?: string) => {
+  const sample = eventType ? await sampleEvent(connection.created_by, eventType) : undefined;
+  const body = JSON.stringify({
+    type: eventType ?? "connection.test",
+    timestamp: new Date().toISOString(),
+    test: true,
+    data: sample
+      ? withoutPrivate(sample.module, sample.context)
+      : { message: `A test of the connection "${connection.name}"` },
+  });
+  const { attempt } = await sendWebhook(connection.url, body, headersFor(connection, randomUUID(), body, true));
+  const { answer: _answer, ...result } = attempt;
+  await connection.update({ last_test: result });
+  // One that is paused stays so until its owner turns it on, because messages may wait for it.
+  if (!attempt.problem && !connection.paused_at) await noteResult(connection);
+  return { ...describeTest(attempt), sent: body };
+};
+
+const timed = async (work: () => Promise<Partial<StepAttempt>>): Promise<StepAttempt> => {
+  const start = Date.now();
+  const result = await work();
+  return { at: new Date(start).toISOString(), ms: Date.now() - start, ...result };
+};
+
+const EMAIL_PROBLEMS = { failed: "email_failed", unverified: "email_unverified" } as const;
+
+/** The services of the app itself, by the key of their integration. */
+const SERVICE_TESTS: Record<string, (userId: string) => Promise<Partial<StepAttempt>>> = {
+  gemini: async () => {
+    try {
+      const answer = await askForJson('Answer with {"ready": true}.', { maxOutputTokens: 200 });
+      return { answer: JSON.stringify(answer) };
+    } catch (error) {
+      if (!(error instanceof AIParsingError)) throw error;
+      return { problem: { code: "ai_failed" } };
+    }
+  },
+  email: async (userId) => {
+    const me = await findTeamMember(userId);
+    if (!me) return { problem: { code: "no_person" } };
+    const text = "This is a test from the Integrations page. Emails work.";
+    const problem = await deliverEmail({ to: me.email, subject: "Test: emails work", text, html: `<p>${text}</p>` });
+    return problem ? { problem: { code: EMAIL_PROBLEMS[problem] } } : { answer: `Sent to ${me.email}` };
+  },
+};
+
+export const testService = async (key: string, userId: string, isSetUp: boolean) =>
+  describeTest(
+    await timed(async () =>
+      isSetUp ? SERVICE_TESTS[key](userId) : { problem: { code: key === "email" ? "email_off" : "ai_off" } },
+    ),
+  );

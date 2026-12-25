@@ -171,6 +171,12 @@ export class InfrastructureStack extends cdk.Stack {
       generateSecretString: { excludePunctuation: true, passwordLength: 48 },
     });
 
+    // Encrypts the keys and sign-ins that people store for their connections.
+    const secretsKeySecret = new secretsmanager.Secret(this, 'SecretsKeySecret', {
+      secretName: 'nexthire/secrets-key',
+      generateSecretString: { excludePunctuation: true, passwordLength: 64 },
+    });
+
     // ------------------------------------------------------------------
     // App Runner instance role - lets the running container read secrets
     // ------------------------------------------------------------------
@@ -183,6 +189,7 @@ export class InfrastructureStack extends cdk.Stack {
     resendApiKeySecret.grantRead(appRunnerInstanceRole);
     geminiApiKeySecret.grantRead(appRunnerInstanceRole);
     clockKeySecret.grantRead(appRunnerInstanceRole);
+    secretsKeySecret.grantRead(appRunnerInstanceRole);
 
     // Allow the backend to send OTP / password-reset emails via SES using
     // its instance role - no SMTP credentials to manage.
@@ -266,6 +273,7 @@ export class InfrastructureStack extends cdk.Stack {
                   { name: 'RESEND_API_KEY', value: resendApiKeySecret.secretArn },
                   { name: 'GEMINI_API_KEY', value: geminiApiKeySecret.secretArn },
                   { name: 'AUTOMATION_CLOCK_KEY', value: clockKeySecret.secretArn },
+                  { name: 'SECRETS_KEY', value: secretsKeySecret.secretArn },
                 ],
               },
             },

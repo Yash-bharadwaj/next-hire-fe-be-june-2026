@@ -1,4 +1,5 @@
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { integrationService } from "@/services/integrationService";
 import { outputService } from "@/services/automationActivityService";
 import { automationService } from "@/services/automationService";
 import { templateService } from "@/services/templateService";
@@ -34,6 +35,16 @@ export const useConnections = () =>
     key: ["automations", "connections"],
     load: automationService.listConnections,
     failureMessage: "Couldn't load the connections",
+    missingShownByPage: true,
+  });
+
+/** What the app can be connected to, and how that is doing. */
+export const useIntegrations = () =>
+  useApiQuery({
+    key: ["automations", "integrations"],
+    load: integrationService.list,
+    failureMessage: "Couldn't load the integrations",
+    refreshOnReturn: true,
     missingShownByPage: true,
   });
 

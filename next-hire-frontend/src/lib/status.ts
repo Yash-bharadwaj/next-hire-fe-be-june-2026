@@ -167,6 +167,12 @@ export const STATUS = {
     unused: ["No automation", "gray"],
   }),
   /** Integrations, templates, events and other things that are simply on or off. */
+  connection: define({
+    connected: ["Connected", "green"],
+    attention: ["Needs attention", "red"],
+    untested: ["Not tested yet", "yellow"],
+    off: ["Off", "gray"],
+  }),
   setup: define({
     active: ["Active", "green"],
     published: ["Published", "green"],

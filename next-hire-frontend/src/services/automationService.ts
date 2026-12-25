@@ -311,6 +311,8 @@ export interface Connection extends WithAccess {
 }
 
 export interface ConnectionInput {
+  /** The key of what it connects to. Left out: the server sees it by the address. */
+  integration?: string;
   name: string;
   url: string;
   /** Left out: stays as it is. Null: removed. */
@@ -468,6 +470,7 @@ export const automationService = {
   updateConnection: async (id: string, input: ConnectionInput) =>
     (await read(apiClient.put<{ connection: Connection }>(`/automation-connections/${id}`, input))).connection,
   /** Goes on with one that paused itself, and gives back what the server says about it. */
+  pauseConnection: (id: string) => apiClient.post(`/automation-connections/${id}/pause`),
   resumeConnection: async (id: string) =>
     (await apiClient.post(`/automation-connections/${id}/resume`)).data.message ?? "Turned on again",
   removeConnection: (id: string) => apiClient.delete(`/automation-connections/${id}`),
