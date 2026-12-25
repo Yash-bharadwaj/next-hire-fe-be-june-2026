@@ -1,13 +1,13 @@
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import { Input } from "@/components/ui/input";
-import type { TimeUnit, Wait } from "@/services/automationService";
-
-const LABELS: Record<TimeUnit, string> = { minutes: "minutes", hours: "hours", days: "days" };
+import { toOptions } from "@/lib/automations";
+import type { Choice, TimeUnit, Wait } from "@/services/automationService";
 
 interface AmountInputProps {
   value: Wait;
   onChange: (value: Wait) => void;
-  units: readonly TimeUnit[];
+  /** The ones to choose from. */
+  units: Choice<TimeUnit>[];
 }
 
 /** An amount of time, such as "3" "days". */
@@ -23,12 +23,12 @@ export const AmountInput = ({ value, onChange, units }: AmountInputProps) => (
       aria-label="How much time"
     />
     {units.length === 1 ? (
-      <span className="self-center text-sm">{LABELS[units[0]]}</span>
+      <span className="self-center text-sm">{units[0].label}</span>
     ) : (
       <OptionSelect
         value={value.unit}
         onChange={(unit) => onChange({ ...value, unit })}
-        options={units.map((unit) => ({ value: unit, label: LABELS[unit] }))}
+        options={toOptions(units)}
         aria-label="Minutes, hours or days"
       />
     )}

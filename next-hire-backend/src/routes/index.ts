@@ -16,7 +16,14 @@ import fileRoutes from "./files";
 import calendarEventRoutes from "./calendarEvents";
 import ticketRoutes from "./tickets";
 import locationRoutes from "./locations";
-import { automationRoutes, connectionRoutes, eventTypeRoutes, runRoutes } from "./automations";
+import {
+  automationRoutes,
+  connectionRoutes,
+  emailChoiceRoutes,
+  eventTypeRoutes,
+  runRoutes,
+  templateRoutes,
+} from "./automations";
 
 /** The whole API. Only routers that name a rule for every route fit in here. */
 export const API: Record<string, AccessRouter> = {
@@ -41,4 +48,6 @@ export const API: Record<string, AccessRouter> = {
   "/automation-connections": connectionRoutes,
   "/automation-event-types": eventTypeRoutes,
   "/automation-runs": runRoutes,
+  "/automation-templates": templateRoutes,
+  "/email-choice": emailChoiceRoutes,
 };

@@ -158,8 +158,10 @@ export const STATUS = {
   automationRun: define({
     waiting: ["Waiting", "blue"],
     retrying: ["Trying again", "yellow"],
+    to_approve: ["Waits for your yes", "purple"],
     done: ["Done", "green"],
     failed: ["Failed", "red"],
+    skipped: ["Not done", "gray"],
     not_met: ["Conditions not met", "gray"],
   }),
   /** Integrations, templates, events and other things that are simply on or off. */

@@ -1,13 +1,23 @@
 import { isDeepStrictEqual } from "node:util";
 import { Response } from "express";
 import { col, fn, Op } from "sequelize";
-import { maySee } from "../automations/access";
 import { canEmailCandidate } from "../automations/actions";
-import { EVENTS, findEvent, MODULES, modulesOf, plainFields, toDefinition } from "../automations/catalogue";
-import { retryRun, runTest } from "../automations/engine";
+import {
+  EVENTS,
+  findEvent,
+  RECORD_LISTS,
+  MODULES,
+  modulesOf,
+  toDefinition,
+  type ModuleKey,
+} from "../automations/catalogue";
+import { decideStep, retryRun, runTest } from "../automations/engine";
+import { CHOICES, FIRST_IDEAS } from "../automations/choices";
 import { explain } from "../automations/problems";
+import { sendDocument } from "../automations/documents/send";
+import { sampleEvent } from "../automations/sample";
 import { encrypt, newSigningSecret } from "../automations/secrets";
-import { OPERATORS, type RecordedChanges } from "../automations/types";
+import { OPERATORS } from "../automations/types";
 import { readAuthHeader, readAutomation, readEventType, readName, readUrl } from "../automations/validate";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
@@ -18,6 +28,7 @@ import {
   AutomationEventType,
   AutomationRun,
   AutomationStep,
+  AutomationTemplate,
 } from "../models";
 import { RUN_STATUSES } from "../models/Automation";
 import type { CountRow } from "../types/records";
@@ -33,13 +44,23 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
   res.json({
     success: true,
     data: {
-      modules: Object.values(MODULES).map(({ key, label, fields }) => ({ key, label, fields })),
+      modules: Object.values(MODULES).map(({ key, label, fields }) => ({
+        key,
+        label,
+        fields,
+        /** Whose details come along: its own, and those of what it belongs to. */
+        comes_with: modulesOf(key as ModuleKey),
+      })),
       events: [...EVENTS, ...own.map(toDefinition)].map((event) => ({
         ...event,
         modules: modulesOf(event.module),
         can_email_candidate: canEmailCandidate(event.module),
       })),
       can_send_email: canSendEmail(),
+      choices: CHOICES,
+      first_ideas: FIRST_IDEAS,
+      /** Lists that a template about this module can show. */
+      lists: Object.entries(RECORD_LISTS).map(([key, { module, label }]) => ({ key, module, label })),
       operators: Object.entries(OPERATORS).map(([key, operator]) => ({ key, ...operator })),
     },
   });
@@ -122,30 +143,6 @@ export const deleteAutomation = asyncHandler(async (req: AuthRequest, res: Respo
   await Automation.destroy({ where: { id: req.params.id } });
   res.json({ success: true, message: "Automation deleted" });
 });
-
-const NEWEST = 25;
-
-/** The newest record this person may see, as if the event had just happened to it. */
-const sampleEvent = async (userId: string, eventType: string) => {
-  const event = await findEvent(eventType);
-  if (!event) throw createError("This event no longer exists. Choose another one.", 400);
-  const { model, label } = MODULES[event.module];
-  const newest = await model.findAll({ order: [["created_at", "DESC"]], limit: NEWEST });
-  for (const record of newest) {
-    const id = record.get("id") as string;
-    if (!(await maySee(userId, event.module, id))) continue;
-    const snapshot = plainFields(event.module, (name) => record.get(name));
-    const changes: RecordedChanges = {};
-    if (event.field) {
-      const now = snapshot[event.field];
-      snapshot[event.field] = event.to?.[0] ?? now;
-      const from = event.from ?? (event.to?.includes(String(now)) ? null : now);
-      changes[event.field] = { from, to: snapshot[event.field] };
-    }
-    return { module: event.module, record_id: id, snapshot, changes };
-  }
-  throw createError(`A test needs a real record. Add a ${label.toLowerCase()} first.`, 409);
-};
 
 export const testAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
   const automation = (await Automation.findByPk(req.params.id))!;
@@ -314,15 +311,28 @@ const loadRun = async (id: string) => {
   const { steps = [], ...rest } = (await withEvent(run)) as ReturnType<AutomationRun["toJSON"]> & {
     steps?: AutomationStep[];
   };
-  const names = await AutomationConnection.findAll({
-    where: { id: steps.flatMap(({ action }) => (action.kind === "webhook" ? action.connection_id : [])) },
-    attributes: ["id", "name"],
-  });
+  const named = async (model: typeof AutomationConnection | typeof AutomationTemplate, ids: (string | undefined)[]) => {
+    const rows = await (model as typeof AutomationTemplate).findAll({
+      where: { id: ids.filter((one) => one !== undefined) },
+      attributes: ["id", "name"],
+    });
+    return new Map(rows.map(({ id: key, name }) => [key, name]));
+  };
+  const connectionOf = ({ action }: AutomationStep) => (action.kind === "webhook" ? action.connection_id : undefined);
+  const templateOf = ({ action }: AutomationStep) => {
+    if (action.kind === "webhook") return action.mapping_id;
+    return action.kind === "email" || action.kind === "document" ? action.template_id : undefined;
+  };
+  const [connections, templates] = await Promise.all([
+    named(AutomationConnection, steps.map(connectionOf)),
+    named(AutomationTemplate, steps.map(templateOf)),
+  ]);
   return {
     ...rest,
     steps: steps.map((step) => ({
       ...(step instanceof AutomationStep ? step.toJSON() : step),
-      connection_name: names.find(({ id }) => step.action.kind === "webhook" && id === step.action.connection_id)?.name,
+      connection_name: connections.get(connectionOf(step) ?? ""),
+      template_name: templates.get(templateOf(step) ?? ""),
       problem: explain(step.problem),
       attempts: step.attempts.map((attempt) => ({ ...attempt, problem: explain(attempt.problem) })),
     })),
@@ -339,4 +349,36 @@ export const retryAutomationRun = asyncHandler(async (req: AuthRequest, res: Res
   if (!run.automation!.is_active) throw createError("Turn the automation on first", 409);
   if (!(await retryRun(run))) throw createError("There is nothing to send again", 409);
   res.json({ success: true, message: "Sending again", data: { run: await loadRun(run.id) } });
+});
+
+/** The step in the address, which has to belong to the run in it. */
+const findStep = async (req: AuthRequest) => {
+  const { id, stepId } = req.params;
+  const step = await AutomationStep.findOne({ where: { id: stepId, run_id: id } });
+  if (!step) throw createError("Action not found", 404);
+  return step;
+};
+
+/** Says yes or no to an action that was prepared and waits. */
+export const decideOnStep = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const step = await findStep(req);
+  const isYes = req.body.approve === true;
+  const run = (await AutomationRun.findByPk(step.run_id, { include: [{ model: Automation, as: "automation" }] }))!;
+  if (isYes && !run.automation!.is_active) throw createError("Turn the automation on first", 409);
+  if (!(await decideStep(step, run, isYes))) throw createError("This was already decided", 409);
+  res.json({
+    success: true,
+    message: isYes ? "Approved" : "Nothing will be sent",
+    data: { run: await loadRun(run.id) },
+  });
+});
+
+/** The finished email or document of a step, or the document attached to it. */
+export const getStepDocument = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { request, kind } = await findStep(req);
+  const { document, attachment } = request && !("body" in request) ? request : {};
+  const isAttachment = req.query.part === "attachment";
+  const wanted = isAttachment ? attachment : document;
+  if (!wanted) throw createError("This action made no document", 404);
+  await sendDocument(res, wanted, { isEmail: kind === "email" && !isAttachment, ...req.query });
 });

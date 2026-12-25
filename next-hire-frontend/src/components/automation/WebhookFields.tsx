@@ -5,20 +5,36 @@ import { Field } from "@/components/shared/Field";
 import { IconButton } from "@/components/shared/IconButton";
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import type { FieldInfo } from "@/lib/automations";
-import type { Connection, WebhookAction } from "@/services/automationService";
+import type { CatalogueEvent, Connection, WebhookAction } from "@/services/automationService";
+import type { Template } from "@/services/templateService";
+import { AnswerFields } from "./AnswerFields";
 import { ConnectionDialog } from "./ConnectionDialog";
+import { TemplateSelect } from "./TemplateSelect";
 
 interface WebhookFieldsProps {
   action: WebhookAction;
   connections: Connection[];
   /** Everything the event brings along. */
   fields: FieldInfo[];
+  event?: CatalogueEvent;
+  templates: Template[];
+  /** The details of answers that the automation already keeps. */
+  takenKeys: string[];
   onChange: (action: WebhookAction) => void;
   onConnectionAdded: () => void;
 }
 
-/** Where a webhook goes, and which personal details go with it. */
-export const WebhookFields = ({ action, connections, fields, onChange, onConnectionAdded }: WebhookFieldsProps) => {
+/** Where a webhook goes, what it sends, and what to do with the answer. */
+export const WebhookFields = ({
+  action,
+  connections,
+  fields,
+  event,
+  templates,
+  takenKeys,
+  onChange,
+  onConnectionAdded,
+}: WebhookFieldsProps) => {
   const [adding, setAdding] = useState(false);
   const include = action.include ?? [];
   const privateFields = fields.filter(({ isPrivate }) => isPrivate);
@@ -46,7 +62,17 @@ export const WebhookFields = ({ action, connections, fields, onChange, onConnect
           />
         </div>
       </Field>
-      {privateFields.length > 0 && (
+      <TemplateSelect
+        label="What to send"
+        kind="mapping"
+        value={action.mapping_id}
+        onChange={(mapping_id) => onChange({ ...action, mapping_id })}
+        templates={templates}
+        event={event}
+        noneLabel="All details of the event"
+        hint={action.mapping_id ? "Only the fields of this mapping are sent, under their names." : undefined}
+      />
+      {!action.mapping_id && privateFields.length > 0 && (
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-foreground/80">Private details</legend>
           <p className="text-xs text-muted-foreground">Left out unless you tick them. All other details are sent.</p>
@@ -62,6 +88,7 @@ export const WebhookFields = ({ action, connections, fields, onChange, onConnect
           </div>
         </fieldset>
       )}
+      <AnswerFields action={action} onChange={onChange} takenKeys={takenKeys} />
       {adding && (
         <ConnectionDialog
           onClose={() => setAdding(false)}

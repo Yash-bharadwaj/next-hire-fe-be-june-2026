@@ -29,6 +29,8 @@ interface ComboboxProps {
   listClassName?: string;
   /** After the list closes. Prevent the default to put the focus somewhere else than on the button. */
   onCloseAutoFocus?: (event: Event) => void;
+  /** Only when it isn't the control of a `Field`, which already names it. */
+  "aria-label"?: string;
 }
 
 // A searchable single-select dropdown built on cmdk + Popover. Filtering is
@@ -48,6 +50,7 @@ export function Combobox({
   maxResults = 150,
   listClassName,
   onCloseAutoFocus,
+  "aria-label": label,
 }: ComboboxProps) {
   const field = useFieldProps(id);
   const [open, setOpen] = React.useState(false);
@@ -84,6 +87,7 @@ export function Combobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-label={label}
           disabled={disabled}
           className={cn(
             "w-full justify-between font-normal aria-[invalid=true]:border-red-500",

@@ -64,6 +64,17 @@ export interface EmailOptions {
   text?: string;
   /** Where an answer goes. Left out: to the app's own address. */
   replyTo?: string;
+  attachments?: EmailAttachment[];
+  /** A page where the receiver can stop these emails. Mail programs show it as a button. */
+  stopUrl?: string;
+}
+
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+  /** For a picture inside the email, which shows it as `<img src="cid:…">`. */
+  cid?: string;
 }
 
 /** Whether emails can go out at all. */
@@ -84,6 +95,17 @@ const sendViaSES = async (options: EmailOptions): Promise<boolean> => {
               ...(options.html && { Html: { Data: options.html, Charset: "UTF-8" } }),
               ...(options.text && { Text: { Data: options.text, Charset: "UTF-8" } }),
             },
+            ...(options.stopUrl && { Headers: [{ Name: "List-Unsubscribe", Value: `<${options.stopUrl}>` }] }),
+            ...(options.attachments?.length && {
+              Attachments: options.attachments.map(({ filename, content, contentType, cid }) => ({
+                FileName: filename,
+                RawContent: content,
+                ContentType: contentType,
+                ContentTransferEncoding: "BASE64" as const,
+                ContentDisposition: cid ? ("INLINE" as const) : ("ATTACHMENT" as const),
+                ...(cid && { ContentId: cid }),
+              })),
+            }),
           },
         },
       }),
@@ -124,6 +146,8 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
       html: options.html,
       text: options.text,
       replyTo: options.replyTo,
+      attachments: options.attachments,
+      ...(options.stopUrl && { list: { unsubscribe: options.stopUrl } }),
     };
 
     const info = await transporter.sendMail(mailOptions);

@@ -29,6 +29,7 @@ export interface CandidateAttributes {
   bio?: string;
   rating?: number | null; // Recruiter-assigned rating, 0-5 in 0.5 increments
   embedding?: number[] | null; // Vector embedding for semantic matching
+  stopped_emails_at?: Date | null; // Since when the candidate wants no automatic emails
   created_at?: Date;
   updated_at?: Date;
 }
@@ -60,6 +61,7 @@ export class Candidate extends Model<CandidateAttributes, CandidateCreationAttri
   public bio?: string;
   public rating?: number | null;
   public embedding?: number[] | null;
+  public stopped_emails_at?: Date | null;
 
   // Timestamps
   public readonly created_at!: Date;
@@ -167,6 +169,10 @@ Candidate.init(
       allowNull: true,
     },
     rating: decimalColumn("rating", 2, 1, { validate: { min: 0, max: 5 } }),
+    stopped_emails_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
     embedding: {
       type: DataTypes.TEXT,
       allowNull: true,

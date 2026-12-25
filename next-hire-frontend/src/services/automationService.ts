@@ -1,6 +1,7 @@
 import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
 import { apiClient, type ApiResponse } from "@/lib/api";
+import type { Block, FileFormat, FilledPlace, Paper, TemplateKind } from "@/services/templateService";
 
 export type FieldType = "text" | "choice" | "number" | "date" | "yes_no" | "list";
 
@@ -20,6 +21,15 @@ export interface CatalogueModule {
   key: string;
   label: string;
   fields: CatalogueField[];
+  /** The modules whose details come along: its own, and those of what it belongs to. */
+  comes_with: string[];
+}
+
+/** One line of a menu. */
+export interface Choice<Key extends string = string> {
+  key: Key;
+  label: string;
+  description?: string;
 }
 
 export type TimeUnit = "minutes" | "hours" | "days";
@@ -64,6 +74,21 @@ export interface Catalogue {
   operators: { key: string; label: string; types: FieldType[] }[];
   /** Whether the app's email account is set up. */
   can_send_email?: boolean;
+  /** What the menus offer besides events and details. */
+  choices: {
+    matches: Choice<AutomationInput["match"]>[];
+    actions: Choice<ActionKind>[];
+    units: Choice<TimeUnit>[];
+    priorities: Choice<TaskAction["priority"]>[];
+    templates: Choice<TemplateKind>[];
+    blocks: Choice<Block["type"]>[];
+    paper_sizes: Choice<Paper["size"]>[];
+    paper_directions: Choice<Paper["direction"]>[];
+  };
+  /** Lists of records that a template about this module can show. */
+  lists: { key: string; module: string; label: string }[];
+  /** The events many people start with. */
+  first_ideas: string[];
 }
 
 export interface Condition {
@@ -76,6 +101,17 @@ export interface Condition {
 interface AnyAction {
   /** How long after the event it is done. Left out: right away. */
   wait?: Wait;
+  /** It is prepared, and only done once the person says yes. */
+  approve?: boolean;
+}
+
+/** A detail to keep from a receiver's answer, for the actions that come after. */
+export interface KeptDetail {
+  /** How texts refer to it: "{{answer.detail_1}}". */
+  key: string;
+  label: string;
+  /** Where it is in the answer, such as "data.employee.id". */
+  path: string;
 }
 
 export interface WebhookAction extends AnyAction {
@@ -83,6 +119,11 @@ export interface WebhookAction extends AnyAction {
   connection_id: string;
   /** Private fields to send as well, such as "candidate.phone". */
   include?: string[];
+  /** Sends only our details under the receiver's own names. */
+  mapping_id?: string;
+  /** The actions after it wait for the receiver's answer. */
+  awaits_answer?: boolean;
+  keep?: KeptDetail[];
 }
 
 /*
@@ -93,8 +134,14 @@ export interface WebhookAction extends AnyAction {
 export interface EmailAction extends AnyAction {
   kind: "email";
   to: string;
-  title: string;
-  text: string;
+  /** Either a template, or a subject and text of its own. */
+  template_id?: string;
+  title?: string;
+  text?: string;
+  /** A document that comes along as a PDF. */
+  attachment_id?: string;
+  /** Also at night, when candidates normally get no emails. */
+  at_night?: boolean;
 }
 
 export interface TaskAction extends AnyAction {
@@ -112,7 +159,12 @@ export interface NoticeAction extends AnyAction {
   title: string;
 }
 
-export type Action = WebhookAction | EmailAction | TaskAction | NoticeAction;
+export interface DocumentAction extends AnyAction {
+  kind: "document";
+  template_id: string;
+}
+
+export type Action = WebhookAction | EmailAction | TaskAction | NoticeAction | DocumentAction;
 export type ActionKind = Action["kind"];
 
 export interface AutomationInput {
@@ -128,7 +180,7 @@ export interface AutomationInput {
   is_active: boolean;
 }
 
-export type RunStatus = "waiting" | "retrying" | "done" | "failed" | "not_met";
+export type RunStatus = "waiting" | "retrying" | "to_approve" | "done" | "failed" | "skipped" | "not_met";
 
 export interface Automation extends AutomationInput, WithAccess {
   id: string;
@@ -191,13 +243,31 @@ export interface AutomationRun extends WithAccess {
   finished_at: string | null;
 }
 
+interface SentWebhook {
+  url: string;
+  body: string;
+}
+
+interface SentMessage {
+  to?: string;
+  title: string;
+  text?: string;
+  /** A finished page, and one that came along as a PDF. `getStepFile` loads them. */
+  document?: { title: string; paper?: Paper };
+  attachment?: { title: string; paper?: Paper };
+}
+
+/** Which finished page of a step: its own, or the one attached to it. */
+export type StepPart = "document" | "attachment";
+
 export interface RunStep {
   id: string;
   status: Exclude<RunStatus, "not_met">;
   action: Action;
   connection_name?: string;
-  /** What was sent or made. */
-  request: { url: string; body: string } | { to: string; title: string; text?: string } | null;
+  template_name?: string;
+  /** What was sent or made, or will be after a yes. */
+  request: ({ places?: FilledPlace[] } & (SentWebhook | SentMessage)) | null;
   attempts: { at: string; ms: number; status?: number; answer?: string; problem?: RunProblem }[];
   problem?: RunProblem | null;
   next_attempt_at: string | null;
@@ -250,6 +320,16 @@ export const automationService = {
 
   getRun: async (id: string) => (await read(apiClient.get<{ run: AutomationRunDetail }>(`/automation-runs/${id}`))).run,
   getRunStats: async () => (await read(apiClient.get<{ stats: RunStats }>("/automation-runs/stats"))).stats,
+  /** Says yes or no to an action that was prepared. */
+  decide: async (runId: string, stepId: string, approve: boolean) =>
+    (
+      await read(
+        apiClient.post<{ run: AutomationRunDetail }>(`/automation-runs/${runId}/steps/${stepId}/decision`, { approve }),
+      )
+    ).run,
+  /** A finished email or document, exactly as it was sent. */
+  getStepFile: (runId: string, stepId: string, part: StepPart, format: FileFormat, paper?: Paper) =>
+    apiClient.file({ url: `/automation-runs/${runId}/steps/${stepId}/document`, params: { part, format, ...paper } }),
   retry: async (id: string) =>
     (await read(apiClient.post<{ run: AutomationRunDetail }>(`/automation-runs/${id}/retry`))).run,
 };

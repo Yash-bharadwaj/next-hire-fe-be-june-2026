@@ -7,6 +7,8 @@ interface Explanation {
   advice: string;
   /** Whether the same message can succeed later without anyone changing something. */
   passes?: boolean;
+  /** Not done on purpose, so nothing needs to be fixed. */
+  isSkip?: boolean;
 }
 
 /** Every way an action can fail, in words for the person who has to fix it. */
@@ -93,6 +95,37 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "Nothing to do. We send it when there is room again.",
     passes: true,
   },
+  no_template: {
+    title: "The template was deleted",
+    advice: "Choose another template for this automation, then retry.",
+  },
+  to_approve: {
+    title: "This waits for your yes",
+    advice: "Read it, then approve it or say no.",
+  },
+  details_missing: {
+    title: "Some details are missing",
+    advice: "Nothing was sent yet. Read it, then send it as it is or say no.",
+  },
+  declined: {
+    title: "You said no",
+    advice: "Nothing was sent.",
+    isSkip: true,
+  },
+  opted_out: {
+    title: "The candidate doesn't want automatic emails",
+    advice: "Nothing was sent. Contact them yourself if it is about their application.",
+    isSkip: true,
+  },
+  night: {
+    title: "This waits for the morning",
+    advice: "Candidates get no automatic emails at night. You can change that in the automation.",
+  },
+  not_reached: {
+    title: "An action before this one was not done",
+    advice: "This one needed its answer, so nothing was done.",
+    isSkip: true,
+  },
   internal: {
     title: "Something went wrong on our side",
     advice: "Nothing to do yet. If it keeps happening, open a ticket.",
@@ -101,6 +134,8 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
 };
 
 export const canPass = ({ code }: RunProblem) => !!PROBLEMS[code].passes;
+
+export const isSkip = ({ code }: RunProblem) => !!PROBLEMS[code].isSkip;
 
 export const explain = (problem?: RunProblem | null) =>
   problem && {

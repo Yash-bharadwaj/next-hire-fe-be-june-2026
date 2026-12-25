@@ -3,13 +3,13 @@ import { Automation, AutomationEvent, AutomationRun, AutomationStep, Notificatio
 import type { RunStatus } from "../models/Automation";
 import { logger } from "../utils/logger";
 import { maySee } from "./access";
-import { notDone, perform, type Done } from "./actions";
+import { notDone, perform, type Done, type PutOff } from "./actions";
 import { actAs } from "./actor";
 import { eventsIn, findEvent, isModule, labelOf, type ModuleKey } from "./catalogue";
 import { buildContext, checkConditions } from "./context";
-import { canPass } from "./problems";
+import { canPass, isSkip } from "./problems";
 import { forEachDue, type TimedStart } from "./timers";
-import { TIME_UNITS, type AutomationContext } from "./types";
+import { TIME_UNITS, type Action, type AutomationContext } from "./types";
 
 /**
  * How automation works, from change to action:
@@ -20,7 +20,8 @@ import { TIME_UNITS, type AutomationContext } from "./types";
  *    step for every action. For events that time brings about, timers.ts finds
  *    the records and `startTimed` does the rest.
  * 3. `takeStep` does one action (actions.ts). A problem that can pass is tried again later,
- *    any other waits for a person.
+ *    any other waits for a person. An action can also wait for a yes, for the
+ *    morning, or for the answer to a webhook before it.
  *
  * The database is the queue, so nothing is lost when the server stops, and
  * several servers can share the work: each claims a row for a short time, and
@@ -131,8 +132,13 @@ const startTimed = async ({ automation, event, take }: TimedStart) => {
   });
 };
 
-const addSteps = (run: AutomationRun, automation: Automation, transaction?: Transaction, claimed = false) =>
-  Promise.all(
+const awaitsAnswer = (action: Action) => action.kind === "webhook" && !!action.awaits_answer;
+
+const startOf = ({ wait }: Action) => new Date(Date.now() + (wait ? wait.amount * TIME_UNITS[wait.unit] : 0));
+
+const addSteps = (run: AutomationRun, automation: Automation, transaction?: Transaction, claimed = false) => {
+  const first = automation.actions.findIndex(awaitsAnswer);
+  return Promise.all(
     automation.actions.map((action, position) =>
       AutomationStep.create(
         {
@@ -142,28 +148,58 @@ const addSteps = (run: AutomationRun, automation: Automation, transaction?: Tran
           action,
           status: "waiting",
           attempts: [],
-          // A test doesn't wait.
-          next_attempt_at: new Date(
-            Date.now() + (action.wait && !claimed ? action.wait.amount * TIME_UNITS[action.wait.unit] : 0),
-          ),
+          // A test doesn't wait, except for an answer that later actions need.
+          next_attempt_at: first >= 0 && position > first ? null : claimed ? new Date() : startOf(action),
           locked_until: claimed ? new Date(Date.now() + CLAIM_FOR) : null,
         },
         { transaction },
       ),
     ),
   );
+};
 
-/** The run as a whole, from its steps. */
-const statusOf = (steps: AutomationStep[]): RunStatus =>
-  (["waiting", "retrying", "failed"] as const).find((status) => steps.some((step) => step.status === status)) ?? "done";
+/**
+ * What the actions after a webhook do once it is over: they start when it was
+ * answered, and are skipped when it never will be. After a failure they wait,
+ * because someone can still retry it.
+ */
+const goOnAfter = async (step: AutomationStep, isTest: boolean, transaction: Transaction) => {
+  if (!awaitsAnswer(step.action)) return;
+  const isOver = step.status === "skipped" || (step.status === "failed" && isTest);
+  if (step.status !== "done" && !isOver) return;
+  const later = await AutomationStep.findAll({
+    where: { run_id: step.run_id, position: { [Op.gt]: step.position }, status: "waiting", next_attempt_at: null },
+    order: [["position", "ASC"]],
+    transaction,
+  });
+  for (const next of later) {
+    await next.update(
+      isOver
+        ? { status: "skipped", problem: { code: "not_reached" }, finished_at: new Date() }
+        : { next_attempt_at: isTest ? new Date() : startOf(next.action) },
+      { transaction },
+    );
+    if (!isOver && awaitsAnswer(next.action)) break;
+  }
+};
+
+/** The run as a whole, from its steps. Those that wait for an answer say nothing about it. */
+const statusOf = (steps: AutomationStep[]): RunStatus => {
+  const has = (status: AutomationStep["status"]) =>
+    steps.some((step) => step.status === status && (status !== "waiting" || step.next_attempt_at));
+  const open = (["waiting", "retrying", "to_approve", "failed"] as const).find(has);
+  return open ?? (steps.every((step) => step.status === "skipped") ? "skipped" : "done");
+};
 
 const updateRun = async (runId: string) => {
-  const status = statusOf(await AutomationStep.findAll({ where: { run_id: runId }, attributes: ["status"] }));
-  const isOver = status === "done" || status === "failed";
+  const status = statusOf(
+    await AutomationStep.findAll({ where: { run_id: runId }, attributes: ["status", "next_attempt_at"] }),
+  );
+  const isOver = status === "done" || status === "failed" || status === "skipped";
   await AutomationRun.update({ status, finished_at: isOver ? new Date() : null }, { where: { id: runId } });
 };
 
-const doAction = async (step: AutomationStep, run: AutomationRun): Promise<Done> => {
+const doAction = async (step: AutomationStep, run: AutomationRun): Promise<Done | PutOff> => {
   const automation = run.automation!;
   const { module } = (await findEvent(run.event_type)) ?? {};
   if (!module) return notDone("internal", `Unknown event ${run.event_type}`);
@@ -174,13 +210,43 @@ const doAction = async (step: AutomationStep, run: AutomationRun): Promise<Done>
   return perform({ step, run, automation, module });
 };
 
+/** Leaves a step for a person to decide on, who hears about it, or for later. */
+const putOff = (step: AutomationStep, run: AutomationRun, { hold, until, request }: PutOff) =>
+  sequelize.transaction(async (transaction) => {
+    await step.update(
+      {
+        status: hold ? "to_approve" : "waiting",
+        problem: { code: hold ?? "night" },
+        next_attempt_at: until ?? null,
+        locked_until: null,
+        ...(request && { request }),
+      },
+      { transaction },
+    );
+    if (!hold) return;
+    await Notification.create(
+      {
+        user_id: run.automation!.created_by,
+        title: `Waits for your yes: ${run.automation!.name} (${run.record_label})`.slice(0, 500),
+        module: "run",
+        record_id: run.id,
+      },
+      { transaction },
+    );
+  });
+
 /** Saves how a step went, together with what it makes inside the app. */
-const saveStep = (step: AutomationStep, run: AutomationRun, { attempt, retryAfter, request, store }: Done) => {
+const saveStep = (step: AutomationStep, run: AutomationRun, { attempt, retryAfter, request, store, answer }: Done) => {
   const { problem } = attempt;
   const wait = retryDelays().at(step.tries);
   const isTriedAgain = !!problem && canPass(problem) && !run.is_test && wait !== undefined;
+  const statusAfter = (): AutomationStep["status"] => {
+    if (!problem) return "done";
+    if (isSkip(problem)) return "skipped";
+    return isTriedAgain ? "retrying" : "failed";
+  };
   const values = {
-    status: !problem ? ("done" as const) : isTriedAgain ? ("retrying" as const) : ("failed" as const),
+    status: statusAfter(),
     ...(request && { request }),
     attempts: [...step.attempts, attempt],
     tries: step.tries + 1,
@@ -190,13 +256,17 @@ const saveStep = (step: AutomationStep, run: AutomationRun, { attempt, retryAfte
     locked_until: null,
     finished_at: isTriedAgain ? null : new Date(),
   };
-  if (!store) return step.update(values);
   const automation = run.automation!;
   const actor = { userId: automation.created_by, chain: [...(run.event?.chain ?? []), automation.id] };
   return actAs(actor, () =>
     sequelize.transaction(async (transaction) => {
-      await store(transaction);
+      await store?.(transaction);
       await step.update(values, { transaction });
+      if (answer) {
+        const context = { ...run.context, answer: { ...run.context.answer, ...answer } };
+        await run.update({ context }, { transaction });
+      }
+      await goOnAfter(step, run.is_test, transaction);
     }),
   );
 };
@@ -215,11 +285,14 @@ const takeStep = async (step: AutomationStep) => {
     return notDone("internal");
   };
   const result = await doAction(step, run).catch(failed);
-  await saveStep(step, run, result).catch(async (error) => {
-    if (!result.store) throw error;
-    await step.reload();
-    await saveStep(step, run, failed(error));
-  });
+  if (!("attempt" in result)) await putOff(step, run, result);
+  else {
+    await saveStep(step, run, result).catch(async (error) => {
+      if (!result.store) throw error;
+      await step.reload();
+      await saveStep(step, run, failed(error));
+    });
+  }
   await updateRun(run.id);
 };
 
@@ -324,21 +397,51 @@ export const runTest = async (
     context,
     checks,
   });
-  const steps = await addSteps(run, automation, undefined, true);
-  await Promise.all(steps.map(takeStep));
+  await addSteps(run, automation, undefined, true);
+  // One round, and another for what each awaited answer lets start.
+  for (let round = 0; round <= automation.actions.length; round++) {
+    const ready = await AutomationStep.findAll({
+      where: { run_id: run.id, status: "waiting", next_attempt_at: { [Op.ne]: null } },
+    });
+    if (ready.length === 0) break;
+    await Promise.all(ready.map(takeStep));
+  }
   return run.id;
 };
 
+/** What the owner decided about an action that waited for them. False: somebody was first. */
+export const decideStep = async (step: AutomationStep, run: AutomationRun, isYes: boolean): Promise<boolean> => {
+  const isDecided = await sequelize.transaction(async (transaction) => {
+    const [count] = await AutomationStep.update(
+      isYes
+        ? { status: "waiting", problem: null, approved_at: new Date(), next_attempt_at: new Date() }
+        : { status: "skipped", problem: { code: "declined" }, finished_at: new Date() },
+      { where: { id: step.id, status: "to_approve" }, transaction },
+    );
+    if (count === 0) return false;
+    await step.reload({ transaction });
+    await goOnAfter(step, run.is_test, transaction);
+    return true;
+  });
+  if (isDecided) {
+    await updateRun(run.id);
+    wakeEngine();
+  }
+  return isDecided;
+};
+
 /**
- * Sends what failed again: the same message with the same number, to the
- * connection the automation uses now. The waits start from the beginning.
+ * Does what failed again. A webhook sends the same message with the same number,
+ * to the connection the automation uses now, and so does an email that a person
+ * said yes to. Anything else is made anew. The waits start from the beginning.
  */
 export const retryRun = async (run: AutomationRun): Promise<boolean> => {
   const steps = await AutomationStep.findAll({ where: { run_id: run.id, status: ["failed", "retrying"] } });
   const counts = await Promise.all(
-    steps.map(({ id, action, position }) =>
+    steps.map(({ id, action, position, kind, approved_at }) =>
       AutomationStep.update(
         {
+          ...(kind !== "webhook" && !approved_at && { request: null }),
           status: "waiting",
           tries: 0,
           problem: null,

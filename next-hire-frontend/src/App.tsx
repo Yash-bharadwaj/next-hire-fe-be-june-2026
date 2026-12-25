@@ -61,6 +61,7 @@ const Signup = lazyPage(() => import("./pages/Signup"));
 const VerifyOTP = lazyPage(() => import("./pages/VerifyOTP"));
 const ForgotPassword = lazyPage(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazyPage(() => import("./pages/ResetPassword"));
+const StopEmails = lazyPage(() => import("./pages/StopEmails"));
 const NotFound = lazyPage(() => import("./pages/NotFound"));
 const MyProfile = lazyPage(() => import("./pages/MyProfile"));
 const JobSearch = lazyPage(() => import("./pages/JobSearch"));
@@ -93,6 +94,7 @@ const routes = createRoutesFromElements(
     {/* Forgot/Reset Password Routes */}
     <Route path="/forgot-password" element={<ForgotPassword />} />
     <Route path="/reset-password" element={<ResetPassword />} />
+    <Route path="/stop-emails/:token" element={<StopEmails />} />
 
     {/* Public Job Routes */}
     <Route element={<PublicLayout />}>
@@ -178,14 +180,7 @@ const routes = createRoutesFromElements(
             </SamplePage>
           }
         />
-        <Route
-          path="communication-manager"
-          element={
-            <SamplePage>
-              <CommunicationManager />
-            </SamplePage>
-          }
-        />
+        <Route path="communication-manager" element={<CommunicationManager />} />
         <Route path="jobs/:id" element={<JobPage />} />
         <Route path="submissions" element={<Submissions />} />
         <Route path="submissions/:id" element={<SubmissionDetail />} />

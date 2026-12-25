@@ -11,12 +11,23 @@ import { useApiQuery } from "@/hooks/useApiQuery";
 import { useCatalogue } from "@/hooks/useAutomations";
 import { isAllowed } from "@/lib/access";
 import { automationUrls } from "@/lib/automations";
-import { automationService, type RunStatus } from "@/services/automationService";
+import { automationService, type AutomationRunDetail } from "@/services/automationService";
 import { RunOutcome } from "./RunOutcome";
 import { RunPath } from "./RunPath";
 
+const SOON = 60_000;
+
 /** A run that isn't finished changes by itself, so its page looks again after this many milliseconds. */
-const LOOK_AGAIN: Partial<Record<RunStatus, number>> = { waiting: 2_000, retrying: 15_000 };
+const lookAgain = (run?: AutomationRunDetail) => {
+  if (run?.status !== "waiting" && run?.status !== "retrying") return false;
+  const isSoon = run.steps.some(
+    ({ status, next_attempt_at }) =>
+      (status === "waiting" || status === "retrying") &&
+      next_attempt_at &&
+      Date.parse(next_attempt_at) < Date.now() + SOON,
+  );
+  return isSoon ? 2_000 : 30_000;
+};
 
 /** The page of one run: how it went, why, and what to do about it. */
 export const RunDetail = ({ id }: { id: string }) => {
@@ -26,7 +37,7 @@ export const RunDetail = ({ id }: { id: string }) => {
   const query = useApiQuery({
     key: ["automations", "run", id],
     load: () => automationService.getRun(id),
-    refreshEvery: (known) => (known && LOOK_AGAIN[known.status]) ?? false,
+    refreshEvery: lookAgain,
     failureMessage: "Couldn't load this activity",
     missingShownByPage: true,
   });
@@ -84,7 +95,7 @@ export const RunDetail = ({ id }: { id: string }) => {
         }
       />
       <SectionCard title="What happened" tone="blue">
-        <RunPath run={run} catalogue={catalogue.data} />
+        <RunPath run={run} catalogue={catalogue.data} onDecided={query.refresh} />
       </SectionCard>
     </div>
   );

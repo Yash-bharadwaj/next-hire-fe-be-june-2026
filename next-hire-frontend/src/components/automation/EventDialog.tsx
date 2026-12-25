@@ -4,7 +4,7 @@ import { FormDialog } from "@/components/shared/FormDialog";
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/useAction";
-import { fieldsOf, valueText } from "@/lib/automations";
+import { fieldsOf, toOptions, valueText } from "@/lib/automations";
 import { automationService, type Catalogue } from "@/services/automationService";
 import { ValueInput } from "./ValueInput";
 
@@ -70,7 +70,7 @@ export const EventDialog = ({ catalogue, onSaved, onClose }: EventDialogProps) =
               setModule(next);
               chooseField("");
             }}
-            options={catalogue.modules.map(({ key, label }) => ({ value: key, label }))}
+            options={toOptions(catalogue.modules)}
             placeholder="Choose what it is about"
           />
         </Field>

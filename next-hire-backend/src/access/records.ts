@@ -4,6 +4,7 @@ import {
   AutomationConnection,
   AutomationEventType,
   AutomationRun,
+  AutomationTemplate,
   BusinessPartner,
   CalendarEvent,
   Candidate,
@@ -184,6 +185,13 @@ export const automationEventType: RecordKind<AutomationEventType> = {
   param: "eventType",
   sentAs: ["eventType", "eventTypes"],
   load: (where) => AutomationEventType.findAll({ where, attributes: ["id", "created_by"] }),
+};
+
+export const automationTemplate: RecordKind<AutomationTemplate> = {
+  label: "template",
+  param: "template",
+  sentAs: ["template", "templates"],
+  load: (where) => AutomationTemplate.findAll({ where, attributes: ["id", "created_by"] }),
 };
 
 export const automationRun: RecordKind<AutomationRun> = {

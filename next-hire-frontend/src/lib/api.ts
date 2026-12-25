@@ -1,4 +1,4 @@
-import axios, { InternalAxiosRequestConfig, AxiosInstance, AxiosResponse, AxiosError } from "axios";
+import axios, { AxiosRequestConfig, InternalAxiosRequestConfig, AxiosInstance, AxiosResponse, AxiosError } from "axios";
 import { getErrorStatus } from "@/lib/errors";
 import { signInUrl } from "@/lib/signIn";
 import { queryClient } from "@/lib/queryClient";
@@ -6,6 +6,8 @@ import { queryClient } from "@/lib/queryClient";
 // API Configuration
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001";
 const API_VERSION = "v1";
+/** Making a long PDF takes a moment. */
+const FILE_TIMEOUT_MS = 30_000;
 
 // Create axios instance
 const api: AxiosInstance = axios.create({
@@ -216,6 +218,21 @@ export const apiClient = {
   // `timeout` can be overridden for slow operations (e.g. AI document parsing).
   upload: <T>(url: string, formData: FormData, timeout?: number): Promise<AxiosResponse<ApiResponse<T>>> =>
     api.post(url, formData, { headers: { "Content-Type": undefined }, timeout }),
+
+  /** Loads a file. When that fails, the server's reason comes as a file as well, so it is read first. */
+  file: async (request: Pick<AxiosRequestConfig, "method" | "url" | "params" | "data">): Promise<Blob> => {
+    try {
+      return (await api.request<Blob>({ ...request, responseType: "blob", timeout: FILE_TIMEOUT_MS })).data;
+    } catch (error) {
+      const answer = axios.isAxiosError(error) ? error.response : undefined;
+      if (answer?.data instanceof Blob)
+        answer.data = await answer.data
+          .text()
+          .then(JSON.parse)
+          .catch(() => undefined);
+      throw error;
+    }
+  },
 };
 
 // Resolves a stored document key/path (resume file_url, attachment url,

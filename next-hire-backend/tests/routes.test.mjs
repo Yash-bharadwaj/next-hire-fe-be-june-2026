@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHmac, hkdfSync } from "node:crypto";
 import { join } from "node:path";
 import { test } from "node:test";
 import { startServer } from "./helpers.mjs";
@@ -55,7 +56,9 @@ const EXPECTED = [
      GET /jobs
      GET /jobs/:id/public
      GET /locations/states
-     GET /locations/cities`,
+     GET /locations/cities
+     GET /email-choice/:token
+     PUT /email-choice/:token`,
   ],
   [
     SIGNED_IN,
@@ -127,7 +130,10 @@ const EXPECTED = [
      POST /automation-connections
      POST /automation-event-types
      GET /automation-runs
-     GET /automation-runs/stats`,
+     GET /automation-runs/stats
+     GET /automation-templates
+     POST /automation-templates
+     POST /automation-templates/preview`,
   ],
   [
     TEAM,
@@ -222,7 +228,13 @@ const EXPECTED = [
      POST /automation-connections/:id/signing-secret
      DELETE /automation-event-types/:id
      GET /automation-runs/:id
-     POST /automation-runs/:id/retry`,
+     POST /automation-runs/:id/retry
+     POST /automation-runs/:id/steps/:stepId/decision
+     GET /automation-runs/:id/steps/:stepId/document
+     GET /automation-templates/:id
+     PUT /automation-templates/:id
+     DELETE /automation-templates/:id
+     POST /automation-templates/:id/test`,
   ],
   [
     "admin owner",
@@ -355,17 +367,26 @@ const newRecords = async () => {
   const { connection } = await get(recruiter, "/automation-connections", {
     json: { name: FOR_THE_OWNER, url: "https://example.invalid/hook" },
   });
+  const { template: page } = await get(recruiter, "/automation-templates", {
+    json: { name: "Page", kind: "document", module: "ticket", title: "A", content: { blocks: [{ type: "line" }] } },
+  });
   const { automation } = await get(recruiter, "/automations", {
     json: {
       name: FOR_THE_OWNER,
       event_type: "ticket.created",
-      actions: [{ kind: "webhook", connection_id: connection.id }],
+      actions: [
+        { kind: "document", template_id: page.id },
+        { kind: "webhook", connection_id: connection.id },
+      ],
     },
   });
   const { eventType } = await get(recruiter, "/automation-event-types", {
     json: { name: FOR_THE_OWNER, module: "job", field: "priority", to_value: "high" },
   });
   const { run } = await get(recruiter, `/automations/${automation.id}/test`, { method: "POST" });
+  const { template } = await get(recruiter, "/automation-templates", {
+    json: { name: FOR_THE_OWNER, kind: "email", module: "job", title: "Hi", content: { blocks: [{ type: "line" }] } },
+  });
 
   const resume = new FormData();
   resume.append("resume", new Blob(["%PDF-1.4 resume"], { type: "application/pdf" }), "resume.pdf");
@@ -384,6 +405,7 @@ const newRecords = async () => {
     "/automation-connections": { id: () => connection.id },
     "/automation-event-types": { id: () => eventType.id },
     "/automation-runs": { id: () => run.id },
+    "/automation-templates": { id: () => template.id },
     "/automations": { id: () => automation.id },
     "/business-partners": { id: () => client.id, note: await note(`/business-partners/${client.id}`) },
     "/candidate-search": { id: () => added.id },
@@ -408,6 +430,8 @@ const newRecords = async () => {
     ticketId: () => ticket.id,
     attachmentId: () => nobodysId,
     resumeId: () => nobodysId,
+    stepId: () => run.steps[0].id,
+    token: () => stopLinkOf(pooled.candidate_id),
   };
   return {
     clientId: client.id,
@@ -421,6 +445,12 @@ const newRecords = async () => {
       });
     },
   };
+};
+
+/** The proof in the link with which a candidate stops emails, signed as the server under test does. */
+const stopLinkOf = (candidateId) => {
+  const key = Buffer.from(hkdfSync("sha256", "only-for-tests", "", "stop-emails", 32));
+  return `${candidateId}.${createHmac("sha256", key).update(candidateId).digest("base64url")}`;
 };
 
 const RULE_OF = new Map(

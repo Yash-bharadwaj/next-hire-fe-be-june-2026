@@ -1,0 +1,90 @@
+import { Plus, Trash2 } from "lucide-react";
+import { CheckField } from "@/components/shared/CheckField";
+import { Field } from "@/components/shared/Field";
+import { IconButton } from "@/components/shared/IconButton";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { removeAt, replaceAt } from "@/lib/lists";
+import type { KeptDetail, WebhookAction } from "@/services/automationService";
+
+const MAX_KEPT = 20;
+
+/** A name that no detail of this automation has yet. It never changes, so texts that use it keep working. */
+const freeKey = (taken: string[]) => {
+  let number = taken.length + 1;
+  while (taken.includes(`detail_${number}`)) number += 1;
+  return `detail_${number}`;
+};
+
+interface AnswerFieldsProps {
+  action: WebhookAction;
+  onChange: (action: WebhookAction) => void;
+  /** The names that other actions of the automation already keep. */
+  takenKeys: string[];
+}
+
+/** Whether the next actions wait for the receiver's answer, and what they can use of it. */
+export const AnswerFields = ({ action, onChange, takenKeys }: AnswerFieldsProps) => {
+  const keep = action.keep ?? [];
+  const setKeep = (next: KeptDetail[]) => onChange({ ...action, keep: next });
+  return (
+    <div className="space-y-3">
+      <CheckField
+        label="Wait for the answer before the next action"
+        checked={!!action.awaits_answer}
+        onChange={(isOn) =>
+          onChange({ ...action, awaits_answer: isOn || undefined, keep: isOn ? action.keep : undefined })
+        }
+      />
+      {action.awaits_answer && (
+        <div className="space-y-3 rounded-lg border p-3">
+          <p className="text-sm text-muted-foreground">
+            Keep a part of the answer, such as a new employee number, and use it in the actions below.
+          </p>
+          {keep.map((detail, index) => {
+            const change = (changes: Partial<KeptDetail>) => setKeep(replaceAt(keep, index, { ...detail, ...changes }));
+            return (
+              <div key={detail.key} className="flex items-end gap-2">
+                <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                  <Field label="Call it" required>
+                    <Input
+                      value={detail.label}
+                      onChange={({ target }) => change({ label: target.value })}
+                      maxLength={60}
+                      placeholder="Employee number"
+                    />
+                  </Field>
+                  <Field label="Where it is in the answer" required>
+                    <Input
+                      value={detail.path}
+                      onChange={({ target }) => change({ path: target.value })}
+                      maxLength={200}
+                      placeholder="employee.id"
+                      spellCheck={false}
+                    />
+                  </Field>
+                </div>
+                <IconButton
+                  label="Remove detail"
+                  icon={Trash2}
+                  size="icon"
+                  danger
+                  onClick={() => setKeep(removeAt(keep, index))}
+                />
+              </div>
+            );
+          })}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={keep.length >= MAX_KEPT}
+            onClick={() => setKeep([...keep, { key: freeKey(takenKeys), label: "", path: "" }])}
+          >
+            <Plus />
+            Keep a detail
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};

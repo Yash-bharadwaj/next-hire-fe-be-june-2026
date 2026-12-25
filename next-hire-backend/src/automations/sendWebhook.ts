@@ -7,6 +7,8 @@ import type { ProblemCode, StepAttempt } from "./types";
 const TIMEOUT_MS = 15_000;
 /** Enough to see what the receiver complains about. */
 const MAX_ANSWER = 4_000;
+/** Enough for the details that later actions use. */
+const MAX_FULL_ANSWER = 200_000;
 
 /** Addresses that lead back into our own network, to the machine itself or to nobody in particular. */
 const PRIVATE = new BlockList();
@@ -112,6 +114,8 @@ const readRetryAfter = (value?: string): number | undefined => {
 export interface SendResult {
   attempt: StepAttempt;
   retryAfter?: number;
+  /** The answer, longer than what is kept with the attempt. */
+  fullAnswer?: string;
 }
 
 /** Sends one message. Never throws: whatever goes wrong is in the result. */
@@ -119,7 +123,9 @@ export const sendWebhook = async (
   address: string,
   body: string,
   headers: Record<string, string>,
+  { needsAnswer = false } = {},
 ): Promise<SendResult> => {
+  const longest = needsAnswer ? MAX_FULL_ANSWER : MAX_ANSWER;
   const at = new Date();
   const finish = (rest: Partial<StepAttempt>, retryAfter?: number): SendResult => ({
     attempt: { at: at.toISOString(), ms: Date.now() - at.getTime(), ...rest },
@@ -151,8 +157,8 @@ export const sendWebhook = async (
           let answer = "";
           const done = () => {
             const code = problemOfStatus(status);
-            resolve(
-              finish(
+            resolve({
+              ...finish(
                 {
                   status,
                   // Postgres can't store a zero character.
@@ -161,12 +167,13 @@ export const sendWebhook = async (
                 },
                 readRetryAfter(reply.headers["retry-after"]),
               ),
-            );
+              ...(needsAnswer && { fullAnswer: answer }),
+            });
           };
           reply.setEncoding("utf8");
           reply.on("data", (part: string) => {
             answer += part;
-            if (answer.length < MAX_ANSWER) return;
+            if (answer.length < longest) return;
             done();
             reply.destroy();
           });

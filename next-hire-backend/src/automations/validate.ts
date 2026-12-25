@@ -1,15 +1,41 @@
 import { createError } from "../middleware/errorHandler";
 import { isUuid } from "../utils/uuid";
 import { AutomationConnection, AutomationEventType } from "../models";
+import { TEMPLATE_KINDS, type AutomationTemplateAttributes } from "../models/Automation";
 import { canEmailCandidate } from "./actions";
-import { findEvent, findField, isModule, modulesOf, ownFields, type ModuleKey, type TimedEvent } from "./catalogue";
+import {
+  findEvent,
+  findField,
+  findList,
+  isModule,
+  modulesOf,
+  ownFields,
+  type ModuleKey,
+  type TimedEvent,
+} from "./catalogue";
 import { findTeamMember } from "./people";
 import { urlProblem } from "./sendWebhook";
+import { findTemplate, isMappingName } from "./templates";
 import { fieldsIn, isTimeZone } from "./texts";
-import { OPERATORS, type Action, type Condition, type Operator, type Person, type Timing } from "./types";
+import {
+  OPERATORS,
+  type Action,
+  type Block,
+  type Condition,
+  type KeptDetail,
+  type MappingContent,
+  type Operator,
+  type Paper,
+  type Person,
+  type TemplateContent,
+  type Timing,
+} from "./types";
 
 const MAX_CONDITIONS = 10;
 const MAX_ACTIONS = 5;
+const MAX_KEPT = 20;
+const MAX_BLOCKS = 60;
+const MAX_ROWS = 60;
 
 const refuse = (message: string): never => {
   throw createError(message, 400);
@@ -46,7 +72,46 @@ const readCondition = (module: ModuleKey, value: unknown): Condition => {
   return { field: path, operator, value: given as string | number | boolean };
 };
 
-const readWebhook = async (module: ModuleKey, value: Record<string, unknown>, owner: string): Promise<Action> => {
+/** What the actions of one automation are checked against. */
+interface Setting {
+  module: ModuleKey;
+  owner: string;
+  /** The details that actions before this one keep from an answer. */
+  answers: Set<string>;
+}
+
+const readKept = (value: unknown, answers: Set<string>): KeptDetail[] => {
+  if (!Array.isArray(value)) return [];
+  if (value.length > MAX_KEPT) refuse(`An action can keep up to ${MAX_KEPT} details of an answer`);
+  return value.map((one) => {
+    if (!isObject(one)) return refuse("A detail of the answer is not valid");
+    const label = typeof one.label === "string" ? one.label.trim() : "";
+    const path = typeof one.path === "string" ? one.path.trim() : "";
+    const key = String(one.key);
+    if (!label || label.length > 60) refuse("Give each detail of the answer a name of at most 60 characters");
+    if (!path || path.length > 200) refuse(`Enter where "${label}" is in the answer`);
+    if (!/^[a-z0-9_]{1,60}$/.test(key) || answers.has(key)) refuse(`Another detail is already called "${label}"`);
+    answers.add(key);
+    return { key, label, path };
+  });
+};
+
+/** A template of this person whose details all come with the event. */
+const readTemplateId = async (
+  value: unknown,
+  kind: AutomationTemplateAttributes["kind"],
+  { module, owner }: Setting,
+) => {
+  const template = isUuid(value) ? await findTemplate(value, owner, kind) : null;
+  if (!template) return refuse(kind === "mapping" ? "Choose a mapping" : "Choose a template");
+  if (!modulesOf(module).includes(template.module as ModuleKey)) {
+    refuse(`"${template.name}" needs details that don't come with this event`);
+  }
+  return template.id;
+};
+
+const readWebhook = async (value: Record<string, unknown>, setting: Setting): Promise<Action> => {
+  const { module, owner, answers } = setting;
   const connection = await AutomationConnection.findOne({
     where: { id: String(value.connection_id), created_by: owner },
     attributes: ["id"],
@@ -55,7 +120,15 @@ const readWebhook = async (module: ModuleKey, value: Record<string, unknown>, ow
   const include = Array.isArray(value.include) ? value.include.map(String) : [];
   const unknown = include.find((path) => !findField(module, path)?.isPrivate);
   if (unknown) refuse(`This event has no private field "${unknown}"`);
-  return { kind: "webhook", connection_id: connection.id, include: [...new Set(include)] };
+  const awaits = value.awaits_answer === true;
+  return {
+    kind: "webhook",
+    connection_id: connection.id,
+    ...(value.mapping_id
+      ? { mapping_id: await readTemplateId(value.mapping_id, "mapping", setting) }
+      : { include: [...new Set(include)] }),
+    ...(awaits && { awaits_answer: true, keep: readKept(value.keep, answers) }),
+  };
 };
 
 const readPerson = async (module: ModuleKey, value: unknown): Promise<Person> => {
@@ -67,23 +140,30 @@ const readPerson = async (module: ModuleKey, value: unknown): Promise<Person> =>
   return value;
 };
 
-/** A text of an action. The fields it mentions have to come with the event. */
-const readText = (module: ModuleKey, value: unknown, name: string, longest: number): string => {
+type TextSetting = Pick<Setting, "module"> & Partial<Setting>;
+
+/** A text of an action or template. The fields it mentions have to come with the event. */
+const readText = ({ module, answers }: TextSetting, value: unknown, name: string, longest: number): string => {
   const text = typeof value === "string" ? value.trim() : "";
   if (!text) refuse(`${name} is empty`);
   if (text.length > longest) refuse(`${name} can have up to ${longest} characters`);
-  const unknown = fieldsIn(text).find((path) => !findField(module, path));
-  if (unknown) refuse(`This event has no field "${unknown}"`);
+  const isKnown = (path: string) =>
+    !!findField(module, path) || (path.startsWith("answer.") && !!answers?.has(path.slice("answer.".length)));
+  const unknown = fieldsIn(text).find((path) => !isKnown(path));
+  if (unknown) refuse(`There is no detail "${unknown}" here`);
   return text;
 };
 
 const PRIORITIES = ["low", "medium", "high"] as const;
 const MAX_DAYS = 365;
 
-const readKind = async (module: ModuleKey, value: Record<string, unknown>, owner: string): Promise<Action> => {
+const readKind = async (value: Record<string, unknown>, setting: Setting): Promise<Action> => {
+  const { module } = setting;
   switch (value.kind) {
     case "webhook":
-      return readWebhook(module, value, owner);
+      return readWebhook(value, setting);
+    case "document":
+      return { kind: "document", template_id: await readTemplateId(value.template_id, "document", setting) };
     case "task": {
       const days = value.due_in_days;
       const isWhole = typeof days === "number" && Number.isInteger(days) && days >= 0 && days <= MAX_DAYS;
@@ -91,8 +171,8 @@ const readKind = async (module: ModuleKey, value: Record<string, unknown>, owner
       return {
         kind: "task",
         to: await readPerson(module, value.to),
-        title: readText(module, value.title, "The task", 200),
-        ...(value.text ? { text: readText(module, value.text, "The description", 2000) } : {}),
+        title: readText(setting, value.title, "The task", 200),
+        ...(value.text ? { text: readText(setting, value.text, "The description", 2000) } : {}),
         priority: PRIORITIES.find((priority) => priority === value.priority) ?? "medium",
         ...(isWhole && { due_in_days: days }),
       };
@@ -101,7 +181,7 @@ const readKind = async (module: ModuleKey, value: Record<string, unknown>, owner
       return {
         kind: "notice",
         to: await readPerson(module, value.to),
-        title: readText(module, value.title, "The message", 300),
+        title: readText(setting, value.title, "The message", 300),
       };
     case "email": {
       const isToCandidate = value.to === "candidate";
@@ -109,8 +189,16 @@ const readKind = async (module: ModuleKey, value: Record<string, unknown>, owner
       return {
         kind: "email",
         to: isToCandidate ? "candidate" : await readPerson(module, value.to),
-        title: readText(module, value.title, "The subject", 200),
-        text: readText(module, value.text, "The email", 5000),
+        ...(value.template_id
+          ? { template_id: await readTemplateId(value.template_id, "email", setting) }
+          : {
+              title: readText(setting, value.title, "The subject", 200),
+              text: readText(setting, value.text, "The email", 5000),
+            }),
+        ...(value.attachment_id
+          ? { attachment_id: await readTemplateId(value.attachment_id, "document", setting) }
+          : {}),
+        ...(isToCandidate && value.at_night === true && { at_night: true as const }),
       };
     }
     default:
@@ -129,9 +217,11 @@ const readAmount = (value: unknown, unit: Timing["unit"], least: number): number
   return amount;
 };
 
-const readAction = async (module: ModuleKey, value: unknown, owner: string): Promise<Action> => {
+const readAction = async (value: unknown, setting: Setting): Promise<Action> => {
   if (!isObject(value)) return refuse("Choose what the automation has to do");
-  const action = await readKind(module, value, owner);
+  const read = await readKind(value, setting);
+  // A document only stays in the app, so there is nothing to approve.
+  const action = value.approve === true && read.kind !== "document" ? { ...read, approve: true as const } : read;
   if (!isObject(value.wait)) return action;
   const { amount, unit } = value.wait;
   const known = TIMES.find((one) => one === unit) ?? refuse("Choose minutes, hours or days");
@@ -186,6 +276,10 @@ export const readAutomation = async (body: Record<string, unknown>, owner: strin
   if (!Array.isArray(actions) || actions.length === 0 || actions.length > MAX_ACTIONS) {
     return refuse(`An automation needs 1 to ${MAX_ACTIONS} actions`);
   }
+  // One after the other: a text can use what an action before it keeps.
+  const setting: Setting = { module: event.module, owner, answers: new Set() };
+  const checked: Action[] = [];
+  for (const action of actions) checked.push(await readAction(action, setting));
   return {
     name: readName(body.name),
     event_type: event.type,
@@ -193,7 +287,109 @@ export const readAutomation = async (body: Record<string, unknown>, owner: strin
     time_zone: isTimeZone(body.time_zone) ? body.time_zone : null,
     match: body.match === "any" ? ("any" as const) : ("all" as const),
     conditions: conditions.map((condition) => readCondition(event.module, condition)),
-    actions: await Promise.all(actions.map((action) => readAction(event.module, action, owner))),
+    actions: checked,
+  };
+};
+
+const readBlock = (module: ModuleKey, value: unknown): Block => {
+  if (!isObject(value)) return refuse("A part of the template is not valid");
+  const setting = { module };
+  const label = (given: unknown, name: string) => {
+    const text = typeof given === "string" ? given.trim() : "";
+    if (text.length > 120) refuse(`${name} can have up to 120 characters`);
+    return text;
+  };
+  switch (value.type) {
+    case "heading":
+      return { type: "heading", text: readText(setting, value.text, "A heading", 200) };
+    case "text":
+      return { type: "text", text: readText(setting, value.text, "A text", 5000) };
+    case "details": {
+      const { rows } = value;
+      if (!Array.isArray(rows) || rows.length === 0 || rows.length > MAX_ROWS) {
+        return refuse(`A list of details needs 1 to ${MAX_ROWS} rows`);
+      }
+      return {
+        type: "details",
+        rows: rows.map((row) => {
+          if (!isObject(row)) return refuse("A row is not valid");
+          const name = label(row.label, "The name of a row") || refuse("Give each row a name");
+          return { label: name, text: readText(setting, row.text, `"${name}"`, 1000) };
+        }),
+      };
+    }
+    case "list": {
+      const list = String(value.list);
+      const isKnown = findList(list)?.module === module || findField(module, list)?.type === "list";
+      return isKnown ? { type: "list", list } : refuse("Choose which list to show");
+    }
+    case "code": {
+      const name = label(value.label, "The text under a QR code");
+      return { type: "code", text: readText(setting, value.text, "The QR code", 500), ...(name && { label: name }) };
+    }
+    case "line":
+      return { type: "line" };
+    default:
+      return refuse("Choose what to add to the template");
+  }
+};
+
+const readPaper = (value: unknown): Paper => {
+  const { size, direction } = isObject(value) ? value : {};
+  return {
+    size: size === "Letter" ? "Letter" : "A4",
+    direction: direction === "landscape" ? "landscape" : "portrait",
+  };
+};
+
+const readContent = (kind: "email" | "document", module: ModuleKey, value: unknown): TemplateContent => {
+  const { blocks, header, footer, paper } = isObject(value) ? value : {};
+  if (!Array.isArray(blocks) || blocks.length === 0 || blocks.length > MAX_BLOCKS) {
+    return refuse(`A template needs 1 to ${MAX_BLOCKS} parts`);
+  }
+  const content = { blocks: blocks.map((block) => readBlock(module, block)) };
+  if (kind === "email") return content;
+  return {
+    ...content,
+    ...(header ? { header: readText({ module }, header, "The top of the page", 1000) } : {}),
+    ...(footer ? { footer: readText({ module }, footer, "The bottom of the page", 1000) } : {}),
+    paper: readPaper(paper),
+  };
+};
+
+const readMapping = (module: ModuleKey, value: unknown): MappingContent => {
+  const { fields } = isObject(value) ? value : {};
+  if (!Array.isArray(fields) || fields.length === 0 || fields.length > MAX_ROWS) {
+    return refuse(`A mapping needs 1 to ${MAX_ROWS} fields`);
+  }
+  const names: string[] = [];
+  return {
+    fields: fields.map((field) => {
+      if (!isObject(field)) return refuse("A field is not valid");
+      const name = String(field.name ?? "").trim();
+      if (!isMappingName(name)) {
+        refuse(`"${name}" can't be a field name. Use letters, digits, - and _, with a dot for a field inside another`);
+      }
+      // "employee" can't be a text and hold "employee.name" at the same time.
+      const clash = names.find((known) => `${known}.`.startsWith(`${name}.`) || `${name}.`.startsWith(`${known}.`));
+      if (clash) refuse(clash === name ? `"${name}" is there twice` : `"${clash}" and "${name}" can't both be sent`);
+      names.push(name);
+      return { name, text: readText({ module }, field.text, `"${name}"`, 1000) };
+    }),
+  };
+};
+
+/** Checks the content of a template, also of one that isn't saved yet. */
+export const readTemplate = (body: Record<string, unknown>) => {
+  const kind = TEMPLATE_KINDS.find((known) => known === body.kind) ?? refuse("Choose what kind of template it is");
+  const module = String(body.module);
+  if (!isModule(module)) return refuse("Choose what the template is about");
+  if (kind === "mapping") return { kind, module, title: "", content: readMapping(module, body.content) };
+  return {
+    kind,
+    module,
+    title: readText({ module }, body.title, kind === "email" ? "The subject" : "The title", 200),
+    content: readContent(kind, module, body.content),
   };
 };
 

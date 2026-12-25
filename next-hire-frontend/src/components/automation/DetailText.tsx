@@ -17,6 +17,8 @@ interface DetailTextProps {
   hint?: ReactNode;
   /** For a text of several lines. */
   rows?: number;
+  /** More buttons beside the label. */
+  actions?: ReactNode;
 }
 
 /** A text that can hold details of the record, shown as "{Job: Title}". */
@@ -30,6 +32,7 @@ export const DetailText = ({
   placeholder,
   hint,
   rows,
+  actions,
 }: DetailTextProps) => {
   const control = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const nextCursor = useRef<number>();
@@ -68,16 +71,20 @@ export const DetailText = ({
       required={required}
       hint={hint}
       labelAction={
-        <Combobox
-          className="h-7 w-44 px-2 text-xs"
-          options={fields.map(({ path, fullLabel }) => ({ value: path, label: fullLabel }))}
-          onChange={insert}
-          placeholder="Insert a detail"
-          searchPlaceholder="Search details..."
-          disabled={!fields.length}
-          listClassName="w-72"
-          onCloseAutoFocus={typeOn}
-        />
+        <div className="flex min-w-0 items-center gap-1">
+          <Combobox
+            className="h-7 w-32 min-w-0 px-2 text-xs sm:w-44"
+            options={fields.map(({ path, fullLabel }) => ({ value: path, label: fullLabel }))}
+            onChange={insert}
+            placeholder="Insert a detail"
+            aria-label={`Insert a detail in ${label}`}
+            searchPlaceholder="Search details..."
+            disabled={!fields.length}
+            listClassName="w-72"
+            onCloseAutoFocus={typeOn}
+          />
+          {actions}
+        </div>
       }
     >
       {rows ? <Textarea rows={rows} {...shared} /> : <Input {...shared} />}

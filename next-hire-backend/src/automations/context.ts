@@ -38,7 +38,8 @@ export const buildContext = async (
 /** Leaves out the private fields that weren't asked for, also among the changes. */
 export const withoutPrivate = (module: ModuleKey, context: AutomationContext, include: string[] = []) => {
   const maySend = (path: string) => !findField(module, path)?.isPrivate || include.includes(path);
-  const { changes, ...parts } = context;
+  // What another receiver answered stays between them and us.
+  const { changes, answer: _answer, ...parts } = context;
   return {
     ...Object.fromEntries(
       Object.entries(parts).map(([key, fields]) => [

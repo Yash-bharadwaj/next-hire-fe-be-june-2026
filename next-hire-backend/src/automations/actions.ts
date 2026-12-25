@@ -1,23 +1,60 @@
+import QRCode from "qrcode";
 import { Op, type Transaction } from "sequelize";
-import { Automation, AutomationConnection, AutomationRun, AutomationStep, Notification, Task } from "../models";
-import { canSendEmail, sendEmail } from "../utils/email";
+import {
+  Automation,
+  AutomationConnection,
+  AutomationRun,
+  AutomationStep,
+  type AutomationTemplate,
+  Notification,
+  Task,
+} from "../models";
+import { canSendEmail, type EmailAttachment, sendEmail } from "../utils/email";
 import { MODULES, type ModuleKey } from "./catalogue";
 import { withoutPrivate } from "./context";
+import { toHtmlEmail, type StopLink } from "./documents/html";
+import { fileName, toPdf } from "./documents/pdf";
+import { toPlainText } from "./documents/text";
 import { findRecruiter, findTeamMember, type KnownPerson } from "./people";
 import { decrypt, signatureHeaders } from "./secrets";
 import { sendWebhook, type SendResult } from "./sendWebhook";
-import { dayFromNow, fillIn } from "./texts";
-import type { ActionRequest, EmailAction, NoticeAction, Person, ProblemCode, TaskAction, WebhookAction } from "./types";
+import { stopUrl, wantsNoEmails } from "./stopEmails";
+import { fillMapping, fillTemplate, findTemplate } from "./templates";
+import { createFiller, dayFromNow, endOfNight } from "./texts";
+import type {
+  ActionRequest,
+  DocumentAction,
+  EmailAction,
+  FilledDocument,
+  FilledPlace,
+  KeptDetail,
+  MappingContent,
+  NoticeAction,
+  Person,
+  ProblemCode,
+  TaskAction,
+  TemplateContent,
+  WebhookAction,
+} from "./types";
 
 /**
- * What an automation can do. An action first finds out all it needs, and then
- * either sends something, or gives back `store` with what to save in the app.
- * That is saved together with the step, so it is done exactly once.
+ * What an automation can do. An action first finds out all it needs. Then it
+ * sends something, or gives back `store` with what to save in the app, which is
+ * saved together with the step and so done exactly once. It can also be put off:
+ * until a person says yes (`hold`), or until a better time (`until`).
  */
 
 export interface Done extends SendResult {
   request?: ActionRequest;
   store?: (transaction: Transaction) => Promise<unknown>;
+  /** What the actions after it can use from the receiver's answer. */
+  answer?: Record<string, unknown>;
+}
+
+export interface PutOff {
+  hold?: Extract<ProblemCode, "to_approve" | "details_missing">;
+  until?: Date;
+  request?: ActionRequest;
 }
 
 export interface Work {
@@ -26,6 +63,8 @@ export interface Work {
   automation: Automation;
   module: ModuleKey;
 }
+
+type MessageRequest = Exclude<ActionRequest, { body: string }>;
 
 export const notDone = (code: ProblemCode, detail?: string): Done => ({
   attempt: { at: new Date().toISOString(), ms: 0, problem: { code, detail } },
@@ -43,6 +82,11 @@ const emailsPerDay = () => Number(process.env.AUTOMATION_EMAILS_PER_DAY) || 200;
 
 const inShort = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1)}…` : text);
 
+const timeZoneOf = (automation: Automation) => automation.time_zone ?? undefined;
+
+/** Whether the owner still has to say yes. A test asks nobody, because it only goes to them. */
+const needsYes = ({ step, run }: Work) => !!step.action.approve && !step.approved_at && !run.is_test;
+
 /** Who this is for. A test only ever goes to the person who does the testing. */
 const findPerson = async (to: Person, { run, automation }: Work): Promise<KnownPerson | undefined> => {
   if (run.is_test || to === "me") return findTeamMember(automation.created_by);
@@ -51,50 +95,122 @@ const findPerson = async (to: Person, { run, automation }: Work): Promise<KnownP
   return jobId ? findRecruiter(String(jobId)) : undefined;
 };
 
-const textsOf = (action: { title: string; text?: string }, { run, automation, module }: Work) => {
-  const fill = (text: string) => fillIn(text, module, run.context, automation.time_zone ?? undefined);
-  // A text made only of details that are empty would leave nothing to show.
-  const title = fill(action.title) || automation.name;
-  return { title: run.is_test ? `Test: ${title}` : title, text: action.text ? fill(action.text) : undefined };
+const asTest = (title: string, { run }: Work) => (run.is_test ? `Test: ${title}` : title);
+
+/** "Answer: Employee number" for a kept part of an answer. Other places already have a name. */
+const placeName = (name: string, { actions }: Automation) => {
+  const kept = actions
+    .flatMap((action) => (action.kind === "webhook" ? (action.keep ?? []) : []))
+    .find(({ key }) => name === `answer.${key}`);
+  return kept ? `Answer: ${kept.label}` : name;
 };
 
-const callWebhook = async (action: WebhookAction, { step, run, automation, module }: Work): Promise<Done> => {
-  const connection = await AutomationConnection.findOne({
-    where: { id: action.connection_id, created_by: automation.created_by },
-  });
+const textsOf = (action: { title?: string; text?: string }, work: Work) => {
+  const { run, automation, module } = work;
+  const { fill, places } = createFiller(module, run.context, timeZoneOf(automation));
+  return {
+    // A text made only of details that are empty would leave nothing to show.
+    title: asTest(fill(action.title ?? "") || automation.name, work),
+    text: action.text ? fill(action.text) : undefined,
+    places: places().map(({ name, value }) => ({ name: placeName(name, automation), value })),
+  };
+};
+
+const fillFor = async (template: AutomationTemplate, { run, automation, module }: Work) =>
+  fillTemplate(
+    { title: template.title, content: template.content as TemplateContent },
+    { module, recordId: run.record_id, context: run.context, timeZone: timeZoneOf(automation) },
+  );
+
+/** Reads "data.employees.0.id" from a receiver's answer. */
+const readAnswer = (answer: string | undefined, keep: KeptDetail[]) => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(answer ?? "");
+  } catch {
+    parsed = undefined;
+  }
+  return Object.fromEntries(
+    keep.map(({ key, path }) => [
+      key,
+      path
+        .split(".")
+        .reduce<unknown>(
+          (inside, part) =>
+            typeof inside === "object" && inside !== null && Object.prototype.hasOwnProperty.call(inside, part)
+              ? (inside as Record<string, unknown>)[part]
+              : undefined,
+          parsed,
+        ) ?? null,
+    ]),
+  );
+};
+
+const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | PutOff> => {
+  const { step, run, automation, module } = work;
+  const owner = automation.created_by;
+  const connection = await AutomationConnection.findOne({ where: { id: action.connection_id, created_by: owner } });
   if (!connection) return notDone("no_connection");
 
-  const sentBefore = step.request && "body" in step.request ? step.request.body : undefined;
-  const body =
-    sentBefore ??
-    JSON.stringify({
-      type: run.event_type,
-      timestamp: run.event?.created_at ?? run.created_at,
-      ...(run.is_test && { test: true }),
-      data: withoutPrivate(module, run.context, action.include),
-    });
-  const request = { url: connection.url, body };
+  const prepare = async (): Promise<{ body: string; places?: FilledPlace[] } | undefined> => {
+    if (step.request && "body" in step.request) return step.request;
+    if (action.mapping_id) {
+      const mapping = await findTemplate(action.mapping_id, owner, "mapping");
+      if (!mapping) return undefined;
+      const { data, places } = fillMapping(
+        mapping.content as MappingContent,
+        createFiller(module, run.context, timeZoneOf(automation)),
+      );
+      return { body: JSON.stringify(data), places };
+    }
+    return {
+      body: JSON.stringify({
+        type: run.event_type,
+        timestamp: run.event?.created_at ?? run.created_at,
+        ...(run.is_test && { test: true }),
+        data: withoutPrivate(module, run.context, action.include),
+      }),
+    };
+  };
+  const prepared = await prepare();
+  if (!prepared) return notDone("no_template");
+  const { body, places } = prepared;
+  const request = { url: connection.url, body, places };
+  if (needsYes(work)) return { hold: "to_approve", request };
   // Kept before it is sent: if the server stops now, the next attempt sends the same.
   await step.update({ request });
 
-  const result = await sendWebhook(connection.url, body, {
-    ...(connection.auth_header_name &&
-      connection.auth_header_value && {
-        [connection.auth_header_name]: decrypt(connection.auth_header_value),
-      }),
-    ...signatureHeaders(decrypt(connection.signing_secret), step.id, body),
-  });
-  return { ...result, request };
+  const { fullAnswer, ...result } = await sendWebhook(
+    connection.url,
+    body,
+    {
+      ...(connection.auth_header_name &&
+        connection.auth_header_value && {
+          [connection.auth_header_name]: decrypt(connection.auth_header_value),
+        }),
+      ...signatureHeaders(decrypt(connection.signing_secret), step.id, body),
+      // Also with a mapping, when nothing in the body can say so.
+      ...(run.is_test && { "webhook-test": "true" }),
+    },
+    { needsAnswer: !!action.keep?.length },
+  );
+  return {
+    ...result,
+    request,
+    ...(!result.attempt.problem && action.keep && { answer: readAnswer(fullAnswer, action.keep) }),
+  };
 };
 
-const createTask = async (action: TaskAction, work: Work): Promise<Done> => {
+const createTask = async (action: TaskAction, work: Work): Promise<Done | PutOff> => {
   const person = await findPerson(action.to, work);
   if (!person) return notDone("no_person");
   const { run, automation } = work;
-  const { title, text } = textsOf(action, work);
+  const { title, text, places } = textsOf(action, work);
   const { job, submission, client } = run.context;
+  const request = { to: person.name, title, text, places };
+  if (needsYes(work)) return { hold: "to_approve", request };
   return done({
-    request: { to: person.name, title, text },
+    request,
     store: (transaction) =>
       Task.create(
         {
@@ -105,9 +221,7 @@ const createTask = async (action: TaskAction, work: Work): Promise<Done> => {
           priority: action.priority,
           status: "not_started",
           due_date:
-            action.due_in_days === undefined
-              ? undefined
-              : dayFromNow(action.due_in_days, automation.time_zone ?? undefined),
+            action.due_in_days === undefined ? undefined : dayFromNow(action.due_in_days, timeZoneOf(automation)),
           job_id: job?.id as string | undefined,
           submission_id: submission?.id as string | undefined,
           business_partner_id: client?.id as string | undefined,
@@ -117,18 +231,28 @@ const createTask = async (action: TaskAction, work: Work): Promise<Done> => {
   });
 };
 
-const notify = async (action: NoticeAction, work: Work): Promise<Done> => {
+const notify = async (action: NoticeAction, work: Work): Promise<Done | PutOff> => {
   const person = await findPerson(action.to, work);
   if (!person) return notDone("no_person");
-  const { title } = textsOf(action, work);
+  const { title, places } = textsOf(action, work);
+  const request = { to: person.name, title, places };
+  if (needsYes(work)) return { hold: "to_approve", request };
   return done({
-    request: { to: person.name, title },
+    request,
     store: (transaction) =>
       Notification.create(
         { user_id: person.id, title: inShort(title, 500), module: work.module, record_id: work.run.record_id },
         { transaction },
       ),
   });
+};
+
+/** Makes a document from a template. It stays with the run, to read, print or download. */
+const makeDocument = async (action: DocumentAction, work: Work): Promise<Done> => {
+  const template = await findTemplate(action.template_id, work.automation.created_by, "document");
+  if (!template) return notDone("no_template");
+  const { document, places } = await fillFor(template, work);
+  return done({ request: { title: document.title, document, places } });
 };
 
 const emailsToday = (owner: string) =>
@@ -147,35 +271,100 @@ const emailsToday = (owner: string) =>
     ],
   });
 
-const email = async (action: EmailAction, work: Work): Promise<Done> => {
-  const { run, automation } = work;
+/** What the email will say. Once a person said yes to it, or it was tried before, it stays the same. */
+const prepareEmail = async (action: EmailAction, receiver: string, work: Work): Promise<MessageRequest | undefined> => {
+  const { step, automation } = work;
+  if (step.request && !("body" in step.request)) return { ...step.request, to: receiver };
+
+  const owner = automation.created_by;
+  const template = action.template_id ? await findTemplate(action.template_id, owner, "email") : undefined;
+  const attached = action.attachment_id ? await findTemplate(action.attachment_id, owner, "document") : undefined;
+  if (template === null || attached === null) return undefined;
+
+  const filled = template && (await fillFor(template, work));
+  const attachment = attached && (await fillFor(attached, work));
+  const own = textsOf(action, work);
+  const places = [...(filled?.places ?? own.places), ...(attachment?.places ?? [])];
+  return {
+    to: receiver,
+    title: filled ? asTest(filled.document.title || automation.name, work) : own.title,
+    text: filled ? toPlainText(filled.document.blocks) : (own.text ?? ""),
+    ...(filled && { document: filled.document }),
+    ...(attachment && { attachment: attachment.document }),
+    // A detail used in the email as well as the document counts once.
+    places: [...new Map(places.map((place) => [place.name, place])).values()],
+  };
+};
+
+const layOut = async (document: FilledDocument, stop?: StopLink) => {
+  const pictures: EmailAttachment[] = [];
+  // Mail programs don't show pictures that are written inside the page.
+  const codeSource = async (text: string) => {
+    const content = await QRCode.toBuffer(text, { margin: 1, width: 300 });
+    const cid = `code-${pictures.length + 1}`;
+    pictures.push({ filename: `${cid}.png`, content, contentType: "image/png", cid });
+    return `cid:${cid}`;
+  };
+  return { html: await toHtmlEmail(document, { codeSource, stop }), pictures };
+};
+
+const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> => {
+  const { step, run, automation } = work;
   if (!canSendEmail()) return notDone("email_off");
   const { candidate } = run.context;
-  const person: Pick<KnownPerson, "name" | "email"> | undefined =
-    action.to === "candidate" && !run.is_test
-      ? {
-          email: String(candidate?.email ?? ""),
-          name: [candidate?.first_name, candidate?.last_name].filter(Boolean).join(" ") || "the candidate",
-        }
-      : await findPerson(action.to, work);
+  const isToCandidate = action.to === "candidate" && !run.is_test;
+  const candidateId = String(candidate?.id ?? "");
+  const person: Pick<KnownPerson, "name" | "email"> | undefined = isToCandidate
+    ? {
+        email: String(candidate?.email ?? ""),
+        name: [candidate?.first_name, candidate?.last_name].filter(Boolean).join(" ") || "the candidate",
+      }
+    : await findPerson(action.to, work);
   if (!person?.email) return notDone("no_person");
+  if (isToCandidate && (await wantsNoEmails(candidateId))) return notDone("opted_out");
+
+  const request = await prepareEmail(action, person.name, work);
+  if (!request) return notDone("no_template");
+  if (needsYes(work)) return { hold: "to_approve", request };
+  // "Dear ," is worse than a late email, so a person looks at it first.
+  const isIncomplete = request.places?.some(({ value }) => value === null);
+  if (isToCandidate && isIncomplete && !step.approved_at) return { hold: "details_missing", request };
+  const morning = isToCandidate && !action.at_night && !step.approved_at && endOfNight(timeZoneOf(automation));
+  if (morning) return { until: morning, request };
   if ((await emailsToday(automation.created_by)) >= emailsPerDay()) return notDone("email_limit");
 
-  const { title, text = "" } = textsOf(action, work);
-  const request = { to: person.name, title, text };
+  const stop: StopLink | undefined = isToCandidate
+    ? { text: "You get this email because of a job application.", url: stopUrl(candidateId) }
+    : undefined;
+  const { title, text = "", document, attachment } = request;
+  const { html, pictures } = document ? await layOut(document, stop) : { html: undefined, pictures: [] };
   const start = Date.now();
   const wasSent = await sendEmail({
     to: person.email,
     subject: title.replace(/\s+/g, " "),
-    text,
+    text: stop ? `${text}\n\n--\n${stop.text} Stop these emails: ${stop.url}` : text,
+    html,
     replyTo: (await findTeamMember(automation.created_by))?.email,
+    stopUrl: stop?.url,
+    attachments: [
+      ...pictures,
+      ...(attachment
+        ? [
+            {
+              filename: fileName(attachment.title, "pdf"),
+              content: await toPdf(attachment),
+              contentType: "application/pdf",
+            },
+          ]
+        : []),
+    ],
   });
   const attempt = { at: new Date(start).toISOString(), ms: Date.now() - start };
   return wasSent ? { attempt, request } : { attempt: { ...attempt, problem: { code: "email_failed" } }, request };
 };
 
-/** Does one action, or finds out what to store for it. */
-export const perform = (work: Work): Promise<Done> => {
+/** Does one action, finds out what to store for it, or puts it off. */
+export const perform = (work: Work): Promise<Done | PutOff> => {
   const { action } = work.step;
   switch (action.kind) {
     case "webhook":
@@ -184,6 +373,8 @@ export const perform = (work: Work): Promise<Done> => {
       return createTask(action, work);
     case "notice":
       return notify(action, work);
+    case "document":
+      return makeDocument(action, work);
     case "email":
       return email(action, work);
   }

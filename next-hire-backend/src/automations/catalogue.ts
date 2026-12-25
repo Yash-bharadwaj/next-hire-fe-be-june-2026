@@ -489,6 +489,44 @@ export const EVENTS: EventDefinition[] = [
   },
 ];
 
+/** Records that belong to one record, to show as a table in a document about it. */
+export interface RecordList {
+  module: ModuleKey;
+  label: string;
+  /** The module of each record, and which of its fields and those of its parents are the columns. */
+  of: ModuleKey;
+  columns: string[];
+  /** The column that points back, and the one to sort by. */
+  link: string;
+  sort: string;
+}
+
+/**
+ * Only offered for the record itself, not for what belongs to it: someone who
+ * may see one interview may not see all the others of that job.
+ */
+export const RECORD_LISTS: Record<string, RecordList> = {
+  "job.submissions": {
+    module: "job",
+    label: "Submissions of the job",
+    of: "submission",
+    columns: ["candidate.first_name", "candidate.last_name", "submission.status", "submission.submitted_at"],
+    link: "job_id",
+    sort: "submitted_at",
+  },
+  "submission.interviews": {
+    module: "submission",
+    label: "Interviews of the submission",
+    of: "interview",
+    columns: ["interview.scheduled_at", "interview.interview_type", "interview.status"],
+    link: "submission_id",
+    sort: "scheduled_at",
+  },
+};
+
+export const findList = (path: string): RecordList | undefined =>
+  Object.prototype.hasOwnProperty.call(RECORD_LISTS, path) ? RECORD_LISTS[path] : undefined;
+
 const CUSTOM = "custom:";
 
 /** What people defined themselves, in the same form as the list above. */
