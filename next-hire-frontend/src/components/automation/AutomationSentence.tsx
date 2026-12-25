@@ -16,6 +16,11 @@ const Part = ({ children }: { children: string }) => (
 export const AutomationSentence = ({ catalogue, connections, automation }: AutomationSentenceProps) => {
   const team = useTeamMembers();
   const { event, isMoment, conditions, actions } = automationParts(catalogue, { connections, team }, automation);
+  if (!event && !actions) {
+    return (
+      <p className="text-sm text-muted-foreground">Choose a trigger and an action. The event is described here.</p>
+    );
+  }
   return (
     <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
       {!isMoment && "When "}

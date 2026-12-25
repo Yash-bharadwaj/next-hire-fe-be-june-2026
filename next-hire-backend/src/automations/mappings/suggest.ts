@@ -1,6 +1,6 @@
 import { MODULES, modulesOf, type ModuleKey } from "../catalogue";
 import type { MappedField, Theirs, TheirField } from "../types";
-import { numbersIn } from "./changes";
+import { isFormatted, numbersIn } from "./changes";
 import type { Target, TargetField } from "./targets";
 
 /** What others call our fields. The first ones are the likeliest. */
@@ -71,8 +71,26 @@ const ALIASES: Partial<Record<ModuleKey, Record<string, string[]>>> = {
     experience_min: ["min experience", "experience from", "minimum experience", "years of experience", "experience"],
     experience_max: ["max experience", "experience to", "maximum experience"],
     education_requirements: ["education", "qualification", "qualifications", "degree", "education level"],
-    salary_min: ["min salary", "salary from", "minimum salary", "pay min", "compensation min", "min value", "ctc min"],
-    salary_max: ["max salary", "salary to", "maximum salary", "pay max", "compensation max", "max value", "ctc max"],
+    salary_min: [
+      "min salary",
+      "salary from",
+      "minimum salary",
+      "pay min",
+      "compensation min",
+      "min value",
+      "ctc min",
+      "min cents",
+    ],
+    salary_max: [
+      "max salary",
+      "salary to",
+      "maximum salary",
+      "pay max",
+      "compensation max",
+      "max value",
+      "ctc max",
+      "max cents",
+    ],
     salary_currency: ["currency", "pay currency", "currency code"],
     salary_period: ["unit text", "pay period", "pay frequency", "salary unit", "pay unit", "rate type", "salary type"],
     positions_available: [
@@ -111,6 +129,7 @@ const ALIASES: Partial<Record<ModuleKey, Record<string, string[]>>> = {
     availability_status: ["availability", "status"],
     current_salary: ["current ctc", "present salary"],
     expected_salary: ["expected ctc", "salary expectation", "desired salary"],
+    salary_currency: ["currency", "currency code"],
     linkedin_url: ["linkedin", "linkedin profile", "public profile url", "profile url"],
     bio: ["summary", "about", "headline", "profile summary", "introduction"],
   },
@@ -209,7 +228,7 @@ const namesOf = ({ module }: { module: ModuleKey }, { name, label }: Pick<Target
 const place = (path: string) => `{{${path}}}`;
 
 const hasTwoNumbers = ({ example }: TheirField) => typeof example === "string" && numbersIn(example).length > 1;
-const hasFormatting = ({ example }: TheirField) => typeof example === "string" && /<\/?[a-z][^>]*>/i.test(example);
+const hasFormatting = ({ example }: TheirField) => typeof example === "string" && isFormatted(example);
 
 /** Whether a "state" is part of an address. On its own it is mostly how far something is. */
 const isInAddress = ({ path }: TheirField, theirs: TheirField[]) => {
@@ -231,6 +250,7 @@ export const suggestImport = (target: Target, { fields: theirs }: Theirs): Mappe
       name: field.name,
       text: place(match.path),
       ...(field.type === "text" && hasFormatting(match) && { change: "plain" as const }),
+      ...(field.type === "number" && /cents$/i.test(match.path) && { change: "cents" as const }),
     });
   }
   // "90000 - 130000" in one field is our smallest and largest.

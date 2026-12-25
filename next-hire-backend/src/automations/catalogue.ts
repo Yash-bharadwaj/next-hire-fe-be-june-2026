@@ -157,9 +157,10 @@ export const MODULES: Record<ModuleKey, Module> = {
       linkedin_url: "LinkedIn",
       current_salary: "Current Salary",
       expected_salary: "Expected Salary",
+      salary_currency: "Salary Currency",
     },
     {
-      privateFields: ["phone", "linkedin_url", "current_salary", "expected_salary"],
+      privateFields: ["phone", "linkedin_url", "current_salary", "expected_salary", "salary_currency"],
       elsewhere: [{ name: "email", label: "Email", type: "text", isPrivate: true }],
       readElsewhere: async (id) => ({ email: await findCandidateEmail(id) }),
       keptWhenDeleted: ["candidate_id"],
@@ -261,6 +262,8 @@ export interface EventDefinition {
   label: string;
   /** The same inside a sentence, after "When". Timed events have theirs in `time`. */
   phrase?: string;
+  /** What someone who chooses it should know. */
+  hint?: string;
   action?: AutomationEvent["action"];
   /** The field that changes. With `to`: it becomes one of these, also on a new record unless `from` is given. */
   field?: string;
@@ -433,6 +436,7 @@ export const EVENTS: EventDefinition[] = [
     type: "placement.created",
     module: "placement",
     label: "Placement Created",
+    hint: "An offer already creates a placement, on hold until the candidate is hired. For a hire, use Placement Started.",
     phrase: "a placement is created",
     action: "created",
   },

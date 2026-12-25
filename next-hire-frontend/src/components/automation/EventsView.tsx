@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/shared/States";
 import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import type { DataGridColumn } from "@/components/ui/data-grid";
 import { useServerTable } from "@/hooks/useServerTable";
-import { automationUrls } from "@/lib/automations";
+import { automationFilter, automationUrls } from "@/lib/automations";
 import { formatDateTime, formatElapsed } from "@/lib/format";
 import { getStatusLabel } from "@/lib/status";
 import type { HappenedEvent } from "@/services/automationActivityService";
@@ -16,7 +16,7 @@ import { ServerGrid } from "./ServerGrid";
 export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; refreshEvery: number | false }) => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const automationId = params.get("automation") ?? undefined;
+  const automationId = automationFilter(params);
   const table = useServerTable<HappenedEvent>({
     endpoint: "/automation-events",
     rowsKey: "automationEvents",

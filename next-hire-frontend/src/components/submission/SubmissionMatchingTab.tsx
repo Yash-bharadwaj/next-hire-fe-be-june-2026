@@ -25,7 +25,7 @@ export const SubmissionMatchingTab = ({ submission, skillMatrix, scoring, onScor
   return (
     <div className="space-y-6">
       <AiPanel
-        title="Overall AI match score"
+        title="Overall AI Match Score"
         description="How well the profile fits the job, scored by AI"
         action={
           submission.ai_score != null ? (

@@ -35,6 +35,8 @@ export const ConditionRow = ({ catalogue, fields, condition, onChange, onRemove 
           onChange={handleField}
           placeholder="Choose a detail"
           searchPlaceholder="Search details..."
+          listClassName="w-80"
+          align="start"
         />
         <OptionSelect
           value={condition.operator}

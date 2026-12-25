@@ -49,7 +49,8 @@ export const verifyToken = (token: string, isRefreshToken = false): JWTPayload |
     const decoded = jwt.verify(token, secret) as JWTPayload;
     return decoded;
   } catch (error) {
-    logger.error("Token verification failed:", error);
+    // One that has run out is no problem: the app signs in again by itself.
+    if (!(error instanceof jwt.TokenExpiredError)) logger.warn(`Sign-in refused: ${(error as Error).message}`);
     return null;
   }
 };

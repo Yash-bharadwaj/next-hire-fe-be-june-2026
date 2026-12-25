@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FormDialog } from "@/components/shared/FormDialog";
-import { OptionSelect } from "@/components/shared/OptionSelect";
+import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/shared/Field";
 import { useAction } from "@/hooks/useAction";
 import { MAX_PAGE_SIZE } from "@/lib/constants";
+import { formatRecordNumber } from "@/lib/format";
 import type { CandidateProfile, CandidateSubmission } from "@/services/candidateSearchService";
 import { recruiterService } from "@/services/recruiterService";
 
@@ -53,15 +54,16 @@ export const SubmitToJobDialog = ({ candidate, submissions, onClose, onSubmitted
       onClose={onClose}
     >
       <Field label="Job">
-        <OptionSelect
+        <Combobox
           value={jobId}
           onChange={setJobId}
           disabled={jobs.length === 0}
           placeholder={placeholder}
           options={jobs.map((job) => ({
             value: job.id,
-            label: [job.title, job.company_name].filter(Boolean).join(", "),
+            label: [job.title, job.company_name, formatRecordNumber(job.job_id, job.id)].filter(Boolean).join(" · "),
           }))}
+          searchPlaceholder="Search by title, company or number..."
         />
       </Field>
     </FormDialog>

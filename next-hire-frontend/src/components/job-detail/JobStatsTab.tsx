@@ -4,7 +4,7 @@ import { ToneBadge } from "@/components/shared/StatusBadge";
 import { Clock, Hourglass, Target, Timer } from "lucide-react";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { SectionCard } from "@/components/shared/SectionCard";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatElapsed } from "@/lib/format";
 import type { Submission } from "@/services/submissionService";
 import { FUNNEL_STAGES, getSubmissionsInStage } from "./stages";
 
@@ -26,6 +26,9 @@ interface Period {
 const MS_PER_HOUR = 60 * 60 * 1000;
 
 // Never negative: clocks on different machines can disagree by a little.
+const inWords = (hours: number) =>
+  hours * MS_PER_HOUR < 60_000 ? "Under a minute" : formatElapsed(hours * MS_PER_HOUR);
+
 const getHours = ({ start, end }: Pick<Period, "start" | "end">) =>
   Math.max(0, ((end ? new Date(end).getTime() : Date.now()) - new Date(start).getTime()) / MS_PER_HOUR);
 
@@ -73,21 +76,21 @@ export const JobStatsTab = ({ job, submissions }: { job: StatsJob; submissions: 
         cards={[
           {
             title: "Total Time",
-            value: job.created_at ? `${getHours({ start: job.created_at }).toFixed(1)} hrs` : "—",
+            value: job.created_at ? inWords(getHours({ start: job.created_at })) : "—",
             hint: "Since job creation",
             icon: Clock,
             tone: "blue",
           },
           {
             title: "Avg Stage Time",
-            value: longest ? `${averageHours.toFixed(1)} hrs` : "—",
+            value: longest ? inWords(averageHours) : "—",
             hint: "Average per stage",
             icon: Timer,
             tone: "indigo",
           },
           {
             title: "Longest Stage",
-            value: longest ? `${longest.hours.toFixed(1)} hrs` : "—",
+            value: longest ? inWords(longest.hours) : "—",
             hint: longest ? `${longest.label} stage` : "No stage data yet",
             icon: Hourglass,
             tone: "orange",
@@ -110,7 +113,7 @@ export const JobStatsTab = ({ job, submissions }: { job: StatsJob; submissions: 
             { header: "Status", cell: (period) => <ToneBadge tone={period.tone}>{period.title}</ToneBadge> },
             { header: "Start", cell: (period) => formatDateTime(period.start) },
             { header: "End", cell: (period) => (period.end ? formatDateTime(period.end) : "Current") },
-            { header: "Time Elapsed (Hrs)", className: "font-medium", cell: (period) => period.hours.toFixed(1) },
+            { header: "Time Elapsed", className: "font-medium", cell: (period) => inWords(period.hours) },
           ]}
         />
       </SectionCard>

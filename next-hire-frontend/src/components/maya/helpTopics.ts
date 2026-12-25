@@ -37,7 +37,7 @@ const TOPICS: Record<string, HelpTopic[]> = {
   vendor: [
     {
       question: "How do I submit a candidate?",
-      answer: "Add the person to your Candidate Pool first. Then choose Submit Candidate next to a role.",
+      answer: "Add the person to your Candidate Pool first. Then choose Submit Candidate next to a job.",
       link: { to: "/dashboard/vendor/jobs", label: "Open the Job Board" },
       words: ["submit", "job", "jobs", "role", "roles", "send"],
     },

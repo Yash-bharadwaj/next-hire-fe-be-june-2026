@@ -1,5 +1,5 @@
 import { RefreshButton } from "@/components/shared/RefreshButton";
-import { UpdateInterviewStatusDialog } from "@/components/interview/InterviewDialogs";
+import { ScheduleInterviewDialog, UpdateInterviewStatusDialog } from "@/components/interview/InterviewDialogs";
 import { InterviewsByJob } from "@/components/interview/InterviewsByJob";
 import { getCandidateName } from "@/components/interview/interviewView";
 import type { Interview } from "@/services/interviewService";
@@ -63,6 +63,7 @@ const Interviews = () => {
   const [activeTab, setActiveTab] = useState("interviews");
 
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
 
   const { filters, setFilters, clearFilters, isFiltered } = useUrlFilters(DEFAULT_FILTERS);
   const canSchedule = may("interview.schedule");
@@ -211,10 +212,9 @@ const Interviews = () => {
               </DropdownMenu>
             )}
             {canSchedule && (
-              <Button onClick={() => navigate("/dashboard/submissions")}>
+              <Button onClick={() => setScheduling(true)}>
                 <Plus />
-                <span className="hidden sm:inline">Schedule Interview</span>
-                <span className="sm:hidden">New</span>
+                Schedule Interview
               </Button>
             )}
           </>
@@ -314,6 +314,15 @@ const Interviews = () => {
         </TabsContent>
       </Tabs>
 
+      {scheduling && (
+        <ScheduleInterviewDialog
+          onClose={() => setScheduling(false)}
+          onDone={() => {
+            setScheduling(false);
+            refresh();
+          }}
+        />
+      )}
       {updatingStatus && (
         <UpdateInterviewStatusDialog
           interviews={interviews}

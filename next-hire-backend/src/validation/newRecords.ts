@@ -1,4 +1,5 @@
 import { body } from "express-validator";
+import { currencyValidation } from "../validators/phoneValidator";
 
 const isGiven = (value: unknown) => value !== undefined && value !== null && value !== "";
 
@@ -97,6 +98,7 @@ export const newCandidateRules = [
     .optional({ values: "falsy" })
     .isFloat({ min: 0 })
     .withMessage("Expected salary must be positive"),
+  currencyValidation(),
   body("availability_status")
     .optional({ values: "falsy" })
     .isIn(["available", "not_available", "interviewing"])

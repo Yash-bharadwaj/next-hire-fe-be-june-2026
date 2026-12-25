@@ -1,3 +1,4 @@
+import { myTimeZone } from "@/lib/here";
 import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
 import { apiClient, type ApiResponse } from "@/lib/api";
@@ -63,6 +64,8 @@ export interface CatalogueEvent {
   label: string;
   /** The same inside a sentence, such as "a job is created". Timed ones have it in `time`. */
   phrase?: string;
+  /** What someone who chooses it should know. */
+  hint?: string;
   /** The modules whose fields come along with it. */
   modules: string[];
   action?: "created" | "updated" | "deleted";
@@ -323,6 +326,8 @@ export interface Connection extends WithAccess {
   integration: string;
   sign_in: SignIn | null;
   has_secret: boolean;
+  /** How it is doing. Only in the list. */
+  state?: "connected" | "attention" | "untested" | "off";
   /** Whether messages about events can be sent to it as they are. */
   takes_events: boolean;
   /** What can be done there. */
@@ -401,7 +406,7 @@ interface SentMessage {
   title: string;
   text?: string;
   /** A finished page, and one that came along as a PDF. `outputService.getFile` loads them. */
-  document?: { title: string; paper?: Paper };
+  document?: { title: string; paper?: Paper; blocks: { type: string; text?: string }[] };
   attachment?: { title: string; paper?: Paper };
 }
 
@@ -481,7 +486,7 @@ export const automationService = {
     (
       await read(
         apiClient.post<{ automation: Automation }>(`/automations/${id}/copy`, {
-          time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          time_zone: myTimeZone(),
         }),
       )
     ).automation,

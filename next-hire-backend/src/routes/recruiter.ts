@@ -46,7 +46,7 @@ import {
 } from "../controllers/recruiterController";
 import { newJobRules } from "../validation/newRecords";
 import { validate } from "../middleware/validation";
-import { phoneValidation } from "../validators/phoneValidator";
+import { currencyValidation, phoneValidation } from "../validators/phoneValidator";
 import { documentUpload, generalDocumentUpload } from "../middleware/upload";
 import {
   buildAddNoteValidation,
@@ -69,6 +69,7 @@ const updateProfileValidation = [
     .isLength({ max: 100 })
     .withMessage("Last name must be less than 100 characters"),
   phoneValidation(),
+  currencyValidation(),
   body("company_website").optional({ values: "null" }).isURL().withMessage("Company website must be valid URL"),
 ];
 

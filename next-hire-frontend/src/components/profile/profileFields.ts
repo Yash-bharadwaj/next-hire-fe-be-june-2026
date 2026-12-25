@@ -81,8 +81,9 @@ const candidate: ProfileKind = {
       icon: Briefcase,
       fields: [
         { name: "experience_years", label: "Years of Experience", type: "number", max: 50 },
-        { name: "current_salary", label: "Current Salary (USD)", type: "number" },
-        { name: "expected_salary", label: "Expected Salary (USD)", type: "number" },
+        { name: "current_salary", label: "Current Salary", type: "number" },
+        { name: "expected_salary", label: "Expected Salary", type: "number" },
+        { name: "salary_currency", label: "Salary Currency", type: "currency" },
         {
           name: "linkedin_url",
           label: "LinkedIn Profile",

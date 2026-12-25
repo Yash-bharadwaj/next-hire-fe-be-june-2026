@@ -174,7 +174,7 @@ test("other recruiters see only the name of a client", async () => {
   assert.equal(mine.businessPartners.length, 0);
   const { businessPartners } = await get(other, "/business-partners?scope=all&facet=status");
   const client = businessPartners.find(({ name }) => name === "Private Client");
-  assert.deepEqual(client, { id: client.id, name: "Private Client", may: [] });
+  assert.deepEqual(client, { id: client.id, name: "Private Client", country: client.country, may: [] });
   assert.equal((await get(other, "/business-partners?scope=all&search=secret")).businessPartners.length, 0);
 
   const contact = (

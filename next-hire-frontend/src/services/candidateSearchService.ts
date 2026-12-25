@@ -14,6 +14,7 @@ export interface CandidateProfile extends WithAccess {
   location?: string;
   current_salary?: number;
   expected_salary?: number;
+  salary_currency?: string;
   experience_years?: number;
   bio?: string;
   rating?: number | null;
@@ -43,9 +44,10 @@ export interface CandidateProfile extends WithAccess {
   education?: Array<{
     id: string;
     degree: string;
-    institution: string;
+    institution_name: string;
     field_of_study?: string;
-    start_date: string;
+    grade?: string;
+    start_date?: string;
     end_date?: string;
     is_current: boolean;
   }>;
@@ -127,6 +129,7 @@ export interface CreateCandidateRequest {
   location?: string;
   experience_years?: number;
   expected_salary?: number;
+  salary_currency?: string;
   availability_status?: "available" | "not_available" | "interviewing";
 }
 

@@ -47,7 +47,7 @@ export const HOME_CARDS: Record<string, Cards> = {
   ],
   vendor: ({ overview = {} }) => [
     {
-      title: "Open Roles",
+      title: "Open Jobs",
       value: overview.availableJobs ?? 0,
       icon: Briefcase,
       tone: "green",

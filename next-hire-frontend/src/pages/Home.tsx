@@ -24,8 +24,8 @@ const QUICK_ACTIONS: Record<string, { to: string; icon: LucideIcon; label: strin
     { to: "/dashboard/job-search", icon: Search, label: "Find Jobs" },
   ],
   vendor: [
-    { to: "/dashboard/vendor/candidates", icon: Users, label: "My Candidates" },
-    { to: "/dashboard/vendor/jobs", icon: Search, label: "Find Roles" },
+    { to: "/dashboard/vendor/candidates", icon: Users, label: "Candidate Pool" },
+    { to: "/dashboard/vendor/jobs", icon: Search, label: "Job Board" },
   ],
 };
 

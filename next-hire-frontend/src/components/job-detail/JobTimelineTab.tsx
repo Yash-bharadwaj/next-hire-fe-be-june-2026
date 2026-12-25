@@ -1,6 +1,7 @@
+import { formatCount, formatFullName } from "@/lib/format";
 import { getStatusLabel } from "@/lib/status";
 import { shorten, Timeline, type TimelineEvent } from "@/components/shared/Timeline";
-import { CalendarDays, MessageSquare, Target, Users, Video } from "lucide-react";
+import { CalendarDays, Handshake, MessageSquare, Target, Users, Video } from "lucide-react";
 import type { NoteRecord } from "@/components/NotesPanel";
 import { Badge } from "@/components/ui/badge";
 import type { Submission } from "@/services/submissionService";
@@ -41,17 +42,27 @@ const getEvents = (job: TimelineJob, submissions: Submission[], notes: NoteRecor
     const inInterview = submissions.filter((s) => INTERVIEW_STAGES.includes(getFunnelStage(s.status)));
     if (inInterview.length > 0) {
       events.push({
-        label: `${inInterview.length} Candidate(s) in Interview Rounds`,
+        label: `${formatCount(inInterview.length, "Candidate")} in Interview Rounds`,
         detail: `Candidates progressed to interview stages`,
         at: inInterview[0].updated_at || inInterview[0].created_at,
         tone: "purple",
         icon: Video,
       });
     }
+    const offered = submissions.filter((s) => s.status === "offered");
+    if (offered.length > 0) {
+      events.push({
+        label: `Offer Made to ${formatCount(offered.length, "Candidate")}`,
+        detail: offered.map(({ candidate }) => formatFullName(candidate)).join(", "),
+        at: offered[0].updated_at || offered[0].created_at,
+        tone: "green",
+        icon: Handshake,
+      });
+    }
     const hired = submissions.filter((s) => s.status === "hired");
     if (hired.length > 0) {
       events.push({
-        label: `${hired.length} Candidate(s) Hired`,
+        label: `${formatCount(hired.length, "Candidate")} Hired`,
         detail: `Successfully placed for ${job.title}`,
         at: hired[0].updated_at || hired[0].created_at,
         tone: "yellow",

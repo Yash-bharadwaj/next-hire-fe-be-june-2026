@@ -65,6 +65,16 @@ test("a candidate moves from the list to a placement", async () => {
       [placementStatus],
     );
   }
+
+  const answer = await get(recruiter, `/submissions/${submission.id}`);
+  assert.deepEqual(
+    answer.submission.status_history.map(({ to }) => to),
+    ["interview_scheduled", "offered", "hired"],
+  );
+  assert.equal(answer.submission.interviews.length, 1);
+  assert(!("notes" in answer.submission.interviews[0]), "those are for the interviewers");
+  const hired = await get(recruiter, `/candidate-search/${id}`);
+  assert.equal((hired.candidate ?? hired).availability_status, "not_available");
 });
 
 test("a changed or deleted note is gone everywhere, and a private one never shows", async () => {

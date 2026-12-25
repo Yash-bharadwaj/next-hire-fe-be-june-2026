@@ -11,6 +11,7 @@ import { SectionCard } from "@/components/shared/SectionCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/useAction";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { inSentence, recordFields, templateUrls, toOptions } from "@/lib/automations";
 import { moveBy, removeAt, replaceAt } from "@/lib/lists";
 import { newBlock, templateGap } from "@/lib/templates";
@@ -149,6 +150,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
   // A test saves first, so a new template can exist before this page is left.
   const [savedId, setSavedId] = useState(template?.id);
   const saving = useAction();
+  const { leave, markSaved } = useUnsavedChanges(form);
   const testing = useAction();
   const { kind, module } = form;
   const kindLabel = catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind;
@@ -161,6 +163,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
   const store = async () => {
     const saved = await (savedId ? templateService.update(savedId, form) : templateService.create(form));
     setSavedId(saved.id);
+    markSaved();
     await onSaved();
     return saved;
   };
@@ -197,7 +200,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
       <PageHeader
         title={`${template ? "Edit" : "Create"} ${kindLabel}`}
         description={catalogue.choices.templates.find(({ key }) => key === kind)?.description}
-        onBack={() => navigate(templateUrls.list(kind))}
+        onBack={() => leave(() => navigate(templateUrls.list(kind)))}
         actions={
           <>
             {kind === "email" && (

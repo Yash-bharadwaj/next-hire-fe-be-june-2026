@@ -4,7 +4,7 @@ import {
   Briefcase,
   Calendar,
   Clock,
-  DollarSign,
+  Banknote,
   Pencil,
   ExternalLink,
   Eye,
@@ -17,7 +17,7 @@ import {
 import { RowActionsTrigger } from "@/components/ActionsMenuTrigger";
 import { openDocument } from "@/components/DocumentLink";
 import { ScheduleInterviewDialog } from "@/components/interview/InterviewDialogs";
-import { countStatuses, GroupArrow, groupBy, JobGroup } from "@/components/shared/JobGroup";
+import { countStatuses, GroupArrow, groupBy, JobGroup, OPEN_UP_TO } from "@/components/shared/JobGroup";
 import { IconLine } from "@/components/shared/Facts";
 import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -67,12 +67,12 @@ const SubmissionCard = ({ submission, onAction }: SubmissionCardProps) => {
         </div>
         <div className="grid grid-cols-1 gap-x-4 gap-y-2 md:grid-cols-3">
           <IconLine icon={Calendar}>Applied: {formatDateTime(submission.submitted_at)}</IconLine>
-          <IconLine icon={DollarSign}>
+          <IconLine icon={Banknote}>
             {!!submission.expected_salary &&
               `Expected: ${formatCurrency(submission.expected_salary, submission.job?.salary_currency)}`}
           </IconLine>
           <IconLine icon={Clock}>
-            Available: {submission.availability_date ? formatDay(submission.availability_date) : "Immediately"}
+            {submission.availability_date && `Available: ${formatDay(submission.availability_date)}`}
           </IconLine>
         </div>
         <CoverLetter text={submission.cover_letter} />
@@ -150,15 +150,17 @@ export const SubmissionsByJob = ({
     },
   };
 
+  const groups = groupBy(submissions, ({ job_id }) => job_id);
   return (
     <div className="space-y-4">
-      {groupBy(submissions, ({ job_id }) => job_id).map(([jobId, jobSubmissions]) => (
+      {groups.map(([jobId, jobSubmissions]) => (
         <JobGroup
           key={jobId}
           job={jobSubmissions[0].job}
           kind="submission"
           statusCounts={statusCountsByJob[jobId] ?? countStatuses(jobSubmissions)}
           shown={jobSubmissions.length}
+          isOpen={groups.length <= OPEN_UP_TO}
           onShowOnlyJob={() => onShowOnlyJob(jobId)}
           menu={
             <DropdownMenu>
@@ -181,7 +183,7 @@ export const SubmissionsByJob = ({
           {groupBy(jobSubmissions, ({ status }) => status).map(([status, group]) => {
             const { label, tone } = getStatus("submission", status);
             return (
-              <Collapsible key={status}>
+              <Collapsible key={status} defaultOpen>
                 <CollapsibleTrigger className="group flex w-full items-center justify-between border-b border-border px-4 py-3 pl-10 text-left transition-colors hover:bg-white/70">
                   <div className="flex items-center gap-2">
                     <GroupArrow className="size-4" />

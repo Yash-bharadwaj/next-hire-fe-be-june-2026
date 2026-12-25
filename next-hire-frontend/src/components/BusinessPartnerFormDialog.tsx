@@ -15,6 +15,7 @@ import {
   BusinessPartnerStatus,
   BusinessPartnerPriority,
   CompanySize,
+  businessPartnerService,
 } from "@/services/businessPartnerService";
 import { CountrySelect, StateSelect, CitySelect } from "@/components/location-fields";
 
@@ -85,9 +86,23 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
 }) => {
   const [formData, setFormData] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [leftEmail, setLeftEmail] = useState(false);
+  const isEmailWrong = !!formData.primary_email.trim() && !/^\S+@\S+\.\S+$/.test(formData.primary_email.trim());
+  const showsEmailError = leftEmail && isEmailWrong;
+  // The client that has this name already, so that nobody adds the same company twice.
+  const [namesake, setNamesake] = useState("");
+  const isNamesake = (name: string) => name.trim().toLowerCase() === formData.name.trim().toLowerCase();
+  const lookForNamesake = async () => {
+    const name = formData.name.trim();
+    if (!name || mode === "edit") return;
+    const found = await businessPartnerService.getBusinessPartners({ scope: "all", search: name }).catch(() => null);
+    setNamesake(found?.data.businessPartners.find((partner) => isNamesake(partner.name))?.name ?? "");
+  };
 
   useEffect(() => {
     if (!open) return;
+    setLeftEmail(false);
+    setNamesake("");
 
     if (mode === "edit" && initialData) {
       setFormData({
@@ -128,6 +143,8 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
 
   const handleSubmit = async () => {
     if (!formData.name.trim()) return;
+    setLeftEmail(true);
+    if (isEmailWrong) return;
 
     // Send empty fields too when editing, or clearing one would not be saved.
     const blank = mode === "edit" ? null : undefined;
@@ -177,19 +194,30 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             {/* Company Name — full width */}
-            <Field label="Company Name" required className="col-span-2">
+            <Field
+              label="Company Name"
+              required
+              className="col-span-2"
+              hint={
+                namesake &&
+                isNamesake(namesake) &&
+                "There is a client with this name already. Add it only if this is another company."
+              }
+            >
               <Input
                 value={formData.name}
                 onChange={(e) => update("name", e.target.value)}
+                onBlur={lookForNamesake}
                 placeholder="Acme Corporation"
               />
             </Field>
 
             {/* Email */}
-            <Field label="Primary Email">
+            <Field label="Primary Email" error={showsEmailError && "Enter an address such as contact@acme.com"}>
               <Input
                 type="email"
                 value={formData.primary_email}
+                onBlur={() => setLeftEmail(true)}
                 onChange={(e) => update("primary_email", e.target.value)}
                 placeholder="contact@acme.com"
               />

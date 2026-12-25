@@ -226,14 +226,19 @@ preloadPage(routes, window.location.pathname);
 
 const AppRoutes = () => {
   usePreloadPages(routes);
-  const signingIn = useLocation().pathname.startsWith("/auth/");
+  const { pathname, search, hash } = useLocation();
+  const signingIn = pathname.startsWith("/auth/");
   useEffect(() => {
     // Get the dashboard ready while the person types their details.
     if (signingIn) preloadPage(routes, "/dashboard");
   }, [signingIn]);
+  const page = useRoutes(routes);
+  // The web server adds a slash when a page is opened directly. Menus know the address without it.
+  const plainPath = pathname.replace(/\/+$/, "");
+  if (plainPath && plainPath !== pathname) return <Navigate to={{ pathname: plainPath, search, hash }} replace />;
   return (
     <PageBoundary keep fallback={<AppLoader />}>
-      {useRoutes(routes)}
+      {page}
     </PageBoundary>
   );
 };

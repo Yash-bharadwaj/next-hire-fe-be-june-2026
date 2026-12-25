@@ -26,7 +26,7 @@ import {
   Star,
   Pencil,
   Clock,
-  DollarSign,
+  Banknote,
   Send,
   ArrowLeft,
   Search,
@@ -192,9 +192,11 @@ const CandidateDetail = () => {
         facts={[
           { icon: Clock, label: "Experience", value: formatYears(candidate.experience_years) },
           {
-            icon: DollarSign,
+            icon: Banknote,
             label: "Expected Pay",
-            value: candidate.expected_salary && `${formatCompactCurrency(candidate.expected_salary)} expected`,
+            value:
+              candidate.expected_salary &&
+              `${formatCompactCurrency(candidate.expected_salary, candidate.salary_currency)} expected`,
           },
           { icon: MapPin, label: "Location", value: candidate.location },
           {

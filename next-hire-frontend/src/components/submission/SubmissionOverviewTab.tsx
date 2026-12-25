@@ -4,7 +4,7 @@ import {
   Briefcase,
   Building2,
   CheckSquare,
-  DollarSign,
+  Banknote,
   Mail,
   User,
   MapPin,
@@ -30,8 +30,9 @@ const JobCard = ({ submission: { job, job_id } }: { submission: Submission }) =>
   <IconCard icon={Briefcase} title="Job">
     <IconLine icon={Building2}>{job?.company_name}</IconLine>
     <IconLine icon={MapPin}>{job?.location}</IconLine>
-    <IconLine icon={DollarSign}>{job ? formatPay(job) : null}</IconLine>
+    <IconLine icon={Banknote}>{job ? formatPay(job) : null}</IconLine>
     <SkillsFact label="Required Skills" skills={job?.required_skills} />
+    <SkillsFact label="Preferred Skills" skills={job?.preferred_skills} />
     <TextFact label="Description" text={job?.description} />
     <Button asChild variant="link" className="h-auto px-0">
       <Link to={`/dashboard/jobs/${job_id}`}>View Job Details</Link>
@@ -142,7 +143,9 @@ export const SubmissionOverviewTab = ({ submission, skills, canManage, openTaskC
       <IconCard icon={CheckSquare} title="Application Details">
         <FactGrid>
           <Fact label="Submitted">{formatDateTime(submission.submitted_at)}</Fact>
-          <Fact label="Expected Salary">{formatCompactCurrency(submission.expected_salary)}</Fact>
+          <Fact label="Expected Salary">
+            {formatCompactCurrency(submission.expected_salary, submission.job?.salary_currency)}
+          </Fact>
           {submission.availability_date && <Fact label="Availability">{formatDay(submission.availability_date)}</Fact>}
           <Fact label="Submitted By">
             {submitter && `${describeSubmitter(submitter)} (${humanize(submitter.role)})`}

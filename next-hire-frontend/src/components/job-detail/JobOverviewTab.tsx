@@ -3,6 +3,8 @@ import { Banner } from "@/components/shared/Banner";
 import { Fact, FactGrid } from "@/components/shared/Facts";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { publicDescription } from "@/lib/jobDescription";
+import { useAction } from "@/hooks/useAction";
+import { isAllowed } from "@/lib/access";
 import { getErrorMessage } from "@/lib/errors";
 import { useState } from "react";
 import { Bot, Sparkles } from "lucide-react";
@@ -18,12 +20,21 @@ import type { JobView } from "./jobView";
 interface JobOverviewTabProps {
   job: Job;
   view: JobView;
+  /** How many people were hired for it. */
+  hiredCount: number;
   onChanged: () => void;
 }
 
 /** Description, skills, people and key facts of a job. */
-export const JobOverviewTab = ({ job, view, onChanged }: JobOverviewTabProps) => {
+export const JobOverviewTab = ({ job, view, hiredCount, onChanged }: JobOverviewTabProps) => {
   const [reestimatingPayRate, setReestimatingPayRate] = useState(false);
+  const closing = useAction();
+  const handleClose = async () => {
+    const messages = { success: "Job closed", failure: "Couldn't close the job" };
+    if (await closing.runAndConfirm(() => recruiterService.updateJob(job.id, { status: "closed" }), messages)) {
+      onChanged();
+    }
+  };
   const handleReestimatePayRate = async () => {
     setReestimatingPayRate(true);
     try {
@@ -49,6 +60,18 @@ export const JobOverviewTab = ({ job, view, onChanged }: JobOverviewTabProps) =>
           </p>
         </Banner>
       )}
+      {job.status === "active" && hiredCount >= job.positions_available && isAllowed(job, "job.manage") && (
+        <Banner
+          title={job.positions_available === 1 ? "The opening is filled" : "All openings are filled"}
+          action={
+            <Button size="sm" variant="outline" loading={closing.busy} onClick={handleClose}>
+              Close Job
+            </Button>
+          }
+        >
+          <p>The job still takes applications. Close it when you need nobody else.</p>
+        </Banner>
+      )}
       {/* Job Description */}
       <Card className="card-gradient border-green-200/50 shadow-lg">
         <CardHeader>
@@ -60,6 +83,16 @@ export const JobOverviewTab = ({ job, view, onChanged }: JobOverviewTabProps) =>
             maxLength={400}
             className="whitespace-pre-line leading-relaxed text-foreground/80"
           />
+          {publicDescription(job) && (
+            <div className="mt-4 border-t pt-4">
+              <h3 className="mb-2 text-sm font-semibold text-foreground">What Candidates and Vendors Read</h3>
+              <ExpandableText
+                text={publicDescription(job)}
+                maxLength={400}
+                className="whitespace-pre-line leading-relaxed text-foreground/80"
+              />
+            </div>
+          )}
           {!publicDescription(job) && (
             <Banner title="Candidates and vendors can't see a description yet" className="mt-4">
               <p>

@@ -3,6 +3,7 @@ import { Op } from "sequelize";
 import {
   Automation,
   AutomationRun,
+  AutomationStep,
   Candidate,
   CandidateSkill,
   Experience,
@@ -288,6 +289,8 @@ interface Activity {
   /** The newest failed run of an automation. */
   run_id?: string;
   action: string;
+  /** Done by the person who reads it, so no news to them. */
+  is_own?: boolean;
   candidate?: string;
   /** What the automation was about. */
   record?: string;
@@ -303,9 +306,28 @@ interface Activity {
 
 /** One entry for each automation of this person that failed, with its newest failure. */
 const failedAutomations = async (userId: string, limit: number): Promise<Activity[]> => {
+  // By their actions: a run as a whole goes on while another action still waits.
+  const failed = await AutomationStep.findAll({
+    where: { status: "failed" },
+    attributes: ["run_id"],
+    include: [
+      {
+        model: AutomationRun,
+        as: "run",
+        attributes: [],
+        required: true,
+        where: { is_test: false },
+        include: [
+          { model: Automation, as: "automation", attributes: [], required: true, where: { created_by: userId } },
+        ],
+      },
+    ],
+    order: [["finished_at", "DESC"]],
+    limit: limit * 2,
+  });
   const runs = await AutomationRun.findAll({
-    where: { status: "failed", is_test: false },
-    attributes: ["id", "automation_id", "record_label", "finished_at"],
+    where: { id: failed.map(({ run_id }) => run_id) },
+    attributes: ["id", "automation_id", "record_label", "finished_at", "created_at"],
     include: [{ model: Automation, as: "automation", attributes: ["name"], where: { created_by: userId } }],
     order: [["finished_at", "DESC"]],
     limit,
@@ -319,7 +341,7 @@ const failedAutomations = async (userId: string, limit: number): Promise<Activit
     run_id: run.id,
     action: `Event failed: ${run.automation?.name}`,
     record: run.record_label,
-    timestamp: run.finished_at ?? undefined,
+    timestamp: run.finished_at ?? run.created_at,
   }));
 };
 
@@ -338,6 +360,20 @@ const notices = async (userId: string, limit: number): Promise<Activity[]> => {
     record_id,
     timestamp: created_at,
   }));
+};
+
+const STAGES: Partial<Record<Submission["status"], string>> = {
+  under_review: "under review",
+  shortlisted: "shortlisted",
+  initial_scanning: "in screening",
+  interview_scheduled: "interview scheduled",
+  interviewed: "interviewed",
+  first_round: "in the first round",
+  technical_round: "in the technical round",
+  final_round: "in the final round",
+  offered: "offer made",
+  hired: "hired",
+  rejected: "rejected",
 };
 
 // Get recent activity feed
@@ -374,11 +410,12 @@ export const getRecentActivity = asyncHandler(async (req: AuthRequest, res: Resp
       submission_id: submission.id,
       action:
         submission.status === "submitted"
-          ? `New application for ${submission.job?.title}`
-          : `Application updated for ${submission.job?.title}`,
+          ? `Application for ${submission.job?.title}`
+          : `${submission.job?.title}: ${STAGES[submission.status] ?? "application updated"}`,
       candidate: `${submission.candidate?.first_name} ${submission.candidate?.last_name}`,
       job: submission.job?.title,
       status: submission.status,
+      is_own: submission.status_history?.at(-1)?.by === userId,
       timestamp: submission.updated_at,
     }));
     activities = [

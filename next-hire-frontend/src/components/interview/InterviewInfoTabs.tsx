@@ -5,7 +5,7 @@ import {
   Calendar,
   Clock,
   Copy,
-  DollarSign,
+  Banknote,
   Hash,
   Link as LinkIcon,
   MapPin,
@@ -70,7 +70,7 @@ export const InterviewOverviewTab = ({ interview }: { interview: Interview }) =>
             <p className="font-semibold text-foreground">{job.title}</p>
             <IconLine icon={Building2}>{job.company_name}</IconLine>
             <IconLine icon={MapPin}>{job.location}</IconLine>
-            <IconLine icon={DollarSign}>{formatPay(job)}</IconLine>
+            <IconLine icon={Banknote}>{formatPay(job)}</IconLine>
             <IconLine icon={Hash}>{job.job_id}</IconLine>
             <Button asChild variant="link" className="h-auto px-0">
               <Link to={`/dashboard/jobs/${job.id}`}>View Job Details</Link>
@@ -101,7 +101,9 @@ export const InterviewApplicantTab = ({ interview, isColleague }: { interview: I
       </IconLine>
       <FactGrid columns={2}>
         <Fact label="Current Salary">{formatCompactCurrency(candidate.current_salary)}</Fact>
-        <Fact label="Expected Salary">{formatCompactCurrency(candidate.expected_salary)}</Fact>
+        <Fact label="Expected Salary">
+          {formatCompactCurrency(candidate.expected_salary, candidate.salary_currency)}
+        </Fact>
       </FactGrid>
       <ProfileLinks
         linkedin={candidate.linkedin_url}

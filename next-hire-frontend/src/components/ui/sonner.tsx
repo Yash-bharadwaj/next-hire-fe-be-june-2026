@@ -1,7 +1,6 @@
 import { AlertTriangle, Check, Info, X, type LucideIcon } from "lucide-react";
 import { Toaster as Sonner } from "sonner";
 import { Spinner } from "@/components/ui/spinner";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
 const ToastIcon = ({ icon: Icon, className }: { icon: LucideIcon; className: string }) => (
@@ -12,11 +11,12 @@ const ToastIcon = ({ icon: Icon, className }: { icon: LucideIcon; className: str
 
 /** Shows every message sent with `toast` from "sonner". Its look is in index.css, under "Toasts". */
 export const Toaster = () => {
-  // On a phone the buttons of a form are at the bottom, so messages come from the top.
-  const isMobile = useIsMobile();
+  // The buttons of forms and side panels are at the bottom, so messages come from the top.
   return (
     <Sonner
-      position={isMobile ? "top-center" : "bottom-right"}
+      position="top-center"
+      // Long enough to read why something went wrong.
+      duration={6000}
       theme="light"
       closeButton
       gap={10}

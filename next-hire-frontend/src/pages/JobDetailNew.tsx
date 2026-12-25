@@ -11,7 +11,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, DollarSign, Users, Building2, Briefcase, Clock, ArrowLeft, Share2 } from "lucide-react";
+import { MapPin, Banknote, Users, Building2, Briefcase, Clock, ArrowLeft, Share2 } from "lucide-react";
 import { useJob } from "@/hooks/useJobs";
 import { useSubmissions } from "@/hooks/useSubmissions";
 import { useAuth } from "@/contexts/AuthContext";
@@ -120,7 +120,7 @@ export default function JobDetail() {
               {/* Key Details */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-surface rounded-lg">
                 <div className="flex items-center gap-2">
-                  <DollarSign className="size-5 text-green-600" />
+                  <Banknote className="size-5 text-green-600" />
                   <div>
                     <p className="text-sm text-muted-foreground">Salary</p>
                     <p className="font-medium">

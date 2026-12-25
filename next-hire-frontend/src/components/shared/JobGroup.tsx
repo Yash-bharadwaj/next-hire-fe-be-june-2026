@@ -15,6 +15,9 @@ export const groupBy = <T,>(records: T[], getKey: (record: T) => string): [strin
   return [...groups];
 };
 
+/** So many jobs in a list are open from the start. */
+export const OPEN_UP_TO = 3;
+
 /** How many records have each status. */
 export const countStatuses = (records: { status: string }[]) =>
   Object.fromEntries(groupBy(records, ({ status }) => status).map(([status, group]) => [status, group.length]));
@@ -33,6 +36,10 @@ interface JobGroupProps {
   statusCounts: Record<string, number>;
   /** How many records of this job are on this page. */
   shown: number;
+  /** Open from the start, for a list with only a few jobs. */
+  isOpen?: boolean;
+  /** What matters most about its records, under its name. */
+  note?: string;
   onShowOnlyJob?: () => void;
   /** Menu at the end of the row. */
   menu?: ReactNode;
@@ -40,10 +47,20 @@ interface JobGroupProps {
 }
 
 /** One job in a list of submissions or interviews. Opens to show its records. */
-export const JobGroup = ({ job, kind, statusCounts, shown, onShowOnlyJob, menu, children }: JobGroupProps) => {
+export const JobGroup = ({
+  job,
+  kind,
+  statusCounts,
+  shown,
+  isOpen,
+  note,
+  onShowOnlyJob,
+  menu,
+  children,
+}: JobGroupProps) => {
   const total = Object.values(statusCounts).reduce((sum, count) => sum + count, 0);
   return (
-    <Collapsible className="overflow-hidden rounded-lg border">
+    <Collapsible defaultOpen={isOpen} className="overflow-hidden rounded-lg border">
       <div className="flex items-center transition-colors hover:bg-surface">
         <CollapsibleTrigger className="group flex flex-1 flex-wrap items-center justify-between gap-3 p-4 text-left">
           <div className="flex min-w-0 items-center gap-3">
@@ -51,7 +68,7 @@ export const JobGroup = ({ job, kind, statusCounts, shown, onShowOnlyJob, menu, 
             <Briefcase className="size-5 shrink-0 text-blue-600" />
             <div className="min-w-0">
               <h3 className="font-semibold text-foreground">{job?.title ?? "Unknown Job"}</h3>
-              <p className="text-sm text-muted-foreground">{job?.company_name}</p>
+              <p className="text-sm text-muted-foreground">{[job?.company_name, note].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">

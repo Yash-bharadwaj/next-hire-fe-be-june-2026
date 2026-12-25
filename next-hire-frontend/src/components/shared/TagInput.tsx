@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { IconButton } from "@/components/shared/IconButton";
 import { RemovableChip } from "@/components/shared/RemovableChip";
@@ -12,16 +12,35 @@ interface TagInputProps {
   tone?: Tone;
 }
 
-/** A list of words, such as skills: type one and press Enter or the plus button. */
+/** A list of words, such as skills: type one, or several with commas. Leaving the box adds what is in it too. */
 export const TagInput = ({ value, onChange, placeholder, tone }: TagInputProps) => {
   const [draft, setDraft] = useState("");
 
   const add = () => {
-    const tag = draft.trim();
-    if (!tag) return;
-    const known = value.some((existing) => existing.toLowerCase() === tag.toLowerCase());
-    if (!known) onChange([...value, tag]);
+    if (!draft.trim()) return;
+    const tags = [...value];
+    for (const tag of draft.split(/[,;\n]/).map((part) => part.trim())) {
+      if (tag && !tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())) tags.push(tag);
+    }
+    if (tags.length > value.length) onChange(tags);
     setDraft("");
+  };
+
+  // A new word moves what is below it. While someone clicks there, that waits until the click has arrived.
+  const isPressing = useRef(false);
+  useEffect(() => {
+    const press = () => (isPressing.current = true);
+    const release = () => (isPressing.current = false);
+    document.addEventListener("pointerdown", press, true);
+    document.addEventListener("pointerup", release, true);
+    return () => {
+      document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("pointerup", release, true);
+    };
+  }, []);
+  const addWhenLeft = () => {
+    if (isPressing.current) document.addEventListener("pointerup", add, { once: true, capture: true });
+    else add();
   };
 
   return (
@@ -47,6 +66,7 @@ export const TagInput = ({ value, onChange, placeholder, tone }: TagInputProps) 
             event.preventDefault();
             add();
           }}
+          onBlur={addWhenLeft}
           placeholder={placeholder}
           autoComplete="off"
         />

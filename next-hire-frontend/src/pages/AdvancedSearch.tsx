@@ -152,7 +152,7 @@ const AdvancedSearch = () => {
 
   const getTitle = () => {
     if (searching) return usesAi ? "AI is analyzing candidates..." : "Searching...";
-    if (!request || !results) return "Search results";
+    if (!request || !results) return "Search Results";
     if (request.kind === "ai") return `AI matches for "${request.prompt}"`;
     if (request.kind === "job") return results.job ? `AI-ranked matches for "${results.job.title}"` : "AI matches";
     const total = formatCount(results.pagination?.totalItems ?? candidates.length, "candidate");

@@ -6,13 +6,14 @@ import {
   Bot,
   Calendar,
   Clock,
-  DollarSign,
+  Banknote,
   Pencil,
   Search,
   Star,
   Trash2,
   TrendingUp,
   UserCog,
+  Video,
 } from "lucide-react";
 import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
 import { DocumentsPanel } from "@/components/DocumentsPanel";
@@ -30,7 +31,7 @@ import { ChangeAssignmentDialog, ChangeStatusDialog } from "@/components/submiss
 import { SubmissionMatchingTab } from "@/components/submission/SubmissionMatchingTab";
 import { SubmissionOverviewTab } from "@/components/submission/SubmissionOverviewTab";
 import { SubmissionPitchTab } from "@/components/submission/SubmissionPitchTab";
-import { getCandidateName, getSubmissionEvents } from "@/components/submission/submissionView";
+import { getCandidateName, getNextInterview, getSubmissionEvents } from "@/components/submission/submissionView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,7 +48,7 @@ import { useAction } from "@/hooks/useAction";
 import { useJobProfitability } from "@/hooks/useJobProfitability";
 import { useSubmission, useSubmissionManagement } from "@/hooks/useSubmissions";
 import { useTasks } from "@/hooks/useTasks";
-import { formatDate, formatDay, formatPay, formatYears } from "@/lib/format";
+import { formatDate, formatDateTime, formatDay, formatPay, formatYears } from "@/lib/format";
 import { computeSkillMatrix, summarizeSkillMatrix } from "@/lib/skillMatching";
 import { recruiterService } from "@/services/recruiterService";
 import { submissionService, type Submission } from "@/services/submissionService";
@@ -146,6 +147,7 @@ const SubmissionDetail = () => {
 
   const { candidate, job } = submission;
   const skillMatrix = computeSkillMatrix(job, candidate);
+  const nextInterview = getNextInterview(submission);
 
   const closeDialog = () => setOpenDialog(null);
   const dialog = {
@@ -219,7 +221,7 @@ const SubmissionDetail = () => {
         facts={[
           { icon: Calendar, label: "Submitted", value: `Submitted ${formatDate(submission.submitted_at)}` },
           {
-            icon: DollarSign,
+            icon: Banknote,
             label: job?.job_type === "contract" ? "Bill Rate" : "Salary",
             value: job ? formatPay(job) : null,
           },
@@ -227,6 +229,11 @@ const SubmissionDetail = () => {
             icon: Clock,
             label: "Available From",
             value: submission.availability_date && `Available from ${formatDay(submission.availability_date)}`,
+          },
+          {
+            icon: Video,
+            label: "Next Interview",
+            value: nextInterview && `Interview ${formatDateTime(nextInterview.scheduled_at)}`,
           },
           { icon: TrendingUp, label: "Experience", value: formatYears(candidate?.experience_years) },
         ]}

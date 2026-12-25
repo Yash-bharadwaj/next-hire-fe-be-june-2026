@@ -5,6 +5,7 @@ export const CHANGES: { key: Change; label: string; description: string }[] = [
   { key: "plain", label: "Remove Formatting", description: "Takes HTML such as <p> and <br> out of a text" },
   { key: "first_number", label: "First Number", description: "90000-130000 becomes 90000" },
   { key: "last_number", label: "Last Number", description: "90000-130000 becomes 130000" },
+  { key: "cents", label: "Cents to Whole Amount", description: "9000000 becomes 90000" },
   { key: "before_comma", label: "Part Before the Comma", description: "Pune, India becomes Pune" },
   { key: "after_comma", label: "Part After the Comma", description: "Pune, India becomes India" },
   { key: "first_word", label: "First Word", description: "Asha Devi Rao becomes Asha" },
@@ -21,15 +22,26 @@ const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
 
 const fromCode = (code: number) => (code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "");
 
-const withoutFormatting = (html: string) =>
+const withSigns = (text: string) =>
+  text
+    .replace(/&#(\d+);/g, (_whole, code: string) => fromCode(Number(code)))
+    .replace(/&#x([\da-f]+);/gi, (_whole, code: string) => fromCode(parseInt(code, 16)))
+    .replace(/&(\w+);/g, (whole, name: string) => ENTITIES[name.toLowerCase()] ?? whole);
+
+/** Formatting that was itself written as text, "&lt;p&gt;", as careers pages often send it. */
+const ESCAPED_TAG = /&lt;\/?[a-z][^<>]*?&gt;/i;
+
+export const isFormatted = (text: string) => /<\/?[a-z][^>]*>/i.test(text) || ESCAPED_TAG.test(text);
+
+const withoutTags = (html: string) =>
   html
     .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
     .replace(/<li\b[^>]*>/gi, "\n- ")
     .replace(/<br\s*\/?>|<\/(p|div|h[1-6]|ul|ol|tr)\s*>/gi, "\n")
-    .replace(/<\/?[a-z][^>]*>/gi, "")
-    .replace(/&#(\d+);/g, (_whole, code: string) => fromCode(Number(code)))
-    .replace(/&#x([\da-f]+);/gi, (_whole, code: string) => fromCode(parseInt(code, 16)))
-    .replace(/&(\w+);/g, (whole, name: string) => ENTITIES[name.toLowerCase()] ?? whole)
+    .replace(/<\/?[a-z][^>]*>/gi, "");
+
+const withoutFormatting = (text: string) =>
+  withSigns(withoutTags(ESCAPED_TAG.test(text) ? withSigns(text) : text))
     .replace(/[ \t]+/g, " ")
     .replace(/ ?\n ?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
@@ -94,6 +106,10 @@ const applyToText = (given: string, change: Change): string | number | null => {
       return numbersIn(text)[0] ?? null;
     case "last_number":
       return numbersIn(text).at(-1) ?? null;
+    case "cents": {
+      const [amount] = numbersIn(text);
+      return amount === undefined ? null : amount / 100;
+    }
     case "before_comma":
       return parts[0];
     case "after_comma":

@@ -415,8 +415,7 @@ const BusinessPartners = () => {
               <DropdownMenuTrigger asChild>
                 <Button>
                   <Plus />
-                  <span className="hidden sm:inline">Add Business Partner</span>
-                  <span className="sm:hidden">New</span>
+                  Add Business Partner
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">

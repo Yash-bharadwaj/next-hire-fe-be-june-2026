@@ -28,7 +28,10 @@ export const PageActions = ({ title, getFile, disabled }: PageActionsProps) => {
     try {
       const file = await getFile(format);
       if (id === "print") await printPage(title, await file.text());
-      else downloadPage(title, format, file);
+      else {
+        downloadPage(title, format, file);
+        toast.success(`${format.toUpperCase()} downloaded`);
+      }
     } catch (error) {
       toast.error(getErrorMessage(error, id === "print" ? "Couldn't print it" : "Couldn't create the file"));
     } finally {

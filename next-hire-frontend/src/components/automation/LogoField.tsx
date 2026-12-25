@@ -37,8 +37,13 @@ export const LogoField = ({ value, onChange }: LogoFieldProps) => {
     onChange(added.id);
   };
 
+  const hint = value
+    ? "Stands at the top. Click it again for no logo."
+    : logos.length
+      ? "None chosen yet. Click one that you used before, or add another. PNG, JPEG or SVG."
+      : "Stands at the top. PNG, JPEG or SVG.";
   return (
-    <Field label="Logo" hint="Stands at the top. PNG, JPEG or SVG.">
+    <Field label="Logo" hint={hint}>
       <div className="flex flex-wrap items-center gap-2">
         {logos.map(({ id, url }, index) => (
           <button
@@ -49,7 +54,9 @@ export const LogoField = ({ value, onChange }: LogoFieldProps) => {
             onClick={() => onChange(id === value ? undefined : id)}
             className={cn(
               "h-12 rounded-md border bg-white p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              id === value ? "border-primary ring-2 ring-primary" : "border-input hover:border-primary",
+              id === value
+                ? "border-primary ring-2 ring-primary"
+                : "border-input opacity-60 hover:border-primary hover:opacity-100",
             )}
           >
             <img src={url} alt="" className="h-full max-w-32 object-contain" />

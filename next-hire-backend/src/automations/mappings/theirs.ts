@@ -50,6 +50,17 @@ export const parseJson = (text: unknown): Json => {
   }
 };
 
+/**
+ * Many systems keep the fields that a customer added as a list of names and
+ * values: `[{ "name": "Employment Type", "value": "Contract" }]`. Each name is
+ * a field of its own then.
+ */
+const namedValues = (list: JsonObject[]): [string, Json][] => {
+  const labelOf = (item: JsonObject) => [item.name, item.label, item.key].find((name) => typeof name === "string");
+  const isNamed = list.every((item) => "value" in item && labelOf(item)) && new Set(list.map(labelOf)).size > 1;
+  return isNamed ? list.map((item) => [String(labelOf(item)), item.value]) : [];
+};
+
 /** All fields of a record by their path, as far as they hold something that can be used. */
 export const flatten = (record: Json): FlatRecord => {
   const flat = new Map<string, TheirValue>();
@@ -63,6 +74,7 @@ export const flatten = (record: Json): FlatRecord => {
         if (one !== null) entries.set(name, [...(entries.get(name) ?? []), ...(Array.isArray(one) ? one : [one])]);
       }
       entries.forEach((all, name) => flat.set(`${path}[].${name}`, all as TheirValue));
+      namedValues(value).forEach(([name, one]) => walk(one, `${path}[].${name}`, depth + 1));
     } else if (path) {
       flat.set(
         path,
@@ -94,10 +106,14 @@ const shorten = (value: TheirValue): TheirValue => {
 
 const fieldsOfRecords = (records: FlatRecord[]): TheirField[] => {
   const paths = [...new Set(records.flatMap((record) => Object.keys(record)))];
-  return paths.map((path) => {
-    const example = records.map((record) => valueAt(record, path)).find((value) => !isEmpty(value)) ?? null;
-    return { path, type: typeOf(example), ...(example !== null && { example: shorten(example) }) };
-  });
+  // An empty list in one record is the list of records that others have.
+  const isJustEmpty = (path: string) => paths.some((other) => other.startsWith(`${path}[].`));
+  return paths
+    .filter((path) => !isJustEmpty(path))
+    .map((path) => {
+      const example = records.map((record) => valueAt(record, path)).find((value) => !isEmpty(value)) ?? null;
+      return { path, type: typeOf(example), ...(example !== null && { example: shorten(example) }) };
+    });
 };
 
 export interface RecordList {

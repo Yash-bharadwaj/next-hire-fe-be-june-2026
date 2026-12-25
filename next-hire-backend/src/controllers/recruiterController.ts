@@ -477,6 +477,7 @@ export const exportJobsCsv = asyncHandler(async (req: AuthenticatedRequest, res:
     "priority",
     "salary_min",
     "salary_max",
+    "salary_currency",
     "experience_min",
     "experience_max",
     "vendor_eligible",
@@ -495,6 +496,7 @@ export const exportJobsCsv = asyncHandler(async (req: AuthenticatedRequest, res:
       job.priority,
       job.salary_min ?? "",
       job.salary_max ?? "",
+      job.salary_currency ?? "",
       job.experience_min ?? "",
       job.experience_max ?? "",
       job.vendor_eligible,
@@ -984,6 +986,7 @@ export const getRelatedJobsForSubmission = asyncHandler(async (req: Authenticate
       "job_type",
       "salary_min",
       "salary_max",
+      "salary_currency",
       "required_skills",
       "preferred_skills",
     ],
@@ -1024,7 +1027,7 @@ export const updateSubmissionStatus = asyncHandler(async (req: AuthenticatedRequ
   const updatedSubmission = await sequelize.transaction(async (transaction) => {
     await submission.update(withSubmissionStatus(submission, status, userId!, notes), { transaction });
     if (status === "offered" || status === "hired") {
-      await syncPlacement(submission, status, userId!, transaction);
+      await syncPlacement(submission, status, userId!, transaction, zoneOf(req));
     }
     return submission;
   });

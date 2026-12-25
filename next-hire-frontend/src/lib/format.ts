@@ -81,10 +81,13 @@ export const formatTimeAgo = (value: DateInput): string => {
   return `${amount} ${unit[0]}${amount === 1 ? "" : "s"} ago`;
 };
 
+/** Rupees are written in lakh and crore: "₹18,00,000", "₹18L". */
+const moneyLocale = (currency: string) => (currency === "INR" ? "en-IN" : "en-US");
+
 // "$120,000" - the full (non-compact) currency formatter shared by
 // formatSalary()/formatSalaryRange() across services.
 export const formatCurrency = (amount: number, currency: string = "USD"): string =>
-  new Intl.NumberFormat("en-US", {
+  new Intl.NumberFormat(moneyLocale(currency), {
     style: "currency",
     currency,
     minimumFractionDigits: 0,
@@ -95,7 +98,7 @@ export const formatCurrency = (amount: number, currency: string = "USD"): string
 export const formatExactCurrency = (amount: number, currency: string = "USD"): string => {
   const isTiny = amount !== 0 && Math.abs(amount) < 0.01;
   const digits = Math.abs(amount) >= 100 || Number.isInteger(Number(amount.toFixed(2))) ? 0 : 2;
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat(moneyLocale(currency), {
     style: "currency",
     currency,
     ...(isTiny ? { maximumSignificantDigits: 1 } : { minimumFractionDigits: digits, maximumFractionDigits: digits }),
@@ -120,7 +123,7 @@ export const formatCompactCurrency = (amount?: number | string | null, currency:
   const numeric = typeof amount === "string" ? Number(amount) : amount;
   if (!Number.isFinite(numeric)) return null;
 
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat(moneyLocale(currency), {
     style: "currency",
     currency,
     notation: "compact",
@@ -129,14 +132,9 @@ export const formatCompactCurrency = (amount?: number | string | null, currency:
   }).format(numeric);
 };
 
-// Short display ID, e.g. "JOB-2026-006" -> "#2026-006". Only the fixed prefix
-// is dropped, so two records can never show the same ID.
-// Falls back to "#<rawId>", and "—" when nothing usable is present.
-export const formatShortId = (humanId?: string | null, rawId?: string | number | null): string => {
-  const withoutPrefix = humanId?.replace(/^[A-Za-z]+-/, "");
-  if (withoutPrefix) return `#${withoutPrefix}`;
-  return rawId ? `#${rawId}` : "—";
-};
+/** The number people know a record by, e.g. "JOB-2026-006"; for records without one, their id. */
+export const formatRecordNumber = (number?: string | null, id?: string | number | null): string =>
+  number || (id ? `#${id}` : "—");
 
 /** "Priya Shah" from a record with a first and last name. */
 export const formatFullName = (person?: { first_name?: string | null; last_name?: string | null } | null): string =>
@@ -193,7 +191,7 @@ interface JobPay {
 
 /** What a job pays: an hourly bill rate for contracts, a yearly salary for the rest. */
 export const formatPay = (job: JobPay): string =>
-  job.job_type === "contract"
+  job.job_type === "contract" && (job.bill_rate_min || job.bill_rate_max)
     ? formatCompactRange(job.bill_rate_min, job.bill_rate_max, { suffix: "/hr", currency: job.salary_currency })
     : formatCompactRange(job.salary_min, job.salary_max, { currency: job.salary_currency });
 

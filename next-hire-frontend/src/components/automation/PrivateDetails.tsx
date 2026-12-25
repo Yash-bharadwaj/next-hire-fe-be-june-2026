@@ -17,7 +17,7 @@ export const PrivateDetails = ({ fields, include, onChange, others }: PrivateDet
   if (!privateFields.length) return null;
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-medium text-foreground/80">Private details</legend>
+      <legend className="text-sm font-medium text-foreground/80">Private Details</legend>
       <p className="text-xs text-muted-foreground">Left out unless you tick them. {others}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {privateFields.map(({ path, fullLabel }) => (

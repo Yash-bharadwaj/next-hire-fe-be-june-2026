@@ -18,6 +18,8 @@ export interface CandidateAttributes {
   location?: string;
   current_salary?: number;
   expected_salary?: number;
+  /** Of both salaries. */
+  salary_currency?: string;
   experience_years?: number;
   resume_url?: string | null;
   linkedin_url?: string;
@@ -50,6 +52,7 @@ export class Candidate extends Model<CandidateAttributes, CandidateCreationAttri
   public location?: string;
   public current_salary?: number;
   public expected_salary?: number;
+  public salary_currency?: string;
   public experience_years?: number;
   public resume_url?: string | null;
   public linkedin_url?: string;
@@ -130,6 +133,7 @@ Candidate.init(
     },
     current_salary: decimalColumn("current_salary", 10, 2),
     expected_salary: decimalColumn("expected_salary", 10, 2),
+    salary_currency: { type: DataTypes.STRING(3), allowNull: false, defaultValue: "USD" },
     experience_years: {
       type: DataTypes.INTEGER,
       allowNull: true,

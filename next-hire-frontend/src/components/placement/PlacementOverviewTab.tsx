@@ -2,7 +2,7 @@ import {
   Briefcase,
   Building2,
   CalendarDays,
-  DollarSign,
+  Banknote,
   FileText,
   Layers,
   MapPin,
@@ -57,7 +57,7 @@ const JobCard = ({ job }: { job: Placement["job"] }) => (
     <IconLine icon={FileText}>{job?.job_id}</IconLine>
     <IconLine icon={MapPin}>{job?.location}</IconLine>
     <IconLine icon={Layers}>{job?.job_type && getStatusLabel("jobType", job.job_type)}</IconLine>
-    <IconLine icon={DollarSign}>{job && formatPay(job)}</IconLine>
+    <IconLine icon={Banknote}>{job && formatPay(job)}</IconLine>
     <IconLine icon={Building2}>{job?.client && `Client: ${job.client.name}`}</IconLine>
     <IconLine icon={User}>
       {job?.clientContact && `Contact: ${[job.clientContact.name, job.clientContact.title].filter(Boolean).join(", ")}`}
@@ -68,7 +68,7 @@ const JobCard = ({ job }: { job: Placement["job"] }) => (
 const TermsCard = ({ placement }: { placement: Placement }) => {
   const money = (amount?: number | null) => formatMoney(amount, placement.salary_currency);
   return (
-    <IconCard icon={DollarSign} title="Placement Terms">
+    <IconCard icon={Banknote} title="Placement Terms">
       <FactGrid columns={2}>
         <Fact label="Salary / Rate">{money(placement.salary)}</Fact>
         <Fact label="Billing Rate">{placement.billing_rate != null && `${money(placement.billing_rate)}/hr`}</Fact>

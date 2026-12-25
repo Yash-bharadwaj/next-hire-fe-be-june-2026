@@ -75,6 +75,29 @@ test("a file is read, and what we recognise is linked", async () => {
   assert.equal((await readFile([THEIR_JOB])).theirs.list, "[]");
 });
 
+test("escaped formatting, amounts in cents and fields that a customer added are understood", async () => {
+  const read = await readFile({
+    jobs: [
+      {
+        title: "Nurse",
+        content: "&lt;p&gt;Care &amp;amp; support&lt;/p&gt;",
+        pay: { min_cents: 9000000, max_cents: 12000000 },
+        metadata: [
+          { name: "Employment Type", value: "Contract" },
+          { name: "Shift", value: "Night" },
+        ],
+      },
+      { title: "Cook", content: "", pay: {}, metadata: [] },
+    ],
+  });
+  const paths = read.theirs.fields.map(({ path }) => path);
+  assert(!paths.includes("metadata"), "an empty list is no field of its own");
+  const links = linksOf(read);
+  assert.equal(links.job_type, "{{metadata[].Employment Type}}");
+  const changes = Object.fromEntries(read.fields.map(({ name, change }) => [name, change]));
+  assert.deepEqual([changes.description, changes.salary_min, changes.salary_max], ["plain", "cents", "cents"]);
+});
+
 test("the way job sites describe a job is recognised", async () => {
   const read = await readFile({
     "@type": "JobPosting",

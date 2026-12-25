@@ -13,6 +13,12 @@
  */
 
 @layer base {
+  html {
+    color-scheme: light;
+    /* Room for the scrollbar, so that a page doesn't jump sideways when it grows. */
+    scrollbar-gutter: stable;
+  }
+
   :root {
     --background: 0 0% 100%;
     --foreground: 221 39% 11%;
@@ -234,11 +240,13 @@
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 [data-sonner-toast][data-styled="true"] [data-description] {
   color: hsl(var(--muted-foreground));
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 [data-sonner-toast][data-styled="true"] [data-button] {

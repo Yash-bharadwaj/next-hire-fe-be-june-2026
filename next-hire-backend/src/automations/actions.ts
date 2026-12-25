@@ -427,9 +427,9 @@ const prepareEmail = async (action: EmailAction, receiver: string, work: Work): 
 };
 
 /** What a candidate reads about an interview also goes into their calendar. */
-const invitationFor = async ({ module, run }: Work) => {
+const invitationFor = async ({ module, run, automation }: Work) => {
   const interview = module === "interview" ? await findInterview(run.record_id) : null;
-  return interview ? invitationOf(interview) : undefined;
+  return interview ? invitationOf(interview, { timeZone: timeZoneOf(automation) }) : undefined;
 };
 
 const EMAIL_PROBLEMS: Record<EmailProblem, ProblemCode> = {

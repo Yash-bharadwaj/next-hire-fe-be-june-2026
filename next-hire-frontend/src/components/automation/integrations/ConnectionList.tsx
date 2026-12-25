@@ -26,7 +26,8 @@ interface ConnectionListProps {
 const summaryOf = ({ integration, account }: Connected) => {
   const lastUsed = account.last_used && `Last used ${formatTimeAgo(account.last_used).toLowerCase()}`;
   // The app itself uses its services too, so only events are counted.
-  if (integration.by === "server") return [integration.description, lastUsed].filter(Boolean).join(" · ");
+  if (integration.by === "server")
+    return [integration.description.replace(/\.$/, ""), lastUsed].filter(Boolean).join(" · ");
   return [
     // A system of their own is named like its connection, so what it can do says more.
     integration.category === "own" ? integration.description : account.name !== integration.name && integration.name,

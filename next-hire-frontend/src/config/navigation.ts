@@ -99,6 +99,7 @@ const NAVIGATION: Record<string, RoleNavigation> = {
           { title: "Job Board", url: "/dashboard/vendor/jobs", icon: Briefcase },
           { title: "Candidate Pool", url: "/dashboard/vendor/candidates", icon: Users },
           { title: "Submissions", url: "/dashboard/vendor/submissions", icon: FileText },
+          { title: "Placements", url: "/dashboard/my-placements", icon: Trophy },
           { title: "My Profile", url: "/dashboard/profile", icon: UserRound },
         ],
       },

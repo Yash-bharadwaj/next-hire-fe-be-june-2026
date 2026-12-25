@@ -96,6 +96,7 @@ export interface Candidate {
   location?: string;
   current_salary?: number;
   expected_salary?: number;
+  salary_currency?: string;
   experience_years?: number;
   resume_url?: string;
   linkedin_url?: string;
@@ -121,6 +122,7 @@ export interface CreateCandidateRequest {
   location?: string;
   current_salary?: number;
   expected_salary?: number;
+  salary_currency?: string;
   experience_years?: number;
   resume_url?: string;
   linkedin_url?: string;
@@ -136,6 +138,7 @@ export interface UpdateCandidateRequest {
   location?: string | null;
   current_salary?: number | null;
   expected_salary?: number | null;
+  salary_currency?: string;
   experience_years?: number | null;
   resume_url?: string | null;
   linkedin_url?: string | null;
@@ -163,6 +166,7 @@ export interface Submission {
   vendor_id: string;
   cover_letter?: string;
   expected_salary?: number;
+  salary_currency?: string;
   availability_date?: string;
   notes?: string;
   status: SubmissionStatus;
@@ -177,6 +181,7 @@ export interface SubmitCandidateRequest {
   candidate_id: string;
   cover_letter?: string;
   expected_salary?: number;
+  salary_currency?: string;
   availability_date?: string;
   notes?: string;
 }

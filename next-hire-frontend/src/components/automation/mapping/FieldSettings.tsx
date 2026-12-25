@@ -120,7 +120,7 @@ export const FieldSettings = ({
         </Field>
       </div>
       <div className="space-y-2">
-        <p className="text-sm font-medium text-foreground/80">Translate words</p>
+        <p className="text-sm font-medium text-foreground/80">Translate Words</p>
         {values.map((pair, index) => {
           const changePair = (next: Partial<typeof pair>) =>
             onChange({ values: replaceAt(values, index, { ...pair, ...next }) });

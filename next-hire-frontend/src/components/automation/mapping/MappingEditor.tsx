@@ -11,6 +11,7 @@ import { SectionCard } from "@/components/shared/SectionCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/useAction";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useDebounced } from "@/hooks/useDebounced";
 import { inSentence, moduleLabel, templateUrls, toOptions } from "@/lib/automations";
@@ -78,6 +79,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
   const [isBringingIn, setIsBringingIn] = useState(false);
   const [origin, setOrigin] = useState<Origin>();
   const saving = useAction();
+  const { leave, markSaved } = useUnsavedChanges(form);
 
   const { module, content } = form;
   const kind = form.kind === "import" ? "import" : "mapping";
@@ -153,6 +155,7 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
     const saved = await (savedId ? templateService.update(savedId, input) : templateService.create(input));
     // Known first, so that saving again after a problem below doesn't make a second one.
     setSavedId(saved.id);
+    markSaved();
     if (origin?.from === "message") await templateService.takeOverFirst(saved.id);
     if (origin?.from === "system") await templateService.saveFetch(saved.id, { ...origin.plan, is_active: false });
     setOrigin(undefined);
@@ -194,13 +197,13 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
       <PageHeader
         title={`${template ? "Edit" : "Create"} ${kindLabel}`}
         description={catalogue.choices.templates.find(({ key }) => key === kind)?.description}
-        onBack={() => navigate(templateUrls.list(kind))}
+        onBack={() => leave(() => navigate(templateUrls.list(kind)))}
         actions={
           <>
             {isImport && !!file?.count && (
               <Button variant="outline" disabled={saving.busy} onClick={() => handleSave(() => setIsBringingIn(true))}>
                 <FileInput />
-                Save and Import {formatCount(file.count, "record")}
+                Save and Import {formatCount(file.count, "Record")}
               </Button>
             )}
             <Button

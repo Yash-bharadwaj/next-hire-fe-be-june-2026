@@ -151,6 +151,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       availability_status: { usual: "available" },
       current_salary: {},
       expected_salary: {},
+      salary_currency: { longest: 3, hint: "Three letters, such as INR. US dollars, when left empty." },
       linkedin_url: { longest: 255 },
       bio: { label: "About Them" },
     }),

@@ -1,4 +1,4 @@
-import { Building2, Clock, DollarSign, Globe, MapPin } from "lucide-react";
+import { Building2, Clock, Banknote, Globe, MapPin } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { ExpandableBadgeList } from "@/components/ExpandableBadgeList";
 import { IconLine } from "@/components/shared/Facts";
@@ -44,7 +44,7 @@ export const JobResultCard = ({ job }: { job: Job }) => {
 
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
           <IconLine icon={MapPin}>{job.location}</IconLine>
-          <IconLine icon={DollarSign}>{formatPay(job)}</IconLine>
+          <IconLine icon={Banknote}>{formatPay(job)}</IconLine>
           <IconLine icon={Clock}>{formatExperience(job)}</IconLine>
         </div>
 

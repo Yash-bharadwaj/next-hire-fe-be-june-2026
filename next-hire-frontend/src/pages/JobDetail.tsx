@@ -15,7 +15,7 @@ import { isAllowed } from "@/lib/access";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MapPin, DollarSign, Calendar, User, Pencil, Brain, Bot, UserCog, ArrowLeft, UserPlus } from "lucide-react";
+import { MapPin, Banknote, Calendar, User, Pencil, Brain, Bot, UserCog, ArrowLeft, UserPlus } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -279,7 +279,7 @@ const JobDetail = () => {
           </>
         }
         facts={[
-          { icon: DollarSign, label: "Pay", value: currentJob.salary },
+          { icon: Banknote, label: "Pay", value: currentJob.salary },
           {
             icon: Brain,
             label: "Estimated Billing Rate",
@@ -330,7 +330,7 @@ const JobDetail = () => {
           <TabsTrigger value="profitability">Profitability</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="space-y-6">
-          <JobOverviewTab job={job} view={currentJob} onChanged={refresh} />
+          <JobOverviewTab job={job} view={currentJob} hiredCount={hiredCandidates} onChanged={refresh} />
         </TabsContent>
 
         <TabsContent value="sourcing-funnel" className="space-y-4">

@@ -48,7 +48,7 @@ const VendorJobs = () => {
             <RefreshButton loading={loading} onClick={() => refresh()} />
             <Button variant="outline" onClick={() => navigate("/dashboard/vendor/candidates")}>
               <Users />
-              Manage Candidates
+              Candidate Pool
             </Button>
           </>
         }
@@ -58,7 +58,7 @@ const VendorJobs = () => {
         search={{
           value: chosen.search,
           onChange: (search) => setFilters({ search }),
-          placeholder: "Search by role, company or technology...",
+          placeholder: "Search by title, company or technology...",
         }}
         filters={[
           {
@@ -96,7 +96,7 @@ const VendorJobs = () => {
       <Card>
         <CardHeader>
           <CardTitle>
-            Open Roles <Loaded when={!loading || pagination.totalItems > 0}>({pagination.totalItems})</Loaded>
+            Open Jobs <Loaded when={!loading || pagination.totalItems > 0}>({pagination.totalItems})</Loaded>
           </CardTitle>
         </CardHeader>
         <CardContent>

@@ -172,6 +172,12 @@ const MINUTES = Object.fromEntries(CHOICES.actions.map(({ key, minutes }) => [ke
 const descriptionOf = ({ operations }: AutomationConnection) =>
   operations?.length ? `Can: ${operations.map(({ name }) => name).join(", ")}` : "Has no actions yet";
 
+/** How each connection of this person is doing, the same everywhere in the app. */
+export const connectionStates = async (userId: string, connections: AutomationConnection[]) => {
+  const steps = connections.length ? await stepsOf(userId) : [];
+  return new Map(connections.map((connection) => [connection.id, describeAddress(connection, steps, []).state]));
+};
+
 /** Every integration with what the person connected, and how that is doing. */
 export const listIntegrations = async (userId: string) => {
   const [steps, automations, connections, incoming, hourlyCost] = await Promise.all([

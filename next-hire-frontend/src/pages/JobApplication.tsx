@@ -19,7 +19,7 @@ import { Separator } from "@/components/ui/separator";
 import {
   Briefcase,
   MapPin,
-  DollarSign,
+  Banknote,
   Clock,
   Building2,
   Users,
@@ -195,7 +195,7 @@ export default function JobApplication() {
 
               {(job.salary_min || job.salary_max) && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <DollarSign className="size-4" />
+                  <Banknote className="size-4" />
                   <span>{formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency)}</span>
                 </div>
               )}

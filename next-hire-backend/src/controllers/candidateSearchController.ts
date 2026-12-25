@@ -311,6 +311,7 @@ export const updateCandidateByRecruiter = asyncHandler(async (req: AuthRequest, 
     "bio",
     "current_salary",
     "expected_salary",
+    "salary_currency",
     "experience_years",
     "availability_status",
     "linkedin_url",
@@ -574,7 +575,9 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
       const existingCandidate = await Candidate.findOne({ where: { user_id: existingUser.id } });
       res.status(409).json({
         success: false,
-        message: `A candidate with email ${email} already exists.`,
+        message: existingUser.email_verified
+          ? `A candidate with the email address ${email} is here already.`
+          : `The candidate with the email address ${email} signed up themselves, but hasn't confirmed the address yet. They appear in the list as soon as they do.`,
         data: { existing_candidate_id: existingCandidate?.id || null },
       });
       return;
@@ -636,7 +639,11 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
           location: parsed.location,
           experience_years: experienceYears,
           skills: parsed.skills.map((s) => s.name),
-          bio: parsed.summary,
+          bio: [parsed.summary, parsed.notice_period && `Notice period: ${parsed.notice_period}`]
+            .filter(Boolean)
+            .join("\n\n"),
+          expected_salary: parsed.expected_salary,
+          salary_currency: parsed.salary_currency,
           linkedin_url: parsed.linkedin_url,
           portfolio_url: parsed.portfolio_url,
           availability_status: "available",

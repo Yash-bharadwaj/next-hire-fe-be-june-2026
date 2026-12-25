@@ -54,7 +54,7 @@ import {
   type CreateCandidateRequest,
 } from "@/services/candidateSearchService";
 import { toast } from "sonner";
-import { formatShortId, formatDate, formatCompactCurrency, formatYears, formatFullName } from "@/lib/format";
+import { formatRecordNumber, formatDate, formatCompactCurrency, formatYears, formatFullName } from "@/lib/format";
 import { BulkUpdateDialog } from "@/components/BulkUpdateDialog";
 import { SoonMenuItem } from "@/components/SoonMenuItem";
 import { emailEveryone, runBulk } from "@/lib/bulk";
@@ -97,8 +97,8 @@ const toCandidateRow = (c: CandidateProfile) => ({
   experience: formatYears(c.experience_years),
   status: getStatusLabel("availability", c.availability_status),
   status_raw: c.availability_status,
-  currentSalary: c.current_salary && formatCompactCurrency(c.current_salary),
-  expectedSalary: c.expected_salary && formatCompactCurrency(c.expected_salary),
+  currentSalary: c.current_salary && formatCompactCurrency(c.current_salary, c.salary_currency),
+  expectedSalary: c.expected_salary && formatCompactCurrency(c.expected_salary, c.salary_currency),
   submissions: c.submissions_count || 0,
   rating: c.rating != null ? Number(c.rating).toFixed(1) : "Not Rated",
   lastContact: c.updated_at || c.created_at,
@@ -226,6 +226,7 @@ const Candidates = () => {
       header: "Expected Salary",
       accessor: (c) => c.expected_salary ?? "",
     },
+    { header: "Salary Currency", accessor: (c) => (c.expected_salary ? c.salary_currency : "") },
   ];
   const exportOptions = { name: "Candidates", fileName: "candidates", columns: exportColumns };
 
@@ -280,8 +281,8 @@ const Candidates = () => {
       field: "candidate_id",
       filterable: false,
       headerName: "ID",
-      width: 90,
-      format: (row) => formatShortId(row.candidate_id, row.id),
+      width: 125,
+      format: (row) => formatRecordNumber(row.candidate_id, row.id),
       link: candidatePage,
     },
     {
@@ -374,6 +375,7 @@ const Candidates = () => {
     },
     {
       field: "lastContact",
+      hidden: true,
       serverField: "updated_at",
       filterable: false,
       headerName: "Last Updated",

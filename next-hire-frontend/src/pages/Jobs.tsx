@@ -57,7 +57,7 @@ import { isAllowed } from "@/lib/access";
 import { jobService, type Job } from "@/services/jobService";
 import { recruiterService, type TeamMember } from "@/services/recruiterService";
 import { toast } from "sonner";
-import { formatDate, formatShortId, formatPersonName, formatPay } from "@/lib/format";
+import { formatDate, formatRecordNumber, formatPersonName, formatPay } from "@/lib/format";
 import { type CsvColumn } from "@/utils/csv";
 import { BulkUpdateDialog } from "@/components/BulkUpdateDialog";
 import { SoonMenuItem } from "@/components/SoonMenuItem";
@@ -382,8 +382,8 @@ const Jobs = () => {
       serverField: "job_id",
       filterable: false,
       headerName: "Job ID",
-      width: 90,
-      format: (row) => formatShortId(row.jobId, row.id),
+      width: 110,
+      format: (row) => formatRecordNumber(row.jobId, row.id),
       link: jobPage,
     },
     {

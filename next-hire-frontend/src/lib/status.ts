@@ -234,3 +234,6 @@ export const scoreTone = (score: number): Tone => {
   if (score >= 45) return "blue";
   return score >= 20 ? "yellow" : "gray";
 };
+
+/** Submissions that nobody works on any more. */
+export const FINISHED_STATUSES = ["rejected", "withdrawn", "hired"];

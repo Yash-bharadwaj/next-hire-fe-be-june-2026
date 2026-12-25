@@ -11,14 +11,16 @@ import { Combobox } from "@/components/ui/combobox";
 import { SelectItem } from "@/components/ui/select";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { formatPersonName } from "@/lib/format";
+import { getCountries } from "@/lib/location-data";
 import { JOB_TYPE_OPTIONS, PRIORITY_OPTIONS, statusOptions } from "@/lib/status";
 import { businessPartnerService, type BusinessPartnerContact } from "@/services/businessPartnerService";
 
 const STATUSES = statusOptions("job");
 const ADD_CONTACT = "add";
 
-export const JobBasicsStep = () => {
-  const { control, setValue } = useFormContext<JobForm>();
+export const JobBasicsStep = ({ isExisting }: { isExisting: boolean }) => {
+  const { control, setValue, getValues, formState } = useFormContext<JobForm>();
+  const { dirtyFields } = formState;
   const [clientId, otherCompany, jobType, country, state] = useWatch({
     control,
     name: ["clientId", "otherCompany", "jobType", "country", "state"],
@@ -37,6 +39,26 @@ export const JobBasicsStep = () => {
     value: member.id,
     label: formatPersonName(member) ?? member.email,
   }));
+
+  /** A new job is mostly in the client's country, and paid in its currency. */
+  const suggestPlace = async (country?: string | null) => {
+    if (!country || dirtyFields.country || dirtyFields.currency || getValues("otherCompany")) return;
+    const found = (await getCountries()).find(({ name, isoCode }) => [name, isoCode].includes(country));
+    if (!found) return;
+    if (found.name !== getValues("country")) {
+      setValue("country", found.name);
+      setValue("state", "");
+      setValue("city", "");
+    }
+    if (found.currency) setValue("currency", found.currency);
+  };
+
+  /** "Hyderabad, India", as long as nobody wrote a location of their own. */
+  const suggestLocation = (city: string) => {
+    if (!dirtyFields.location && !(isExisting && getValues("location"))) {
+      setValue("location", [city, country].filter(Boolean).join(", "), { shouldValidate: true });
+    }
+  };
 
   const contactPlaceholder = !clientId
     ? "Select a client first"
@@ -73,6 +95,7 @@ export const JobBasicsStep = () => {
               onChange={(value) => {
                 field.onChange(value);
                 setValue("clientContactId", "");
+                if (!isExisting) void suggestPlace(clients.data?.find(({ id }) => id === value)?.country);
               }}
               placeholder="Select client"
               searchPlaceholder="Search client..."
@@ -157,7 +180,17 @@ export const JobBasicsStep = () => {
           )}
         </JobField>
         <JobField name="city" label="City">
-          {(field) => <CitySelect country={country} state={state} value={field.value} onChange={field.onChange} />}
+          {(field) => (
+            <CitySelect
+              country={country}
+              state={state}
+              value={field.value}
+              onChange={(city) => {
+                field.onChange(city);
+                suggestLocation(city);
+              }}
+            />
+          )}
         </JobField>
         {isContract ? (
           <>

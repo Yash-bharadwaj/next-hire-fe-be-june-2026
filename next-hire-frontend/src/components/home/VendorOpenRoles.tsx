@@ -16,7 +16,7 @@ export const VendorOpenRoles = () => {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle>Newest Open Roles</CardTitle>
+        <CardTitle>Newest Open Jobs</CardTitle>
         <Button variant="ghost" size="sm" asChild>
           <Link to="/dashboard/vendor/jobs">
             View All
@@ -27,11 +27,11 @@ export const VendorOpenRoles = () => {
       <CardContent>
         <KeepHeight id="home-open-roles" loading={loading}>
           {loading ? (
-            <JobRowsSkeleton label="Loading open roles" />
+            <JobRowsSkeleton label="Loading open jobs" />
           ) : error ? (
             <ErrorState compact message={error} onRetry={refresh} />
           ) : jobs.length === 0 ? (
-            <EmptyState compact icon={Briefcase} title="No open roles for vendors right now" />
+            <EmptyState compact icon={Briefcase} title="No open jobs for vendors right now" />
           ) : (
             <VendorJobList jobs={jobs} />
           )}

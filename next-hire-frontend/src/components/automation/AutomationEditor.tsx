@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { Banner } from "@/components/shared/Banner";
 import { Field } from "@/components/shared/Field";
 import { IconButton } from "@/components/shared/IconButton";
 import { OptionSelect } from "@/components/shared/OptionSelect";
@@ -26,6 +27,8 @@ import { FormSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/useAction";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { myTimeZone } from "@/lib/here";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useCatalogue, useConnections, useTemplates } from "@/hooks/useAutomations";
 import {
@@ -120,8 +123,10 @@ const AutomationForm = ({
   const [module, setModule] = useState(findEvent(catalogue, form.event_type)?.module ?? "");
   const [addingEvent, setAddingEvent] = useState(false);
   const [testRun, setTestRun] = useState<AutomationRunDetail>();
+  const [gap, setGap] = useState<string>();
   const saving = useAction();
   const testing = useAction();
+  const { leave, markSaved } = useUnsavedChanges(form);
 
   const change = (changes: Partial<AutomationInput>) => setForm((known) => ({ ...known, ...changes }));
   const setConditions = (conditions: Condition[]) => change({ conditions });
@@ -133,19 +138,20 @@ const AutomationForm = ({
   const suggestedName = suggestName(catalogue, form);
 
   const store = async (is_active: boolean) => {
-    const time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const time_zone = myTimeZone();
     const input = { ...form, is_active, time_zone, name: form.name.trim() || suggestedName };
     const saved = savedId ? await automationService.update(savedId, input) : await automationService.create(input);
     setSavedId(saved.id);
     setTimesSaved((times) => times + 1);
+    markSaved();
     change({ is_active });
     return saved;
   };
 
   const isComplete = () => {
-    const gap = findGap(catalogue, form, templates, connections);
-    if (gap) toast.error(gap);
-    return !gap;
+    const missing = findGap(catalogue, form, templates, connections);
+    setGap(missing);
+    return !missing;
   };
 
   const handleSave = async (is_active: boolean) => {
@@ -182,7 +188,7 @@ const AutomationForm = ({
         title={savedId ? "Edit Event" : "Create Event"}
         description="Choose what starts it, when it applies, and what it does"
         badges={savedId && <StatusBadge kind="setup" value={form.is_active ? "active" : "inactive"} />}
-        onBack={() => navigate(automationUrls.list)}
+        onBack={() => leave(() => navigate(automationUrls.list))}
       />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
@@ -202,7 +208,7 @@ const AutomationForm = ({
               <Field
                 label="What Happens"
                 required
-                hint={event && !event.time && eventText(catalogue, event)}
+                hint={event?.hint ?? (event && !event.time && eventText(catalogue, event))}
                 labelAction={
                   <Button
                     variant="link"
@@ -298,6 +304,7 @@ const AutomationForm = ({
                 onChange={(next) => setActions(withAction(form.actions, index, next, templates))}
                 onConnectionAdded={onConnectionsChanged}
                 automationId={savedId}
+                isLast={index === form.actions.length - 1}
               />
             </SectionCard>
           ))}
@@ -329,7 +336,7 @@ const AutomationForm = ({
         <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
           <SectionCard title="Summary" tone="purple" contentClassName="space-y-4">
             <AutomationSentence catalogue={catalogue} connections={connections} automation={form} />
-            <Field label="Name" hint={form.name ? undefined : "Leave it empty to use the suggestion."}>
+            <Field label="Name" hint="Leave it empty to use the suggestion.">
               <Input
                 value={form.name}
                 onChange={(typed) => change({ name: typed.target.value })}
@@ -337,6 +344,11 @@ const AutomationForm = ({
                 maxLength={120}
               />
             </Field>
+            {gap && gap === findGap(catalogue, form, templates, connections) && (
+              <Banner tone="warning" title="Not complete yet">
+                <p>{gap}</p>
+              </Banner>
+            )}
             <div className="space-y-2">
               <Button className="w-full" disabled={isBusy} loading={saving.busy} onClick={() => handleSave(true)}>
                 {form.is_active ? "Save" : "Save and Turn On"}

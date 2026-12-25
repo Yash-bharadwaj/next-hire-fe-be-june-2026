@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CitySelect, CountrySelect, StateSelect } from "@/components/location-fields";
+import { CitySelect, CountrySelect, CurrencySelect, StateSelect } from "@/components/location-fields";
 import { Field } from "@/components/shared/Field";
 import { RemovableChip } from "@/components/shared/RemovableChip";
 import { OptionSelect } from "@/components/shared/OptionSelect";
@@ -74,6 +74,8 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
             onChange={(next) => onChange({ country: next, state: "", city: "" })}
           />
         );
+      case "currency":
+        return <CurrencySelect value={value || "USD"} disabled={disabled} onChange={change} />;
       case "state":
         return (
           <StateSelect

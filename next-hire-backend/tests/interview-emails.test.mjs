@@ -57,8 +57,10 @@ test("the calendar follows when an interview is planned, moved and cancelled", a
   assert.match(first.text, /^Reply-To: recruiter/im);
   assert.match(first.text, /March 1, 2035 at 3:00.PM (GMT\+5:30|IST)/);
   assert.equal(first.line("METHOD"), "REQUEST");
-  assert.equal(first.line("DTSTART"), "20350301T093000Z");
-  assert.equal(first.line("DTEND"), "20350301T103000Z");
+  // In the time zone of the recruiter, so that no mail program shows UTC.
+  assert.match(first.file, /^DTSTART;TZID=Asia\/Kolkata:20350301T150000\r$/m);
+  assert.match(first.file, /^DTEND;TZID=Asia\/Kolkata:20350301T160000\r$/m);
+  assert.equal(first.line("TZOFFSETTO"), "+0530");
   assert.equal(first.line("SUMMARY"), "Interview for Analyst\\; data\\, süd");
   assert(!first.text.includes("Secret client"), "the client stays unnamed");
 
@@ -70,7 +72,7 @@ test("the calendar follows when an interview is planned, moved and cancelled", a
   assert.match(moved.text, /^Subject: .*Updated/im);
   assert.equal(moved.line("UID"), first.line("UID"));
   assert(Number(moved.line("SEQUENCE")) > Number(first.line("SEQUENCE")));
-  assert.equal(moved.line("DTSTART"), "20350302T093000Z");
+  assert.match(moved.file, /^DTSTART;TZID=Asia\/Kolkata:20350302T150000\r$/m);
 
   const file = await call(recruiter, `/interviews/${id}/calendar`);
   assert.equal(file.status, 200);

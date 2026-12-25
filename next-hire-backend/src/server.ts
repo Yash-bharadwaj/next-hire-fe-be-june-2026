@@ -86,7 +86,9 @@ app.use(
 app.use(compression() as unknown as RequestHandler);
 morgan.token("url", (req) => loggedUrl(req as express.Request));
 app.use(
-  morgan("combined", {
+  morgan(':remote-addr ":method :url" :status :res[content-length] :response-time ms ":user-agent"', {
+    // AWS asks this every few seconds.
+    skip: ({ url }, { statusCode }) => url === "/health" && statusCode < 400,
     stream: { write: (message) => logger.info(message.trim()) },
   }),
 );

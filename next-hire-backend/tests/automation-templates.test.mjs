@@ -226,6 +226,19 @@ test("an email from a template has a layout, a PDF, a QR code and a link to stop
   await apply(await newJob({ title: "No", required_skills: ["SQL"] }));
   assert.equal((await decide(await automation.run("to_approve"), false)).status, 200);
   assert.equal(mails.length, 1);
+
+  // The words can be changed with the yes. Only the texts change, the rest stays.
+  await apply(await newJob({ title: "Edited", required_skills: ["SQL"] }));
+  const { steps } = await automation.run("to_approve");
+  const sendEdited = (json) =>
+    call(recruiter, `/automation-outputs/${steps[0].id}/decision`, { json: { approve: true, ...json } });
+  assert.equal((await sendEdited({ title: " ", texts: {} })).status, 400);
+  assert.equal((await sendEdited({ title: "Good news", texts: { 0: "" } })).status, 400);
+  assert.equal((await sendEdited({ title: "Good news", texts: { 0: "Dear Carl", 1: "no code" } })).status, 200);
+  const edited = plain(await until("the edited email", () => mails[1]));
+  assert.match(edited, /^Subject: Good news/im);
+  assert.match(edited, /Dear Carl/);
+  assert.doesNotMatch(edited, /Hello Carl|no code/);
   const inUse = await call(recruiter, `/automation-templates/${letter.id}`, { method: "DELETE" });
   assert.equal(inUse.status, 409);
   await automation.off();

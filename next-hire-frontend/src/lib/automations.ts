@@ -566,8 +566,10 @@ const RECORD_PAGES: Record<string, (id: string) => string> = {
 };
 
 /** For a menu. Something that goes through a paused one waits, so that is said. */
-export const connectionLabel = ({ name, paused_at }: Pick<Connection, "name" | "paused_at">) =>
-  paused_at ? `${name} (paused)` : name;
+export const connectionLabel = ({ name, paused_at, state }: Pick<Connection, "name" | "paused_at" | "state">) => {
+  if (paused_at) return `${name} (Paused)`;
+  return state === "attention" ? `${name} (Needs Attention)` : name;
+};
 
 /** The connection that an action goes through. */
 export const connectionIdOf = (action: Action): string | undefined =>
@@ -584,6 +586,12 @@ const MANAGER = `${SETTINGS}?tab=event-manager`;
 const withParams = (url: string, params: Record<string, string | undefined>) => {
   const known = Object.entries(params).filter((entry): entry is [string, string] => !!entry[1]);
   return known.length ? `${url}&${new URLSearchParams(known)}` : url;
+};
+
+/** The event that a list is about, from the address of the page. "new" is one that isn't saved yet. */
+export const automationFilter = (params: URLSearchParams) => {
+  const id = params.get("automation");
+  return id && id !== "new" ? id : undefined;
 };
 
 /** The addresses of the automation screens. */

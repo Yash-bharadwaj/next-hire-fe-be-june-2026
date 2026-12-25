@@ -38,8 +38,16 @@ export const AgentWorkbench = ({
   const [open, setOpen] = useState<Open>();
   const { busy, runAndConfirm } = useAction();
 
-  const names = new Set(templates.map(({ name }) => name));
-  const agents: Agent[] = [...templates, ...starters.filter(({ kind, name }) => kind === "agent" && !names.has(name))];
+  // A ready-made one keeps its place when it is turned on.
+  const readyMade = starters.filter(({ kind }) => kind === "agent");
+  const names = new Set(readyMade.map(({ name }) => name));
+  const agents: Agent[] = [
+    ...templates.filter(({ name }) => !names.has(name)),
+    ...readyMade.flatMap((starter): Agent[] => {
+      const own = templates.filter(({ name }) => name === starter.name);
+      return own.length ? own : [starter];
+    }),
+  ];
   const nameOfArea = (agent: Agent) => areaOf(catalogue, agent)?.label ?? "";
   const areas = catalogue.choices.agent_areas.map(({ key, label }) => ({
     key,

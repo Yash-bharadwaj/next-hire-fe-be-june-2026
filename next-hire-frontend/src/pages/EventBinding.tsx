@@ -1,3 +1,4 @@
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { Clock, Plus, Power, TriangleAlert, Workflow } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AutomationEditor } from "@/components/automation/AutomationEditor";
@@ -112,6 +113,7 @@ const Bindings = () => {
 const EventBinding = () => {
   const [params] = useSearchParams();
   const id = params.get("automation");
+  useScrollToTop(id);
   if (!id) return <Bindings />;
   const from = { event: params.get("event") ?? undefined, idea: params.get("idea") ?? undefined };
   return <AutomationEditor key={params.toString()} id={id} from={from} />;

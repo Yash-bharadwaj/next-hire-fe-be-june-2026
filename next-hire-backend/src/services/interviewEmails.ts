@@ -73,7 +73,11 @@ export const isStillPlanned = (interview: Interview) => interview.status === "sc
  */
 export const invitationOf = (
   interview: Interview,
-  { isCancelled = interview.status === "cancelled", isForGuest = true } = {},
+  {
+    isCancelled = interview.status === "cancelled",
+    isForGuest = true,
+    timeZone,
+  }: { isCancelled?: boolean; isForGuest?: boolean; timeZone?: string } = {},
 ): Invitation | undefined => {
   const { title, guest, place } = factsOf(interview);
   if (!isAhead(interview) || !(isCancelled || interview.status === "scheduled")) return undefined;
@@ -83,6 +87,7 @@ export const invitationOf = (
     title: `Interview for ${title}`,
     start: new Date(interview.scheduled_at),
     minutes: interview.duration_minutes,
+    timeZone,
     place,
     link: interview.meeting_link,
     notes: interview.meeting_link ? `Join here: ${interview.meeting_link}` : undefined,
@@ -122,7 +127,7 @@ export const emailInterview = async (
     { label: "Type", text: TYPES[interview.interview_type] },
     ...(place ? [{ label: interview.meeting_link ? "Join here" : "Where", text: place }] : []),
   ];
-  const invitation = invitationOf(interview, { isCancelled });
+  const invitation = invitationOf(interview, { isCancelled, timeZone });
   const blocks: FilledBlock[] = [
     { type: "text", text: `Hi ${firstName || "there"},` },
     { type: "text", text: opening },

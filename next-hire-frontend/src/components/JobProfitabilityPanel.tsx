@@ -3,7 +3,7 @@ import {
   Briefcase,
   ChevronDown,
   Clock,
-  DollarSign,
+  Banknote,
   Plus,
   Save,
   Star,
@@ -278,7 +278,7 @@ export const JobProfitabilityPanel = ({ state, currency = "USD" }: JobProfitabil
         </Table>
       </PanelSection>
 
-      <PanelSection title="Direct Cost" icon={DollarSign} tone="red">
+      <PanelSection title="Direct Cost" icon={Banknote} tone="red">
         <Table>
           <Headings names={["Component", "Rate", "Hours", "Amount", "%"]} />
           <TableBody>{LINES.direct_cost.map(renderLine("direct_cost", "red"))}</TableBody>

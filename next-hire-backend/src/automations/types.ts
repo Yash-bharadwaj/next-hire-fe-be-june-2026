@@ -276,6 +276,7 @@ export type Change =
   | "lower"
   | "first_number"
   | "last_number"
+  | "cents"
   | "before_comma"
   | "after_comma"
   | "first_word"

@@ -213,8 +213,9 @@ const AgentFields = ({
   templates,
   fields,
   takenKeys,
+  isLast,
   onChange,
-}: PartProps<AgentAction> & { takenKeys: string[] }) => {
+}: PartProps<AgentAction> & { takenKeys: string[]; isLast: boolean }) => {
   const own = action.keep.map(({ key }) => key);
   const others = takenKeys.filter((key) => !own.includes(key));
   const fromBefore = fields.filter(({ path }) => path.startsWith("answer.")).map(({ label }) => label || "…");
@@ -242,7 +243,12 @@ const AgentFields = ({
             : undefined
         }
       />
-      {action.keep.length > 0 && (
+      {action.agent_id && isLast && (
+        <Banner title="Nothing uses its answer yet">
+          <p>You can read it in the activity. Add an action below to do something with it, such as a notice.</p>
+        </Banner>
+      )}
+      {action.keep.length > 0 && !isLast && (
         <div className="space-y-1 text-sm">
           <p className="text-muted-foreground">
             The actions below wait for its answers, and can use them under "Insert a detail":
@@ -321,6 +327,8 @@ interface ActionFieldsProps extends PartProps<Action> {
   onConnectionAdded: () => void;
   /** It tells a candidate what an AI wrote, so it can't go out unread. */
   asksFirst: boolean;
+  /** No action comes after it. */
+  isLast: boolean;
   /** The automation it belongs to, once that is saved. */
   automationId?: string;
 }
@@ -333,6 +341,7 @@ export const ActionFields = ({
   onConnectionAdded,
   automationId,
   asksFirst,
+  isLast,
   ...shared
 }: ActionFieldsProps) => {
   const { catalogue, event, templates, fields, onChange } = shared;
@@ -367,7 +376,7 @@ export const ActionFields = ({
       {action.kind === "email" && <EmailFields {...shared} action={action} />}
       {action.kind === "task" && <TaskFields {...shared} action={action} />}
       {action.kind === "notice" && <NoticeFields {...shared} action={action} />}
-      {action.kind === "agent" && <AgentFields {...shared} action={action} takenKeys={takenKeys} />}
+      {action.kind === "agent" && <AgentFields {...shared} action={action} takenKeys={takenKeys} isLast={isLast} />}
       {action.kind === "document" && <DocumentFields {...shared} action={action} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
         <CheckField

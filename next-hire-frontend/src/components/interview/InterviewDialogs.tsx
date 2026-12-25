@@ -4,11 +4,16 @@ import { Field } from "@/components/shared/Field";
 import { FormDialog, ReassignDialog } from "@/components/shared/FormDialog";
 import { OptionSelect, TeamMemberSelect } from "@/components/shared/OptionSelect";
 import { StarRating } from "@/components/shared/StarRating";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useApiQuery } from "@/hooks/useApiQuery";
 import { useInterviewDetail, useInterviewManagement } from "@/hooks/useInterviews";
-import { formatDate, formatDuration, toDayValue, toMoment, toTimeValue } from "@/lib/format";
+import { MAX_PAGE_SIZE } from "@/lib/constants";
+import { FINISHED_STATUSES } from "@/lib/status";
+import { formatDate, formatDuration, formatFullName, toDayValue, toMoment, toTimeValue } from "@/lib/format";
 import type { Interview, InterviewStatus, InterviewType } from "@/services/interviewService";
+import { submissionService } from "@/services/submissionService";
 import { DEFAULT_MINUTES, getCandidateName, STATUS_OPTIONS, TYPE_OPTIONS } from "./interviewView";
 
 const LENGTHS = [15, 30, 45, 60, 90, 120];
@@ -120,7 +125,7 @@ const InterviewFields = ({ form, onChange, isNew }: InterviewFieldsProps) => {
         <Textarea
           value={form.notes}
           onChange={(event) => onChange({ notes: event.target.value })}
-          placeholder="Any additional notes or instructions for the interview..."
+          placeholder="For your team, such as topics to ask about. The candidate doesn't see this."
           rows={3}
         />
       </Field>
@@ -131,8 +136,36 @@ const InterviewFields = ({ form, onChange, isNew }: InterviewFieldsProps) => {
   );
 };
 
+/** Chooses one of the submissions that are still open. */
+const SubmissionField = ({ value, onChange }: { value: string; onChange: (id: string) => void }) => {
+  const { data, loading } = useApiQuery({
+    key: ["submissions", "open-options"],
+    load: async () => (await submissionService.getSubmissions({ limit: MAX_PAGE_SIZE })).data.submissions,
+    failureMessage: "Couldn't load the candidates",
+  });
+  const open = (data ?? []).filter(({ status }) => !FINISHED_STATUSES.includes(status));
+  return (
+    <Field label="Candidate and Job" required>
+      <Combobox
+        value={value}
+        onChange={onChange}
+        disabled={open.length === 0}
+        placeholder={
+          loading ? "Loading candidates..." : open.length ? "Select a candidate..." : "Nobody is in progress"
+        }
+        searchPlaceholder="Search by candidate, job or company..."
+        options={open.map(({ id, candidate, job }) => ({
+          value: id,
+          label: [formatFullName(candidate), job?.title, job?.company_name].filter(Boolean).join(" · "),
+        }))}
+      />
+    </Field>
+  );
+};
+
 interface ScheduleInterviewDialogProps {
-  submission: {
+  /** Without one, the dialog asks for it. */
+  submission?: {
     id: string;
     candidate?: { first_name: string; last_name: string };
     job?: { title?: string; company_name?: string };
@@ -142,7 +175,8 @@ interface ScheduleInterviewDialogProps {
 }
 
 export const ScheduleInterviewDialog = ({ submission, onClose, onDone }: ScheduleInterviewDialogProps) => {
-  const { id, candidate, job } = submission;
+  const { candidate, job } = submission ?? {};
+  const [id, setId] = useState(submission?.id ?? "");
   const [form, setForm] = useState(() => toForm());
   const { createInterview, loading } = useInterviewManagement();
 
@@ -163,13 +197,18 @@ export const ScheduleInterviewDialog = ({ submission, onClose, onDone }: Schedul
     <FormDialog
       size="lg"
       title="Schedule Interview"
-      description={`${candidate?.first_name} ${candidate?.last_name} for ${job?.title} at ${job?.company_name}`}
+      description={
+        submission
+          ? `${candidate?.first_name} ${candidate?.last_name} for ${job?.title} at ${job?.company_name}`
+          : "Choose who to interview, and when"
+      }
       confirmText="Schedule Interview"
-      disabled={!isComplete(form)}
+      disabled={!id || !isComplete(form)}
       busy={loading}
       onConfirm={handleSave}
       onClose={onClose}
     >
+      {!submission && <SubmissionField value={id} onChange={setId} />}
       <InterviewFields isNew form={form} onChange={(changes) => setForm({ ...form, ...changes })} />
     </FormDialog>
   );

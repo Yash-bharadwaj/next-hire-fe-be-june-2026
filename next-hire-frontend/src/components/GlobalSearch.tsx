@@ -103,12 +103,12 @@ const SOURCES: Record<string, SearchSource[]> = {
       }),
     },
     {
-      heading: "Events",
+      heading: "Activity",
       endpoint: "/automation-events",
       rowsKey: "automationEvents",
       toResult: ({ id, number, event_label, record_label }) => ({
         id,
-        title: `${number ? `Event ${number}: ` : ""}${event_label}`,
+        title: `${number ? `Activity ${number}: ` : ""}${event_label}`,
         detail: record_label ?? undefined,
         url: automationUrls.event(id),
       }),

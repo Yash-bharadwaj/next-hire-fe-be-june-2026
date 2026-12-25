@@ -85,6 +85,13 @@ const GridCell = <Row extends GridRow>({ column, row }: { column: DataGridColumn
   );
 };
 
+/**
+ * Wide text columns give way before the table has to scroll sideways, but not below this.
+ * Badges, dates and amounts keep their width, so there is none for them.
+ */
+const narrowestWidth = <Row extends GridRow>({ renderCell, width = 0 }: DataGridColumn<Row>) =>
+  !renderCell && width > 150 ? Math.max(120, width * 0.62) : undefined;
+
 const NO_FILTERS: Record<string, string[]> = {};
 
 // Blank values always go last, whichever way the column is sorted.
@@ -291,7 +298,7 @@ export const DataGrid = <Row extends GridRow>({
               <TableHead
                 key={column.field}
                 className={cn("whitespace-nowrap", stickyClasses(column.sticky, "bg-surface"))}
-                style={{ width: column.width }}
+                style={{ width: column.width, minWidth: narrowestWidth(column) }}
                 aria-sort={
                   sort?.field !== queryField(column) ? undefined : sort.direction === "asc" ? "ascending" : "descending"
                 }
@@ -349,6 +356,7 @@ export const DataGrid = <Row extends GridRow>({
                   className={cn(
                     "text-[13px]",
                     rowHeight === "compact" && "py-1",
+                    narrowestWidth(column) && "max-w-0",
                     stickyClasses(
                       column.sticky,
                       "bg-white group-hover:bg-surface group-data-[state=selected]:bg-muted",

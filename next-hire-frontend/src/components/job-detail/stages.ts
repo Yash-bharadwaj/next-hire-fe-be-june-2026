@@ -7,6 +7,7 @@ export const FUNNEL_STAGES = [
   { id: "first_round", title: "First Round", color: "bg-purple-50", border: "border-purple-300" },
   { id: "technical_round", title: "Technical Manager Round", color: "bg-yellow-50", border: "border-yellow-300" },
   { id: "final_round", title: "Final Round", color: "bg-orange-50", border: "border-orange-300" },
+  { id: "offered", title: "Offered", color: "bg-emerald-50", border: "border-emerald-300" },
   { id: "hired", title: "Hired", color: "bg-green-50", border: "border-green-400" },
   { id: "rejected", title: "Rejected", color: "bg-red-50", border: "border-red-300" },
 ];
@@ -17,9 +18,8 @@ const STAGE_BY_OLD_STATUS: Record<string, string> = {
   submitted: "first_round",
   under_review: "initial_scanning",
   shortlisted: "first_round",
-  interview_scheduled: "technical_round",
+  interview_scheduled: "first_round",
   interviewed: "final_round",
-  offered: "final_round",
 };
 
 export const getFunnelStage = (status: string): string => {

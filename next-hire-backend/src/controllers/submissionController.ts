@@ -6,6 +6,7 @@ import { AuthRequest } from "../middleware/auth";
 import { RULES } from "../access/rules";
 import { awaitingReviewScope, jobStaffScope, isPastDeadline } from "../utils/jobPermissions";
 import { assertUsableFileReference } from "../services/fileAccessService";
+import { withSubmissionStatus } from "../services/statusChanges";
 import { buildPagination, parsePaging, searchAny } from "../utils/listQuery";
 import type { Conditions, IncludeOptions, CountRow } from "../types/records";
 
@@ -525,6 +526,7 @@ export const getSubmissionById = asyncHandler(async (req: AuthRequest, res: Resp
           "job_type",
           "salary_min",
           "salary_max",
+          "salary_currency",
           "bill_rate_min",
           "bill_rate_max",
           "required_skills",
@@ -546,6 +548,7 @@ export const getSubmissionById = asyncHandler(async (req: AuthRequest, res: Resp
           "location",
           "current_salary",
           "expected_salary",
+          "salary_currency",
           "experience_years",
           "skills",
           "resume_url",
@@ -595,9 +598,25 @@ export const getSubmissionById = asyncHandler(async (req: AuthRequest, res: Resp
     throw createError("Submission not found", 404);
   }
 
+  // Without the notes, which are for the interviewers.
+  const interviews = await Interview.findAll({
+    where: { submission_id: submission.id },
+    attributes: [
+      "id",
+      "interview_type",
+      "scheduled_at",
+      "duration_minutes",
+      "status",
+      "location",
+      "meeting_link",
+      "created_at",
+    ],
+    order: [["scheduled_at", "ASC"]],
+  });
+
   res.json({
     success: true,
-    data: { submission },
+    data: { submission: { ...submission.toJSON(), interviews } },
   });
 });
 
@@ -639,12 +658,7 @@ export const updateSubmissionStatus = asyncHandler(async (req: AuthRequest, res:
     throw createError("This application can't move to that status from where it is now", 400);
   }
 
-  await submission.update({
-    status,
-    notes: notes !== undefined ? notes : submission.notes,
-    reviewed_at: new Date(),
-    reviewed_by: userId,
-  });
+  await submission.update(withSubmissionStatus(submission, status, userId!, notes));
 
   // Fetch updated submission with associations
   const updatedSubmission = await Submission.findByPk(submission.id, {
@@ -685,6 +699,8 @@ export const withdrawSubmission = asyncHandler(async (req: AuthRequest, res: Res
 
   await submission.update({
     status: "rejected",
+    status_history: withSubmissionStatus(submission, "rejected", req.user!.userId, "Withdrawn by the candidate")
+      .status_history,
     notes: (submission.notes || "") + "\n[WITHDRAWN BY CANDIDATE]",
   });
 

@@ -1,3 +1,4 @@
+import { myTimeZone } from "@/lib/here";
 import { IconButton } from "@/components/shared/IconButton";
 import { getErrorMessage } from "@/lib/errors";
 import { Field } from "@/components/shared/Field";
@@ -388,9 +389,7 @@ export function OutlookCalendar() {
             )}
           </KeepHeight>
 
-          <div className="mt-3 text-center text-xs text-muted-foreground">
-            {Intl.DateTimeFormat().resolvedOptions().timeZone}
-          </div>
+          <div className="mt-3 text-center text-xs text-muted-foreground">{myTimeZone()}</div>
         </CardContent>
       )}
 

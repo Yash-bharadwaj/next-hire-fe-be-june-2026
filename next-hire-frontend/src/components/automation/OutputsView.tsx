@@ -12,7 +12,7 @@ import type { DataGridColumn } from "@/components/ui/data-grid";
 import { useOutputStats } from "@/hooks/useAutomations";
 import { useServerTable } from "@/hooks/useServerTable";
 import { isAllowed } from "@/lib/access";
-import { automationUrls } from "@/lib/automations";
+import { automationFilter, automationUrls } from "@/lib/automations";
 import { runBulk } from "@/lib/bulk";
 import { getErrorMessage } from "@/lib/errors";
 import { formatDateTime, formatElapsed } from "@/lib/format";
@@ -70,7 +70,7 @@ const PrintButton = ({ output }: { output: OutputRow }) => {
 export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const automation = params.get("automation") ?? undefined;
+  const automation = automationFilter(params);
   const status = params.get("status") ?? undefined;
   const { data: stats, loading: statsLoading, missing: noStats, refresh: refreshStats } = useOutputStats(refreshEvery);
   const table = useServerTable<OutputRow>({
@@ -178,6 +178,9 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
             navigate(automationUrls.outputs({ automation, status: card.id === status ? undefined : card.id })),
         }))}
       />
+      <p className="text-xs text-muted-foreground">
+        The numbers count what events did by themselves. Runs that you started with Run Now are only in the list.
+      </p>
       {automation && <AutomationChip id={automation} onRemove={() => navigate(automationUrls.outputs({ status }))} />}
       <ServerGrid
         table={table}

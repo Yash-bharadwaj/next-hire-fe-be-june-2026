@@ -14,7 +14,7 @@ import {
   deleteCandidate,
 } from "../controllers/vendorController";
 import { validate } from "../middleware/validation";
-import { phoneValidation } from "../validators/phoneValidator";
+import { currencyValidation, phoneValidation } from "../validators/phoneValidator";
 
 const router = accessRouter();
 
@@ -26,6 +26,7 @@ const updateProfileValidation = [
     .isLength({ max: 100 })
     .withMessage("Contact person name must be less than 100 characters"),
   phoneValidation(),
+  currencyValidation(),
   body("specializations").optional({ values: "null" }).isArray().withMessage("Specializations must be an array"),
   body("years_in_business")
     .optional({ values: "null" })
@@ -85,6 +86,7 @@ const createCandidateValidation = [
     .isLength({ max: 100 })
     .withMessage("Last name is required and must be less than 100 characters"),
   phoneValidation(),
+  currencyValidation(),
   body("current_salary").optional().isFloat({ min: 0 }).withMessage("Current salary must be positive"),
   body("expected_salary").optional().isFloat({ min: 0 }).withMessage("Expected salary must be positive"),
   body("experience_years")
@@ -123,6 +125,7 @@ const updateCandidateValidation = [
     .isLength({ max: 100 })
     .withMessage("Last name must be less than 100 characters"),
   phoneValidation(),
+  currencyValidation(),
   body("current_salary")
     .optional({ values: "null" })
     .isFloat({ min: 0 })

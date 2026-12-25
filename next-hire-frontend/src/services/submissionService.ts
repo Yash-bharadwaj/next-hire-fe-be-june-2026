@@ -67,6 +67,7 @@ export interface Submission extends WithAccess {
   cover_letter?: string;
   resume_url?: string;
   expected_salary?: number;
+  salary_currency?: string;
   availability_date?: string;
   submitted_at: string;
   reviewed_at?: string;
@@ -84,6 +85,17 @@ export interface Submission extends WithAccess {
     interview_type?: string;
     duration_minutes?: number;
   };
+  /** All its interviews, the earliest first. Only on its own page. */
+  interviews?: {
+    id: string;
+    interview_type?: string;
+    scheduled_at: string;
+    duration_minutes?: number;
+    status: string;
+    location?: string | null;
+    meeting_link?: string | null;
+    created_at: string;
+  }[];
   job?: Partial<Job> & {
     client?: {
       id: string;
@@ -106,6 +118,7 @@ export interface Submission extends WithAccess {
     location?: string;
     current_salary?: number;
     expected_salary?: number;
+    salary_currency?: string;
     experience_years?: number;
     skills?: string[];
     resume_url?: string;
@@ -153,6 +166,7 @@ export interface CreateSubmissionRequest {
   cover_letter?: string;
   resume_url?: string;
   expected_salary?: number;
+  salary_currency?: string;
   availability_date?: string;
 }
 
@@ -198,6 +212,7 @@ class SubmissionService {
     data: {
       cover_letter?: string;
       expected_salary?: number;
+      salary_currency?: string;
       availability_date?: string;
     },
   ): Promise<SingleSubmissionResponse> {
@@ -213,6 +228,12 @@ class SubmissionService {
   // Create submission (general)
   async createSubmission(data: CreateSubmissionRequest): Promise<SingleSubmissionResponse> {
     const response = await apiClient.post<SingleSubmissionResponse["data"]>(this.baseUrl, data);
+    return response.data;
+  }
+
+  /** The submissions on the recruiter's own jobs. */
+  async getSubmissions(filters: SubmissionFilters = {}): Promise<SubmissionsResponse> {
+    const response = await apiClient.get<SubmissionsResponse["data"]>(this.baseUrl, filters);
     return response.data;
   }
 

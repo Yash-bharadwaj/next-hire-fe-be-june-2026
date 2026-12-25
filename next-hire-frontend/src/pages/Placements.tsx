@@ -29,7 +29,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Plus, Trophy, DollarSign, Trash2, FileText, Pencil, TrendingUp, Award } from "lucide-react";
+import { Plus, Trophy, Banknote, Trash2, FileText, Pencil, TrendingUp, Award } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useServerTable } from "@/hooks/useServerTable";
 import { usePlacementStats, usePlacementManagement } from "@/hooks/usePlacements";
@@ -38,7 +38,7 @@ import { useAccess } from "@/hooks/useAccess";
 import { downloadReportPdf } from "@/utils/exportData";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "@/components/shared/States";
-import { formatCompactCurrency, formatDate, formatPersonName, toDayValue } from "@/lib/format";
+import { formatCompactCurrency, formatDay, formatPersonName, toDayValue } from "@/lib/format";
 import { useConfirm } from "@/hooks/use-confirm";
 import { TableSkeleton } from "@/components/Skeletons";
 
@@ -50,7 +50,7 @@ const toPlacementRow = (placement: Placement) => ({
   candidateName: getCandidateName(placement),
   jobTitle: placement.job?.title,
   companyName: placement.job?.company_name,
-  startDate: placement.start_date && formatDate(placement.start_date),
+  startDate: placement.start_date && formatDay(placement.start_date),
   salary: formatMoney(placement.salary, placement.salary_currency),
   commission: formatMoney(placement.commission_amount, placement.salary_currency),
   status: placement.status,
@@ -97,7 +97,7 @@ const COLUMNS: DataGridColumn<PlacementRow>[] = [
 
 const RECRUITER_COLUMNS: DataGridColumn<PlacementRow>[] = [
   { field: "commission", serverField: "commission_amount", headerName: "Commission", width: 100, filterable: false },
-  { field: "recruiter", headerName: "Recruiter", width: 120 },
+  { field: "recruiter", hidden: true, headerName: "Recruiter", width: 120 },
   {
     field: "margin",
     hidden: true,
@@ -209,13 +209,13 @@ const Placements = () => {
           {
             title: "Total Commission",
             value: cardMoney(stats?.totalCommission),
-            icon: DollarSign,
+            icon: Banknote,
             tone: "purple" as const,
           },
           { title: "Avg Salary", value: cardMoney(stats?.avgSalary), icon: TrendingUp, tone: "indigo" as const },
           {
             title: "Avg Margin",
-            value: `${Math.round(stats?.avgCommissionPercentage ?? 0)}%`,
+            value: stats?.avgCommissionPercentage ? `${Math.round(stats.avgCommissionPercentage)}%` : "—",
             icon: Award,
             tone: "amber" as const,
           },
@@ -286,7 +286,7 @@ const Placements = () => {
                       Performance Summary
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => handleReport(COMMISSION_REPORT)}>
-                      <DollarSign />
+                      <Banknote />
                       Commission Report
                     </DropdownMenuItem>
                   </DropdownMenuContent>

@@ -23,7 +23,7 @@ import {
   TrendingUp,
   Users,
   Briefcase,
-  DollarSign,
+  Banknote,
   Clock,
   Target,
   Activity,
@@ -35,7 +35,7 @@ import {
 import { useDashboard } from "@/hooks/useDashboard";
 import { recruiterService, RecruiterGoals } from "@/services/recruiterService";
 import { downloadCsv } from "@/utils/csv";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatElapsed } from "@/lib/format";
 import { RowsSkeleton } from "@/components/Skeletons";
 
 const Dashboards = () => {
@@ -113,7 +113,7 @@ const Dashboards = () => {
             : formatCurrency(0),
         hint: revenueChange,
         hintTone: changeTone(revenueChange, true),
-        icon: DollarSign,
+        icon: Banknote,
         tone: "green" as const,
       },
       {
@@ -130,7 +130,7 @@ const Dashboards = () => {
       },
       {
         title: "Response Time",
-        value: overview.avgResponseHours != null ? `${overview.avgResponseHours.toFixed(1)}h` : "—",
+        value: overview.avgResponseHours != null ? formatElapsed(overview.avgResponseHours * 3_600_000) : "—",
         hint: responseTimeChange,
         hintTone: changeTone(responseTimeChange, false),
         icon: Clock,

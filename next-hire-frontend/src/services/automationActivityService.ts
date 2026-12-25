@@ -80,6 +80,13 @@ export interface Simulation {
   simulated: SimulatedRun[];
 }
 
+/** An email with the words changed before it goes out. */
+export interface EditedEmail {
+  title: string;
+  /** The new text of each part, by its place in the email. */
+  texts: Record<string, string>;
+}
+
 type Answered = Promise<{ data: { data: { output: OutputDetail } } }>;
 const outputOf = async (request: Answered) => (await request).data.data.output;
 
@@ -99,8 +106,9 @@ export const outputService = {
   runNow: (id: string) => outputOf(apiClient.post(`/automation-outputs/${id}/run-now`)),
   /** Leaves out what waits. */
   cancel: (id: string) => outputOf(apiClient.post(`/automation-outputs/${id}/cancel`)),
-  /** Says yes or no to an action that was prepared. */
-  decide: (id: string, approve: boolean) => outputOf(apiClient.post(`/automation-outputs/${id}/decision`, { approve })),
+  /** Says yes or no to an action that was prepared. An email can be changed with the yes. */
+  decide: (id: string, approve: boolean, edited?: EditedEmail) =>
+    outputOf(apiClient.post(`/automation-outputs/${id}/decision`, { approve, ...edited })),
 };
 
 export const simulatorService = {

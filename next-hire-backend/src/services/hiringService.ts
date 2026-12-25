@@ -1,8 +1,16 @@
 import { Transaction } from "sequelize";
-import { Interview, Placement, sequelize, Submission, User } from "../models";
+import { Candidate, Interview, Job, Placement, sequelize, Submission, User } from "../models";
 import { logger } from "../utils/logger";
+import { todayIn } from "../utils/timeZone";
+import { withSubmissionStatus } from "./statusChanges";
 
-const FINAL_STATUSES = ["offered", "hired", "rejected"];
+/** Where an application stays when an interview is planned: decided already, or in a named round. */
+const KEEPS_ITS_STATUS = ["first_round", "technical_round", "final_round", "offered", "hired", "rejected"];
+
+const PLACEMENT_TYPES: Partial<Record<Job["job_type"], Placement["placement_type"]>> = {
+  contract: "contract",
+  temporary: "temporary",
+};
 
 /** The vendor behind a submission, or undefined if someone else submitted it. */
 export const findVendorId = async (submission: Submission): Promise<string | undefined> => {
@@ -56,12 +64,33 @@ export const saveScheduledInterview = async (
           { ...details, submission_id: submission.id, status: "scheduled", created_by: userId },
           { transaction },
         );
-    if (!FINAL_STATUSES.includes(submission.status)) {
-      await submission.update({ status: "interview_scheduled" }, { transaction });
+    if (!KEEPS_ITS_STATUS.includes(submission.status)) {
+      await submission.update(withSubmissionStatus(submission, "interview_scheduled", userId), { transaction });
     }
     return saved;
   });
   return { interview, isNew: !existing };
+};
+
+/** Whether a candidate can start somewhere follows from whether they work in a placement of ours. */
+export const syncAvailability = async (candidateId: string, transaction?: Transaction) => {
+  const [candidate, active] = await Promise.all([
+    Candidate.findByPk(candidateId, { transaction }),
+    Placement.count({ where: { candidate_id: candidateId, status: "active" }, transaction }),
+  ]);
+  await candidate?.update({ availability_status: active ? "not_available" : "available" }, { transaction });
+};
+
+/** The planned start of the job, or today when that has passed or nobody said. */
+const firstDay = (job: Job, timeZone?: string) => {
+  const today = todayIn(timeZone);
+  const planned = job.start_date && new Date(job.start_date).toISOString().slice(0, 10);
+  return new Date(planned && planned > today ? planned : today);
+};
+
+const arrangementOf = ({ location, remote_work_allowed }: Job): Placement["work_arrangement"] => {
+  if (/\bhybrid\b/i.test(location)) return "hybrid";
+  return remote_work_allowed ? "remote" : "onsite";
 };
 
 /**
@@ -73,16 +102,19 @@ export const syncPlacement = async (
   status: "offered" | "hired",
   userId: string,
   transaction: Transaction,
+  timeZone?: string,
 ) => {
+  const job = submission.job!;
+  const start_date = firstDay(job, timeZone);
   const existing = await Placement.findOne({ where: { submission_id: submission.id }, transaction });
   if (existing) {
     if (status === "hired") {
-      await existing.update({ status: "active", start_date: new Date() }, { transaction });
+      await existing.update({ status: "active", start_date }, { transaction });
+      await syncAvailability(submission.candidate_id, transaction);
     }
     return;
   }
 
-  const job = submission.job!;
   const placement = await Placement.create(
     {
       job_id: job.id,
@@ -90,17 +122,18 @@ export const syncPlacement = async (
       submission_id: submission.id,
       recruiter_id: job.assigned_to || job.created_by || userId,
       vendor_id: await findVendorId(submission),
-      start_date: new Date(),
-      placement_type: "permanent",
+      start_date,
+      placement_type: PLACEMENT_TYPES[job.job_type] ?? "permanent",
       salary: submission.expected_salary || job.salary_min || 0,
       salary_currency: job.salary_currency || "USD",
       status: status === "hired" ? "active" : "on_hold",
       location: job.location,
-      work_arrangement: job.remote_work_allowed ? "remote" : "onsite",
+      work_arrangement: arrangementOf(job),
       created_by: userId,
       onboarding_status: "pending",
     },
     { transaction },
   );
+  if (status === "hired") await syncAvailability(submission.candidate_id, transaction);
   logger.info(`Placement created ${placement.id} for submission ${submission.id}`);
 };

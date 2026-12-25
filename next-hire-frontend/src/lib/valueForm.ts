@@ -10,7 +10,18 @@ export interface FormField {
   name: string;
   label: string;
   type?:
-    "text" | "email" | "url" | "number" | "multiline" | "tags" | "select" | "rating" | "country" | "state" | "city";
+    | "text"
+    | "email"
+    | "url"
+    | "number"
+    | "multiline"
+    | "tags"
+    | "select"
+    | "rating"
+    | "country"
+    | "currency"
+    | "state"
+    | "city";
   placeholder?: string;
   required?: boolean;
   max?: number;
@@ -26,7 +37,9 @@ export const toFormValues = (fields: FormField[], record: object = {}): FormValu
   return Object.fromEntries(
     fields.map(({ name, type }) => [
       name,
-      type === "tags" ? ((stored[name] as string[] | null) ?? []) : String(stored[name] ?? ""),
+      type === "tags"
+        ? ((stored[name] as string[] | null) ?? [])
+        : String(stored[name] ?? (type === "currency" ? "USD" : "")),
     ]),
   );
 };

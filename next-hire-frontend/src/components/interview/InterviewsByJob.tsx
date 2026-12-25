@@ -4,9 +4,9 @@ import { useNavigate } from "react-router-dom";
 import { Bell, Calendar, CheckCircle, Clock, Pencil, Eye, Trash2, User, XCircle } from "lucide-react";
 import { RowActionsTrigger } from "@/components/ActionsMenuTrigger";
 import { IconLine } from "@/components/shared/Facts";
-import { countStatuses, groupBy, JobGroup } from "@/components/shared/JobGroup";
+import { countStatuses, groupBy, JobGroup, OPEN_UP_TO } from "@/components/shared/JobGroup";
 import { StarRating } from "@/components/shared/StarRating";
-import { ScoreBadge, StatusBadge } from "@/components/shared/StatusBadge";
+import { ScoreBadge, StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import {
   DropdownMenu,
@@ -131,6 +131,9 @@ const InterviewCard = (props: InterviewMenuProps) => {
             {name}
           </button>
           <StatusBadge kind="interview" value={interview.status} />
+          {interview.status === "scheduled" && !isAhead(interview) && (
+            <ToneBadge tone="yellow">Outcome Missing</ToneBadge>
+          )}
           <StatusBadge kind="interviewType" value={interview.interview_type} />
         </div>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -149,6 +152,14 @@ const InterviewCard = (props: InterviewMenuProps) => {
   );
 };
 
+/** "Next interview Dec 29, 2026, 11:30 AM" */
+const describeNext = (interviews: Interview[]) => {
+  const next = interviews
+    .filter((interview) => interview.status === "scheduled" && isAhead(interview))
+    .sort((one, other) => one.scheduled_at.localeCompare(other.scheduled_at))[0];
+  return next && `Next interview ${formatDateTime(next.scheduled_at)}`;
+};
+
 interface InterviewsByJobProps {
   interviews: Interview[];
   /** Counted by the server, because one page may hold only some of a job's interviews. */
@@ -159,15 +170,18 @@ interface InterviewsByJobProps {
 /** Interviews grouped by the job they are for. */
 export const InterviewsByJob = ({ interviews, statusCountsByJob = {}, onChanged }: InterviewsByJobProps) => {
   const [editing, setEditing] = useState<Interview | null>(null);
+  const groups = groupBy(interviews, ({ submission }) => submission?.job?.id ?? "");
   return (
     <div className="space-y-4">
-      {groupBy(interviews, ({ submission }) => submission?.job?.id ?? "").map(([jobId, jobInterviews]) => (
+      {groups.map(([jobId, jobInterviews]) => (
         <JobGroup
           key={jobId}
           job={jobInterviews[0].submission?.job}
           kind="interview"
           statusCounts={statusCountsByJob[jobId] ?? countStatuses(jobInterviews)}
           shown={jobInterviews.length}
+          isOpen={groups.length <= OPEN_UP_TO}
+          note={describeNext(jobInterviews)}
         >
           <div className="space-y-3 p-4">
             {jobInterviews.map((interview) => (

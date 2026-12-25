@@ -41,6 +41,8 @@ export interface DashboardStats {
 export interface Activity {
   type: string;
   action: string;
+  /** Done by the person themselves. */
+  is_own?: boolean;
   submission_id?: string;
   /** The newest failed run of an automation. */
   run_id?: string;

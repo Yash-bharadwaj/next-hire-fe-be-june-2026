@@ -101,6 +101,11 @@ export const senderOf = () => ({
 /** Where an email to someone really goes. */
 export const inboxOf = (address: string) => TEST_INBOX || address;
 
+const ADDRESS = /[^\s<>@,;:]+@[^\s<>@,;:]+/g;
+
+/** An address as a log may hold it: enough to find the email, not who it is. */
+const masked = (address: string) => address.replace(/^(.).*@/, "$1…@");
+
 /** Sends an email. Gives back what went wrong, or nothing when it went out. */
 export const deliverEmail = async (given: EmailOptions): Promise<EmailProblem | undefined> => {
   const options = TEST_INBOX
@@ -131,7 +136,7 @@ export const deliverEmail = async (given: EmailOptions): Promise<EmailProblem | 
     };
 
     const info = await transporter.sendMail(mailOptions);
-    logger.info(`Email sent successfully to ${options.to}`, {
+    logger.info(`Email sent to ${masked(options.to)}`, {
       messageId: info.messageId,
     });
     return undefined;
@@ -139,10 +144,9 @@ export const deliverEmail = async (given: EmailOptions): Promise<EmailProblem | 
     // Mail servers add their own answer to the error.
     const { message, response, responseCode } = error as Error & { response?: string; responseCode?: number };
     logger.error("Failed to send email:", {
-      error: message,
-      to: options.to,
-      subject: options.subject,
-      ...(response && { response }),
+      error: message.replace(ADDRESS, masked),
+      to: masked(options.to),
+      ...(response && { response: response.replace(ADDRESS, masked) }),
       ...(responseCode && { responseCode }),
     });
 

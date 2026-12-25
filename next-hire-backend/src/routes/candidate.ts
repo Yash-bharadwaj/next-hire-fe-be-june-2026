@@ -18,7 +18,7 @@ import {
   getOnboardingTasks,
 } from "../controllers/candidateController";
 import { validate } from "../middleware/validation";
-import { phoneValidation } from "../validators/phoneValidator";
+import { currencyValidation, phoneValidation } from "../validators/phoneValidator";
 import { documentUpload } from "../middleware/upload";
 
 const router = accessRouter();
@@ -34,6 +34,7 @@ const updateProfileValidation = [
     .isLength({ max: 100 })
     .withMessage("Last name must be less than 100 characters"),
   phoneValidation(),
+  currencyValidation(),
   body("current_salary")
     .optional({ values: "null" })
     .isFloat({ min: 0 })

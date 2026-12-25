@@ -1,4 +1,4 @@
-import { Briefcase, Building2, Clock, DollarSign, MapPin } from "lucide-react";
+import { Briefcase, Building2, Clock, Banknote, MapPin } from "lucide-react";
 import { IconLine } from "@/components/shared/Facts";
 import { Badge } from "@/components/ui/badge";
 import { formatExperienceRange, formatSalaryRange, formatTimeAgo } from "@/lib/format";
@@ -23,7 +23,7 @@ export const JobFacts = ({ job }: JobFactsProps) => (
   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
     <IconLine icon={Building2}>{job.company_name}</IconLine>
     <IconLine icon={MapPin}>{job.location}</IconLine>
-    <IconLine icon={DollarSign}>
+    <IconLine icon={Banknote}>
       {(job.salary_min || job.salary_max) && formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency)}
     </IconLine>
     <IconLine icon={Briefcase}>{formatExperienceRange(job.experience_min, job.experience_max)}</IconLine>

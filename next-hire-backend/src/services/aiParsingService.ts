@@ -273,6 +273,9 @@ export interface ParsedResume {
   current_employer?: string;
   current_job_title?: string;
   total_experience_years?: number;
+  expected_salary?: number;
+  salary_currency?: string;
+  notice_period?: string;
   skills: ParsedResumeSkill[];
   education: ParsedResumeEducation[];
   experience: ParsedResumeExperience[];
@@ -496,6 +499,9 @@ export async function parseResume(text: string): Promise<ParsedResume> {
   "current_employer": string | null,
   "current_job_title": string | null,
   "total_experience_years": number | null,
+  "expected_salary": number | null,
+  "salary_currency": string | null,
+  "notice_period": string | null,
   "skills": [{ "name": string, "category": "technical" | "soft" | "language" | "certification" | "other" }],
   "education": [{ "degree": string, "institution": string, "field": string, "start_date": string, "end_date": string, "is_current": boolean, "grade": string }],
   "experience": [{ "employer": string, "title": string, "location": string, "start_date": string, "end_date": string, "is_current": boolean, "description": string, "responsibilities": string[], "technologies": string[] }],
@@ -511,7 +517,8 @@ Rules:
 - "certifications" is a flat array of certification/license names, kept separate from "skills".
 - For "education" and "experience" entries, "start_date" and "end_date" should be in "YYYY-MM" or "YYYY" format when known, otherwise null. Set "is_current" to true only when the text explicitly says so (e.g. "Present", "Current").
 - "responsibilities" and "technologies" describe a single experience entry: key duties/achievements and technologies/tools used in that role.
-- "summary" is a concise 2-3 sentence professional summary written in third person.
+- "expected_salary" is the yearly salary the candidate asks for, as a whole number ("18 LPA" is 1800000), and "salary_currency" its three-letter code, such as INR or USD. "notice_period" is the notice period as written, such as "30 days". Use null for each that is not stated.
+- "summary" is a concise 2-3 sentence professional summary without the candidate's name and without pronouns such as he, she, his or her ("Data analyst with 6 years of experience in ...").
 - Use null for any field that cannot be determined, and an empty array for array fields with no data. Never invent information that is not present in the text.
 
 Resume text:
@@ -531,6 +538,9 @@ ${truncated}
     current_employer: str(result.current_employer),
     current_job_title: str(result.current_job_title),
     total_experience_years: num(result.total_experience_years),
+    expected_salary: num(result.expected_salary),
+    salary_currency: /^[A-Z]{3}$/.exec(str(result.salary_currency)?.toUpperCase() ?? "")?.[0],
+    notice_period: str(result.notice_period),
     skills: skillArray(result.skills),
     education: educationArray(result.education),
     experience: experienceArray(result.experience),

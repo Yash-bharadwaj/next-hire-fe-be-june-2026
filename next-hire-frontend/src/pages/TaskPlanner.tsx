@@ -207,6 +207,9 @@ const TaskPlanner = () => {
       return matchesStatus && matchesPriority && matchesSearch;
     })
     .sort((a, b) => {
+      // What is done needs nobody's attention any more.
+      const isDone = Number(a.status === "completed") - Number(b.status === "completed");
+      if (isDone) return isDone;
       switch (sort) {
         case "priority": {
           const order = { high: 3, medium: 2, low: 1 };
@@ -215,7 +218,7 @@ const TaskPlanner = () => {
         case "assignee":
           return formatTeamMemberName(a.assignee).localeCompare(formatTeamMemberName(b.assignee));
         default:
-          return new Date(a.due_date || 0).getTime() - new Date(b.due_date || 0).getTime();
+          return (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999");
       }
     });
 

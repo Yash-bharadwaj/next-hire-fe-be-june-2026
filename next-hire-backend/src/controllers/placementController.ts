@@ -11,8 +11,8 @@ import {
   BusinessPartnerContact,
   sequelize,
 } from "../models";
-import { findVendorId } from "../services/hiringService";
-import { withOnboardingStatus } from "../services/statusChanges";
+import { findVendorId, syncAvailability } from "../services/hiringService";
+import { withOnboardingStatus, withSubmissionStatus } from "../services/statusChanges";
 import { AuthenticatedRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachments";
@@ -394,7 +394,8 @@ export const createPlacement = asyncHandler(async (req: AuthenticatedRequest, re
       },
       { transaction },
     );
-    await submission.update({ status: "hired", reviewed_by: userId, reviewed_at: new Date() }, { transaction });
+    await submission.update(withSubmissionStatus(submission, "hired", userId!), { transaction });
+    await syncAvailability(candidate_id, transaction);
     return created;
   });
 
@@ -442,7 +443,11 @@ export const updatePlacement = asyncHandler(async (req: AuthenticatedRequest, re
     if (updateData[field]) updateData[field] = new Date(String(updateData[field]));
   }
 
-  await placement.update(updateData);
+  const hadStatus = placement.status;
+  await sequelize.transaction(async (transaction) => {
+    await placement.update(updateData, { transaction });
+    if (placement.status !== hadStatus) await syncAvailability(placement.candidate_id, transaction);
+  });
 
   // Fetch updated placement with associations
   const updatedPlacement = await Placement.findByPk(id, {
@@ -477,7 +482,10 @@ export const deletePlacement = asyncHandler(async (req: AuthenticatedRequest, re
     throw createError("Placement not found", 404);
   }
 
-  await placement.destroy();
+  await sequelize.transaction(async (transaction) => {
+    await placement.destroy({ transaction });
+    if (placement.status === "active") await syncAvailability(placement.candidate_id, transaction);
+  });
 
   res.status(200).json({
     success: true,

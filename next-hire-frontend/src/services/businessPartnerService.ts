@@ -268,7 +268,7 @@ class BusinessPartnerService {
   }
 
   /** The id and name of every client, whoever owns it - for the Job form's Client dropdown. */
-  async getClientOptions(): Promise<Pick<BusinessPartner, "id" | "name">[]> {
+  async getClientOptions(): Promise<Pick<BusinessPartner, "id" | "name" | "country">[]> {
     // The server sends at most 100 at a time.
     const loadPage = async (page: number) =>
       (await this.getBusinessPartners({ scope: "all", page, limit: MAX_PAGE_SIZE })).data;

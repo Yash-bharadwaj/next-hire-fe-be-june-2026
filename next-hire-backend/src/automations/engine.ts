@@ -489,11 +489,23 @@ export const runTest = async (automation: Automation, event: SampleEvent) => {
 };
 
 /** What the owner decided about an action that waited for them. False: somebody was first. */
-export const decideStep = async (step: AutomationStep, run: AutomationRun, isYes: boolean): Promise<boolean> => {
+export const decideStep = async (
+  step: AutomationStep,
+  run: AutomationRun,
+  isYes: boolean,
+  /** What to send instead, when they changed it first. */
+  edited?: AutomationStep["request"],
+): Promise<boolean> => {
   const isDecided = await sequelize.transaction(async (transaction) => {
     const [count] = await AutomationStep.update(
       isYes
-        ? { status: "waiting", problem: null, approved_at: new Date(), next_attempt_at: new Date() }
+        ? {
+            status: "waiting",
+            problem: null,
+            approved_at: new Date(),
+            next_attempt_at: new Date(),
+            ...(edited && { request: edited }),
+          }
         : { status: "skipped", problem: { code: "declined" }, finished_at: new Date() },
       { where: { id: step.id, status: "to_approve" }, transaction },
     );

@@ -1,4 +1,4 @@
-import { Bot, Briefcase, Clock, DollarSign, GraduationCap, Info, Mail, MapPin, Phone, Star } from "lucide-react";
+import { Bot, Briefcase, Clock, Banknote, GraduationCap, Info, Mail, MapPin, Phone, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ExpandableBadgeList } from "@/components/ExpandableBadgeList";
 import { IconLine } from "@/components/shared/Facts";
@@ -27,7 +27,7 @@ const describeCandidate = (candidate: CandidateProfile) => {
     role: [latestJob?.job_title, latestJob?.company_name].filter(Boolean).join(" · ") || candidate.bio || "",
     email: candidate.user?.email || candidate.email,
     experience: candidate.experience_years == null ? null : formatYears(candidate.experience_years),
-    salary: formatCompactCurrency(candidate.expected_salary),
+    salary: formatCompactCurrency(candidate.expected_salary, candidate.salary_currency),
     availability: getStatusLabel("availability", candidate.availability_status),
     education: [latestEducation?.degree, latestEducation?.field_of_study].filter(Boolean).join(" in "),
     skills: candidate.candidateSkills?.length
@@ -85,7 +85,7 @@ export const CandidateResultCard = ({ candidate, onView }: { candidate: Candidat
         <div className="mb-3 mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
           <IconLine icon={MapPin}>{candidate.location}</IconLine>
           <IconLine icon={Briefcase}>{experience}</IconLine>
-          <IconLine icon={DollarSign}>{salary}</IconLine>
+          <IconLine icon={Banknote}>{salary}</IconLine>
           <IconLine icon={Clock}>{availability}</IconLine>
         </div>
         <ExpandableBadgeList
@@ -134,7 +134,7 @@ export const CandidatePreviewDialog = ({
         <div className="space-y-3">
           <IconLine icon={MapPin}>{candidate.location}</IconLine>
           <IconLine icon={Briefcase}>{experience && `${experience} experience`}</IconLine>
-          <IconLine icon={DollarSign}>{salary && `${salary} expected`}</IconLine>
+          <IconLine icon={Banknote}>{salary && `${salary} expected`}</IconLine>
           <IconLine icon={GraduationCap}>{education}</IconLine>
           <IconLine icon={Clock}>{availability}</IconLine>
           <IconLine icon={Mail}>{email}</IconLine>

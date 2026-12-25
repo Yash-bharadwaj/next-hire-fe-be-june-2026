@@ -1,3 +1,4 @@
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { useState, type ComponentType } from "react";
 import { Copy, FileInput, Pencil, Plus, Power, PowerOff, Trash2, Workflow } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -242,6 +243,7 @@ export const TemplatesPage = ({ Overview = TemplateOverview, ...props }: Templat
   const catalogue = useCatalogue();
   const stored = useTemplates();
   const id = params.get("template");
+  useScrollToTop(id);
 
   const failed = [catalogue, stored].find(({ missing }) => missing);
   if (failed) {

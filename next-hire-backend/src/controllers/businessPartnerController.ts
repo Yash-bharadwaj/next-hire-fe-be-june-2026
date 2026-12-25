@@ -59,7 +59,7 @@ const partnerListFields: ListFields = {
 };
 
 /**
- * Every client's id and name, whoever owns it, so that any recruiter can staff
+ * Every client's id, name and country, whoever owns it, so that any recruiter can staff
  * a job for it. Nothing else is given, searched or filtered by: the rest is for
  * the recruiters who look after the client.
  */
@@ -69,7 +69,7 @@ const listClientNames = async (query: AuthenticatedRequest["query"]) => {
     { fields: { name: partnerListFields.name } },
   );
   const { count, rows: businessPartners } = await BusinessPartner.findAndCountAll({
-    attributes: ["id", "name"],
+    attributes: ["id", "name", "country"],
     where: { [Op.and]: [{ is_client: true }, ...(query.search ? [searchAny(query.search, ["name"])] : [])] },
     order: [
       ["name", "ASC"],

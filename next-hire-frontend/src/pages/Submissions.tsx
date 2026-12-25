@@ -37,7 +37,7 @@ import { useServerTable } from "@/hooks/useServerTable";
 import { useAuth } from "@/contexts/AuthContext";
 import { submissionService, type Submission } from "@/services/submissionService";
 import { recruiterService } from "@/services/recruiterService";
-import { getStatusLabel, statusOptions } from "@/lib/status";
+import { FINISHED_STATUSES, getStatusLabel, statusOptions } from "@/lib/status";
 import { MAX_PAGE_SIZE } from "@/lib/constants";
 import { SoonMenuItem } from "@/components/SoonMenuItem";
 import { ListPagination } from "@/components/ui/list-pagination";
@@ -50,8 +50,6 @@ const LIST_ENDPOINTS: Record<string, string> = {
   candidate: "/submissions/candidate/my-applications",
   vendor: "/submissions/vendor/my-submissions",
 };
-
-const FINISHED_STATUSES = ["rejected", "withdrawn", "hired"];
 
 /** Not a status of its own: everything nobody has looked at yet. */
 const AWAITING_REVIEW = "awaiting_review";
@@ -131,7 +129,7 @@ const Submissions = () => {
 
   const navigationCards = [
     {
-      title: "Total Submissions",
+      title: isCandidate ? "Total Applications" : "Total Submissions",
       value: countStatuses(() => true),
       icon: FileText,
       tone: "blue" as const,
@@ -149,7 +147,7 @@ const Submissions = () => {
       tone: "amber" as const,
     },
     {
-      title: "Interviews",
+      title: "In Interviews",
       value: countStatuses((status) => ["interview_scheduled", "interviewed"].includes(status)),
       icon: CalendarCheck,
       tone: "purple" as const,
@@ -224,7 +222,7 @@ const Submissions = () => {
         search={{
           value: filters.search,
           onChange: (search) => setFilters({ search }),
-          placeholder: "Search by candidate, job or company...",
+          placeholder: isCandidate ? "Search by job or company..." : "Search by candidate, job or company...",
         }}
         filters={[
           ...(isRecruiter

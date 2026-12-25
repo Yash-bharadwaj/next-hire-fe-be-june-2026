@@ -61,6 +61,7 @@ export const CANDIDATE_LIST_ATTRIBUTES: (string | ProjectionAlias)[] = [
   "location",
   "current_salary",
   "expected_salary",
+  "salary_currency",
   "experience_years",
   "availability_status",
   "skills",

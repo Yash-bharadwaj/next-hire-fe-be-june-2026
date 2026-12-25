@@ -19,8 +19,8 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { useConnections, useIntegrations } from "@/hooks/useAutomations";
-import { integrationUrls } from "@/lib/automations";
-import { formatDuration, formatExactCurrency } from "@/lib/format";
+import { integrationUrls, savedText } from "@/lib/automations";
+import { formatExactCurrency } from "@/lib/format";
 import { automationService, type Connection } from "@/services/automationService";
 import type { Account, Integration } from "@/services/integrationService";
 
@@ -156,7 +156,7 @@ const IntegrationList = () => {
               { title: "Messages, 30 Days", value: messages.toLocaleString(), icon: Send, tone: "blue" },
               {
                 title: "Time Saved, Estimate",
-                value: formatDuration(sumOf(integrations.map(({ saved_minutes }) => saved_minutes ?? 0))) || "0 min",
+                value: savedText(sumOf(integrations.map(({ saved_minutes }) => saved_minutes ?? 0))),
                 hint: savedCost === null ? undefined : formatExactCurrency(savedCost),
                 icon: Clock,
                 tone: "purple",

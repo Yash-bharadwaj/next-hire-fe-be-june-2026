@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Building2, Calendar, DollarSign, ExternalLink, Eye, MapPin, Trash2 } from "lucide-react";
+import { Building2, Calendar, Banknote, ExternalLink, Eye, MapPin, Trash2 } from "lucide-react";
 import { RowActionsTrigger } from "@/components/ActionsMenuTrigger";
 import { Banner } from "@/components/shared/Banner";
 import { IconLine } from "@/components/shared/Facts";
@@ -40,7 +40,7 @@ export const MySubmissionCard = ({ submission, onShowTimeline, onWithdraw }: MyS
           <IconLine icon={Building2}>{job?.company_name}</IconLine>
           <IconLine icon={MapPin}>{job?.location}</IconLine>
           <IconLine icon={Calendar}>Applied: {formatDateTime(submission.submitted_at)}</IconLine>
-          <IconLine icon={DollarSign}>
+          <IconLine icon={Banknote}>
             {!!submission.expected_salary &&
               `Expected: ${formatCurrency(submission.expected_salary, job?.salary_currency)}`}
           </IconLine>

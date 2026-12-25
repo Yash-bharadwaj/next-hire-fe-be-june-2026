@@ -1,3 +1,4 @@
+import { connectionStates } from "../automations/integrationStates";
 import { isDeepStrictEqual } from "node:util";
 import { Response } from "express";
 import { Op } from "sequelize";
@@ -209,7 +210,11 @@ export const listConnections = asyncHandler(async (req: AuthRequest, res: Respon
     where: { created_by: req.user!.userId },
     order: [["name", "ASC"]],
   });
-  res.json({ success: true, data: { connections: connections.map(describeConnection) } });
+  const states = await connectionStates(req.user!.userId, connections);
+  res.json({
+    success: true,
+    data: { connections: connections.map((one) => ({ ...describeConnection(one), state: states.get(one.id) })) },
+  });
 });
 
 /** The signing secret is only shown here and when it is replaced. */

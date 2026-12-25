@@ -68,6 +68,17 @@ const getFixedRoles = (job: JobPeople, canAssign: boolean): FixedRole[] => [
   { label: "Account Manager", person: job.accountManager, field: "account_manager_id" },
 ];
 
+/** Everyone once, with all their roles: who creates a job often recruits for it as well. */
+const byPerson = (roles: FixedRole[]) => {
+  const people = new Map<string, FixedRole>();
+  for (const role of roles) {
+    const key = role.person?.id ?? role.label;
+    const known = people.get(key);
+    people.set(key, known ? { ...known, label: `${known.label}, ${role.label}` } : role);
+  }
+  return [...people.values()];
+};
+
 /** Green for the job's fixed roles, purple for everyone else on the team. */
 type Accent = "green" | "purple";
 const ROLE_COLORS: Record<Accent, string> = {
@@ -389,7 +400,7 @@ export const JobTeamTab = ({ job, onJobChanged }: JobTeamTabProps) => {
       </div>
 
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {fixedRoles.map((role) => (
+        {byPerson(fixedRoles).map((role) => (
           <TeamMemberCard
             key={role.label}
             person={role.person}

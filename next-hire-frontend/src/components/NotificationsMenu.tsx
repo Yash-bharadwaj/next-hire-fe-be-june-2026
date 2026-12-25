@@ -32,13 +32,14 @@ export function NotificationsMenu() {
   const [lastSeen, setLastSeen] = useState(() => localStorage.getItem(seenKey) ?? "");
 
   // Shared by every page's top bar, so moving between pages doesn't ask again.
-  const { data: activities = [], isError: failed } = useQuery({
+  const { data = [], isError: failed } = useQuery({
     queryKey: ["dashboard", "activity", MAX_NOTIFICATIONS],
     queryFn: async () => (await dashboardService.getRecentActivity(MAX_NOTIFICATIONS)).data.activities,
     enabled: !!user,
     refetchInterval: REFRESH_EVERY_MS,
   });
 
+  const activities = data.filter(({ is_own }) => !is_own);
   const unread = activities.filter((activity) => activity.timestamp > lastSeen).length;
 
   const markAsSeen = (open: boolean) => {

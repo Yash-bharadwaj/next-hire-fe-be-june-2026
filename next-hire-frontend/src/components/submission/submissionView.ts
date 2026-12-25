@@ -1,6 +1,6 @@
 import { CheckCircle, MessageSquare, RefreshCw, Send, Upload, Video } from "lucide-react";
 import { shorten, type TimelineEvent } from "@/components/shared/Timeline";
-import { formatPersonName } from "@/lib/format";
+import { formatDateTime, formatPersonName } from "@/lib/format";
 import { getStatusLabel } from "@/lib/status";
 import type { Submission, SubmissionStatus } from "@/services/submissionService";
 
@@ -27,9 +27,13 @@ export const describeSubmitter = (submitter: NonNullable<Submission["submitter"]
   return formatPersonName(submitter);
 };
 
+/** The next one still to come. */
+export const getNextInterview = ({ interviews = [] }: Submission) =>
+  interviews.find(({ status, scheduled_at }) => status === "scheduled" && new Date(scheduled_at) > new Date());
+
 /** Everything that happened with an application. */
 export const getSubmissionEvents = (submission: Submission): TimelineEvent[] => {
-  const { status_history = [], notes_history = [], attachments = [], latestInterview, reviewer } = submission;
+  const { status_history = [], notes_history = [], attachments = [], interviews = [], reviewer } = submission;
   const events: TimelineEvent[] = [
     {
       label: "Submitted",
@@ -60,7 +64,8 @@ export const getSubmissionEvents = (submission: Submission): TimelineEvent[] => 
   for (const file of attachments ?? []) {
     events.push({ label: "Document Uploaded", detail: file.name, at: file.at, tone: "purple", icon: Upload });
   }
-  if (submission.reviewed_at) {
+  // A change of status is a review too, and is there already.
+  if (submission.reviewed_at && !status_history?.length) {
     events.push({
       label: "Reviewed",
       detail: reviewer ? `by ${formatPersonName(reviewer)}` : "",
@@ -69,11 +74,17 @@ export const getSubmissionEvents = (submission: Submission): TimelineEvent[] => 
       icon: CheckCircle,
     });
   }
-  if (latestInterview) {
+  for (const interview of interviews) {
     events.push({
       label: "Interview Scheduled",
-      detail: latestInterview.interview_type ? getStatusLabel("interviewType", latestInterview.interview_type) : "",
-      at: latestInterview.scheduled_at,
+      detail: [
+        interview.interview_type && getStatusLabel("interviewType", interview.interview_type),
+        `for ${formatDateTime(interview.scheduled_at)}`,
+        interview.status !== "scheduled" && getStatusLabel("interview", interview.status),
+      ]
+        .filter(Boolean)
+        .join(", "),
+      at: interview.created_at,
       tone: "purple",
       icon: Video,
     });

@@ -18,6 +18,7 @@ import { incomingData } from "./0014-incoming-data";
 import { integrations } from "./0015-integrations";
 import { ownIntegrations } from "./0016-own-integrations";
 import { fetchedData } from "./0017-fetched-data";
+import { salaryCurrency } from "./0018-salary-currency";
 
 /**
  * Database changes, each applied once per database and in this order.
@@ -57,6 +58,7 @@ const migrations: Migration[] = [
   integrations,
   ownIntegrations,
   fetchedData,
+  salaryCurrency,
 ];
 
 const TABLE = "schema_migrations";

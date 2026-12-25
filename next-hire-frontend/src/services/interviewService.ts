@@ -58,6 +58,7 @@ export interface Interview extends WithAccess {
     status: string;
     ai_score?: number;
     expected_salary?: number;
+    salary_currency?: string;
     cover_letter?: string;
     job?: {
       id: string;
@@ -87,6 +88,7 @@ export interface Interview extends WithAccess {
       resume_url?: string;
       current_salary?: number;
       expected_salary?: number;
+      salary_currency?: string;
       user?: { id: string; email: string };
     };
   };

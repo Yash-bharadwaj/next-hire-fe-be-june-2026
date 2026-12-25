@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { Briefcase, DollarSign, Pencil, MapPin, Plus, Trash2, User, Tag } from "lucide-react";
+import { Briefcase, Banknote, Pencil, MapPin, Plus, Trash2, User, Tag } from "lucide-react";
 import { useVendorCandidates } from "@/hooks/useVendor";
 import type { Candidate, CreateCandidateRequest } from "@/services/vendorService";
 import { ValueFormDialog } from "@/components/shared/ValueFormDialog";
@@ -193,8 +193,9 @@ const VendorCandidates = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4 text-sm text-foreground/80">
                     <IconLine icon={MapPin}>{candidate.location}</IconLine>
                     <IconLine icon={Briefcase}>{formatYears(candidate.experience_years)}</IconLine>
-                    <IconLine icon={DollarSign}>
-                      {candidate.expected_salary && `Expects ${formatCurrency(Number(candidate.expected_salary))}`}
+                    <IconLine icon={Banknote}>
+                      {candidate.expected_salary &&
+                        `Expects ${formatCurrency(Number(candidate.expected_salary), candidate.salary_currency)}`}
                     </IconLine>
                   </div>
                   {candidate.skills && candidate.skills.length > 0 && (

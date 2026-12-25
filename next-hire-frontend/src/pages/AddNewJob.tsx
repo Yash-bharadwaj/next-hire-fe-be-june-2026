@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Briefcase, FileText, Save, Settings, Target, X } from "lucide-react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -12,12 +12,20 @@ import { RecordError } from "@/components/shared/States";
 import { Stepper } from "@/components/shared/Stepper";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { recruiterService, type Job } from "@/services/recruiterService";
 
 // `fields` are the ones that can stop someone from going to the next step.
-const STEPS: { title: string; icon: typeof Briefcase; content: () => JSX.Element; fields: (keyof JobForm)[] }[] = [
+const STEPS: {
+  title: string;
+  icon: typeof Briefcase;
+  content: (props: { isExisting: boolean }) => JSX.Element;
+  fields: (keyof JobForm)[];
+}[] = [
   {
     title: "Basic Info",
     icon: Briefcase,
@@ -41,12 +49,14 @@ const STEPS: { title: string; icon: typeof Briefcase; content: () => JSX.Element
 
 const JobFormPage = ({ job }: { job?: Job }) => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { busy, run } = useAction();
   const [current, setCurrent] = useState(0);
   const form = useForm<JobForm>({
     resolver: zodResolver(jobFormSchema),
-    defaultValues: job ? toJobForm(job) : EMPTY_JOB_FORM,
+    defaultValues: job ? toJobForm(job) : { ...EMPTY_JOB_FORM, primaryRecruiterId: user?.id ?? "" },
   });
+  const { leave } = useUnsavedChanges(form.watch());
   const step = STEPS[current];
   const isLastStep = current === STEPS.length - 1;
 
@@ -72,10 +82,7 @@ const JobFormPage = ({ job }: { job?: Job }) => {
     },
   );
 
-  // A new step starts at its top, not where the last one was scrolled to.
-  useEffect(() => {
-    document.querySelector("main")?.scrollTo({ top: 0 });
-  }, [current]);
+  useScrollToTop(current);
 
   return (
     <FormProvider {...form}>
@@ -91,7 +98,7 @@ const JobFormPage = ({ job }: { job?: Job }) => {
           title={job ? "Edit Job" : "Create Job"}
           description={job ? "Update this job posting" : "Create a new job posting"}
           actions={
-            <Button type="button" variant="outline" onClick={() => navigate("/dashboard/jobs")}>
+            <Button type="button" variant="outline" onClick={() => leave(() => navigate("/dashboard/jobs"))}>
               <X />
               Cancel
             </Button>
@@ -109,7 +116,7 @@ const JobFormPage = ({ job }: { job?: Job }) => {
             <CardTitle>{step.title}</CardTitle>
           </CardHeader>
           <CardContent className="pt-6">
-            <step.content />
+            <step.content isExisting={!!job} />
           </CardContent>
         </Card>
 

@@ -31,6 +31,8 @@ interface ComboboxProps {
   maxResults?: number;
   /** For a list that is wider than its button. */
   listClassName?: string;
+  /** The side of the button that the list starts from. */
+  align?: "start" | "end";
   /** After the list closes. Prevent the default to put the focus somewhere else than on the button. */
   onCloseAutoFocus?: (event: Event) => void;
   /** Only when it isn't the control of a `Field`, which already names it. */
@@ -55,6 +57,7 @@ export function Combobox({
   id,
   maxResults = 150,
   listClassName,
+  align,
   onCloseAutoFocus,
   "aria-label": label,
 }: ComboboxProps) {
@@ -75,14 +78,15 @@ export function Combobox({
   const filtered = React.useMemo(() => {
     if (!search.trim() || onSearch) return options.slice(0, maxResults);
     const q = search.trim().toLowerCase();
-    const results: ComboboxOption[] = [];
+    // What starts with the text comes first: "India" before "British Indian Ocean Territory".
+    const [starting, others]: ComboboxOption[][] = [[], []];
     for (const option of options) {
-      if (option.label.toLowerCase().includes(q)) {
-        results.push(option);
-        if (results.length >= maxResults) break;
-      }
+      const at = option.label.toLowerCase().indexOf(q);
+      if (at === 0) starting.push(option);
+      else if (at > 0 && others.length < maxResults) others.push(option);
+      if (starting.length >= maxResults) break;
     }
-    return results;
+    return [...starting, ...others].slice(0, maxResults);
   }, [options, search, onSearch, maxResults]);
 
   return (
@@ -116,7 +120,7 @@ export function Combobox({
       <PopoverContent
         className={cn("p-0", listClassName)}
         style={listClassName ? undefined : { width: "var(--radix-popover-trigger-width)" }}
-        align={listClassName ? "end" : "start"}
+        align={align ?? (listClassName ? "end" : "start")}
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <Command shouldFilter={false}>

@@ -72,6 +72,32 @@ export const CandidateOverviewTab = ({ candidate }: { candidate: CandidateProfil
         )}
       </SectionCard>
 
+      {!!candidate.education?.length && (
+        <SectionCard title="Education" tone="blue" contentClassName="space-y-4">
+          {candidate.education.map(
+            ({ id, degree, field_of_study, institution_name, start_date, end_date, is_current, grade }) => {
+              const until = is_current ? "Present" : end_date && formatMonth(end_date);
+              return (
+                <div key={id} className="border-l-4 border-blue-500 pl-4">
+                  <h4 className="font-semibold text-foreground">
+                    {[degree, field_of_study].filter(Boolean).join(", ")}
+                  </h4>
+                  <p className="text-sm text-muted-foreground">
+                    {[
+                      institution_name,
+                      [start_date && formatMonth(start_date), until].filter(Boolean).join(" – "),
+                      grade && `Grade: ${grade}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" • ")}
+                  </p>
+                </div>
+              );
+            },
+          )}
+        </SectionCard>
+      )}
+
       {!!candidate.experiences?.length && (
         <SectionCard title="Work History" tone="orange" contentClassName="space-y-4">
           {candidate.experiences.map((experience) => (

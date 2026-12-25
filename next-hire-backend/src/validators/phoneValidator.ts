@@ -11,5 +11,13 @@ export const isPhoneNumber = (value: unknown): boolean => {
   return digits >= 7 && digits <= 15;
 };
 
+/** For the currency of a salary, such as "INR". */
+export const currencyValidation = () =>
+  body("salary_currency")
+    .customSanitizer((value) => value || undefined)
+    .optional({ values: "falsy" })
+    .matches(/^[A-Z]{3}$/)
+    .withMessage("The currency needs three letters, such as INR");
+
 export const phoneValidation = () =>
   body("phone").optional({ values: "null" }).custom(isPhoneNumber).withMessage("Valid phone number is required");

@@ -13,6 +13,7 @@ import type { RunStatus } from "../models/Automation";
 import type { Conditions } from "../types/records";
 import { buildPagination, getFacetOptions, type ListFields, parseListQuery, searchNumbered } from "../utils/listQuery";
 import { userNames } from "../utils/userNames";
+import { isUuid } from "../utils/uuid";
 
 /** No automation of this person took the event up. */
 const UNUSED = "unused";
@@ -121,6 +122,7 @@ const describeEvents = async (events: AutomationEvent[], userId: string) => {
 export const listEvents = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { userId } = req.user!;
   const { search, facet, automation_id } = req.query;
+  if (automation_id && !isUuid(automation_id)) throw createError("This event doesn't exist", 400);
   const fields = fieldsFor(userId);
   const { page, limit, offset, order, filterConditions } = parseListQuery(req.query, { fields });
   const where = {

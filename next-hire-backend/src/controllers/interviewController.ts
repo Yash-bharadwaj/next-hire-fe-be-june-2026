@@ -27,7 +27,7 @@ import {
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
 import { runInBackground } from "../utils/background";
-import { zoneOf } from "../utils/timeZone";
+import { isTimeZone, zoneOf } from "../utils/timeZone";
 import { scoreJobFit } from "../services/aiParsingService";
 import { buildCandidateProfileText, buildJobEmbeddingText } from "./candidateSearchController";
 import {
@@ -231,6 +231,7 @@ export const getInterviewById = asyncHandler(async (req: AuthRequest, res: Respo
               "job_type",
               "salary_min",
               "salary_max",
+              "salary_currency",
               "bill_rate_min",
               "bill_rate_max",
               "created_by",
@@ -270,6 +271,7 @@ export const getInterviewById = asyncHandler(async (req: AuthRequest, res: Respo
               "resume_url",
               "current_salary",
               "expected_salary",
+              "salary_currency",
             ],
             include: [{ model: User, as: "user", attributes: ["id", "email"] }],
           },
@@ -445,7 +447,8 @@ export const sendInterviewReminder = asyncHandler(async (req: AuthRequest, res: 
 /** The interview as a file for the person's own calendar. */
 export const getInterviewCalendar = asyncHandler(async (req: AuthRequest, res: Response) => {
   const interview = await findInterview(req.params.id);
-  const file = interview && invitationOf(interview, { isCancelled: false, isForGuest: false });
+  const timeZone = isTimeZone(req.query.time_zone) ? req.query.time_zone : undefined;
+  const file = interview && invitationOf(interview, { isCancelled: false, isForGuest: false, timeZone });
   if (!file) throw createError("Only a planned interview can go into a calendar", 409);
   res
     .type("text/calendar; charset=utf-8")

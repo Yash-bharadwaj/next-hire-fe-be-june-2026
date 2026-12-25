@@ -13,6 +13,7 @@ export interface CandidateProfile {
   location?: string;
   current_salary?: number;
   expected_salary?: number;
+  salary_currency?: string;
   experience_years?: number;
   resume_url?: string;
   linkedin_url?: string;
@@ -33,6 +34,7 @@ export interface UpdateProfileRequest {
   location?: string | null;
   current_salary?: number | null;
   expected_salary?: number | null;
+  salary_currency?: string;
   experience_years?: number | null;
   linkedin_url?: string | null;
   portfolio_url?: string | null;

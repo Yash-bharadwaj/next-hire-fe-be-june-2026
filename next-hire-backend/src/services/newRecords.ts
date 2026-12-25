@@ -87,6 +87,7 @@ const CANDIDATE_DETAILS = [
   "experience_years",
   "current_salary",
   "expected_salary",
+  "salary_currency",
   "skills",
   "linkedin_url",
   "bio",

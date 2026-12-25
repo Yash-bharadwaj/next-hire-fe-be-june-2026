@@ -10,6 +10,8 @@ export interface Appointment {
   title: string;
   start: Date;
   minutes: number;
+  /** Where the time is meant, such as "Asia/Kolkata". Some mail programs show UTC without it. */
+  timeZone?: string;
   /** An address, or the link of an online meeting. */
   place?: string;
   link?: string;
@@ -50,6 +52,41 @@ const person = (kind: string, { name, email }: CalendarPerson) =>
 
 const moment = (date: Date) => date.toISOString().replace(/[-:]|\.\d{3}/g, "");
 
+/** How far a time zone is ahead of UTC at a moment, in minutes. */
+const offsetAt = (date: Date, timeZone: string) => {
+  const part = new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "longOffset" })
+    .formatToParts(date)
+    .find(({ type }) => type === "timeZoneName")!.value;
+  const [, sign, hours, minutes] = /([+-])(\d{2}):(\d{2})/.exec(part) ?? [];
+  return sign ? (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes)) : 0;
+};
+
+/** From when to when, and the time zone that this is written in. */
+const period = (start: Date, end: Date, timeZone?: string) => {
+  const offset = timeZone ? offsetAt(start, timeZone) : 0;
+  // The rare one that lasts while the clocks change is written in UTC.
+  if (!timeZone || offset !== offsetAt(end, timeZone)) {
+    return { zone: [], times: [`DTSTART:${moment(start)}`, `DTEND:${moment(end)}`] };
+  }
+  const local = (date: Date) => moment(new Date(date.getTime() + offset * 60_000)).slice(0, -1);
+  const ahead = Math.abs(offset);
+  const two = (number: number) => String(number).padStart(2, "0");
+  const written = `${offset < 0 ? "-" : "+"}${two(Math.floor(ahead / 60))}${two(ahead % 60)}`;
+  return {
+    zone: [
+      "BEGIN:VTIMEZONE",
+      `TZID:${timeZone}`,
+      "BEGIN:STANDARD",
+      "DTSTART:19700101T000000",
+      `TZOFFSETFROM:${written}`,
+      `TZOFFSETTO:${written}`,
+      "END:STANDARD",
+      "END:VTIMEZONE",
+    ],
+    times: [`DTSTART;TZID=${timeZone}:${local(start)}`, `DTEND;TZID=${timeZone}:${local(end)}`],
+  };
+};
+
 const LONGEST_LINE = 74;
 
 /** A line has at most 75 bytes. The rest goes on after a space, never in the middle of a letter. */
@@ -67,20 +104,22 @@ const fold = (line: string): string => {
 };
 
 export const writeInvitation = (appointment: Appointment): Invitation => {
-  const { id, version, title, start, minutes, place, link, notes, isCancelled, organizer, guest } = appointment;
+  const { id, version, title, start, minutes, timeZone, place, link, notes, isCancelled, organizer, guest } =
+    appointment;
   const method = isCancelled ? "CANCEL" : guest ? "REQUEST" : "PUBLISH";
+  const { zone, times } = period(start, new Date(start.getTime() + minutes * 60_000), timeZone);
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//The Next Hire//Interviews//EN",
     "CALSCALE:GREGORIAN",
     `METHOD:${method}`,
+    ...zone,
     "BEGIN:VEVENT",
     `UID:${id}@thenexthire`,
     `SEQUENCE:${version}`,
     `DTSTAMP:${moment(new Date())}`,
-    `DTSTART:${moment(start)}`,
-    `DTEND:${moment(new Date(start.getTime() + minutes * 60_000))}`,
+    ...times,
     `SUMMARY:${plain(title)}`,
     ...(place ? [`LOCATION:${plain(place)}`] : []),
     ...(link && /^https?:\/\/\S+$/i.test(link) ? [`URL:${link}`] : []),

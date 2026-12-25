@@ -117,8 +117,12 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
               },
               {
                 header: "Status",
-                cell: ({ paused_at }) =>
-                  paused_at ? <ToneBadge tone="yellow">Paused</ToneBadge> : <StatusBadge kind="setup" value="active" />,
+                cell: ({ paused_at, state }) =>
+                  paused_at ? (
+                    <ToneBadge tone="yellow">Paused</ToneBadge>
+                  ) : (
+                    <StatusBadge kind="connection" value={state} />
+                  ),
               },
               {
                 header: "Actions",
