@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { KeyRound, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { IconButton } from "@/components/shared/IconButton";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { SimpleTable } from "@/components/shared/SimpleTable";
@@ -12,21 +13,22 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { useConnections } from "@/hooks/useAutomations";
 import { isAllowed } from "@/lib/access";
+import { connectionIdOf, integrationUrls } from "@/lib/automations";
 import { automationService, type Automation, type Connection } from "@/services/automationService";
+import { signInLabel } from "./integrations/signIns";
 import { ConnectionDialog, SecretDialog } from "./ConnectionDialog";
 
-/** The systems that receive webhooks, and which automations use them. */
+/** The systems that automations send to, and which automations use them. */
 export const ConnectionsCard = ({ automations }: { automations: Automation[] }) => {
   const { data: connections, loading, error, refresh } = useConnections();
   const { runAndConfirm, run } = useAction();
   const confirm = useConfirm();
+  const navigate = useNavigate();
   const [editing, setEditing] = useState<Connection | "new" | null>(null);
   const [secret, setSecret] = useState<string>();
 
   const usedBy = ({ id }: Connection) =>
-    automations.filter(({ actions }) =>
-      actions.some((action) => action.kind === "webhook" && action.connection_id === id),
-    ).length;
+    automations.filter(({ actions }) => actions.some((action) => connectionIdOf(action) === id)).length;
 
   const handleDelete = async (connection: Connection) => {
     const agreed = await confirm({
@@ -104,7 +106,7 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
                 header: "Address",
                 cell: ({ url }) => <span className="block max-w-xs truncate text-muted-foreground">{url}</span>,
               },
-              { header: "Key", cell: ({ auth_header_name }) => auth_header_name ?? "None" },
+              { header: "Sign-in", cell: ({ sign_in }) => signInLabel(sign_in?.type) },
               {
                 header: "Used by",
                 cell: (connection) => {
@@ -123,12 +125,26 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
                 cell: (connection) =>
                   isAllowed(connection, "automation.manageConnection") && (
                     <div className="flex justify-end gap-1">
-                      <IconButton label="Edit connection" icon={Pencil} onClick={() => setEditing(connection)} />
                       <IconButton
-                        label="Make a new signing secret"
-                        icon={KeyRound}
-                        onClick={() => handleNewSecret(connection)}
+                        label="Edit connection"
+                        icon={Pencil}
+                        onClick={() =>
+                          connection.takes_events
+                            ? setEditing(connection)
+                            : navigate(
+                                connection.integration === "own"
+                                  ? integrationUrls.edit(connection.id)
+                                  : integrationUrls.list,
+                              )
+                        }
                       />
+                      {connection.takes_events && (
+                        <IconButton
+                          label="Make a new signing secret"
+                          icon={KeyRound}
+                          onClick={() => handleNewSecret(connection)}
+                        />
+                      )}
                       <IconButton
                         label="Delete connection"
                         icon={Trash2}

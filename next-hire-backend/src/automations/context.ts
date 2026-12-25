@@ -1,3 +1,4 @@
+import { appUrl } from "../utils/appUrl";
 import { MODULES, findField, plainFields, type ModuleKey } from "./catalogue";
 import type { AutomationContext, Condition, FieldType, RecordedChanges, Timing } from "./types";
 
@@ -32,7 +33,9 @@ export const buildContext = async (
     );
   };
   await addParents(module, recordId);
-  return withTiming({ ...parts, changes } as AutomationContext, timing);
+  // The app knows which page belongs to a record of this kind.
+  const record = { link: `${appUrl()}/dashboard/open/${module}/${recordId}` };
+  return withTiming({ ...parts, record, changes } as AutomationContext, timing);
 };
 
 /** With the time that was chosen for an event such as "1 day before an interview". */

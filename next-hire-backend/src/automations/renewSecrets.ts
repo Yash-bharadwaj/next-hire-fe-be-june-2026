@@ -17,11 +17,11 @@ export const renewSecrets = async () => {
   };
   for (const connection of await AutomationConnection.findAll()) {
     const signing_secret = renew(connection.signing_secret);
-    const auth_header_value = connection.auth_header_value ? renew(connection.auth_header_value) : undefined;
-    if (signing_secret || auth_header_value) {
+    const secret = connection.secret ? renew(connection.secret) : undefined;
+    if (signing_secret || secret) {
       await connection.update({
         ...(signing_secret && { signing_secret }),
-        ...(auth_header_value && { auth_header_value }),
+        ...(secret && { secret }),
       });
     }
   }

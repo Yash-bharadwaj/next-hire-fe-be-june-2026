@@ -31,6 +31,7 @@ import type {
 import type { Template } from "@/services/templateService";
 import { AiIsOff } from "./AiIsOff";
 import { AmountInput } from "./AmountInput";
+import { CallFields } from "./CallFields";
 import { DetailText } from "./DetailText";
 import { TemplateSelect } from "./TemplateSelect";
 import { WebhookFields } from "./WebhookFields";
@@ -347,6 +348,16 @@ export const ActionFields = ({
           takenKeys={takenKeys}
           onChange={onChange}
           onConnectionAdded={onConnectionAdded}
+        />
+      )}
+      {action.kind === "call" && (
+        <CallFields
+          action={action}
+          connections={connections}
+          fields={fields}
+          event={event}
+          takenKeys={takenKeys}
+          onChange={onChange}
         />
       )}
       {action.kind === "email" && action.to === "candidate" && (

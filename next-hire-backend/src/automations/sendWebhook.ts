@@ -118,11 +118,16 @@ export interface SendResult {
   fullAnswer?: string;
 }
 
-/** Sends one message. Never throws: whatever goes wrong is in the result. */
-export const sendWebhook = async (
+export interface Outgoing {
+  method: string;
+  headers: Record<string, string>;
+  body?: string;
+}
+
+/** Makes one request. Never throws: whatever goes wrong is in the result. */
+export const sendRequest = async (
   address: string,
-  body: string,
-  headers: Record<string, string>,
+  { method, headers, body }: Outgoing,
   { needsAnswer = false } = {},
 ): Promise<SendResult> => {
   const longest = needsAnswer ? MAX_FULL_ANSWER : MAX_ANSWER;
@@ -141,14 +146,13 @@ export const sendWebhook = async (
       const sending = request(
         url,
         {
-          method: "POST",
+          method,
           lookup: publicLookup,
           // The whole exchange, so a receiver can't hold on by answering a byte at a time.
           signal: AbortSignal.timeout(TIMEOUT_MS),
           headers: {
             ...headers,
-            "content-type": "application/json",
-            "content-length": Buffer.byteLength(body),
+            ...(body !== undefined && { "content-length": Buffer.byteLength(body) }),
             "user-agent": "NextHire-Webhooks/1.0",
           },
         },
@@ -189,3 +193,12 @@ export const sendWebhook = async (
     return finish({ problem: { code: problemOfError(error as NodeJS.ErrnoException), detail: message } });
   }
 };
+
+/** Sends one message in JSON. */
+export const sendWebhook = (
+  address: string,
+  body: string,
+  headers: Record<string, string>,
+  options?: { needsAnswer?: boolean },
+): Promise<SendResult> =>
+  sendRequest(address, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body }, options);

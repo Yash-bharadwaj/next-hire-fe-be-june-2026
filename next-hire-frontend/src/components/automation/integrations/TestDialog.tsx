@@ -18,9 +18,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { useCatalogue } from "@/hooks/useAutomations";
 import { getErrorMessage } from "@/lib/errors";
 import { formatElapsed } from "@/lib/format";
-import { integrationService, type Account, type Integration, type TestResult } from "@/services/integrationService";
+import type { Operation } from "@/services/connectionTypes";
+import { integrationService, type Account, type TestResult } from "@/services/integrationService";
 import { prettyJson } from "../Attempts";
 import { CodeBox } from "../CodeBox";
+import { OperationInputs } from "./OperationInputs";
 
 const SHORT = "short";
 
@@ -31,7 +33,7 @@ const MARKS = {
 };
 
 /** How far the test came, and what came back. */
-const Result = ({ checks, ms, status, answer, problem, sent }: TestResult) => (
+const Result = ({ checks, ms, status, answer, problem, sent, learned = [] }: TestResult) => (
   <div className="space-y-3" role="status">
     <ul className="space-y-2">
       {checks.map(({ key, label, state }) => (
@@ -47,7 +49,9 @@ const Result = ({ checks, ms, status, answer, problem, sent }: TestResult) => (
         {problem.detail && <p className="text-xs">{problem.detail}</p>}
       </Banner>
     ) : (
-      <Banner tone="success" title={`It works. The answer came in ${formatElapsed(ms)}.`} />
+      <Banner tone="success" title={`It works. The answer came in ${formatElapsed(ms)}.`}>
+        {learned.length > 0 && <p>Your automations can keep these details of the answer: {learned.join(", ")}.</p>}
+      </Banner>
     )}
     {answer && <CodeBox label={status ? `The answer (${status})` : "The answer"}>{prettyJson(answer)}</CodeBox>}
     {sent && <CodeBox label="What was sent">{prettyJson(sent)}</CodeBox>}
@@ -55,33 +59,47 @@ const Result = ({ checks, ms, status, answer, problem, sent }: TestResult) => (
 );
 
 interface TestDialogProps {
-  integration: Integration;
+  /** What the test does, said before it is done. */
+  test?: string;
+  /** For a service of the app, which has no connection: its key. */
+  service?: string;
+  /** What the system can do. Empty for one that takes messages about events. */
+  operations?: Operation[];
   account: Pick<Account, "id" | "name">;
   /** After each test, because it changes the state on the card. */
-  onTested: () => void;
+  onTested: (result: TestResult) => void;
   onEdit?: () => void;
   onClose: () => void;
 }
 
 /** Tries a connection for real and shows how far it came. */
-export const TestDialog = ({ integration, account, onTested, onEdit, onClose }: TestDialogProps) => {
+export const TestDialog = ({ test, service, operations = [], account, onTested, onEdit, onClose }: TestDialogProps) => {
   const { id, name } = account;
   const catalogue = useCatalogue();
   const [event, setEvent] = useState(SHORT);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TestResult>();
   const events = catalogue.data?.events ?? [];
+  const [operationKey, setOperationKey] = useState(operations[0]?.key);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const operation = operations.find(({ key }) => key === operationKey);
+  const open = operation?.fields.find(
+    ({ key, value, required }) => value === undefined && required && !values[key]?.trim(),
+  );
+
+  const send = () => {
+    if (!id) return integrationService.testService(service!);
+    if (operation) return integrationService.testOperation(id, operation.key, values);
+    return integrationService.testConnection(id, event === SHORT ? undefined : event);
+  };
 
   const handleTest = async () => {
     setBusy(true);
     setResult(undefined);
     try {
-      setResult(
-        await (id
-          ? integrationService.testConnection(id, event === SHORT ? undefined : event)
-          : integrationService.testService(integration.key)),
-      );
-      onTested();
+      const next = await send();
+      setResult(next);
+      onTested(next);
     } catch (error) {
       toast.error(getErrorMessage(error, "The test couldn't be started"));
     } finally {
@@ -94,9 +112,23 @@ export const TestDialog = ({ integration, account, onTested, onEdit, onClose }: 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Test {name}</DialogTitle>
-          <DialogDescription>{integration.test}</DialogDescription>
+          <DialogDescription>{test}</DialogDescription>
         </DialogHeader>
-        {id && (
+        {operations.length > 1 && (
+          <Field label="What to try">
+            <OptionSelect
+              value={operationKey ?? ""}
+              onChange={(key) => {
+                setOperationKey(key);
+                setValues({});
+                setResult(undefined);
+              }}
+              options={operations.map(({ key, name }) => ({ value: key, label: name }))}
+            />
+          </Field>
+        )}
+        {operation && <OperationInputs operation={operation} values={values} onChange={setValues} fields={[]} />}
+        {id && !operation && (
           <Field
             label="What to send"
             hint={
@@ -135,7 +167,7 @@ export const TestDialog = ({ integration, account, onTested, onEdit, onClose }: 
           <Button variant="outline" onClick={onClose}>
             Done
           </Button>
-          <Button onClick={handleTest} loading={busy}>
+          <Button onClick={handleTest} loading={busy} disabled={!!open}>
             <Send />
             {result ? "Test again" : "Send test"}
           </Button>

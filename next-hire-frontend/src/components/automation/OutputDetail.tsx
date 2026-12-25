@@ -15,7 +15,7 @@ import { useApiQuery } from "@/hooks/useApiQuery";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useCatalogue } from "@/hooks/useAutomations";
 import { isAllowed } from "@/lib/access";
-import { automationUrls } from "@/lib/automations";
+import { automationUrls, integrationUrls } from "@/lib/automations";
 import { formatDateTime, formatElapsed } from "@/lib/format";
 import { ticketAbout } from "@/lib/ticketDraft";
 import { outputService, type OutputDetail as Detail } from "@/services/automationActivityService";
@@ -42,8 +42,8 @@ const Problem = ({ output, problem }: { output: Detail; problem: RunProblem }) =
   <Banner tone={toneOf(output)} title={problem.title}>
     <p>{problem.advice}</p>
     {CONNECTION_PROBLEMS.includes(problem.code) && (
-      <Link to={automationUrls.list} className="underline">
-        Open connections
+      <Link to={integrationUrls.list} className="underline">
+        Open integrations
       </Link>
     )}
   </Banner>

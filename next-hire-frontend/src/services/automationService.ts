@@ -1,6 +1,7 @@
 import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
 import { apiClient, type ApiResponse } from "@/lib/api";
+import type { Operation, SignIn } from "@/services/connectionTypes";
 import type { AgentAnswer, Block, FilledPlace, Paper, TemplateKind } from "@/services/templateService";
 
 export type FieldType = "text" | "choice" | "number" | "date" | "yes_no" | "list";
@@ -180,6 +181,18 @@ export interface WebhookAction extends AnyAction {
   keep?: KeptDetail[];
 }
 
+/** Does something in a connected system. */
+export interface CallAction extends AnyAction {
+  kind: "call";
+  connection_id: string;
+  /** The key of what it does there. */
+  operation: string;
+  /** A text for each field that the automation fills in, by the key of the field. */
+  values: Record<string, string>;
+  awaits_answer?: boolean;
+  keep?: KeptDetail[];
+}
+
 /*
  * `to` is "me", "recruiter" (the job's), "candidate" or the id of a colleague.
  * Texts name details as "{{candidate.first_name}}".
@@ -235,7 +248,7 @@ export interface AgentAction extends AnyAction {
 }
 
 export type Action =
-  WebhookAction | EmailAction | TaskAction | NoticeAction | DocumentAction | ChangeAction | AgentAction;
+  WebhookAction | CallAction | EmailAction | TaskAction | NoticeAction | DocumentAction | ChangeAction | AgentAction;
 export type ActionKind = Action["kind"];
 
 export interface AutomationInput {
@@ -302,8 +315,14 @@ export interface Connection extends WithAccess {
   id: string;
   name: string;
   url: string;
-  auth_header_name: string | null;
-  has_auth_header: boolean;
+  /** The key of what it connects to. */
+  integration: string;
+  sign_in: SignIn | null;
+  has_secret: boolean;
+  /** Whether messages about events can be sent to it as they are. */
+  takes_events: boolean;
+  /** What can be done there. */
+  operations: Operation[];
   created_at: string;
   /** Since when it is paused, because too much went wrong, and what that was. */
   paused_at: string | null;
@@ -315,9 +334,11 @@ export interface ConnectionInput {
   integration?: string;
   name: string;
   url: string;
-  /** Left out: stays as it is. Null: removed. */
-  auth_header_name?: string | null;
-  auth_header_value?: string;
+  sign_in?: SignIn;
+  /** Left out: stays as it is. */
+  secret?: string;
+  /** Only of an integration that the person describes. */
+  operations?: Operation[];
 }
 
 /** The secret is only shown once, when it is made. */
@@ -366,6 +387,7 @@ interface AgentWork {
 }
 
 interface SentWebhook {
+  method?: string;
   url: string;
   body: string;
 }

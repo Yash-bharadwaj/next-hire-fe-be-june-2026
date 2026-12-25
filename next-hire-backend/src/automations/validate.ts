@@ -17,13 +17,14 @@ import {
 } from "./catalogue";
 import { findChangeable, optionsOf } from "./changeable";
 import { CHOICES } from "./choices";
-import { findIntegration } from "./integrations";
+import { findOperation } from "./calls";
+import { readValues } from "./connectionInput";
+import { takesEvents } from "./integrations";
 import { findTeamMember } from "./people";
-import { urlProblem } from "./sendWebhook";
 import { findTemplate, isMappingName } from "./templates";
 import { CHANGES } from "./mappings/changes";
 import { findTarget } from "./mappings/targets";
-import { fieldsIn, isTimeZone } from "./texts";
+import { fieldsIn, isTimeZone, RECORD_LINK } from "./texts";
 import {
   OPERATORS,
   type Action,
@@ -179,30 +180,53 @@ const readAgent = async (value: Record<string, unknown>, setting: Setting): Prom
   return { kind: "agent", agent_id, keep };
 };
 
+const usesAi = (text: string, { written }: Setting) =>
+  fieldsIn(text).some((path) => written.has(path.slice("answer.".length)));
+
 /** The AI can be wrong or unkind, so a person reads what it wrote before a candidate does. */
-const isWrittenByAi = (action: Action, { written }: Setting) =>
-  action.kind === "email" &&
-  action.to === "candidate" &&
-  fieldsIn(`${action.title ?? ""} ${action.text ?? ""}`).some((path) => written.has(path.slice("answer.".length)));
+const isWrittenByAi = (action: Action, setting: Setting) =>
+  action.kind === "email" && action.to === "candidate" && usesAi(`${action.title ?? ""} ${action.text ?? ""}`, setting);
+
+const findConnection = async (id: unknown, owner: string) =>
+  isUuid(id) ? AutomationConnection.findOne({ where: { id, created_by: owner } }) : null;
+
+const readAwaited = (value: Record<string, unknown>, { answers }: Setting) =>
+  value.awaits_answer === true ? { awaits_answer: true as const, keep: readKept(value.keep, answers) } : {};
 
 const readWebhook = async (value: Record<string, unknown>, setting: Setting): Promise<Action> => {
-  const { module, owner, answers } = setting;
-  const connection = await AutomationConnection.findOne({
-    where: { id: String(value.connection_id), created_by: owner },
-    attributes: ["id"],
-  }).catch(() => null); // Postgres refuses an id that isn't one.
+  const { module, owner } = setting;
+  const connection = await findConnection(value.connection_id, owner);
   if (!connection) return refuse("Choose a connection to send to");
+  if (!takesEvents(connection.integration)) {
+    refuse(`"${connection.name}" takes no webhooks. Choose "Use an integration" for it.`);
+  }
   const include = Array.isArray(value.include) ? value.include.map(String) : [];
   const unknown = include.find((path) => !findField(module, path)?.isPrivate);
   if (unknown) refuse(`This event has no private field "${unknown}"`);
-  const awaits = value.awaits_answer === true;
   return {
     kind: "webhook",
     connection_id: connection.id,
     ...(value.mapping_id
       ? { mapping_id: await readTemplateId(value.mapping_id, "mapping", setting) }
       : { include: [...new Set(include)] }),
-    ...(awaits && { awaits_answer: true, keep: readKept(value.keep, answers) }),
+    ...readAwaited(value, setting),
+  };
+};
+
+const readCall = async (value: Record<string, unknown>, setting: Setting): Promise<Action> => {
+  const connection = await findConnection(value.connection_id, setting.owner);
+  if (!connection) return refuse("Choose an integration");
+  const operation = findOperation(connection, value.operation);
+  if (!operation) return refuse(`Choose what to do in "${connection.name}"`);
+  const values = readValues(operation, value.values, (text, name) => readText(setting, text, `"${name}"`, 5000));
+  const isWritten = Object.values(values).some((text) => usesAi(text, setting));
+  return {
+    kind: "call",
+    connection_id: connection.id,
+    operation: operation.key,
+    values,
+    ...(operation.reaches_person && isWritten && { approve: true as const }),
+    ...readAwaited(value, setting),
   };
 };
 
@@ -223,7 +247,9 @@ const readText = ({ module, answers }: TextSetting, value: unknown, name: string
   if (!text) refuse(`${name} is empty`);
   if (text.length > longest) refuse(`${name} can have up to ${longest} characters`);
   const isKnown = (path: string) =>
-    !!findField(module, path) || (path.startsWith("answer.") && !!answers?.has(path.slice("answer.".length)));
+    path === RECORD_LINK ||
+    !!findField(module, path) ||
+    (path.startsWith("answer.") && !!answers?.has(path.slice("answer.".length)));
   const unknown = fieldsIn(text).find((path) => !isKnown(path));
   if (unknown) refuse(`There is no detail "${unknown}" here`);
   return text;
@@ -237,6 +263,8 @@ const readKind = async (value: Record<string, unknown>, setting: Setting): Promi
   switch (value.kind) {
     case "webhook":
       return readWebhook(value, setting);
+    case "call":
+      return readCall(value, setting);
     case "agent":
       return readAgent(value, setting);
     case "document":
@@ -681,37 +709,4 @@ export const readTemplate = async (body: Record<string, unknown>) => {
     title: readText({ module }, body.title, kind === "email" ? "The subject" : "The title", 200),
     content: await readContent(kind, module, body.content),
   };
-};
-
-/** Headers that decide how a message travels, or that we set ourselves. */
-const OWN_HEADERS =
-  /^(host|connection|content-.*|transfer-encoding|upgrade|expect|te|trailer|keep-alive|proxy-.*|webhook-.*|user-agent)$/i;
-
-export const readUrl = (value: unknown): string => {
-  const url = String(value ?? "").trim();
-  const wrong = url.length > 2000 ? "The address is too long" : urlProblem(url);
-  return wrong ? refuse(wrong) : url;
-};
-
-/** The key of an integration that is connected with an address, which has to be one of its own. */
-export const readIntegration = (value: unknown, url: string): string => {
-  const integration = findIntegration(value);
-  if (!integration?.address) return refuse("Choose what to connect");
-  const { name, address } = integration;
-  if (address.host && !address.host.test(new URL(url).hostname)) {
-    refuse(`This is not an address of ${name}. It looks like ${address.placeholder}`);
-  }
-  return integration.key;
-};
-
-/** The optional header with a key. Left out: undefined. Emptied: null. */
-export const readAuthHeader = (body: Record<string, unknown>) => {
-  if (body.auth_header_name === undefined) return undefined;
-  const name = String(body.auth_header_name ?? "").trim();
-  if (!name) return null;
-  const value = String(body.auth_header_value ?? "").trim();
-  if (!/^[A-Za-z0-9-]{1,120}$/.test(name) || OWN_HEADERS.test(name)) refuse("This header name can't be used");
-  if (value.length > 4000 || /[^\x20-\x7e]/.test(value))
-    refuse("The key can only have plain letters, digits and signs");
-  return { name, value };
 };

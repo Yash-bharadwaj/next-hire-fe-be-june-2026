@@ -310,7 +310,7 @@ test("a test sends a real record at once and says that it is a test", async () =
 });
 
 test("secrets are stored unreadable and never sent back", async () => {
-  const key = { auth_header_name: "Authorization", auth_header_value: "Bearer KEEP-THIS" };
+  const key = { sign_in: { type: "header", name: "Authorization" }, secret: "Bearer KEEP-THIS" };
   const { connection, signing_secret } = await newConnection("/secret", key);
   const list = await call(recruiter, "/automation-connections");
   assert(!list.text.includes("KEEP-THIS") && !list.text.includes(signing_secret));

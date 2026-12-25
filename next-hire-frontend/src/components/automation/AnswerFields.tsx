@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { CheckField } from "@/components/shared/CheckField";
 import { Field } from "@/components/shared/Field";
@@ -5,7 +6,7 @@ import { IconButton } from "@/components/shared/IconButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { removeAt, replaceAt } from "@/lib/lists";
-import type { KeptDetail, WebhookAction } from "@/services/automationService";
+import type { CallAction, KeptDetail, WebhookAction } from "@/services/automationService";
 
 const MAX_KEPT = 20;
 /** Stands for everything that the receiver answered. */
@@ -18,15 +19,23 @@ const freeKey = (taken: string[]) => {
   return `detail_${number}`;
 };
 
-interface AnswerFieldsProps {
-  action: WebhookAction;
-  onChange: (action: WebhookAction) => void;
+interface AnswerFieldsProps<Kind extends WebhookAction | CallAction> {
+  action: Kind;
+  onChange: (action: Kind) => void;
+  /** Where the details of the answer are, when a test found them. */
+  known?: string[];
   /** The names that other actions of the automation already keep. */
   takenKeys: string[];
 }
 
 /** Whether the next actions wait for the receiver's answer, and what they can use of it. */
-export const AnswerFields = ({ action, onChange, takenKeys }: AnswerFieldsProps) => {
+export const AnswerFields = <Kind extends WebhookAction | CallAction>({
+  action,
+  onChange,
+  takenKeys,
+  known = [],
+}: AnswerFieldsProps<Kind>) => {
+  const listId = useId();
   const keep = action.keep ?? [];
   const setKeep = (next: KeptDetail[]) => onChange({ ...action, keep: next });
   const add = (label: string, path: string) => setKeep([...keep, { key: freeKey(takenKeys), label, path }]);
@@ -64,7 +73,8 @@ export const AnswerFields = ({ action, onChange, takenKeys }: AnswerFieldsProps)
                       disabled={detail.path === WHOLE}
                       onChange={({ target }) => change({ path: target.value })}
                       maxLength={200}
-                      placeholder="employee.id"
+                      placeholder={known[0] ?? "employee.id"}
+                      list={known.length ? listId : undefined}
                       spellCheck={false}
                     />
                   </Field>
@@ -79,6 +89,13 @@ export const AnswerFields = ({ action, onChange, takenKeys }: AnswerFieldsProps)
               </div>
             );
           })}
+          {known.length > 0 && (
+            <datalist id={listId}>
+              {known.map((path) => (
+                <option key={path} value={path} />
+              ))}
+            </datalist>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={keep.length >= MAX_KEPT} onClick={() => add("", "")}>
               <Plus />

@@ -3,7 +3,7 @@ import { Op, type Transaction } from "sequelize";
 import { Automation, AutomationEventType, AutomationTemplate, sequelize } from "../models";
 import { userNames } from "../utils/userNames";
 import { findEvent } from "./catalogue";
-import type { Action } from "./types";
+import { connectionIdOf, type Action } from "./types";
 import { createWithVersion } from "./versions";
 
 /*
@@ -14,7 +14,7 @@ import { createWithVersion } from "./versions";
  */
 
 const withoutConnection = (action: Action): Action =>
-  action.kind === "webhook" ? { ...action, connection_id: "" } : action;
+  connectionIdOf(action) === undefined ? action : ({ ...action, connection_id: "" } as Action);
 
 /** What colleagues share, and whether this person already took it. */
 export const listShared = async (userId: string) => {

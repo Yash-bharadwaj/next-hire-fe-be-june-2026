@@ -11,9 +11,9 @@ import { AI_IS_SET_UP } from "../services/aiParsingService";
 import { getHourlyCostOf } from "../services/settingsService";
 import { canSendEmail } from "../utils/email";
 import { CHOICES } from "./choices";
-import { INTEGRATIONS } from "./integrations";
+import { INTEGRATIONS, OWN, takesEvents, type Integration } from "./integrations";
 import { explain } from "./problems";
-import type { ActionKind } from "./types";
+import { connectionIdOf, type ActionKind } from "./types";
 
 /** Runs are kept this long, so the numbers look back as far. */
 const DAYS = 30;
@@ -51,8 +51,8 @@ const latest = (...dates: (Date | string | null | undefined)[]) => {
 /** What the person's automations sent and made lately, newest first. */
 const stepsOf = (created_by: string) =>
   AutomationStep.findAll({
-    where: { kind: ["webhook", "email", "agent"], status: ["done", "failed"] },
-    attributes: ["kind", "status", "finished_at", "action"],
+    where: { kind: ["webhook", "call", "email", "agent"], status: ["done", "failed"] },
+    attributes: ["kind", "status", "finished_at", "action", "problem"],
     include: [
       {
         model: AutomationRun,
@@ -78,13 +78,12 @@ const describeAddress = (
   automations: Automation[],
 ): Account => {
   const { id, name, url, last_test, paused_at, paused_by, failures } = connection;
-  const uses = ({ actions }: Pick<Automation, "actions">) =>
-    actions.some((action) => action.kind === "webhook" && action.connection_id === id);
+  const uses = ({ actions }: Pick<Automation, "actions">) => actions.some((action) => connectionIdOf(action) === id);
   const { last_done, ...counts } = countOf(steps.filter(({ action }) => uses({ actions: [action] })));
   const isTestNewest = !!last_test && (!last_done || new Date(last_test.at) >= last_done);
-  const problem = paused_by ?? (isTestNewest ? last_test.problem : undefined);
   // Its owner paused it when there is no reason with it.
   const isOff = !!paused_at && !paused_by;
+  const problem = isOff ? undefined : (paused_by ?? (isTestNewest ? last_test.problem : undefined));
   const state = isOff
     ? "off"
     : problem || failures > 0
@@ -147,13 +146,15 @@ export const SERVICES: Record<string, { isSetUp: () => boolean; kind: ActionKind
 
 const describeService = (key: string, name: string, steps: AutomationStep[]): Account => {
   const { isSetUp, kind } = SERVICES[key];
-  const { last_done, ...counts } = countOf(steps.filter((step) => step.kind === kind));
+  const own = steps.filter((step) => step.kind === kind);
+  const { last_done, ...counts } = countOf(own);
+  const problem = isSetUp() && own[0]?.status === "failed" ? own[0].problem : undefined;
   return {
     id: null,
     name,
     address: null,
-    state: isSetUp() ? "connected" : "off",
-    problem: null,
+    state: !isSetUp() ? "off" : problem ? "attention" : "connected",
+    problem: explain(problem) ?? null,
     is_paused: false,
     last_used: last_done ?? null,
     ...counts,
@@ -162,6 +163,10 @@ const describeService = (key: string, name: string, steps: AutomationStep[]): Ac
 };
 
 const MINUTES = Object.fromEntries(CHOICES.actions.map(({ key, minutes }) => [key, minutes]));
+
+/** "Can: Create an employee, Find an employee" */
+const descriptionOf = ({ operations }: AutomationConnection) =>
+  operations?.length ? `Can: ${operations.map(({ name }) => name).join(", ")}` : "Has no actions yet";
 
 /** Every integration with what the person connected, and how that is doing. */
 export const listIntegrations = async (userId: string) => {
@@ -172,26 +177,42 @@ export const listIntegrations = async (userId: string) => {
     describeIncoming(userId),
     getHourlyCostOf(userId),
   ]);
-  const webhooks = steps.filter(({ kind }) => kind === "webhook");
-  return INTEGRATIONS.map(({ address, ...integration }) => {
-    const { key, by, name } = integration;
-    const accounts =
-      by === "server"
-        ? [describeService(key, name, steps)]
-        : by === "mapping"
-          ? incoming
-          : connections
-              .filter((connection) => connection.integration === key)
-              .map((connection) => describeAddress(connection, webhooks, automations));
+  const sent = steps.filter(({ kind }) => kind === "webhook" || kind === "call");
+  const describe = ({ address, operations, ...integration }: Integration, accounts: Account[]) => {
+    const worked = accounts.reduce((sum, one) => sum + one.worked, 0);
     const saved_minutes =
-      by === "address" ? accounts.reduce((sum, { worked }) => sum + worked, 0) * MINUTES.webhook : null;
+      integration.by === "address" ? worked * MINUTES[takesEvents(integration.key) ? "webhook" : "call"] : null;
     return {
       ...integration,
-      address: address && { label: address.label, placeholder: address.placeholder },
+      address: address && { label: address.label, placeholder: address.placeholder, fixed: address.fixed },
+      operations: operations ?? [],
       accounts,
       /** An estimate of what a person would have taken to pass these on by hand. */
       saved_minutes,
       saved_cost: saved_minutes === null || hourlyCost === null ? null : (saved_minutes / 60) * hourlyCost,
     };
+  };
+  return INTEGRATIONS.flatMap((integration) => {
+    const { key, by, name } = integration;
+    if (by === "server") return [describe(integration, [describeService(key, name, steps)])];
+    if (by === "mapping") return [describe(integration, incoming)];
+    const own = connections.filter((connection) => connection.integration === key);
+    const accounts = own.map((connection) => describeAddress(connection, sent, automations));
+    if (key !== OWN) return [describe(integration, accounts)];
+    // Each system that someone described has a card of its own, like the ready-made ones.
+    return [
+      describe(integration, []),
+      ...own.map((connection, index) =>
+        describe(
+          {
+            ...integration,
+            key: `${OWN}:${connection.id}`,
+            name: connection.name,
+            description: descriptionOf(connection),
+          },
+          [accounts[index]],
+        ),
+      ),
+    ];
   });
 };

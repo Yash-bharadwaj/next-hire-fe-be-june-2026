@@ -47,8 +47,12 @@ const inWords = (path: string, value: unknown, type: string | undefined, timeZon
   }
 };
 
+/** The address of the record in the app, which every event brings along. */
+export const RECORD_LINK = "record.link";
+
 /** "Candidate: First name" */
 export const nameOf = (module: ModuleKey, path: string): string => {
+  if (path === RECORD_LINK) return "Link to the record";
   const [part] = path.split(".");
   const field = findField(module, path);
   return field ? `${MODULES[part as ModuleKey].label}: ${field.label}` : path;

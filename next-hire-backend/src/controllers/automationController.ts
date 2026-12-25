@@ -5,27 +5,19 @@ import { canEmailCandidate } from "../automations/actions";
 import { IMPORTS } from "../automations/mappings/targets";
 import { EVENTS, RECORD_LISTS, MODULES, modulesOf, toDefinition, type ModuleKey } from "../automations/catalogue";
 import { PERMISSIONS, READINGS } from "../automations/agents";
+import { describeConnection as showConnection, readConnection } from "../automations/connectionInput";
 import { resumeConnection, runTest } from "../automations/engine";
 import { explain } from "../automations/problems";
 import { CHANGEABLE, optionsOf } from "../automations/changeable";
 import { CHOICES } from "../automations/choices";
 import { IDEAS } from "../automations/ideas";
-import { integrationOf } from "../automations/integrations";
 import { resultsOf } from "../automations/results";
 import { sampleEvent } from "../automations/sample";
 import { encrypt, newSigningSecret } from "../automations/secrets";
 import { copyAutomation, listShared } from "../automations/sharing";
 import { isTimeZone } from "../automations/texts";
-import { OPERATORS } from "../automations/types";
-import {
-  readAuthHeader,
-  readAutomation,
-  readEventType,
-  readIntegration,
-  readName,
-  readSample,
-  readUrl,
-} from "../automations/validate";
+import { OPERATORS, type CallAction, type WebhookAction } from "../automations/types";
+import { readAutomation, readEventType, readSample } from "../automations/validate";
 import { createWithVersion, deleteWithVersions, updateWithVersion, versionsOf } from "../automations/versions";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
@@ -205,7 +197,7 @@ export const testAutomation = asyncHandler(async (req: AuthRequest, res: Respons
 // Connections
 
 const describeConnection = (connection: AutomationConnection) => ({
-  ...connection.toJSON(),
+  ...showConnection(connection),
   paused_by: explain(connection.paused_by) ?? null,
 });
 
@@ -223,18 +215,10 @@ export const listConnections = asyncHandler(async (req: AuthRequest, res: Respon
 /** The signing secret is only shown here and when it is replaced. */
 export const createConnection = asyncHandler(async (req: AuthRequest, res: Response) => {
   const secret = newSigningSecret();
-  const header = readAuthHeader(req.body);
-  if (header && !header.value) throw createError("Enter the value of the header too", 400);
-  const url = readUrl(req.body.url);
-  const { integration } = req.body;
   const connection = await AutomationConnection.create({
+    ...readConnection(req.body),
     created_by: req.user!.userId,
-    integration: integration === undefined ? integrationOf(url) : readIntegration(integration, url),
-    name: readName(req.body.name),
-    url,
     signing_secret: encrypt(secret),
-    auth_header_name: header?.name,
-    auth_header_value: header && encrypt(header.value),
   });
   res.status(201).json({
     success: true,
@@ -243,31 +227,33 @@ export const createConnection = asyncHandler(async (req: AuthRequest, res: Respo
   });
 });
 
+const usersOf = async (connection: AutomationConnection, uses: (action: CallAction | WebhookAction) => boolean) => {
+  const automations = await Automation.findAll({ where: { created_by: connection.created_by } });
+  return automations.filter(({ actions }) =>
+    actions.some(
+      (action) =>
+        (action.kind === "webhook" || action.kind === "call") && action.connection_id === connection.id && uses(action),
+    ),
+  );
+};
+
 export const updateConnection = asyncHandler(async (req: AuthRequest, res: Response) => {
   const connection = (await AutomationConnection.findByPk(req.params.id))!;
-  const { name, url } = req.body;
-  const header = readAuthHeader(req.body);
-  const newUrl = url === undefined ? connection.url : readUrl(url);
-  // The stored key was meant for the old receiver. Whoever changes the address has to know it.
-  const isElsewhere = new URL(newUrl).origin !== new URL(connection.url).origin;
-  const keepsKey = connection.auth_header_value && (header === undefined || (header && !header.value));
-  if (isElsewhere && keepsKey) throw createError("Enter the key again, because the address is of another system", 400);
-  if (header && !header.value && !connection.auth_header_value) {
-    throw createError("Enter the value of the header too", 400);
+  const values = readConnection(req.body, connection);
+  const { operations } = values;
+  if (operations && req.body.operations !== undefined) {
+    const isGone = (action: CallAction | WebhookAction) =>
+      action.kind === "call" && !operations.some(({ key }) => key === action.operation);
+    const using = await usersOf(connection, isGone);
+    if (using.length > 0) {
+      const names = using.map(({ name }) => name).join(", ");
+      throw createError(`An action that you removed is still used by: ${names}. Change those first.`, 409);
+    }
   }
-  const oldUrl = connection.url;
-  await connection.update({
-    name: name === undefined ? connection.name : readName(name),
-    url: newUrl,
-    integration: integrationOf(newUrl) === "webhook" ? connection.integration : integrationOf(newUrl),
-    ...(header === null && { auth_header_name: null, auth_header_value: null }),
-    ...(header && {
-      auth_header_name: header.name,
-      ...(header.value && { auth_header_value: encrypt(header.value) }),
-    }),
-  });
+  const isChanged = values.url !== connection.url || values.secret !== connection.secret;
+  await connection.update(values);
   // Whatever was wrong with it has probably been put right.
-  const isRepaired = connection.failures > 0 && (newUrl !== oldUrl || !!header);
+  const isRepaired = connection.failures > 0 && isChanged;
   const sent = isRepaired ? await resumeConnection(connection) : 0;
   const message = sent ? `Connection saved. ${waitingInWords(sent)}` : "Connection saved";
   res.json({ success: true, message, data: { connection: describeConnection(connection) } });
@@ -292,15 +278,12 @@ export const resumeOneConnection = asyncHandler(async (req: AuthRequest, res: Re
 });
 
 export const deleteConnection = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-  const automations = await Automation.findAll({ where: { created_by: req.user!.userId } });
-  const using = automations.filter(({ actions }) =>
-    actions.some((action) => action.kind === "webhook" && action.connection_id === id),
-  );
+  const connection = (await AutomationConnection.findByPk(req.params.id))!;
+  const using = await usersOf(connection, () => true);
   if (using.length > 0) {
     throw createError(`Still used by: ${using.map(({ name }) => name).join(", ")}. Change those first.`, 409);
   }
-  await AutomationConnection.destroy({ where: { id } });
+  await connection.destroy();
   res.json({ success: true, message: "Connection deleted" });
 });
 

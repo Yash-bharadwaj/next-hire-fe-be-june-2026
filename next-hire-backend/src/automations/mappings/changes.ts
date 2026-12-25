@@ -13,6 +13,8 @@ export const CHANGES: { key: Change; label: string; description: string }[] = [
   { key: "month_first", label: "Date with the month first", description: "05/12/2026 is the 12th of May" },
   { key: "upper", label: "Capital letters", description: "usd becomes USD" },
   { key: "lower", label: "Small letters", description: "USD becomes usd" },
+  { key: "escape", label: "Safe for web pages and Slack", description: "< and > show as signs, not as formatting" },
+  { key: "plain_links", label: "No hidden links", description: "[Offer](https://…) shows its address" },
 ];
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -104,6 +106,10 @@ const applyToText = (given: string, change: Change): string | number | null => {
       return readDate(text, true);
     case "month_first":
       return readDate(text, false);
+    case "escape":
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    case "plain_links":
+      return text.replace(/\]\(/g, "] (");
   }
 };
 

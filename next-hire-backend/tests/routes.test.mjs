@@ -263,6 +263,7 @@ const EXPECTED = [
      POST /automation-templates/:id/incoming/key
      POST /automation-connections/:id/pause
      POST /automation-connections/:id/resume
+     POST /automation-connections/:id/suggest
      POST /automation-connections/:id/test`,
   ],
   [

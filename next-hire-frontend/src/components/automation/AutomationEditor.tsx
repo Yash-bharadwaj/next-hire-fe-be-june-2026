@@ -5,6 +5,7 @@ import {
   FileText,
   ListTodo,
   Mail,
+  Plug,
   Plus,
   Replace,
   Send,
@@ -35,10 +36,11 @@ import {
   eventText,
   findEvent,
   findGap,
-  isAiEmail,
+  isWrittenByAi,
   newAction,
   newAutomation,
   suggestName,
+  textFields,
   toOptions,
   withEvent,
   uncapitalize,
@@ -76,6 +78,7 @@ const ACTION_ICONS: Record<ActionKind, LucideIcon> = {
   document: FileText,
   change: Replace,
   webhook: Webhook,
+  call: Plug,
   agent: Bot,
 };
 
@@ -141,7 +144,7 @@ const AutomationForm = ({
   };
 
   const isComplete = () => {
-    const gap = findGap(catalogue, form, templates);
+    const gap = findGap(catalogue, form, templates, connections);
     if (gap) toast.error(gap);
     return !gap;
   };
@@ -294,9 +297,9 @@ const AutomationForm = ({
                 catalogue={catalogue}
                 connections={connections}
                 templates={templates}
-                fields={[...fields, ...answerFields(form.actions, index)]}
+                fields={textFields(catalogue, event, form.actions, index)}
                 takenKeys={takenKeys}
-                asksFirst={isAiEmail(action, form.actions.slice(0, index))}
+                asksFirst={isWrittenByAi(action, form.actions.slice(0, index), connections)}
                 onChange={(next) => setActions(withAction(form.actions, index, next, templates))}
                 onConnectionAdded={onConnectionsChanged}
                 automationId={savedId}
@@ -364,7 +367,8 @@ const AutomationForm = ({
               </Button>
               <p className="text-xs text-muted-foreground">
                 A test uses your newest record, even when the conditions are not met. Emails, tasks and notices go only
-                to you and are marked as a test. Records stay as they are. An AI agent really answers.
+                to you and are marked as a test. Records stay as they are. An AI agent really answers, and an
+                integration really does its work in the other system.
               </p>
             </div>
           </SectionCard>

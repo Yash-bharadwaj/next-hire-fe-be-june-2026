@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Request, Response } from "express";
 import { wakeEngine } from "../automations/engine";
-import { describeAddress, receive, replaceKey, switchAddress } from "../automations/incoming";
+import { describeAddress, receive, receiveTest, replaceKey, switchAddress } from "../automations/incoming";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { AutomationTemplate } from "../models";
@@ -37,6 +37,10 @@ export const replaceAddressKey = asyncHandler(async (req: AuthRequest, res: Resp
 
 /** Tells the other system what became of each record, and with 422 that none could be used. */
 export const receiveData = asyncHandler(async (req: Request, res: Response) => {
+  if (req.get("webhook-test") === "true") {
+    await receiveTest(req.params.key);
+    return res.json({ success: true, message: "The test arrived. Nothing was added." });
+  }
   const { added, updated, unchanged, problems } = await receive(req.params.key, req.body, req.get("webhook-id"));
   const isUsed = added + updated + unchanged > 0;
   res.status(isUsed ? 200 : 422).json({

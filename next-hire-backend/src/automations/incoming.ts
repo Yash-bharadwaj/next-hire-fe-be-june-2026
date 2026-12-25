@@ -85,12 +85,20 @@ const assertMaySend = async (address: IncomingAddress | null): Promise<Automatio
   return template;
 };
 
-/** Takes in what another system sent, as if the owner of the address had brought in a file. */
-export const receive = async (key: string, data: unknown, senderId?: string): Promise<Received> => {
-  const address = await IncomingAddress.findOne({
+const findAddress = (key: string) =>
+  IncomingAddress.findOne({
     where: { key_hash: hash(key) },
     include: [{ model: AutomationTemplate, as: "template" }],
   });
+
+/** For a message that says it is only a test: whether a real one would be let in. */
+export const receiveTest = async (key: string) => {
+  await assertMaySend(await findAddress(key));
+};
+
+/** Takes in what another system sent, as if the owner of the address had brought in a file. */
+export const receive = async (key: string, data: unknown, senderId?: string): Promise<Received> => {
+  const address = await findAddress(key);
   const template = await assertMaySend(address);
   const message = await openMessage(address!.id, senderId?.slice(0, 200) || undefined);
   if (message.finished_at) return message;

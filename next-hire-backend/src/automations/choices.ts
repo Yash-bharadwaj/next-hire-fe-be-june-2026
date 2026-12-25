@@ -22,6 +22,7 @@ export const CHOICES = {
     { key: "change", label: "Change a record", minutes: 1 },
     { key: "document", label: "Make a document", minutes: 10 },
     { key: "webhook", label: "Send a webhook", minutes: 5 },
+    { key: "call", label: "Use an integration", minutes: 3 },
     { key: "agent", label: "Start an AI agent", minutes: 10 },
   ] satisfies (Choices<Action["kind"]>[number] & { minutes: number })[],
   /** What an action makes, for the lists of outputs. */
@@ -32,6 +33,7 @@ export const CHOICES = {
     { key: "change", label: "Change" },
     { key: "document", label: "PDF" },
     { key: "webhook", label: "JSON" },
+    { key: "call", label: "Integration" },
     { key: "agent", label: "AI answer" },
   ] satisfies Choices<Action["kind"]>,
   sources: [

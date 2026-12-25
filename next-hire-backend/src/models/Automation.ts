@@ -7,8 +7,10 @@ import type {
   AnyContent,
   AutomationContext,
   Condition,
+  Operation,
   RecordedChanges,
   RunProblem,
+  SignIn,
   StepAttempt,
   Timing,
 } from "../automations/types";
@@ -186,10 +188,14 @@ export interface AutomationConnectionAttributes {
   integration: string;
   name: string;
   url: string;
-  /** Encrypted, like the header value. Neither is ever sent to the app again. */
+  /** Encrypted, like `secret`. Neither is ever sent to the app again. */
   signing_secret: string;
-  auth_header_name?: string | null;
-  auth_header_value?: string | null;
+  /** How the system knows us. Empty: it doesn't ask. */
+  sign_in?: SignIn | null;
+  /** The key or password that belongs to it. */
+  secret?: string | null;
+  /** What can be done there. Empty for a ready-made integration, which has them in integrations.ts. */
+  operations?: Operation[] | null;
   /** How often it went wrong since it last worked, and since when. See connectionHealth.ts. */
   failures: number;
   failing_since?: Date | null;
@@ -211,8 +217,9 @@ export class AutomationConnection extends Model<
   declare name: string;
   declare url: string;
   declare signing_secret: string;
-  declare auth_header_name: string | null;
-  declare auth_header_value: string | null;
+  declare sign_in: SignIn | null;
+  declare secret: string | null;
+  declare operations: Operation[] | null;
   declare failures: number;
   declare failing_since: Date | null;
   declare paused_at: Date | null;
@@ -223,8 +230,8 @@ export class AutomationConnection extends Model<
 
   /** Leaves out the secrets, whichever route sends this. */
   public toJSON() {
-    const { signing_secret: _secret, auth_header_value, ...rest } = this.get({ plain: true });
-    return { ...rest, has_auth_header: !!auth_header_value };
+    const { signing_secret: _signing, secret, ...rest } = this.get({ plain: true });
+    return { ...rest, has_secret: !!secret };
   }
 }
 
@@ -236,8 +243,10 @@ AutomationConnection.init(
     name: { type: DataTypes.STRING(120), allowNull: false },
     url: { type: DataTypes.TEXT, allowNull: false },
     signing_secret: { type: DataTypes.TEXT, allowNull: false },
-    auth_header_name: { type: DataTypes.STRING(120), allowNull: true },
-    auth_header_value: { type: DataTypes.TEXT, allowNull: true },
+    sign_in: { type: DataTypes.JSON, allowNull: true },
+    // The name of the column is from when a key in a header was the only way to sign in.
+    secret: { type: DataTypes.TEXT, allowNull: true, field: "auth_header_value" },
+    operations: { type: DataTypes.JSON, allowNull: true },
     failures: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     failing_since: { type: DataTypes.DATE, allowNull: true },
     paused_at: { type: DataTypes.DATE, allowNull: true },

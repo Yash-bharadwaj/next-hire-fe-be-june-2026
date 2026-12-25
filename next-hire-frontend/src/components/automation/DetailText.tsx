@@ -71,20 +71,24 @@ export const DetailText = ({
       required={required}
       hint={hint}
       labelAction={
-        <div className="flex min-w-0 items-center gap-1">
-          <Combobox
-            className="h-7 w-32 min-w-0 px-2 text-xs sm:w-44"
-            options={fields.map(({ path, fullLabel }) => ({ value: path, label: fullLabel }))}
-            onChange={insert}
-            placeholder="Insert a detail"
-            aria-label={`Insert a detail in ${label}`}
-            searchPlaceholder="Search details..."
-            disabled={!fields.length}
-            listClassName="w-72"
-            onCloseAutoFocus={typeOn}
-          />
-          {actions}
-        </div>
+        (fields.length > 0 || actions) && (
+          <div className="flex min-w-0 items-center gap-1">
+            {fields.length > 0 && (
+              <Combobox
+                className="h-7 w-32 min-w-0 px-2 text-xs sm:w-44"
+                options={fields.map(({ path, fullLabel }) => ({ value: path, label: fullLabel }))}
+                onChange={insert}
+                placeholder="Insert a detail"
+                aria-label={`Insert a detail in ${label}`}
+                searchPlaceholder="Search details..."
+                disabled={!fields.length}
+                listClassName="w-72"
+                onCloseAutoFocus={typeOn}
+              />
+            )}
+            {actions}
+          </div>
+        )
       }
     >
       {rows ? <Textarea rows={rows} {...shared} /> : <Input {...shared} />}

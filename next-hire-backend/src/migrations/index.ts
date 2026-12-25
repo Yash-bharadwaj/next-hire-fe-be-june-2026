@@ -16,6 +16,7 @@ import { importedRecords } from "./0012-imported-records";
 import { automationVersions } from "./0013-automation-versions";
 import { incomingData } from "./0014-incoming-data";
 import { integrations } from "./0015-integrations";
+import { ownIntegrations } from "./0016-own-integrations";
 
 /**
  * Database changes, each applied once per database and in this order.
@@ -53,6 +54,7 @@ const migrations: Migration[] = [
   automationVersions,
   incomingData,
   integrations,
+  ownIntegrations,
 ];
 
 const TABLE = "schema_migrations";

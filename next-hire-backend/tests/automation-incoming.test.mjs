@@ -104,6 +104,7 @@ test("what can't be used is said, and an address can be closed", async () => {
   assert.deepEqual([empty.status, empty.data.problems[0].text], [422, "There are no records in this file"]);
   assert.equal((await send(url, "{ no")).status, 400);
   assert.equal((await send(url, { ref: 1 })).status, 422);
+  assert.equal((await send(url, { ref: 1 }, { "webhook-test": "true" })).status, 200, "only a test");
 
   await open(mapping, false);
   assert.equal((await send(url, THEIR_JOB)).status, 403);

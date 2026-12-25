@@ -3,7 +3,7 @@ import type { Condition, Timing } from "./types";
 
 /**
  * Ready-made automations. Each opens in the editor filled in, and is the
- * person's own once they save it. One that sends a webhook still needs the
+ * person's own once they save it. One that uses another system still needs the
  * connection, because only the person knows where their data has to go, and one
  * that starts an AI agent needs one of the person's agents.
  */
@@ -176,6 +176,29 @@ export const IDEAS: Idea[] = [
         text: "{{job.title}} at {{job.company_name}}, since {{placement.start_date}}. Ask the client too.",
         priority: "medium",
         due_in_days: 1,
+      },
+    ],
+  },
+  {
+    key: "hired-to-team",
+    problem: "The team hears late about a hire",
+    name: "Tell the team about every hire",
+    event_type: "submission.hired",
+    actions: [
+      { kind: "call", connection_id: "", operation: "", values: { message: `${FOR_JOB} is hired. {{record.link}}` } },
+    ],
+  },
+  {
+    key: "new-job-to-team",
+    problem: "Recruiters learn late about a new job",
+    name: "Post new jobs in a channel",
+    event_type: "job.created",
+    actions: [
+      {
+        kind: "call",
+        connection_id: "",
+        operation: "",
+        values: { message: "New job: {{job.title}} at {{job.company_name}}, {{job.location}}. {{record.link}}" },
       },
     ],
   },

@@ -1,16 +1,20 @@
 import { useState } from "react";
-import { AlertTriangle, Clock, Plug, Send } from "lucide-react";
+import { AlertTriangle, Clock, Plug, Plus, Send } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ConnectionDialog } from "@/components/automation/ConnectionDialog";
 import { IntegrationCard, type AccountAction } from "@/components/automation/integrations/IntegrationCard";
+import { SystemEditor } from "@/components/automation/integrations/SystemEditor";
 import { TestDialog } from "@/components/automation/integrations/TestDialog";
 import { CardListSkeleton } from "@/components/Skeletons";
 import { ALL, FilterBar } from "@/components/shared/FilterBar";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { EmptyState, ErrorState } from "@/components/shared/States";
+import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { useConnections, useIntegrations } from "@/hooks/useAutomations";
+import { integrationUrls } from "@/lib/automations";
 import { formatDuration, formatExactCurrency } from "@/lib/format";
 import { automationService, type Connection } from "@/services/automationService";
 import type { Account, Integration } from "@/services/integrationService";
@@ -32,10 +36,14 @@ const hasState = ({ accounts }: Integration, state: string) =>
     ? accounts.every((account) => account.state === "off")
     : accounts.some((account) => account.state === state);
 
+/** Described by the person, on a page of its own. */
+const isOwn = ({ category }: Integration) => category === "own";
+
 const sumOf = (numbers: number[]) => numbers.reduce((sum, one) => sum + one, 0);
 
-/** Settings > Integrations: what the app is connected to, how that is doing, and a real test of each. */
-const Integrations = () => {
+/** All integrations: what the app is connected to, how that is doing, and a real test of each. */
+const IntegrationList = () => {
+  const navigate = useNavigate();
   const { data, loading, error, refresh } = useIntegrations();
   const connections = useConnections();
   const { busy, run, runAndConfirm } = useAction();
@@ -95,8 +103,14 @@ const Integrations = () => {
   };
 
   const edit = (integration: Integration, id: string | null) => {
+    if (isOwn(integration) && id) return navigate(integrationUrls.edit(id));
     const connection = connections.data?.find((one) => one.id === id);
     if (connection) setOpen({ what: "edit", integration, connection });
+  };
+
+  const connectOf = (integration: Integration) => {
+    if (!isOwn(integration)) return () => setOpen({ what: "connect", integration });
+    return integration.accounts.length ? undefined : () => navigate(integrationUrls.create);
   };
 
   const handleAction = (integration: Integration) => (what: AccountAction, account: Account) => {
@@ -108,7 +122,18 @@ const Integrations = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Integrations" description="Connect the tools your team already uses" />
+      <PageHeader
+        title="Integrations"
+        description="Connect the tools your team already uses, or any other system"
+        actions={
+          <Button asChild>
+            <Link to={integrationUrls.create}>
+              <Plus />
+              Your own integration
+            </Link>
+          </Button>
+        }
+      />
       {!data && !loading ? (
         <ErrorState message={error} onRetry={refresh} />
       ) : (
@@ -154,7 +179,7 @@ const Integrations = () => {
                   key={integration.key}
                   integration={integration}
                   busy={busy}
-                  onConnect={() => setOpen({ what: "connect", integration })}
+                  onConnect={connectOf(integration)}
                   onAction={handleAction(integration)}
                 />
               ))}
@@ -177,7 +202,11 @@ const Integrations = () => {
       )}
       {open?.what === "test" && (
         <TestDialog
-          integration={open.integration}
+          test={open.integration.test}
+          service={open.integration.key}
+          operations={
+            connections.data?.find(({ id }) => id === open.account.id)?.operations ?? open.integration.operations
+          }
           account={open.account}
           onTested={() => void reload()}
           onEdit={open.account.id ? () => edit(open.integration, open.account.id) : undefined}
@@ -186,6 +215,13 @@ const Integrations = () => {
       )}
     </div>
   );
+};
+
+/** Settings > Integrations. */
+const Integrations = () => {
+  const [params] = useSearchParams();
+  const system = params.get("system");
+  return system ? <SystemEditor key={system} id={system} /> : <IntegrationList />;
 };
 
 export default Integrations;

@@ -1,5 +1,6 @@
 import type { AxiosResponse } from "axios";
 import { apiClient, type ApiResponse } from "@/lib/api";
+import type { Operation, SignIn } from "@/services/connectionTypes";
 import type { RunProblem } from "@/services/automationService";
 
 /** Something the person connected, such as one Zapier address. */
@@ -29,7 +30,12 @@ export interface Integration {
   description: string;
   by: "address" | "mapping" | "server";
   steps: string[];
-  address?: { label: string; placeholder: string };
+  /** `fixed`: the same for everyone, so nobody has to type it. */
+  address?: { label: string; placeholder: string; fixed?: string };
+  /** The one way in that it has. Left out: the person chooses. */
+  sign_in?: { type: SignIn["type"]; username_label?: string; secret_label?: string };
+  /** What a ready-made one can do. */
+  operations: Operation[];
   checks_signature?: boolean;
   /** What a test does. Left out when there is none. */
   test?: string;
@@ -48,6 +54,8 @@ export interface TestResult {
   checks: { key: string; label: string; state: "passed" | "failed" | "not_tried" }[];
   /** The message as it was sent. */
   sent?: string;
+  /** Where the details of the answer are, such as "employee.id". */
+  learned?: string[];
 }
 
 const read = async <T>(request: Promise<AxiosResponse<ApiResponse<T>>>): Promise<T> => (await request).data.data!;
@@ -58,6 +66,20 @@ export const integrationService = {
   /** Sends a real message. With an event it holds the person's newest record. */
   testConnection: async (id: string, event_type?: string) =>
     (await read(apiClient.post<{ test: TestResult }>(`/automation-connections/${id}/test`, { event_type }))).test,
+  /** Really does something in the connected system. */
+  testOperation: async (id: string, operation: string, values: Record<string, string>) =>
+    (await read(apiClient.post<{ test: TestResult }>(`/automation-connections/${id}/test`, { operation, values })))
+      .test,
+  /** The details of a record that most likely go in each field. */
+  suggest: async (id: string, operation: string, module: string) =>
+    (
+      await read(
+        apiClient.post<{ values: Record<string, string> }>(`/automation-connections/${id}/suggest`, {
+          operation,
+          module,
+        }),
+      )
+    ).values,
   testService: async (key: string) =>
     (await read(apiClient.post<{ test: TestResult }>(`/integrations/${key}/test`))).test,
 };

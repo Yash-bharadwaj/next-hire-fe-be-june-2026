@@ -14,7 +14,8 @@ import { answersInWords, askAgent, mayRun, readFor } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
 import { findChangeable } from "./changeable";
 import { noteResult } from "./connectionHealth";
-import { headersFor } from "./connectionTest";
+import { findOperation, prepareCall, sendCall } from "./calls";
+import { headersFor, webhookPass } from "./connectionTest";
 import { withoutPrivate } from "./context";
 import { layOutEmail } from "./documents/email";
 import type { StopLink } from "./documents/html";
@@ -25,23 +26,26 @@ import { sendWebhook, type SendResult } from "./sendWebhook";
 import { stopUrl, wantsNoEmails } from "./stopEmails";
 import { fillMapping, fillTemplate, findTemplate } from "./templates";
 import { createFiller, dayFromNow, endOfNight } from "./texts";
-import type {
-  Action,
-  ActionRequest,
-  AgentAction,
-  AgentContent,
-  ChangeAction,
-  DocumentAction,
-  EmailAction,
-  FilledPlace,
-  KeptDetail,
-  MappingContent,
-  NoticeAction,
-  Person,
-  ProblemCode,
-  TaskAction,
-  TemplateContent,
-  WebhookAction,
+import {
+  awaitsAnswer,
+  connectionIdOf,
+  type Action,
+  type ActionRequest,
+  type AgentAction,
+  type AgentContent,
+  type CallAction,
+  type ChangeAction,
+  type DocumentAction,
+  type EmailAction,
+  type FilledPlace,
+  type KeptDetail,
+  type MappingContent,
+  type NoticeAction,
+  type Person,
+  type ProblemCode,
+  type TaskAction,
+  type TemplateContent,
+  type WebhookAction,
 } from "./types";
 
 /**
@@ -124,24 +128,39 @@ const templateIdOf = (action: Action) => {
   return action.kind === "email" || action.kind === "document" ? action.template_id : undefined;
 };
 
+/** The connection of an action. There is none in a copy of a colleague's automation, until its new owner chooses one. */
+const connectionFor = async (action: Action, { created_by }: Automation) => {
+  const id = connectionIdOf(action);
+  return id ? AutomationConnection.findOne({ where: { id, created_by } }) : null;
+};
+
 /** Who or what an action goes to, and the template it fills, by name. For the lists of outputs. */
 export const namesOf = async (action: Action, work: Pick<Work, "run" | "automation">) => {
   const nameOf = async (model: typeof AutomationConnection | typeof AutomationTemplate, id?: string) =>
     (id && (await (model as typeof AutomationTemplate).findByPk(id, { attributes: ["name"] }))?.name) || null;
   const receiver = async () => {
     if (action.kind === "document" || action.kind === "change" || action.kind === "agent") return null;
-    if (action.kind === "webhook") return nameOf(AutomationConnection, action.connection_id);
+    if (action.kind === "webhook" || action.kind === "call") {
+      return nameOf(AutomationConnection, action.connection_id);
+    }
     if (action.to === "candidate" && !work.run.is_test) return candidateOf(work.run).name;
     return (await findPerson(action.to, work))?.name ?? null;
   };
-  return { receiver: await receiver(), template: await nameOf(AutomationTemplate, templateIdOf(action)) };
+  const operation = async () => {
+    const connection = action.kind === "call" && (await connectionFor(action, work.automation));
+    return (connection && action.kind === "call" && findOperation(connection, action.operation)?.name) || null;
+  };
+  return {
+    receiver: await receiver(),
+    template: action.kind === "call" ? await operation() : await nameOf(AutomationTemplate, templateIdOf(action)),
+  };
 };
 
 const asTest = (title: string, { run }: Work) => (run.is_test ? `Test: ${title}` : title);
 
 /** The parts of its answer that an action keeps for those after it. */
 export const keptBy = (action: Action): KeptDetail[] =>
-  action.kind === "agent" || (action.kind === "webhook" && action.awaits_answer) ? (action.keep ?? []) : [];
+  awaitsAnswer(action) && "keep" in action ? (action.keep ?? []) : [];
 
 /** "Answer: Employee number" for a kept part of an answer. Other places already have a name. */
 const placeName = (name: string, { actions }: Automation) => {
@@ -205,17 +224,16 @@ const readAnswer = (answer: string | undefined, keep: KeptDetail[]) => {
   );
 };
 
+/** Then what should be sent waits. Someone who tries it wants to see how it goes. */
+const isPaused = ({ paused_at }: AutomationConnection, { run, isRehearsal }: Work) =>
+  !!paused_at && !run.is_test && !isRehearsal;
+
 const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | PutOff> => {
   const { step, run, automation, module } = work;
   const owner = automation.created_by;
-  // Empty in a copy of a colleague's automation, until its new owner chooses one.
-  const connection =
-    action.connection_id &&
-    (await AutomationConnection.findOne({ where: { id: action.connection_id, created_by: owner } }));
+  const connection = await connectionFor(action, automation);
   if (!connection) return notDone("no_connection");
-  if (connection.paused_at && !run.is_test && !work.isRehearsal) {
-    return { until: new Date(Date.now() + DAY), why: "paused" };
-  }
+  if (isPaused(connection, work)) return { until: new Date(Date.now() + DAY), why: "paused" };
 
   const prepare = async (): Promise<{ body: string; places?: FilledPlace[] } | undefined> => {
     if (step.request && "body" in step.request) return step.request;
@@ -245,13 +263,48 @@ const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | Pu
   // Kept before it is sent: if the server stops now, the next attempt sends the same.
   await step.update({ request });
 
+  const pass = await webhookPass(connection);
+  if ("problem" in pass) return { ...notDone("sign_in_failed", pass.problem.detail), request };
   const { fullAnswer, ...result } = await sendWebhook(
-    connection.url,
+    pass.url,
     body,
-    headersFor(connection, step.id, body, run.is_test),
+    { ...headersFor(connection, step.id, body, run.is_test), ...pass.headers },
     { needsAnswer: !!action.keep?.length },
   );
   if (!run.is_test) await noteResult(connection, result.attempt.problem);
+  return {
+    ...result,
+    request,
+    ...(!result.attempt.problem && action.keep && { answer: readAnswer(fullAnswer, action.keep) }),
+  };
+};
+
+/** Does something in a connected system. What it can do there is described in calls.ts. */
+const callSystem = async (action: CallAction, work: Work): Promise<Done | PutOff> => {
+  const { step, run, automation, module } = work;
+  const connection = await connectionFor(action, automation);
+  if (!connection) return notDone("no_connection");
+  const operation = findOperation(connection, action.operation);
+  if (!operation) return notDone("no_operation");
+  if (isPaused(connection, work)) return { until: new Date(Date.now() + DAY), why: "paused" };
+
+  const filler = createFiller(module, run.context, timeZoneOf(automation));
+  const call = prepareCall(connection, operation, action.values, filler);
+  if ("problem" in call) return notDone(call.problem.code, call.problem.detail);
+  // What was said yes to, or tried before, is what goes out.
+  const known = step.request && "body" in step.request ? step.request : call;
+  const { method, url } = call;
+  const { body, places } = known;
+  const request = { method, url, body, places };
+  if (needsYes(work)) return { hold: "to_approve", request };
+  await step.update({ request });
+
+  const { fullAnswer, cause, ...result } = await sendCall(
+    connection,
+    { ...call, ...request },
+    { id: step.id, needsAnswer: !!action.keep?.length },
+  );
+  if (!run.is_test) await noteResult(connection, cause);
   return {
     ...result,
     request,
@@ -460,6 +513,8 @@ export const perform = (work: Work): Promise<Done | PutOff> => {
   switch (action.kind) {
     case "webhook":
       return callWebhook(action, work);
+    case "call":
+      return callSystem(action, work);
     case "task":
       return createTask(action, work);
     case "notice":

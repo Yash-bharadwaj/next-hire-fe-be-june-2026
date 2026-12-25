@@ -64,6 +64,65 @@ export interface WebhookAction extends AnyAction {
   keep?: KeptDetail[];
 }
 
+/**
+ * How a system knows who is calling. The secret that belongs to it, such as the
+ * key or the password, is kept apart from it and encrypted.
+ */
+export type SignIn =
+  | { type: "none" | "bearer" }
+  | { type: "header" | "query"; name: string }
+  | { type: "basic"; username: string }
+  /** OAuth for programs: the secret buys a pass that is valid for a short time. */
+  | { type: "client"; token_url: string; client_id: string; scope?: string };
+
+export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
+
+/** One value of a call: always the same, or filled in by each automation. */
+export interface OperationField {
+  /** How an automation refers to it. */
+  key: string;
+  in: "path" | "query" | "header" | "body";
+  /** "employee.first_name" is a field inside another, and "lines.0.text" one in the first entry of a list. */
+  name: string;
+  /** What is always sent. Left out: the automation fills it in, under `label`. */
+  value?: unknown;
+  label?: string;
+  type?: "text" | "number" | "yes_no" | "date" | "list";
+  required?: true;
+  hint?: string;
+  /** For a text of several lines. */
+  long?: true;
+  change?: Change;
+}
+
+/** Something that can be done in a connected system, such as "Create an employee". */
+export interface Operation {
+  key: string;
+  name: string;
+  method: (typeof METHODS)[number];
+  /** After the address of the system: "/employees/{id}". Empty when the address is all there is. */
+  path: string;
+  /** How the body is written. Left out: JSON. */
+  format?: "form";
+  fields: OperationField[];
+  /** Where the details of its answer are, as a test found them. */
+  answer?: string[];
+  /** It writes to a person outside the team, who should not read what an AI wrote before someone checked it. */
+  reaches_person?: true;
+}
+
+/** Does something in a connected system. */
+export interface CallAction extends AnyAction {
+  kind: "call";
+  connection_id: string;
+  operation: string;
+  /** A text for each field of the operation that isn't always the same, by its key. */
+  values: Record<string, string>;
+  /** The actions after it wait until the system has answered. */
+  awaits_answer?: true;
+  keep?: KeptDetail[];
+}
+
 /** Who an action is for: the automation's owner, the job's recruiter, or the id of someone in the team. */
 export type Person = "me" | "recruiter" | (string & {});
 
@@ -121,11 +180,19 @@ export interface AgentAction extends AnyAction {
   keep: KeptDetail[];
 }
 
+/** The connection that an action goes through, which is empty until someone chose one. */
+export const connectionIdOf = (action: Action): string | undefined =>
+  action.kind === "webhook" || action.kind === "call" ? action.connection_id : undefined;
+
+/** Whether the actions after it can use what it answers. */
+export const awaitsAnswer = (action: Action): boolean =>
+  action.kind === "agent" || ((action.kind === "webhook" || action.kind === "call") && !!action.awaits_answer);
+
 export const TIME_UNITS: Record<Timing["unit"], number> = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 
 /** What an automation does. */
 export type Action =
-  WebhookAction | TaskAction | NoticeAction | EmailAction | DocumentAction | ChangeAction | AgentAction;
+  WebhookAction | TaskAction | NoticeAction | EmailAction | DocumentAction | ChangeAction | AgentAction | CallAction;
 export type ActionKind = Action["kind"];
 
 /** One place of a template or mapping, with what filled it. Null: the record has no such detail. */
@@ -214,7 +281,9 @@ export type Change =
   | "first_word"
   | "other_words"
   | "day_first"
-  | "month_first";
+  | "month_first"
+  | "escape"
+  | "plain_links";
 
 /** A field that gets a value: from details in its text, a fixed text, or both. */
 export interface MappedField {
@@ -272,7 +341,7 @@ export interface FilledDocument extends Omit<TemplateContent, "blocks"> {
 
 /** What an action sent or made, for the run's page. */
 export type ActionRequest = { places?: FilledPlace[] } & (
-  | { url: string; body: string }
+  | { url: string; body: string; method?: Operation["method"] }
   | { to?: string; title: string; text?: string; document?: FilledDocument; attachment?: FilledDocument }
   | { change: { field: string; from: string; to: string } }
   /** What the agent was told, what it read, and what it said, which is empty until it did. */
@@ -293,6 +362,11 @@ export type ProblemCode =
   | "moved"
   | "rejected"
   | "no_connection"
+  | "no_operation"
+  | "value_missing"
+  | "sign_in_failed"
+  | "not_allowed"
+  | "maybe_arrived"
   | "nothing_used"
   | "no_access"
   | "no_permission"

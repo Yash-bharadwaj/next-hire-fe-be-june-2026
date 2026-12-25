@@ -6,7 +6,7 @@ import {
   eventText,
   fieldsOf,
   findGap,
-  isAiEmail,
+  isWrittenByAi,
   newAutomation,
   savedText,
   toShownText,
@@ -133,7 +133,7 @@ const automation: AutomationInput = {
   is_active: false,
 };
 
-const gapOf = (value: AutomationInput, templates: Template[] = []) => findGap(catalogue, value, templates);
+const gapOf = (value: AutomationInput, templates: Template[] = []) => findGap(catalogue, value, templates, []);
 const names = { connections: [{ id: "1", name: "Zapier" } as Connection], team: [] };
 const email = { kind: "email" as const, to: "candidate", title: "Hi {{candidate.phone}}", text: "Text" };
 
@@ -304,10 +304,10 @@ describe("AI agents", () => {
   it("knows which emails tell a candidate what an AI wrote", () => {
     const before = [withAgent(empty, agent, [])];
     const email: Action = { kind: "email", to: "candidate", title: "Hello", text: "{{answer.summary}}" };
-    expect(isAiEmail(email, before)).toBe(true);
-    expect(isAiEmail({ ...email, text: "Hello" }, before)).toBe(false);
-    expect(isAiEmail(email, [])).toBe(false);
-    expect(isAiEmail({ ...email, to: "me" }, before)).toBe(false);
+    expect(isWrittenByAi(email, before, [])).toBe(true);
+    expect(isWrittenByAi({ ...email, text: "Hello" }, before, [])).toBe(false);
+    expect(isWrittenByAi(email, [], [])).toBe(false);
+    expect(isWrittenByAi({ ...email, to: "me" }, before, [])).toBe(false);
   });
 
   it("gives new answers a key and leaves the known ones alone", () => {

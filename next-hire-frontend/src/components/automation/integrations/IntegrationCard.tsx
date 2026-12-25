@@ -1,6 +1,9 @@
 import {
+  Contact,
+  Hash,
   Inbox,
   Mail,
+  MessageSquareText,
   Network,
   Pause,
   Pencil,
@@ -10,6 +13,7 @@ import {
   Send,
   Sparkles,
   Unplug,
+  Users,
   Webhook,
   Workflow,
   Zap,
@@ -34,6 +38,11 @@ const ICONS: Record<string, LucideIcon> = {
   inbox: Inbox,
   sparkles: Sparkles,
   mail: Mail,
+  plug: Plug,
+  hash: Hash,
+  users: Users,
+  message: MessageSquareText,
+  contact: Contact,
 };
 const TONES: Record<string, string> = {
   orange: "bg-orange-100 text-orange-600",
@@ -50,7 +59,8 @@ export type AccountAction = "test" | "edit" | "switch" | "remove";
 interface IntegrationCardProps {
   integration: Integration;
   busy: boolean;
-  onConnect: () => void;
+  /** Left out for a system that has a card of its own already. */
+  onConnect?: () => void;
   onAction: (what: AccountAction, account: Account) => void;
 }
 
@@ -153,7 +163,7 @@ export const IntegrationCard = ({ integration, busy, onConnect, onAction }: Inte
         )}
 
         <div className="mt-auto flex justify-end">
-          {by === "address" && (
+          {by === "address" && onConnect && (
             <Button size="sm" variant={accounts.length ? "outline" : "default"} onClick={onConnect}>
               {accounts.length ? <Plus /> : <Plug />}
               {accounts.length ? "Add another" : "Connect"}

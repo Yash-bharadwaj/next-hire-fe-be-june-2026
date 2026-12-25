@@ -2,23 +2,29 @@ import { randomUUID } from "node:crypto";
 import type { AutomationConnection } from "../models";
 import { AIParsingError, askForJson } from "../services/aiParsingService";
 import { deliverEmail } from "../utils/email";
+import { AS_TYPED, prepareCall, sendCall } from "./calls";
 import { noteResult } from "./connectionHealth";
 import { withoutPrivate } from "./context";
 import { findTeamMember } from "./people";
 import { explain } from "./problems";
 import { sampleEvent } from "./sample";
 import { decrypt, signatureHeaders } from "./secrets";
-import { sendWebhook } from "./sendWebhook";
-import type { ProblemCode, StepAttempt } from "./types";
+import { sendWebhook, type SendResult } from "./sendWebhook";
+import { signInAt, withQuery } from "./signIn";
+import type { Operation, ProblemCode, RunProblem, StepAttempt } from "./types";
 
-/** What goes along with every message through a connection. */
+/** What goes along with every message about an event, besides the pass. */
 export const headersFor = (connection: AutomationConnection, id: string, body: string, isTest: boolean) => ({
-  ...(connection.auth_header_name &&
-    connection.auth_header_value && { [connection.auth_header_name]: decrypt(connection.auth_header_value) }),
   ...signatureHeaders(decrypt(connection.signing_secret), id, body),
   // Also with a mapping, when nothing in the body can say so.
   ...(isTest && { "webhook-test": "true" }),
 });
+
+/** The address of a webhook with all that lets it in. */
+export const webhookPass = async (connection: AutomationConnection) => {
+  const pass = await signInAt(connection);
+  return "problem" in pass ? pass : { url: withQuery(connection.url, pass.query), headers: pass.headers };
+};
 
 /** What a test finds out, in this order, and which problems mean that it stopped there. */
 const CHECKS: { key: string; label: string; stops: ProblemCode[] }[] = [
@@ -27,7 +33,11 @@ const CHECKS: { key: string; label: string; stops: ProblemCode[] }[] = [
     label: "Reached the system",
     stops: ["unsafe_address", "unknown_address", "unreachable", "timeout", "bad_certificate", "ai_off", "email_off"],
   },
-  { key: "accepted", label: "It let us in", stops: ["moved", "refused_key", "not_found", "gone", "email_unverified"] },
+  {
+    key: "accepted",
+    label: "The address and the sign-in are right",
+    stops: ["moved", "sign_in_failed", "refused_key", "not_allowed", "not_found", "gone", "email_unverified"],
+  },
   { key: "delivered", label: "It took the message", stops: [] },
 ];
 
@@ -45,6 +55,39 @@ export const describeTest = ({ problem, ...attempt }: StepAttempt) => {
   };
 };
 
+/** The paths in an answer that later actions can use: "data.id", or "items.0.id" in the first of a list. */
+export const pathsIn = (answer: string): string[] => {
+  const paths: string[] = [];
+  const walk = (value: unknown, path: string, depth: number) => {
+    if (depth > 8 || paths.length >= 200) return;
+    if (typeof value === "object" && value !== null) {
+      const entries = Array.isArray(value)
+        ? value.slice(0, 1).map((one, index) => [index, one])
+        : Object.entries(value);
+      entries.forEach(([name, inside]) => walk(inside, path ? `${path}.${name}` : String(name), depth + 1));
+    } else if (path && path.length <= 200) {
+      paths.push(path);
+    }
+  };
+  try {
+    walk(JSON.parse(answer), "", 0);
+  } catch {
+    // An answer in words has no parts.
+  }
+  return paths;
+};
+
+/** Remembers how a test went, and tells it in steps. */
+const conclude = async (connection: AutomationConnection, { attempt }: SendResult) => {
+  const { answer: _answer, ...result } = attempt;
+  await connection.update({ last_test: result });
+  // One that is paused stays so until its owner turns it on, because messages may wait for it.
+  if (!attempt.problem && !connection.paused_at) await noteResult(connection);
+  return describeTest(attempt);
+};
+
+const notTried = (problem: RunProblem): SendResult => ({ attempt: { at: new Date().toISOString(), ms: 0, problem } });
+
 /**
  * Sends a real message, marked as a test, and remembers how it went. With an
  * event it holds the person's newest record, as the event would send it. That
@@ -60,12 +103,38 @@ export const testConnection = async (connection: AutomationConnection, eventType
       ? withoutPrivate(sample.module, sample.context)
       : { message: `A test of the connection "${connection.name}"` },
   });
-  const { attempt } = await sendWebhook(connection.url, body, headersFor(connection, randomUUID(), body, true));
-  const { answer: _answer, ...result } = attempt;
-  await connection.update({ last_test: result });
-  // One that is paused stays so until its owner turns it on, because messages may wait for it.
-  if (!attempt.problem && !connection.paused_at) await noteResult(connection);
-  return { ...describeTest(attempt), sent: body };
+  const pass = await webhookPass(connection);
+  const result =
+    "problem" in pass
+      ? notTried(pass.problem)
+      : await sendWebhook(pass.url, body, {
+          ...headersFor(connection, randomUUID(), body, true),
+          ...pass.headers,
+        });
+  return { ...(await conclude(connection, result)), sent: body };
+};
+
+/**
+ * Really does something in a connected system, with values that the person
+ * typed. For their own integration it also learns what the answer looks like.
+ */
+export const testOperation = async (
+  connection: AutomationConnection,
+  operation: Operation,
+  values: Record<string, string>,
+) => {
+  const call = prepareCall(connection, operation, values, AS_TYPED);
+  if ("problem" in call) return describeTest(notTried(call.problem).attempt);
+  const { method, url, body } = call;
+  const { fullAnswer = "", ...result } = await sendCall(connection, call, { id: randomUUID(), needsAnswer: true });
+  const learned = result.attempt.problem ? [] : pathsIn(fullAnswer);
+  if (learned.length && connection.operations) {
+    const operations = connection.operations.map((one) =>
+      one.key === operation.key ? { ...one, answer: learned } : one,
+    );
+    await connection.update({ operations });
+  }
+  return { ...(await conclude(connection, result)), sent: `${method} ${url}${body ? `\n\n${body}` : ""}`, learned };
 };
 
 const timed = async (work: () => Promise<Partial<StepAttempt>>): Promise<StepAttempt> => {

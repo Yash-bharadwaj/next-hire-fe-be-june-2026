@@ -27,7 +27,7 @@ interface WebhookFieldsProps {
 /** Where a webhook goes, what it sends, and what to do with the answer. */
 export const WebhookFields = ({
   action,
-  connections,
+  connections: all,
   fields,
   event,
   templates,
@@ -35,6 +35,7 @@ export const WebhookFields = ({
   onChange,
   onConnectionAdded,
 }: WebhookFieldsProps) => {
+  const connections = all.filter(({ takes_events }) => takes_events);
   const [adding, setAdding] = useState(false);
 
   return (

@@ -1,3 +1,5 @@
+import type { Operation, OperationField, SignIn } from "./types";
+
 /**
  * What the app can be connected to. The Integrations page draws its cards,
  * filters, forms and tests from this list, so a new system is added here and
@@ -24,7 +26,15 @@ export interface Integration {
     placeholder: string;
     /** The only hosts that can be right. Left out when it can be anywhere. */
     host?: RegExp;
+    /** What else has to be in it. */
+    path?: RegExp;
+    /** The same for everyone, so nobody has to type it. */
+    fixed?: string;
   };
+  /** The one way in that it has. Left out: the person chooses. */
+  sign_in?: { type: SignIn["type"]; username_label?: string; secret_label?: string };
+  /** What it can do. Left out for one that takes our messages as they are, and for people's own. */
+  operations?: Operation[];
   /** Whether the other system can check our signature, so that the person needs the signing secret. */
   checks_signature?: boolean;
   /** What happens when someone presses Test, said before they do. */
@@ -32,14 +42,224 @@ export interface Integration {
 }
 
 export const INTEGRATION_CATEGORIES = [
+  { key: "own", label: "Your own integrations" },
+  { key: "messages", label: "Messages" },
   { key: "automation", label: "Automation tools" },
+  { key: "crm", label: "Customers and contacts" },
   { key: "data", label: "Data and your own systems" },
   { key: "service", label: "Built into the app" },
 ] as const;
 
 const SENDS_TEST = "Sends one real message that is marked as a test.";
 
+/** A message, with the link to the record as people paste it. */
+const message = (name: string, more: Partial<OperationField> = {}): OperationField => ({
+  key: "message",
+  in: "body",
+  name,
+  label: "Message",
+  type: "text",
+  required: true,
+  long: true,
+  ...more,
+});
+
+const contact = (name: string, label: string, required?: true): OperationField => ({
+  key: name,
+  in: "body",
+  name: `properties.${name}`,
+  label,
+  type: "text",
+  ...(required && { required }),
+});
+
+/** The one that people describe themselves. */
+export const OWN = "own";
+
 export const INTEGRATIONS: Integration[] = [
+  {
+    key: OWN,
+    name: "Your own integration",
+    category: "own",
+    icon: "plug",
+    tone: "green",
+    description: "Any system with an API. Say where it is, how to sign in and what it can do, then test it.",
+    by: "address",
+    steps: [],
+    address: { label: "Address of the system", placeholder: "https://api.example.com/v1" },
+    test: "Really does it in the other system, with the values you enter here.",
+  },
+  {
+    key: "slack",
+    name: "Slack",
+    category: "messages",
+    icon: "hash",
+    tone: "purple",
+    description: "Post in a channel when something happens here.",
+    by: "address",
+    steps: [
+      'At api.slack.com/apps, press "Create New App", give it a name and choose your workspace.',
+      'Open "Incoming Webhooks", turn it on, and press "Add New Webhook to Workspace".',
+      "Choose the channel, copy the address, and paste it here. Each channel has its own address.",
+    ],
+    address: {
+      label: "Slack address",
+      placeholder: "https://hooks.slack.com/services/…",
+      host: /^hooks\.slack(-gov)?\.com$/,
+      path: /^\/services\//,
+    },
+    sign_in: { type: "none" },
+    operations: [
+      {
+        key: "post",
+        name: "Post a message",
+        method: "POST",
+        path: "",
+        fields: [message("text", { change: "escape" })],
+      },
+    ],
+    test: "Posts your message in the channel, where everyone in it can read it.",
+  },
+  {
+    key: "teams",
+    name: "Microsoft Teams",
+    category: "messages",
+    icon: "users",
+    tone: "blue",
+    description: "Post in a channel when something happens here.",
+    by: "address",
+    steps: [
+      'In Teams, open the menu "…" of the channel and choose "Workflows".',
+      'Choose "Send webhook alerts to a channel" and save it.',
+      "Copy the address that Teams shows, and paste it here. Each channel has its own address.",
+    ],
+    address: {
+      label: "Teams address",
+      placeholder: "https://….environment.api.powerplatform.com/…",
+      host: /\.(logic\.azure\.com|environment\.api\.powerplatform\.com)$/,
+    },
+    sign_in: { type: "none" },
+    operations: [
+      {
+        key: "post",
+        name: "Post a message",
+        method: "POST",
+        path: "",
+        fields: [
+          { key: "type", in: "body", name: "type", value: "message" },
+          {
+            key: "kind",
+            in: "body",
+            name: "attachments.0.contentType",
+            value: "application/vnd.microsoft.card.adaptive",
+          },
+          {
+            key: "schema",
+            in: "body",
+            name: "attachments.0.content.$schema",
+            value: "http://adaptivecards.io/schemas/adaptive-card.json",
+          },
+          { key: "card", in: "body", name: "attachments.0.content.type", value: "AdaptiveCard" },
+          { key: "version", in: "body", name: "attachments.0.content.version", value: "1.4" },
+          { key: "block", in: "body", name: "attachments.0.content.body.0.type", value: "TextBlock" },
+          { key: "wrap", in: "body", name: "attachments.0.content.body.0.wrap", value: true },
+          message("attachments.0.content.body.0.text", { change: "plain_links" }),
+        ],
+      },
+    ],
+    test: "Posts your message in the channel. Teams first takes it and posts it a moment later, so look in the channel.",
+  },
+  {
+    key: "twilio",
+    name: "Twilio SMS",
+    category: "messages",
+    icon: "message",
+    tone: "red",
+    description: "Send text messages to phones.",
+    by: "address",
+    steps: [
+      "In the Twilio Console, copy your Account SID and put it at the end of the address below.",
+      "Make an API key, and enter its SID and secret here.",
+    ],
+    address: {
+      label: "Address with your Account SID",
+      placeholder: "https://api.twilio.com/2010-04-01/Accounts/AC…",
+      host: /^api\.twilio\.com$/,
+      path: /^\/2010-04-01\/Accounts\/AC\w+\/?$/,
+    },
+    sign_in: { type: "basic", username_label: "API key SID", secret_label: "API key secret" },
+    operations: [
+      {
+        key: "sms",
+        name: "Send a text message",
+        method: "POST",
+        path: "/Messages.json",
+        format: "form",
+        reaches_person: true,
+        fields: [
+          {
+            key: "to",
+            in: "body",
+            name: "To",
+            label: "To",
+            type: "text",
+            required: true,
+            hint: "With the country code, such as +919812345678",
+          },
+          {
+            key: "from",
+            in: "body",
+            name: "From",
+            label: "From",
+            type: "text",
+            required: true,
+            hint: "One of your Twilio numbers",
+          },
+          message("Body"),
+        ],
+        answer: ["sid", "status"],
+      },
+    ],
+    test: "Really sends a text message. Twilio counts it on your bill.",
+  },
+  {
+    key: "hubspot",
+    name: "HubSpot",
+    category: "crm",
+    icon: "contact",
+    tone: "orange",
+    description: "Add candidates or clients to your HubSpot contacts.",
+    by: "address",
+    steps: [
+      "In HubSpot, make a key for your own app that may write contacts.",
+      "Copy its access token, and paste it here.",
+    ],
+    address: {
+      label: "Address",
+      placeholder: "https://api.hubapi.com",
+      host: /^api\.hubapi\.com$/,
+      fixed: "https://api.hubapi.com",
+    },
+    sign_in: { type: "bearer", secret_label: "Access token" },
+    operations: [
+      {
+        key: "contact",
+        name: "Create a contact",
+        method: "POST",
+        path: "/crm/objects/2026-09/contacts",
+        fields: [
+          contact("email", "Email", true),
+          contact("firstname", "First name"),
+          contact("lastname", "Last name"),
+          contact("phone", "Phone"),
+          contact("jobtitle", "Job title"),
+          contact("company", "Company"),
+        ],
+        answer: ["id"],
+      },
+    ],
+    test: "Really adds a contact in HubSpot, with the values you enter here.",
+  },
   {
     key: "zapier",
     name: "Zapier",
@@ -99,7 +319,7 @@ export const INTEGRATIONS: Integration[] = [
   },
   {
     key: "webhook",
-    name: "Your own system",
+    name: "Webhook to any address",
     category: "data",
     icon: "webhook",
     tone: "blue",
@@ -154,8 +374,15 @@ export const INTEGRATIONS: Integration[] = [
 
 export const findIntegration = (key: unknown) => INTEGRATIONS.find((one) => one.key === key);
 
-/** The one that an address belongs to. */
-export const integrationOf = (url: string) => {
-  const { hostname } = new URL(url);
-  return INTEGRATIONS.find(({ address }) => address?.host?.test(hostname))?.key ?? "webhook";
+/** Whether an address can be one of this integration. */
+export const isAddressOf = ({ address }: Integration, url: string) => {
+  const { hostname, pathname } = new URL(url);
+  return !!address && (address.host?.test(hostname) ?? true) && (address.path?.test(pathname) ?? true);
 };
+
+/** The one that an address clearly belongs to. */
+export const integrationOf = (url: string) =>
+  INTEGRATIONS.find((one) => one.address?.host && isAddressOf(one, url))?.key ?? "webhook";
+
+/** Whether it takes our messages about events as they are, rather than calls that it describes itself. */
+export const takesEvents = (key: string) => key !== OWN && !findIntegration(key)?.operations;

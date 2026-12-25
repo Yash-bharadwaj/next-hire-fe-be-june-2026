@@ -57,7 +57,12 @@ import {
   updateTemplate,
 } from "../controllers/automationTemplateController";
 import { getEmailChoice, saveEmailChoice } from "../controllers/emailChoiceController";
-import { getIntegrations, testOneConnection, testOneService } from "../controllers/integrationController";
+import {
+  getIntegrations,
+  suggestValues,
+  testOneConnection,
+  testOneService,
+} from "../controllers/integrationController";
 import { testLimiter } from "../middleware/rateLimits";
 import { validate } from "../middleware/validate";
 
@@ -84,6 +89,7 @@ connectionRoutes.post("/:id/signing-secret", "automation.manageConnection", byId
 connectionRoutes.post("/:id/pause", "automation.manageConnection", byId, pauseConnection);
 connectionRoutes.post("/:id/resume", "automation.manageConnection", byId, resumeOneConnection);
 
+connectionRoutes.post("/:id/suggest", "automation.manageConnection", byId, suggestValues);
 connectionRoutes.post("/:id/test", "automation.manageConnection", byId, testLimiter, testOneConnection);
 
 /** What the app can be connected to, and how that is doing. */

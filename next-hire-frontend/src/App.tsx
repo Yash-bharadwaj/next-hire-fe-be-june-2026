@@ -48,6 +48,7 @@ const BusinessPartners = lazyPage(() => import("./pages/BusinessPartners"));
 const BusinessPartnerDetail = lazyPage(() => import("./pages/BusinessPartnerDetail"));
 const Reports = lazyPage(() => import("./pages/Reports"));
 const Tickets = lazyPage(() => import("./pages/Tickets"));
+const OpenRecord = lazyPage(() => import("./pages/OpenRecord"));
 const AdvancedSearch = lazyPage(() => import("./pages/AdvancedSearch"));
 const SearchJobs = lazyPage(() => import("./pages/SearchJobs"));
 const TaskPlanner = lazyPage(() => import("./pages/TaskPlanner"));
@@ -190,6 +191,7 @@ const routes = createRoutesFromElements(
         <Route path="interviews/:id" element={<InterviewDetail />} />
         <Route path="onboarding" element={<Onboarding />} />
         <Route path="tickets" element={<Tickets />} />
+        <Route path="open/:module/:id" element={<OpenRecord />} />
         <Route path="account" element={<AccountManagement />} />
         {/* Candidate/Vendor Routes */}
         <Route path="profile" element={<MyProfile />} />

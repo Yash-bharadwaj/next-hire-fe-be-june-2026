@@ -7,6 +7,7 @@ import type {
   AgentAction,
   Automation,
   AutomationInput,
+  CallAction,
   Catalogue,
   CatalogueEvent,
   CatalogueField,
@@ -84,12 +85,31 @@ export const modulePermissions = ({ modules, permissions }: Catalogue, moduleKey
 export const eventFields = (catalogue: Catalogue, event?: CatalogueEvent): FieldInfo[] =>
   event ? recordFields(catalogue, event.module) : [];
 
+/** The address of the record in the app, which comes along with every event. */
+const LINK: FieldInfo = {
+  name: "link",
+  label: "Link",
+  type: "text",
+  path: "record.link",
+  fullLabel: "Link to the record",
+};
+
+/** All that the texts of an action can hold. */
+export const textFields = (
+  catalogue: Catalogue,
+  event: CatalogueEvent | undefined,
+  actions: Action[],
+  index: number,
+) => (event ? [...eventFields(catalogue, event), LINK, ...answerFields(actions, index)] : []);
+
 /** What the actions before this one keep of an answer, which its texts can use like any other detail. */
 export const answerFields = (actions: Action[], index: number): FieldInfo[] =>
   actions
     .slice(0, index)
     .flatMap((action) =>
-      action.kind === "agent" || (action.kind === "webhook" && action.awaits_answer) ? (action.keep ?? []) : [],
+      action.kind === "agent" || ((action.kind === "webhook" || action.kind === "call") && action.awaits_answer)
+        ? (action.keep ?? [])
+        : [],
     )
     .map(({ key, label }) => ({
       name: key,
@@ -124,10 +144,18 @@ export const withAction = (actions: Action[], index: number, next: Action, templ
   return replaceAt(changed, index + 1, { ...notice, title: `${notice.title}: ${found.join(", ")}` });
 };
 
-/** Whether an email tells a candidate what an AI wrote. Those always wait for a yes. */
-export const isAiEmail = (action: Action, before: Action[]) => {
-  if (action.kind !== "email" || action.to !== "candidate") return false;
-  const text = `${action.title ?? ""} ${action.text ?? ""}`;
+/** What an action tells a person outside, by email or through an integration. */
+const textToPerson = (action: Action, connections: Connection[]) => {
+  if (action.kind === "email" && action.to === "candidate") return `${action.title ?? ""} ${action.text ?? ""}`;
+  if (action.kind !== "call") return "";
+  const connection = connections.find(({ id }) => id === action.connection_id);
+  const operation = connection?.operations.find(({ key }) => key === action.operation);
+  return operation?.reaches_person ? Object.values(action.values).join(" ") : "";
+};
+
+/** Whether an action tells someone what an AI wrote. Those always wait for a yes. */
+export const isWrittenByAi = (action: Action, before: Action[], connections: Connection[]) => {
+  const text = textToPerson(action, connections);
   return before.some(
     ({ kind, ...one }) =>
       kind === "agent" && "keep" in one && one.keep?.some(({ key }) => text.includes(`{{answer.${key}}}`)),
@@ -244,6 +272,11 @@ const actionText = (catalogue: Catalogue, action: Action, { connections, team }:
       const receiver = connections.find(({ id }) => id === action.connection_id)?.name;
       return `send a webhook to ${receiver ?? "another system"}${later}`;
     }
+    case "call": {
+      const connection = connections.find(({ id }) => id === action.connection_id);
+      const what = connection?.operations.find(({ key }) => key === action.operation)?.name;
+      return `${what ? uncapitalize(what) : "do something"} in ${connection?.name ?? "another system"}${later}`;
+    }
     case "email":
       return `send an email to ${personText(action.to, team)}${later}`;
     case "task":
@@ -289,7 +322,7 @@ export const automationParts = (
         actions.map((action, index) =>
           actionText(
             catalogue,
-            isAiEmail(action, actions.slice(0, index)) ? { ...action, approve: true } : action,
+            isWrittenByAi(action, actions.slice(0, index), names.connections) ? { ...action, approve: true } : action,
             names,
           ),
         ),
@@ -298,7 +331,11 @@ export const automationParts = (
   };
 };
 
-const ACTION_WORDS: Partial<Record<ActionKind, string>> = { change: "new value", agent: "AI agent" };
+const ACTION_WORDS: Partial<Record<ActionKind, string>> = {
+  change: "new value",
+  agent: "AI agent",
+  call: "integration",
+};
 
 /** A name for an automation without one, such as "1 day before an interview: task and email". */
 export const suggestName = (
@@ -372,20 +409,38 @@ export const unknownDetail = (text: string, fields: FieldInfo[], where = "This e
   return typed && `There is no detail ${typed}. Choose it under "Insert a detail", or take out the brackets.`;
 };
 
-const webhookGap = ({ connection_id, mapping_id, awaits_answer, keep = [] }: WebhookAction, fits: Fits) => {
+const answerGap = ({ awaits_answer, keep = [] }: Pick<WebhookAction, "awaits_answer" | "keep">) =>
+  awaits_answer && keep.some(({ label, path }) => !label.trim() || !path.trim())
+    ? "Finish the detail to keep of the answer, or remove it"
+    : undefined;
+
+const webhookGap = (action: WebhookAction, fits: Fits) => {
+  const { connection_id, mapping_id } = action;
   if (!connection_id) return "Choose where to send the webhook";
   if (mapping_id && !fits(mapping_id, "mapping")) return "Choose a mapping that fits this event";
-  const isOpen = awaits_answer && keep.some(({ label, path }) => !label.trim() || !path.trim());
-  return isOpen ? "Finish the detail to keep of the answer, or remove it" : undefined;
+  return answerGap(action);
+};
+
+const callGap = (action: CallAction, connections: Connection[], fields: FieldInfo[]) => {
+  const connection = connections.find(({ id }) => id === action.connection_id);
+  if (!connection) return "Choose the integration to use";
+  const operation = connection.operations.find(({ key }) => key === action.operation);
+  if (!operation) return `Choose what to do in ${connection.name}`;
+  const open = operation.fields.find(
+    ({ key, value, required }) => value === undefined && required && !action.values[key]?.trim(),
+  );
+  if (open) return `Fill in "${open.label || open.name}" for ${connection.name}`;
+  return answerGap(action) ?? unknownDetail(Object.values(action.values).join(" "), fields);
 };
 
 /** Whether a template is still there, and gets all its details from the event. */
 type Fits = (id: string, kind: TemplateKind) => boolean;
 
 /** What an action still needs, or undefined when it is complete. */
-const actionGap = (action: Action, fields: FieldInfo[], fits: Fits): string | undefined => {
+const actionGap = (action: Action, fields: FieldInfo[], fits: Fits, connections: Connection[]): string | undefined => {
   if (action.wait && !(action.wait.amount >= 1)) return "Enter how long the action has to wait";
   if (action.kind === "webhook") return webhookGap(action, fits);
+  if (action.kind === "call") return callGap(action, connections, fields);
   if (action.kind === "document") {
     return fits(action.template_id, "document") ? undefined : "Choose the document to make";
   }
@@ -413,6 +468,7 @@ export const findGap = (
   catalogue: Catalogue,
   automation: AutomationInput,
   templates: Template[],
+  connections: Connection[],
 ): string | undefined => {
   const event = findEvent(catalogue, automation.event_type);
   if (!event) return "Choose what starts the automation";
@@ -426,10 +482,11 @@ export const findGap = (
   );
   if (open) return open.field ? "Finish the condition, or remove it" : "Choose what the condition looks at";
   if (automation.actions.length === 0) return "Choose what has to happen";
-  const fields = eventFields(catalogue, event);
   const fits: Fits = (id, kind) => fittingTemplates(templates, kind, event).some((template) => template.id === id);
   return automation.actions
-    .map((action, index) => actionGap(action, [...fields, ...answerFields(automation.actions, index)], fits))
+    .map((action, index) =>
+      actionGap(action, textFields(catalogue, event, automation.actions, index), fits, connections),
+    )
     .find(Boolean);
 };
 
@@ -449,7 +506,7 @@ export const withEvent = (catalogue: Catalogue, automation: AutomationInput, eve
     timing: event?.time?.usual ?? null,
     conditions: automation.conditions.filter(({ field }) => !field || paths.has(field)),
     actions: automation.actions.flatMap((action): Action[] => {
-      if (action.kind === "document" || action.kind === "agent") return [action];
+      if (action.kind === "document" || action.kind === "agent" || action.kind === "call") return [action];
       if (action.kind === "change") return paths.has(action.field) ? [action] : [];
       if (action.kind === "webhook") return [{ ...action, include: action.include?.filter((path) => paths.has(path)) }];
       return [canBeFor(action.to, event) ? action : { ...action, to: "me" }];
@@ -462,6 +519,8 @@ export const newAction = (kind: ActionKind, event?: CatalogueEvent): Action => {
   switch (kind) {
     case "webhook":
       return { kind, connection_id: "", include: [] };
+    case "call":
+      return { kind, connection_id: "", operation: "", values: {} };
     case "email":
       return { kind, to: event?.can_email_candidate ? "candidate" : "me", title: "", text: "" };
     case "task":
@@ -504,6 +563,10 @@ const RECORD_PAGES: Record<string, (id: string) => string> = {
   connection: () => automationUrls.list,
 };
 
+/** The connection that an action goes through. */
+export const connectionIdOf = (action: Action): string | undefined =>
+  action.kind === "webhook" || action.kind === "call" ? action.connection_id : undefined;
+
 /** The page of a record that an automation was about. */
 export const recordUrl = (module: string, id: string) => RECORD_PAGES[module]?.(id) ?? "/dashboard";
 
@@ -538,6 +601,13 @@ export const automationUrls = {
 
 export const MANAGER_VIEWS = ["events", "outputs", "queue", "simulator", "types"] as const;
 export type ManagerView = (typeof MANAGER_VIEWS)[number];
+
+/** The addresses of the integrations: all of them, or one that the person describes. */
+export const integrationUrls = {
+  list: `${SETTINGS}?tab=integrations`,
+  create: `${SETTINGS}?tab=integrations&system=new`,
+  edit: (id: string) => `${SETTINGS}?tab=integrations&system=${id}`,
+};
 
 /** The addresses of the templates: mappings and AI agents have pages of their own. */
 export const templateUrls = {

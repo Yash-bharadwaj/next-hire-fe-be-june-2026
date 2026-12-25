@@ -1,5 +1,6 @@
 import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import { Candidate } from "../models";
+import { appUrl } from "../utils/appUrl";
 import { isUuid } from "../utils/uuid";
 
 /**
@@ -15,8 +16,7 @@ const sign = (candidateId: string) => {
 };
 
 export const stopUrl = (candidateId: string): string => {
-  const app = process.env.FRONTEND_URL?.trim().replace(/\/$/, "") || "http://localhost:8080";
-  return `${app}/stop-emails/${candidateId}.${sign(candidateId)}`;
+  return `${appUrl()}/stop-emails/${candidateId}.${sign(candidateId)}`;
 };
 
 /** The candidate whose link this is, or nobody when it was changed. */

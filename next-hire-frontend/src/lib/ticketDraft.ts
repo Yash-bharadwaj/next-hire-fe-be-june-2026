@@ -22,6 +22,7 @@ export interface TicketState {
  */
 export const ticketAbout = (output: OutputDetail): TicketState => {
   const { number, format, receiver, problem, attempts, run, kind } = output;
+  const isExternal = kind === "webhook" || kind === "call";
   const last = attempts.at(-1);
   const lines = [
     `Output ${number} of the automation "${run.automation.name}" failed.`,
@@ -30,7 +31,7 @@ export const ticketAbout = (output: OutputDetail): TicketState => {
     problem?.detail && `Details: ${problem.detail}`,
     last?.status && `Answer of the receiver: ${last.status}`,
     `Format: ${format}`,
-    kind === "webhook" && receiver && `Receiver: ${receiver}`,
+    isExternal && receiver && `Receiver: ${receiver}`,
     run.event?.number && `Event: ${run.event.number} (${run.event_label})`,
     last && `Last attempt: ${formatDateTime(last.at)}, ${attempts.length} so far`,
     `Page: ${window.location.origin}${automationUrls.output(output.id)}`,
@@ -39,7 +40,7 @@ export const ticketAbout = (output: OutputDetail): TicketState => {
     ticket: {
       title: `Output ${number} failed${problem ? `: ${problem.title}` : ""}`.slice(0, 200),
       description: lines.filter((line) => typeof line === "string").join("\n"),
-      category: kind === "webhook" ? "Integration" : "Technical",
+      category: isExternal ? "Integration" : "Technical",
       priority: "medium",
     },
   };

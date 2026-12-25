@@ -21,7 +21,7 @@ import { buildContext, checkConditions, withTiming } from "./context";
 import { canPass, isSkip } from "./problems";
 import type { SampleEvent } from "./sample";
 import { forEachDue, type TimedStart } from "./timers";
-import { TIME_UNITS, type Action, type AutomationContext } from "./types";
+import { awaitsAnswer, connectionIdOf, TIME_UNITS, type Action, type AutomationContext } from "./types";
 
 /**
  * How automation works, from change to action:
@@ -196,9 +196,6 @@ const startTimed = async ({ automation, event, take }: TimedStart) => {
     await save(id, transaction);
   });
 };
-
-const awaitsAnswer = (action: Action) =>
-  action.kind === "agent" || (action.kind === "webhook" && !!action.awaits_answer);
 
 const startOf = ({ wait }: Action) => new Date(Date.now() + (wait ? wait.amount * TIME_UNITS[wait.unit] : 0));
 
@@ -556,7 +553,7 @@ export const runStepNow = (step: AutomationStep) =>
 export const resumeConnection = async (connection: AutomationConnection): Promise<number> => {
   await connection.update(IN_ORDER);
   const waiting = await AutomationStep.findAll({
-    where: { kind: "webhook", status: "waiting", next_attempt_at: { [Op.ne]: null } },
+    where: { kind: ["webhook", "call"], status: "waiting", next_attempt_at: { [Op.ne]: null } },
     include: [
       {
         model: AutomationRun,
@@ -576,8 +573,7 @@ export const resumeConnection = async (connection: AutomationConnection): Promis
     ],
   });
   const own = waiting.filter(
-    ({ action, problem }) =>
-      problem?.code === "paused" && action.kind === "webhook" && action.connection_id === connection.id,
+    ({ action, problem }) => problem?.code === "paused" && connectionIdOf(action) === connection.id,
   );
   await changeSteps(own, () => ({ problem: null, next_attempt_at: new Date() }));
   return own.length;

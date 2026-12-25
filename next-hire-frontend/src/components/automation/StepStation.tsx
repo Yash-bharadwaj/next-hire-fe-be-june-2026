@@ -3,7 +3,7 @@ import { ArrowRight, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { isAllowed } from "@/lib/access";
-import { automationUrls, capitalize, choiceLabel, fieldLabel, waitText } from "@/lib/automations";
+import { automationUrls, capitalize, choiceLabel, fieldLabel, integrationUrls, waitText } from "@/lib/automations";
 import { formatDateTime } from "@/lib/format";
 import { humanize } from "@/lib/status";
 import type {
@@ -36,7 +36,9 @@ const TechnicalDetails = ({ step }: { step: RunStep }) => (
   <More title="Technical details">
     <Attempts attempts={step.attempts} />
     {step.request && "url" in step.request && (
-      <CodeBox label={`${SENDS[step.status] ?? "What was sent"} to ${step.request.url}`}>
+      <CodeBox
+        label={`${SENDS[step.status] ?? "What was sent"} to ${[step.request.method, step.request.url].filter(Boolean).join(" ")}`}
+      >
         {prettyJson(step.request.body)}
       </CodeBox>
     )}
@@ -52,6 +54,8 @@ export const CONNECTION_PROBLEMS = [
   "unsafe_address",
   "moved",
   "gone",
+  "sign_in_failed",
+  "not_allowed",
 ];
 
 /** How a step is called in each state. A test leaves records as they are. */
@@ -60,6 +64,7 @@ export const stepTitle = ({ status, action, receiver: name, template }: Output, 
   const receiver = name ?? "a deleted connection";
   const page = template ?? "The document";
   const agent = template ?? "The AI agent";
+  const did = template ?? "Something";
   const changed = action.kind === "change" ? humanize(action.field.split(".")[1]) : "";
   const titles: Record<Action["kind"], Record<RunStep["status"], string>> = {
     webhook: {
@@ -70,6 +75,15 @@ export const stepTitle = ({ status, action, receiver: name, template }: Output, 
       planned: `It would send a webhook to ${receiver}`,
       to_approve: `Webhook to ${receiver} is ready`,
       skipped: `Webhook to ${receiver} not sent`,
+    },
+    call: {
+      done: `${did} in ${receiver}: done`,
+      failed: `${did} in ${receiver} failed`,
+      retrying: `Trying it in ${receiver} again soon`,
+      waiting: `${did} in ${receiver}`,
+      planned: `It would do this in ${receiver}: ${did}`,
+      to_approve: `${did} in ${receiver} is ready`,
+      skipped: `${did} in ${receiver}: not done`,
     },
     email: {
       done: `Email sent to ${person}`,
@@ -239,8 +253,8 @@ export const StepStation = ({ step, ...path }: PathProps & { step: RunStep }) =>
           <p className="text-foreground">{problem.title}.</p>
           <p className="text-muted-foreground">{problem.advice}</p>
           {CONNECTION_PROBLEMS.includes(problem.code) && (
-            <Link to={automationUrls.list} className="text-blue-700 hover:underline">
-              Open connections
+            <Link to={integrationUrls.list} className="text-blue-700 hover:underline">
+              Open integrations
             </Link>
           )}
         </div>
@@ -269,7 +283,9 @@ export const StepStation = ({ step, ...path }: PathProps & { step: RunStep }) =>
         </p>
       )}
       {status === "done" && tries > 1 && <p className="text-sm text-muted-foreground">It took {tries} attempts.</p>}
-      {action.kind === "webhook" && (tries > 0 || request) && <TechnicalDetails step={step} />}
+      {(action.kind === "webhook" || action.kind === "call") && (tries > 0 || request) && (
+        <TechnicalDetails step={step} />
+      )}
       {step.number && (
         <Link to={automationUrls.output(step.id)} className="text-sm text-blue-700 hover:underline">
           Output {step.number}

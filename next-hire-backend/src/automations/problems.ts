@@ -69,6 +69,26 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     title: "The connection was deleted",
     advice: "Choose another connection for this automation.",
   },
+  no_operation: {
+    title: "The connected system can't do this any more",
+    advice: "Someone changed the integration. Choose another action in this automation, then retry.",
+  },
+  value_missing: {
+    title: "A value that the system needs is empty or not valid",
+    advice: "Nothing was sent. Write another text for it in the automation, then retry.",
+  },
+  sign_in_failed: {
+    title: "Signing in at the system didn't work",
+    advice: "Check the address for signing in, the client ID and the secret in the connection, then retry.",
+  },
+  not_allowed: {
+    title: "The system knows us, but doesn't allow this",
+    advice: "Ask whoever runs it to allow this for the key you use, then retry.",
+  },
+  maybe_arrived: {
+    title: "It is not clear whether this arrived",
+    advice: "The system gave no proper answer. Look there first, and retry only if it is missing.",
+  },
   no_access: {
     title: "You no longer have access to this record",
     advice: "Nothing was sent. Ask to be added to the record again if you need it.",

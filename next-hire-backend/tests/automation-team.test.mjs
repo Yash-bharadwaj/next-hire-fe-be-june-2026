@@ -60,6 +60,9 @@ test("every ready-made automation can be saved as it is", async () => {
   const { connection } = await get(recruiter, "/automation-connections", {
     json: { name: "Payroll", url: "https://example.com/hook" },
   });
+  const { connection: chat } = await get(recruiter, "/automation-connections", {
+    json: { name: "Team", integration: "slack", url: "https://hooks.slack.com/services/T0/B0/x" },
+  });
   const { starters } = await get(recruiter, "/automation-templates");
   const screening = starters.find(({ kind, module }) => kind === "agent" && module === "submission");
   const { template: agent } = await get(recruiter, "/automation-templates", { json: screening });
@@ -69,6 +72,7 @@ test("every ready-made automation can be saved as it is", async () => {
     const actions = idea.actions.map((action) => ({
       ...action,
       ...(action.kind === "webhook" && { connection_id: connection.id }),
+      ...(action.kind === "call" && { connection_id: chat.id, operation: "post" }),
       ...(action.kind === "agent" && { agent_id: agent.id }),
     }));
     const reply = await call(recruiter, "/automations", { json: { ...idea, actions } });
