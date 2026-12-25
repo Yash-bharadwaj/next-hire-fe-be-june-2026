@@ -329,6 +329,7 @@ test("previews show the newest record, and every example works", async () => {
   for (const { name, purpose: _purpose, ...starter } of starters) {
     const reply = await call(recruiter, "/automation-templates/preview", { json: { ...starter, time_zone: NOON } });
     assert.equal(reply.status, 200, `${name}: ${reply.text}`);
+    if (starter.kind === "import") assert.equal(JSON.parse(reply.text).data.is_complete, true, reply.text);
     const created = await call(recruiter, "/automation-templates", { json: { ...starter, name } });
     assert.equal(created.status, 201, name);
   }

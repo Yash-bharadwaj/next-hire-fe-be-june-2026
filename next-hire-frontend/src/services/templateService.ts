@@ -2,7 +2,10 @@ import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
 import { apiClient, type ApiResponse } from "@/lib/api";
 
-export type TemplateKind = "email" | "document" | "mapping";
+/** An "import" is a mapping for data that comes in, a "mapping" is one for data that goes out. */
+export type TemplateKind = "email" | "document" | "import" | "mapping";
+
+export const isMapping = (kind: TemplateKind) => kind === "import" || kind === "mapping";
 
 /** A part of an email or document. Its texts can hold details, as in "{{job.title}}". */
 export type Block =
@@ -17,10 +20,37 @@ export interface DetailRow {
   text: string;
 }
 
-/** The receiver's own name for a field, and what goes there. */
-export interface MappingField {
+/**
+ * A field that gets a value. Going out it has the receiver's name, and the text holds our details.
+ * Coming in it is ours, and the text holds theirs, as in "{{position.name}}".
+ */
+export interface MappedField {
   name: string;
   text: string;
+  /** What is done with the value on its way, such as "first_number". */
+  change?: string;
+  /** Words to translate, such as "FT" to "full_time". */
+  values?: { from: string; to: string }[];
+  /** For when there is nothing to put there. */
+  otherwise?: string;
+}
+
+export type TheirValue = string | number | boolean | null | (string | number | boolean)[];
+
+/** A field of another system's data. "skills[].name" is the name of each of the skills. */
+export interface TheirField {
+  path: string;
+  type: "text" | "number" | "yes_no" | "date" | "list";
+  example?: TheirValue;
+  required?: boolean;
+  options?: string[];
+}
+
+/** How the data of another system looks. */
+export interface Theirs {
+  fields: TheirField[];
+  /** Where the records are in a file: "" is the whole file. */
+  list: string;
 }
 
 export interface Paper {
@@ -28,10 +58,13 @@ export interface Paper {
   direction: string;
 }
 
-/** An email and a document have `blocks`, a mapping has `fields`. */
+/** An email and a document have `blocks`, both kinds of mapping have `fields`. */
 export interface TemplateContent {
   blocks?: Block[];
-  fields?: MappingField[];
+  fields?: MappedField[];
+  theirs?: Theirs;
+  /** Coming in: their field that tells records apart. */
+  key?: string;
   /** The rest is only for documents. */
   header?: string;
   footer?: string;
@@ -77,6 +110,46 @@ export interface Preview {
   body?: Record<string, unknown>;
 }
 
+/** One of their records, every field by its path. */
+export type TheirRecord = Record<string, TheirValue>;
+
+/** What the server found in another system's file. */
+export interface TheirFile {
+  kind: "example" | "schema";
+  theirs: Theirs;
+  /** Where records can be in the file. */
+  lists: { path: string; count: number }[];
+  count: number;
+  /** The first of them. */
+  records: TheirRecord[];
+  /** The links that the server recognised. */
+  fields: MappedField[];
+  key: string | null;
+  /** How many of their fields can't be filled by us. */
+  left_out?: number;
+}
+
+/** One of our fields, filled from their record. */
+export interface ImportedField {
+  name: string;
+  value: string | null;
+  problem?: string;
+  /** It can't be left empty, and it is. */
+  is_missing?: boolean;
+}
+
+export interface ImportRow {
+  /** Where it is in the file, from 1. */
+  row: number;
+  key?: string;
+  label: string;
+  status: "new" | "changed" | "same" | "problem";
+  problems: { label: string; text: string }[];
+  /** Our fields that get another value. */
+  changes: string[];
+  record_id?: string;
+}
+
 export type FileFormat = "html" | "pdf";
 
 const read = async <T>(request: Promise<AxiosResponse<ApiResponse<T>>>): Promise<T> => (await request).data.data;
@@ -106,4 +179,24 @@ export const templateService = {
   /** Sends an email template to the person themselves, and gives back what the server says about it. */
   sendTest: async (id: string) =>
     (await apiClient.post(`${URL}/${id}/test`, hereAndNow(), 30_000)).data.message ?? "Sent to you",
+
+  /** What our details say for the person's newest record. */
+  sample: (module: string) =>
+    read(
+      apiClient.post<{ record: string; examples: Record<string, string> }>(`${URL}/sample`, {
+        module,
+        ...hereAndNow(),
+      }),
+    ),
+  /** Reads a JSON file or schema of another system. `list` is where the person says the records are. */
+  readFile: (input: { kind: TemplateKind; module: string; text: string; list?: string }) =>
+    read(apiClient.post<TheirFile>(`${URL}/read-file`, input, 30_000)),
+  /** One of their records as one of ours. Left out: the example that the mapping was made with. */
+  previewImport: (template: TemplateInput, record?: TheirRecord) =>
+    read(apiClient.post<{ fields: ImportedField[] }>(`${URL}/preview`, { ...template, record })),
+  /** What a file would add and change. Nothing is saved. */
+  checkImport: async (id: string, text: string) =>
+    (await read(apiClient.post<{ rows: ImportRow[] }>(`${URL}/${id}/import-check`, { text }, 60_000))).rows,
+  importFile: async (id: string, text: string) =>
+    (await read(apiClient.post<{ rows: ImportRow[] }>(`${URL}/${id}/import`, { text }, 180_000))).rows,
 };

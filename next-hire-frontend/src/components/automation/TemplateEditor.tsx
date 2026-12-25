@@ -24,7 +24,6 @@ import {
 } from "@/services/templateService";
 import { BlockFields } from "./BlockFields";
 import { DetailText } from "./DetailText";
-import { MappingFields } from "./MappingFields";
 import { TemplatePreview } from "./TemplatePreview";
 
 const MAX_BLOCKS = 60;
@@ -141,7 +140,7 @@ interface TemplateEditorProps {
   onSaved: () => Promise<void>;
 }
 
-/** Makes or changes one template, with the finished result beside it. */
+/** Makes or changes one email or document, with the finished result beside it. */
 export const TemplateEditor = ({ start, template, catalogue, onSaved }: TemplateEditorProps) => {
   const navigate = useNavigate();
   const [form, setForm] = useState(start);
@@ -149,7 +148,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
   const [savedId, setSavedId] = useState(template?.id);
   const saving = useAction();
   const testing = useAction();
-  const { kind, module, content } = form;
+  const { kind, module } = form;
   const kindName = (catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind).toLowerCase();
   const usedBy = template?.used_by ?? [];
 
@@ -246,29 +245,16 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
                 />
               </Field>
             </div>
-            {kind !== "mapping" && (
-              <DetailText
-                label={kind === "email" ? "Subject" : "Title"}
-                required
-                value={form.title}
-                onChange={(title) => change({ title })}
-                fields={recordFields(catalogue, module)}
-                maxLength={200}
-              />
-            )}
+            <DetailText
+              label={kind === "email" ? "Subject" : "Title"}
+              required
+              value={form.title}
+              onChange={(title) => change({ title })}
+              fields={recordFields(catalogue, module)}
+              maxLength={200}
+            />
           </SectionCard>
-          {kind === "mapping" ? (
-            <SectionCard title="Fields" tone="blue">
-              <MappingFields
-                fields={content.fields ?? []}
-                module={module}
-                catalogue={catalogue}
-                onChange={(fields) => setContent({ ...content, fields })}
-              />
-            </SectionCard>
-          ) : (
-            <Blocks {...shared} />
-          )}
+          <Blocks {...shared} />
           <PageFields {...shared} />
         </div>
         <div className="min-w-0 space-y-4 lg:sticky lg:top-4">

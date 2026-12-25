@@ -139,9 +139,59 @@ export interface TemplateContent {
   paper?: Paper;
 }
 
-/** The names a receiver expects, each with the text that goes there. */
+/** What can be done with a value on its way to a field. See CHANGES in mappings/changes.ts. */
+export type Change =
+  | "plain"
+  | "upper"
+  | "lower"
+  | "first_number"
+  | "last_number"
+  | "before_comma"
+  | "after_comma"
+  | "day_first"
+  | "month_first";
+
+/** A field that gets a value: from details in its text, a fixed text, or both. */
+export interface MappedField {
+  name: string;
+  text: string;
+  change?: Change;
+  /** Their word for something, and ours. */
+  values?: { from: string; to: string }[];
+  /** For when there is nothing to put there. */
+  otherwise?: string;
+}
+
+export type TheirType = "text" | "number" | "yes_no" | "date" | "list";
+export type TheirValue = string | number | boolean | null | (string | number | boolean)[];
+
+/** A field of another system's data. */
+export interface TheirField {
+  path: string;
+  type: TheirType;
+  example?: TheirValue;
+  required?: boolean;
+  /** The values it can have, when their schema says so. */
+  options?: string[];
+}
+
+/** How the data of another system looks. */
+export interface Theirs {
+  fields: TheirField[];
+  /** Where the records are in a file. "" is the whole file. See mappings/theirs.ts. */
+  list: string;
+}
+
+/**
+ * Links two sides. Going out ("mapping"), the fields have the receiver's names
+ * and the texts hold our details. Coming in ("import"), the fields are ours
+ * and the texts hold theirs.
+ */
 export interface MappingContent {
-  fields: { name: string; text: string }[];
+  fields: MappedField[];
+  theirs?: Theirs;
+  /** Coming in: their field that tells records apart, so that the same one isn't added twice. */
+  key?: string;
 }
 
 export type FilledBlock =

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy, Pencil, Plus, Trash2, Workflow } from "lucide-react";
+import { Copy, FileInput, Pencil, Plus, Trash2, Workflow } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { IconButton } from "@/components/shared/IconButton";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -14,23 +14,28 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { useCatalogue, useTemplates } from "@/hooks/useAutomations";
 import { isAllowed } from "@/lib/access";
-import { moduleLabel, recordFields, templateUrls, toShownText } from "@/lib/automations";
+import { capitalize, moduleLabel, recordFields, templateUrls, toShownText } from "@/lib/automations";
 import { formatDateTime } from "@/lib/format";
 import { emptyTemplate } from "@/lib/templates";
 import type { Catalogue } from "@/services/automationService";
 import {
+  isMapping,
   templateService,
   type Starter,
   type Template,
   type TemplateInput,
   type TemplateKind,
 } from "@/services/templateService";
+import { BringInPage } from "./mapping/BringInPage";
+import { MappingEditor } from "./mapping/MappingEditor";
 import { KIND_ICONS, NewTemplateDialog, StartLinks } from "./NewTemplateDialog";
 import { TemplateEditor } from "./TemplateEditor";
 
 interface TemplatesPageProps {
   title: string;
   description: string;
+  /** What one of them is called, such as "mapping". */
+  noun: string;
   /** Which templates this page is for. */
   kinds: TemplateKind[];
 }
@@ -42,14 +47,18 @@ interface LoadedProps extends TemplatesPageProps {
   onChanged: () => Promise<void>;
 }
 
-const TONES: Record<TemplateKind, StatCardData["tone"]> = { email: "blue", document: "purple", mapping: "blue" };
+const TONES: Record<TemplateKind, StatCardData["tone"]> = {
+  email: "blue",
+  document: "purple",
+  import: "purple",
+  mapping: "blue",
+};
 
-const TemplateGrid = ({ kinds, templates, catalogue, onChanged }: Omit<LoadedProps, "title" | "description">) => {
+const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<LoadedProps, "title" | "description">) => {
   const navigate = useNavigate();
   const { runAndConfirm } = useAction();
   const confirm = useConfirm();
   const nameOfKind = (kind: TemplateKind) => catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind;
-  const isMapping = kinds.includes("mapping");
 
   const handleDelete = async (template: Template) => {
     const agreed = await confirm({
@@ -59,7 +68,7 @@ const TemplateGrid = ({ kinds, templates, catalogue, onChanged }: Omit<LoadedPro
       variant: "destructive",
     });
     if (!agreed) return;
-    const messages = { success: "Template deleted", failure: "Couldn't delete the template" };
+    const messages = { success: `${capitalize(noun)} deleted`, failure: `Couldn't delete the ${noun}` };
     if (await runAndConfirm(() => templateService.remove(template.id), messages)) await onChanged();
   };
 
@@ -80,19 +89,17 @@ const TemplateGrid = ({ kinds, templates, catalogue, onChanged }: Omit<LoadedPro
       filterable: false,
       link: ({ kind, id }) => templateUrls.edit(kind, id),
     },
-    ...(isMapping
+    { field: "kindName", headerName: "Kind", width: 160 },
+    ...(kinds.some(isMapping)
       ? []
-      : [
-          { field: "kindName", headerName: "Kind", width: 120 },
-          { field: "title", headerName: "Subject or title", width: 260, filterable: false },
-        ]),
+      : [{ field: "title", headerName: "Subject or title", width: 260, filterable: false }]),
     { field: "about", headerName: "About", width: 130 },
     {
       field: "used",
       headerName: "Used by",
       width: 200,
       filterable: false,
-      format: ({ used_by }) => used_by.join(", ") || "Nothing yet",
+      format: ({ kind, used_by }) => (kind === "import" ? "Files you bring in" : used_by.join(", ") || "Nothing yet"),
     },
     {
       field: "updated_at",
@@ -104,12 +111,19 @@ const TemplateGrid = ({ kinds, templates, catalogue, onChanged }: Omit<LoadedPro
     {
       field: "actions",
       headerName: "Actions",
-      width: 120,
+      width: kinds.includes("import") ? 160 : 120,
       sortable: false,
       filterable: false,
       sticky: "right",
       renderCell: (row) => (
         <div className="flex gap-1">
+          {row.kind === "import" && (
+            <IconButton
+              label="Bring in a file"
+              icon={FileInput}
+              onClick={() => navigate(templateUrls.bringIn(row.id))}
+            />
+          )}
           <IconButton label="Edit" icon={Pencil} onClick={() => navigate(templateUrls.edit(row.kind, row.id))} />
           <IconButton
             label="Make a copy"
@@ -134,7 +148,7 @@ const TemplateGrid = ({ kinds, templates, catalogue, onChanged }: Omit<LoadedPro
 };
 
 const TemplateOverview = ({ title, description, ...loaded }: LoadedProps) => {
-  const { kinds, templates, starters, catalogue } = loaded;
+  const { kinds, noun, templates, starters, catalogue } = loaded;
   const [starting, setStarting] = useState(false);
   const links = { kinds, starters, catalogue };
   return (
@@ -145,7 +159,7 @@ const TemplateOverview = ({ title, description, ...loaded }: LoadedProps) => {
         actions={
           <Button onClick={() => setStarting(true)}>
             <Plus />
-            New {kinds.length > 1 ? "template" : kinds[0]}
+            New {noun}
           </Button>
         }
       />
@@ -189,7 +203,7 @@ const startOf = (params: URLSearchParams, { kinds, catalogue, templates, starter
 
 /** The page of some kinds of templates: all of them, or one of them to write. */
 export const TemplatesPage = (props: TemplatesPageProps) => {
-  const { kinds, title, description } = props;
+  const { kinds, noun, title, description } = props;
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const catalogue = useCatalogue();
@@ -207,11 +221,11 @@ export const TemplatesPage = (props: TemplatesPageProps) => {
   }
   if (!catalogue.data || !stored.data) {
     return id ? (
-      <FormSkeleton label="Loading template" />
+      <FormSkeleton label={`Loading ${noun}`} />
     ) : (
       <div className="space-y-4">
         <PageHeader title={title} description={description} />
-        <TableSkeleton label="Loading templates" />
+        <TableSkeleton label={`Loading ${noun}s`} />
       </div>
     );
   }
@@ -229,15 +243,28 @@ export const TemplatesPage = (props: TemplatesPageProps) => {
   if (!template && id !== "new") {
     return (
       <RecordError
-        what="template"
+        what={noun}
         action={<Button onClick={() => navigate(templateUrls.list(kinds[0]))}>Back to {title}</Button>}
       />
     );
   }
+  if (template?.kind === "import" && params.has("import")) {
+    return (
+      <BringInPage
+        key={template.id}
+        template={template}
+        catalogue={loaded.catalogue}
+        onBack={() => navigate(templateUrls.list("import"))}
+        onEdit={() => navigate(templateUrls.edit("import", template.id))}
+      />
+    );
+  }
+  const start = template ?? startOf(params, loaded);
+  const Editor = isMapping(start.kind) ? MappingEditor : TemplateEditor;
   return (
-    <TemplateEditor
+    <Editor
       key={params.toString()}
-      start={template ?? startOf(params, loaded)}
+      start={start}
       template={template}
       catalogue={loaded.catalogue}
       onSaved={stored.refresh}

@@ -1,4 +1,5 @@
 import type { AutomationAttributes, AutomationTemplateAttributes, EventSource } from "../models/Automation";
+import { CHANGES } from "./mappings/changes";
 import type { Action, Block, Paper, TaskAction, Timing } from "./types";
 
 type Choices<Key extends string> = { key: Key; label: string; description?: string }[];
@@ -45,8 +46,18 @@ export const CHOICES = {
   templates: [
     { key: "email", label: "Email", description: "A subject and a text, sent by an automation" },
     { key: "document", label: "Document", description: "A page to print, download or attach to an email" },
-    { key: "mapping", label: "Mapping", description: "Our details under the names another system expects" },
+    {
+      key: "import",
+      label: "Incoming mapping",
+      description: "The JSON of another organisation or website becomes your jobs or candidates",
+    },
+    {
+      key: "mapping",
+      label: "Outgoing mapping",
+      description: "Your details go out under the names that another system expects",
+    },
   ] satisfies Choices<AutomationTemplateAttributes["kind"]>,
+  changes: CHANGES,
   blocks: [
     { key: "text", label: "Text" },
     { key: "heading", label: "Heading" },

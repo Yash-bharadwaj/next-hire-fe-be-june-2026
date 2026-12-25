@@ -15,7 +15,7 @@ import type {
   WebhookAction,
 } from "@/services/automationService";
 import type { TeamMember } from "@/services/recruiterService";
-import type { Template, TemplateKind } from "@/services/templateService";
+import { isMapping, type Template, type TemplateKind } from "@/services/templateService";
 
 /** The lines of a menu that the server sent, for a dropdown. */
 export const toOptions = <Key extends string>(choices: Choice<Key>[]) =>
@@ -410,9 +410,10 @@ export type ManagerView = (typeof MANAGER_VIEWS)[number];
 /** The addresses of the templates: mappings have a page of their own. */
 export const templateUrls = {
   list: (kind: TemplateKind) =>
-    kind === "mapping" ? `${SETTINGS}?tab=mapping-builder` : "/dashboard/communication-manager",
-  edit: (kind: TemplateKind, id: string) =>
-    kind === "mapping" ? `${SETTINGS}?tab=mapping-builder&template=${id}` : `${templateUrls.list(kind)}?template=${id}`,
+    isMapping(kind) ? `${SETTINGS}?tab=mapping-builder` : "/dashboard/communication-manager",
+  edit: (kind: TemplateKind, id: string) => `${templateUrls.list(kind)}${isMapping(kind) ? "&" : "?"}template=${id}`,
+  /** Brings in a file through an incoming mapping. */
+  bringIn: (id: string) => `${templateUrls.edit("import", id)}&import=1`,
   /** Empty, or as a copy of an example or another template. */
   create: (kind: TemplateKind, from: { starter?: string; copy?: string } = {}) =>
     `${templateUrls.edit(kind, "new")}&${new URLSearchParams({ kind, ...from })}`,

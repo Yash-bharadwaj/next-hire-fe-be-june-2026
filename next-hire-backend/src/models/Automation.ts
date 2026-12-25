@@ -230,7 +230,7 @@ AutomationConnection.init(
   },
 );
 
-export const TEMPLATE_KINDS = ["email", "document", "mapping"] as const;
+export const TEMPLATE_KINDS = ["email", "document", "mapping", "import"] as const;
 
 /** Written once and filled with a record's details each time: an email, a document, or the names a receiver expects. */
 export interface AutomationTemplateAttributes {
@@ -277,6 +277,42 @@ AutomationTemplate.init(
     modelName: "AutomationTemplate",
     tableName: "automation_templates",
     indexes: [{ fields: ["created_by"] }],
+  },
+);
+
+/** Remembers which record of ours came from which one of theirs, so that a later file changes it instead of adding it again. */
+interface ImportedRecordAttributes {
+  id: string;
+  template_id: string;
+  /** What tells their records apart, in small letters. */
+  their_key: string;
+  record_id: string;
+}
+
+export class ImportedRecord extends Model<ImportedRecordAttributes, Optional<ImportedRecordAttributes, "id">> {
+  declare id: string;
+  declare template_id: string;
+  declare their_key: string;
+  declare record_id: string;
+}
+
+ImportedRecord.init(
+  {
+    id,
+    template_id: {
+      type: DataTypes.UUID,
+      allowNull: false,
+      references: { model: AutomationTemplate, key: "id" },
+      onDelete: "CASCADE",
+    },
+    their_key: { type: DataTypes.STRING(250), allowNull: false },
+    record_id: { type: DataTypes.UUID, allowNull: false },
+  },
+  {
+    sequelize,
+    modelName: "ImportedRecord",
+    tableName: "imported_records",
+    indexes: [{ unique: true, fields: ["template_id", "their_key"] }],
   },
 );
 

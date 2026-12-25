@@ -57,6 +57,13 @@ const RESULTS_PER_GROUP = 5;
 
 const personName = (row: FoundRow) => [row.first_name, row.last_name].filter(Boolean).join(" ") || row.email;
 
+/** "Output 13" means that output, so what is called just that comes before what only mentions it. */
+const byName = (results: Record<string, SearchResult[]>, term: string): [string, SearchResult[]][] => {
+  const isCalled = ([, items]: [string, SearchResult[]]) =>
+    items.some(({ title }) => title.toLowerCase().startsWith(term.toLowerCase()));
+  return Object.entries(results).sort((one, other) => Number(isCalled(other)) - Number(isCalled(one)));
+};
+
 const listWithSearch = (path: string, text: string) => `${path}?search=${encodeURIComponent(text)}`;
 
 /** The records each kind of user can look up from the top bar. */
@@ -124,7 +131,7 @@ const SOURCES: Record<string, SearchSource[]> = {
       toResult: ({ id, name, kind }) => ({
         id,
         title: name,
-        detail: capitalize(kind),
+        detail: kind === "import" ? "Incoming mapping" : capitalize(kind),
         url: templateUrls.edit(kind, id),
       }),
     },
@@ -282,7 +289,7 @@ export function GlobalSearch() {
         <CommandInput placeholder="Search everything..." value={text} onValueChange={setText} />
         <CommandList>
           <CommandEmpty>{emptyMessage}</CommandEmpty>
-          {Object.entries(results).map(
+          {byName(results, term).map(
             ([heading, items]) =>
               items.length > 0 && (
                 <CommandGroup key={heading} heading={heading}>

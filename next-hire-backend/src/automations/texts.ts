@@ -2,11 +2,18 @@ import { findField, MODULES, type ModuleKey } from "./catalogue";
 import type { AutomationContext, FilledPlace } from "./types";
 
 /** "{{candidate.first_name}}" in a text stands for that detail of the record. */
-const PLACE = /\{\{\s*([\w.]+)\s*\}\}/g;
-const ONLY_A_PLACE = /^\s*\{\{\s*([\w.]+)\s*\}\}\s*$/;
+const PLACE = /\{\{([^{}]+)\}\}/g;
+const ONLY_A_PLACE = /^\s*\{\{([^{}]+)\}\}\s*$/;
+
+/** Puts something in each place of a text. */
+export const fillPlaces = (text: string, wordsFor: (path: string) => string): string =>
+  text.replace(PLACE, (_whole, path: string) => wordsFor(path.trim())).trim();
+
+/** For a text that is nothing but one place: which one. */
+export const onlyPlaceIn = (text: string): string | undefined => ONLY_A_PLACE.exec(text)?.[1].trim();
 
 /** The fields that a text mentions, such as "candidate.first_name". */
-export const fieldsIn = (text: string): string[] => [...text.matchAll(PLACE)].map(([, path]) => path);
+export const fieldsIn = (text: string): string[] => [...text.matchAll(PLACE)].map(([, path]) => path.trim());
 
 /** These dates come with a time of day. All others are a day, which is the same everywhere. */
 const WITH_TIME = new Set(["interview.scheduled_at", "submission.submitted_at"]);
@@ -58,16 +65,14 @@ export const createFiller = (module: ModuleKey, context: AutomationContext, time
 
   return {
     fill: (text: string): string =>
-      text
-        .replace(PLACE, (_whole, path: string) => {
-          const value = words(path);
-          filled.set(path, value);
-          return value;
-        })
-        .trim(),
+      fillPlaces(text, (path) => {
+        const value = words(path);
+        filled.set(path, value);
+        return value;
+      }),
     /** For a text that is nothing but one detail: that detail as data, so a number stays a number. */
     valueOf: (text: string): unknown => {
-      const path = ONLY_A_PLACE.exec(text)?.[1];
+      const path = onlyPlaceIn(text);
       if (!path) return undefined;
       const value = raw(path);
       const isDay = value !== null && findField(module, path)?.type === "date" && !WITH_TIME.has(path);

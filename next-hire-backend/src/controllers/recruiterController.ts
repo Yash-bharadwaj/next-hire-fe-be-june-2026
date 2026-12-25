@@ -1,4 +1,4 @@
-import { DEFAULT_COUNTRY } from "../utils/country";
+import { createJobFor } from "../services/newRecords";
 import { Response } from "express";
 import { literal, Op } from "sequelize";
 import {
@@ -305,113 +305,20 @@ export const reestimateJobPayRate = asyncHandler(async (req: AuthenticatedReques
 
 // Create a new job
 export const createJob = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const userId = req.user?.userId;
-  const {
-    title,
-    description,
-    external_description,
-    company_name,
-    location,
-    city,
-    state,
-    country,
-    job_type,
-    salary_min,
-    salary_max,
-    salary_currency,
-    bill_rate_min,
-    bill_rate_max,
-    experience_min,
-    experience_max,
-    required_skills,
-    preferred_skills,
-    education_requirements,
-    work_schedule,
-    priority,
-    positions_available,
-    max_submissions_allowed,
-    vendor_eligible,
-    remote_work_allowed,
-    start_date,
-    end_date,
-    application_deadline,
-    assigned_to,
-    business_partner_id,
-    client_contact_id,
-    primary_recruiter_id,
-    account_manager_id,
-    status, // Allow status to be set from frontend
-  } = req.body;
+  const userId = req.user!.userId;
+  const job = await createJobFor(userId, req.body);
+  logger.info(`Job created successfully: ${job.job_id} by user ${userId}`);
 
-  // The Client dropdown sends business_partner_id; company_name (used by
-  // every other job listing/display) is kept in sync from the partner's
-  // name rather than trusted from the client, so the two can never drift.
-  let resolvedCompanyName = company_name;
-  if (business_partner_id) {
-    const client = await BusinessPartner.findByPk(business_partner_id);
-    if (!client) {
-      throw createError("Selected client was not found", 400);
-    }
-    resolvedCompanyName = client.name;
-  }
+  res.status(201).json({
+    success: true,
+    message: "Job created successfully",
+    data: job,
+  });
 
-  try {
-    const job = await Job.create({
-      title,
-      description,
-      external_description,
-      company_name: resolvedCompanyName,
-      business_partner_id: business_partner_id || undefined,
-      client_contact_id: client_contact_id || undefined,
-      location,
-      city,
-      state,
-      country: country || DEFAULT_COUNTRY,
-      job_type,
-      salary_min,
-      salary_max,
-      salary_currency: salary_currency || "USD",
-      bill_rate_min,
-      bill_rate_max,
-      experience_min,
-      experience_max,
-      required_skills: required_skills || [],
-      preferred_skills: preferred_skills || [],
-      education_requirements,
-      work_schedule: work_schedule || undefined,
-      priority: priority || "medium",
-      positions_available: positions_available || 1,
-      max_submissions_allowed,
-      vendor_eligible: vendor_eligible !== false, // Default to true
-      remote_work_allowed: remote_work_allowed || false,
-      start_date,
-      end_date,
-      application_deadline,
-      created_by: userId!,
-      primary_recruiter_id: primary_recruiter_id || undefined,
-      account_manager_id: account_manager_id || undefined,
-      // "Assigned To" defaults to the Primary Recruiter when not set
-      // explicitly, falling back to whoever is creating the job.
-      assigned_to: assigned_to || primary_recruiter_id || userId,
-      status: status || "active", // Use provided status or default to active
-    });
-
-    logger.info(`Job created successfully: ${job.job_id} by user ${userId}`);
-
-    res.status(201).json({
-      success: true,
-      message: "Job created successfully",
-      data: job,
-    });
-
-    // Fire-and-forget: don't make job creation wait on the AI call.
-    runInBackground("pay rate estimate", async () => {
-      if (await mayUseAi(userId)) await triggerPayRateEstimation(job.id, userId!);
-    });
-  } catch (error) {
-    logger.error("Error creating job:", error);
-    throw error; // Let asyncHandler handle it
-  }
+  // Fire-and-forget: don't make job creation wait on the AI call.
+  runInBackground("pay rate estimate", async () => {
+    if (await mayUseAi(userId)) await triggerPayRateEstimation(job.id, userId);
+  });
 });
 
 // Update a job

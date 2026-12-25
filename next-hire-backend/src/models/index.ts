@@ -32,6 +32,7 @@ import {
   AutomationStep,
   AutomationTemplate,
   AutomationTimer,
+  ImportedRecord,
 } from "./Automation";
 import { Notification } from "./Notification";
 
@@ -221,6 +222,7 @@ export {
   AutomationStep,
   AutomationTemplate,
   AutomationTimer,
+  ImportedRecord,
   Notification,
   sequelize,
 };

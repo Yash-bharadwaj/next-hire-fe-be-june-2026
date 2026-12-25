@@ -1,0 +1,128 @@
+import type { ValidationChain } from "express-validator";
+import type { Model, Transaction } from "sequelize";
+import { editableFields } from "../../access/fields";
+import type { RuleName } from "../../access/rules";
+import { Candidate, User } from "../../models";
+import { createCandidateFor, createJobFor } from "../../services/newRecords";
+import { newCandidateRules, newJobRules } from "../../validation/newRecords";
+import { findField, MODULES, typeOf, type ModuleField, type ModuleKey } from "../catalogue";
+
+/** A field of ours that data from outside can fill. */
+export interface TargetField extends Pick<ModuleField, "name" | "label" | "type" | "options"> {
+  isRequired?: boolean;
+  /** What a new record gets when there is nothing to put here. */
+  usual?: string;
+  hint?: string;
+  longest?: number;
+}
+
+export interface Target {
+  module: ModuleKey;
+  label: string;
+  fields: TargetField[];
+  /** What a new record must meet: the same as in the app's own form. */
+  rules: ValidationChain[];
+  /** What someone needs to add such a record. */
+  addRule: RuleName;
+  create: (
+    userId: string,
+    values: Record<string, unknown>,
+    extra: { password?: string; transaction: Transaction },
+  ) => Promise<Model>;
+  /** Changes one that came from the same place before. Left out: it stays as it is. */
+  update?: (record: Model, values: Record<string, unknown>, transaction: Transaction) => Promise<unknown>;
+  /** One of ours that has nothing to do with this mapping, but is the same person. */
+  findSame?: (values: Record<string, unknown>) => Promise<string | undefined>;
+}
+
+type About = Partial<Omit<TargetField, "name" | "type" | "options">>;
+
+const fieldsFor = (module: ModuleKey, about: Record<string, About>): TargetField[] =>
+  Object.entries(about).map(([name, more]) => {
+    const known = findField(module, `${module}.${name}`);
+    const type = known ?? typeOf(MODULES[module].model, name);
+    return {
+      name,
+      label: known?.label ?? name,
+      type: type.type,
+      ...(type.options && { options: type.options }),
+      ...more,
+    };
+  });
+
+/** What data from outside can become. A further kind of record is added here. */
+export const TARGETS: Partial<Record<ModuleKey, Target>> = {
+  job: {
+    module: "job",
+    label: "Jobs",
+    rules: newJobRules,
+    addRule: "job.create",
+    fields: fieldsFor("job", {
+      title: { isRequired: true, longest: 200 },
+      description: { isRequired: true, label: "Description", hint: "Only your team sees this one." },
+      external_description: {
+        label: "Description for candidates",
+        hint: "Candidates and vendors see only this one. It can be the same field.",
+      },
+      company_name: { isRequired: true, longest: 255 },
+      location: { isRequired: true, longest: 255 },
+      job_type: { isRequired: true },
+      status: { usual: "draft", hint: "Draft, when left empty, so that you can check it before others see it." },
+      city: { longest: 255 },
+      state: { longest: 255 },
+      country: { longest: 255 },
+      remote_work_allowed: {},
+      required_skills: {},
+      preferred_skills: { label: "Preferred skills" },
+      experience_min: {},
+      experience_max: {},
+      education_requirements: { label: "Education", longest: 255 },
+      salary_min: {},
+      salary_max: {},
+      salary_currency: { usual: "USD", longest: 3, hint: "Three letters, such as INR." },
+      positions_available: { usual: "1" },
+      priority: { usual: "medium" },
+      work_schedule: { label: "Work schedule" },
+      start_date: {},
+      end_date: { label: "End date" },
+      application_deadline: {},
+    }),
+    create: (userId, values, { transaction }) =>
+      createJobFor(userId, { ...values, status: values.status ?? "draft" }, transaction),
+    update: (record, values, transaction) => record.update(editableFields("job", values), { transaction }),
+  },
+  candidate: {
+    module: "candidate",
+    label: "Candidates",
+    rules: newCandidateRules,
+    addRule: "candidate.add",
+    fields: fieldsFor("candidate", {
+      first_name: { isRequired: true, longest: 100 },
+      last_name: { isRequired: true, longest: 100 },
+      email: { isRequired: true, longest: 255, hint: "Whoever is here already with this address stays as they are." },
+      phone: { longest: 255 },
+      location: { longest: 255 },
+      skills: {},
+      experience_years: {},
+      availability_status: { usual: "available" },
+      current_salary: {},
+      expected_salary: {},
+      linkedin_url: { longest: 255 },
+      bio: { label: "About them" },
+    }),
+    // Their profile is theirs, so a later file doesn't change it.
+    create: createCandidateFor,
+    findSame: async ({ email }) => {
+      const user = await User.findOne({ where: { email: String(email).toLowerCase() }, attributes: ["id"] });
+      if (!user) return undefined;
+      const candidate = await Candidate.findOne({ where: { user_id: user.id }, attributes: ["id"] });
+      // Someone else's account, such as a colleague's, can't become a candidate.
+      return candidate?.id ?? "";
+    },
+  },
+};
+
+export const findTarget = (module: string): Target | undefined =>
+  Object.values(TARGETS).find((target) => target.module === module);
+
+export const IMPORTS = Object.values(TARGETS).map(({ module, label, fields }) => ({ module, label, fields }));

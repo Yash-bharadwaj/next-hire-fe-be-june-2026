@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeftRight, FileText, Mail } from "lucide-react";
+import { FileInput, FileOutput, FileText, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { templateUrls } from "@/lib/automations";
@@ -9,7 +9,8 @@ import type { Starter, TemplateKind } from "@/services/templateService";
 export const KIND_ICONS: Record<TemplateKind, LucideIcon> = {
   email: Mail,
   document: FileText,
-  mapping: ArrowLeftRight,
+  import: FileInput,
+  mapping: FileOutput,
 };
 
 const StartLink = ({ kind, to, title, text }: { kind: TemplateKind; to: string; title: string; text?: string }) => {

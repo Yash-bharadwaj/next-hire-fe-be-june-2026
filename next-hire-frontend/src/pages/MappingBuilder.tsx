@@ -1,11 +1,12 @@
 import { TemplatesPage } from "@/components/automation/TemplatesPage";
 
-/** Settings > Extensibility > Mapping Builder: our details under the names that other systems expect. */
+/** Settings > Extensibility > Mapping Builder: links the fields of another system to ours, in both directions. */
 const MappingBuilder = () => (
   <TemplatesPage
     title="Mapping Builder"
-    description="Send your details under the names that another system expects"
-    kinds={["mapping"]}
+    description="Link the fields of another organisation or website to yours"
+    noun="mapping"
+    kinds={["import", "mapping"]}
   />
 );
 

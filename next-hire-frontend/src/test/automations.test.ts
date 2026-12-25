@@ -10,7 +10,7 @@ import {
   toStoredText,
   withEvent,
 } from "@/lib/automations";
-import { emptyTemplate, fieldsFromExample, listOptions, templateGap } from "@/lib/templates";
+import { emptyTemplate, listOptions, templateGap } from "@/lib/templates";
 import type { AutomationInput, Catalogue, Connection, Timing } from "@/services/automationService";
 import type { Template, TemplateInput } from "@/services/templateService";
 
@@ -88,7 +88,9 @@ const catalogue: Catalogue = {
     blocks: [],
     paper_sizes: [{ key: "A4", label: "A4" }],
     paper_directions: [{ key: "portrait", label: "Upright" }],
+    changes: [],
   },
+  imports: [],
   lists: [{ key: "job.submissions", module: "job", label: "Submissions of the job" }],
   first_ideas: [],
 };
@@ -209,17 +211,5 @@ describe("templates", () => {
   it("offer the lists of their record", () => {
     expect(listOptions(catalogue, "job").map(({ label }) => label)).toEqual(["Submissions of the job"]);
     expect(listOptions(catalogue, "submission").map(({ value }) => value)).toEqual(["submission.skills"]);
-  });
-
-  it("read the names from an example, with the details they know", () => {
-    const example = '{ "worker": { "Phone": "", "candidate_phone": 1 }, "job.priority": "", "other": [1] }';
-    expect(fieldsFromExample(example, catalogue, "submission")).toEqual([
-      { name: "worker.Phone", text: "{{candidate.phone}}" },
-      { name: "worker.candidate_phone", text: "{{candidate.phone}}" },
-      { name: "job.priority", text: "{{job.priority}}" },
-      { name: "other", text: "" },
-    ]);
-    expect(fieldsFromExample("not json", catalogue, "job")).toBeUndefined();
-    expect(fieldsFromExample("{}", catalogue, "job")).toBeUndefined();
   });
 });
