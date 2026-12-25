@@ -9,7 +9,7 @@ import { likeOp } from "../utils/searchOperators";
 import { buildPagination, parseListQuery, parsePaging, searchAny } from "../utils/listQuery";
 import { buildJobSearch, JOB_SEARCH_FIELDS } from "../utils/jobSearch";
 import { countSubmissionsBy } from "../utils/submissionCounts";
-import { vendorJobScope } from "../utils/jobPermissions";
+import { vendorJobScope, isPastDeadline } from "../utils/jobPermissions";
 import { assertUsableFileReference } from "../services/fileAccessService";
 import type { Conditions } from "../types/records";
 import type { SubmissionCreationAttributes } from "../models/Submission";
@@ -159,7 +159,7 @@ export const getJobDetails = asyncHandler(async (req: AuthenticatedRequest, res:
   }
 
   // Check if application deadline has passed
-  if (job.application_deadline && new Date() > job.application_deadline) {
+  if (isPastDeadline(job.application_deadline)) {
     throw createError("Application deadline has passed", 403);
   }
 
@@ -210,7 +210,7 @@ export const submitCandidate = asyncHandler(async (req: AuthenticatedRequest, re
   }
 
   // Check application deadline
-  if (job.application_deadline && new Date() > job.application_deadline) {
+  if (isPastDeadline(job.application_deadline)) {
     throw createError("Application deadline has passed", 403);
   }
 

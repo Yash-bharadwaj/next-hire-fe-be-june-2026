@@ -238,6 +238,10 @@ export default function JobDetail() {
                   <Button className="w-full" size="lg" variant="outline" disabled>
                     Applied already
                   </Button>
+                ) : job.deadline_passed ? (
+                  <Button className="w-full" size="lg" variant="outline" disabled>
+                    Closed
+                  </Button>
                 ) : (
                   <Button onClick={handleApply} className="w-full" size="lg" disabled={mySubsLoading}>
                     Apply Now
@@ -246,12 +250,14 @@ export default function JobDetail() {
                 <p className="text-sm text-muted-foreground text-center">
                   {hasApplied
                     ? "You have already applied to this job."
-                    : "Complete your application with detailed form"}
+                    : job.deadline_passed
+                      ? "The last day to apply has passed."
+                      : "Complete your application with detailed form"}
                 </p>
               </CardContent>
             </Card>
           )}
-          {may("job.submitCandidate") && job.vendor_eligible && job.status === "active" && (
+          {may("job.submitCandidate") && job.vendor_eligible && job.status === "active" && !job.deadline_passed && (
             <Card>
               <CardHeader>
                 <CardTitle>Submit a candidate</CardTitle>

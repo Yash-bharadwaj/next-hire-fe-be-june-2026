@@ -9,7 +9,7 @@ import { ExportMenu } from "@/components/shared/ExportMenu";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { getStatusLabel } from "@/lib/status";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
 import { useCallback, useState, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -118,6 +118,7 @@ const toJobRow = (job: Job) => ({
   type: getStatusLabel("jobType", job.job_type),
   salary: formatPay(job),
   status: job.status,
+  deadlinePassed: job.deadline_passed,
   priority: job.priority,
   assignedTo: formatPersonName(job.assignee) || "Unassigned",
   submissions: job.submission_count || 0,
@@ -397,7 +398,14 @@ const Jobs = () => {
       filterLabel: (value) => getStatusLabel("job", value),
       headerName: "Status",
       width: 120,
-      renderCell: (row) => <StatusBadge kind="job" value={row.status} />,
+      renderCell: (row) =>
+        row.status === "active" && row.deadlinePassed ? (
+          <span title="Active, but candidates, vendors and visitors no longer find it">
+            <ToneBadge tone="orange">Deadline passed</ToneBadge>
+          </span>
+        ) : (
+          <StatusBadge kind="job" value={row.status} />
+        ),
     },
     {
       field: "company",

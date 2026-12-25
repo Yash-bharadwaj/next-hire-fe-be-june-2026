@@ -426,13 +426,20 @@ Found by trying the 60 routes left out of the first search, and by the check on 
 - [x] 15.11 Candidates and vendors got email addresses and account ids of recruiters next to a job, such as the reviewer, the interviewer and whoever created a record. They now get names only, on every route. The names of these fields come from the database models, so a new one is covered too. The placement page keeps the recruiter's address on purpose.
 - [x] 15.12 "Try again" on Business Partners also reloads the number tiles, and the vendor Job Board marks featured jobs.
 
+## After going live (25 December)
+
+- [x] 16.1 Recruiters see "Deadline passed" on an active job that candidates, vendors and visitors no longer find, in the job list and on its page. The public page says it is closed instead of offering to apply.
+- [x] 16.2 A job stays open for the whole of its last day. It used to close as that day began.
+- [x] 16.3 A document stays valid for the whole of its last day too, and on a phone the counts above the documents no longer touch the search box.
+- [ ] 16.4 Pages opened directly answer with status 200 instead of 404. Written in `infrastructure-stack.ts`; needs a `cdk deploy`.
+- [ ] 16.5 Database backups are kept for 7 days instead of 1. Same file, same deployment.
+
 **Left open**
 
 - "Company" sign-up stays open to anyone, and companies share the same data, as decided on 25 December ("for now"). So any new company account can search everyone's candidates and read client names and contacts. Look at this once more before real customer data goes in.
 - `tar`, used only while installing `sqlite3`, has a known weakness. The fix needs a version `sqlite3` doesn't accept yet; check again before release.
 - A withdrawn application is stored as "Rejected". Its own status needs a change to the live database, so it belongs with the new features.
 - Pages marked "This page shows sample data" are not connected to the server yet. Connecting them is new work.
-- On a phone, the "Expired" count on an interview's Documents tab sits right against the search box.
 - Assumed, not decided yet: when a job has no external description, the internal one stays hidden from candidates, vendors and visitors.
 
 ---

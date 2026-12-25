@@ -42,6 +42,7 @@ export const JOB_LIST_ATTRIBUTES: (string | ProjectionAlias)[] = [
   "start_date",
   "end_date",
   "application_deadline",
+  "deadline_passed",
   "created_by",
   "assigned_to",
   "primary_recruiter_id",

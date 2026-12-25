@@ -7,7 +7,7 @@ import { IconButton } from "@/components/shared/IconButton";
 import { SearchInput } from "@/components/shared/SearchInput";
 import { ToneBadge } from "@/components/shared/StatusBadge";
 import { useState } from "react";
-import { format, parseISO, differenceInDays, isBefore } from "date-fns";
+import { differenceInDays, endOfDay, format, isBefore, parseISO } from "date-fns";
 import {
   FileText,
   Upload,
@@ -88,7 +88,7 @@ type DocStatus = "active" | "expiring" | "expired";
 const getDocumentStatus = (validTo?: string): DocStatus => {
   if (!validTo) return "active";
   const expiryDate = parseISO(validTo);
-  if (isBefore(expiryDate, new Date())) return "expired";
+  if (isBefore(endOfDay(expiryDate), new Date())) return "expired";
   if (differenceInDays(expiryDate, new Date()) <= 30) return "expiring";
   return "active";
 };
@@ -337,7 +337,7 @@ export const DocumentsPanel = ({
           {canEdit && <UploadDocumentDialog open={showUpload} onOpenChange={setShowUpload} onUpload={handleUpload} />}
         </div>
 
-        <div className="flex items-center justify-between pt-4 border-t">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t">
           <div className="flex items-center gap-4 text-sm">
             <span className="text-green-600">Active: {statusCounts.active}</span>
             <span className="text-yellow-600">Expiring: {statusCounts.expiring}</span>
