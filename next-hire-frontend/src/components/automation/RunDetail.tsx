@@ -47,7 +47,7 @@ export const RunDetail = ({ id }: { id: string }) => {
   if (!run || !catalogue.data) return <DetailSkeleton label="Loading activity" />;
 
   const handleRetry = async () => {
-    const messages = { success: "Sending again", failure: "Couldn't send again" };
+    const messages = { success: "Trying again", failure: "Couldn't try again" };
     if (await act(() => automationService.retry(id), messages)) query.refresh();
   };
 

@@ -12,12 +12,35 @@ export interface CatalogueField {
   options?: string[];
   /** Personal or pay details, which are only sent when someone ticks them. */
   isPrivate?: boolean;
+  /** Kept on another record, so a change of it is no event. */
+  isElsewhere?: boolean;
 }
 
 export interface CatalogueModule {
   key: string;
   label: string;
   fields: CatalogueField[];
+}
+
+export type TimeUnit = "minutes" | "hours" | "days";
+
+export interface Wait {
+  amount: number;
+  unit: TimeUnit;
+}
+
+/** How far from a date, or for how long nothing has happened. "On the day itself" is 0 days after. */
+export interface Timing extends Wait {
+  direction: "before" | "after";
+}
+
+/** An event that time brings about. */
+export interface TimedEvent {
+  /** The event in a sentence, with the timing in place of "{time}". */
+  phrase: string;
+  kind: "date" | "silence";
+  units: TimeUnit[];
+  usual: Timing;
 }
 
 export interface CatalogueEvent {
@@ -31,12 +54,16 @@ export interface CatalogueEvent {
   field?: string;
   from?: string;
   to?: string[];
+  time?: TimedEvent;
+  can_email_candidate?: boolean;
 }
 
 export interface Catalogue {
   modules: CatalogueModule[];
   events: CatalogueEvent[];
   operators: { key: string; label: string; types: FieldType[] }[];
+  /** Whether the app's email account is set up. */
+  can_send_email?: boolean;
 }
 
 export interface Condition {
@@ -46,19 +73,58 @@ export interface Condition {
   value?: string | number | boolean;
 }
 
-export interface WebhookAction {
+interface AnyAction {
+  /** How long after the event it is done. Left out: right away. */
+  wait?: Wait;
+}
+
+export interface WebhookAction extends AnyAction {
   kind: "webhook";
   connection_id: string;
   /** Private fields to send as well, such as "candidate.phone". */
   include?: string[];
 }
 
+/*
+ * `to` is "me", "recruiter" (the job's), "candidate" or the id of a colleague.
+ * Texts name details as "{{candidate.first_name}}".
+ */
+
+export interface EmailAction extends AnyAction {
+  kind: "email";
+  to: string;
+  title: string;
+  text: string;
+}
+
+export interface TaskAction extends AnyAction {
+  kind: "task";
+  to: string;
+  title: string;
+  text?: string;
+  priority: "low" | "medium" | "high";
+  due_in_days?: number;
+}
+
+export interface NoticeAction extends AnyAction {
+  kind: "notice";
+  to: string;
+  title: string;
+}
+
+export type Action = WebhookAction | EmailAction | TaskAction | NoticeAction;
+export type ActionKind = Action["kind"];
+
 export interface AutomationInput {
   name: string;
   event_type: string;
+  /** Only for an event that is about time. */
+  timing?: Timing | null;
+  /** Where the owner is, for the dates and times in texts. */
+  time_zone?: string | null;
   match: "all" | "any";
   conditions: Condition[];
-  actions: WebhookAction[];
+  actions: Action[];
   is_active: boolean;
 }
 
@@ -128,9 +194,10 @@ export interface AutomationRun extends WithAccess {
 export interface RunStep {
   id: string;
   status: Exclude<RunStatus, "not_met">;
-  action: WebhookAction;
+  action: Action;
   connection_name?: string;
-  request: { url: string; body: string } | null;
+  /** What was sent or made. */
+  request: { url: string; body: string } | { to: string; title: string; text?: string } | null;
   attempts: { at: string; ms: number; status?: number; answer?: string; problem?: RunProblem }[];
   problem?: RunProblem | null;
   next_attempt_at: string | null;
@@ -140,7 +207,7 @@ export interface RunStep {
 export interface AutomationRunDetail extends AutomationRun {
   /** When the event happened. Empty for a test. */
   event: { created_at: string } | null;
-  context: { changes: Record<string, { from: unknown; to: unknown }> };
+  context: { changes: Record<string, { from: unknown; to: unknown }>; timing?: Timing };
   checks: { condition: Condition; actual: unknown; met: boolean }[];
   steps: RunStep[];
 }

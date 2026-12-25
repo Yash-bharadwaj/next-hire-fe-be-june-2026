@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Plus, Send, Trash2 } from "lucide-react";
+import { Bell, ListTodo, Mail, Plus, Send, Trash2, Webhook, type LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Field } from "@/components/shared/Field";
@@ -16,34 +16,43 @@ import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useCatalogue, useConnections } from "@/hooks/useAutomations";
 import {
-  automationParts,
+  ACTION_NAMES,
   automationUrls,
   eventFields,
   eventText,
   findEvent,
   findGap,
+  newAction,
+  suggestName,
   withEvent,
 } from "@/lib/automations";
 import {
   automationService,
+  type Action,
+  type ActionKind,
   type Automation,
   type AutomationInput,
   type AutomationRunDetail,
   type Catalogue,
   type Condition,
   type Connection,
-  type WebhookAction,
 } from "@/services/automationService";
+import { ActionFields } from "./ActionFields";
 import { AutomationSentence } from "./AutomationSentence";
 import { ConditionRow } from "./ConditionRow";
 import { EventDialog } from "./EventDialog";
 import { RunOutcome } from "./RunOutcome";
 import { RunPath } from "./RunPath";
-import { WebhookFields } from "./WebhookFields";
+import { TimingFields } from "./TimingFields";
 
 const MAX_CONDITIONS = 10;
 const MAX_ACTIONS = 5;
-const NEW_ACTION: WebhookAction = { kind: "webhook", connection_id: "", include: [] };
+const ACTION_KINDS: { kind: ActionKind; icon: LucideIcon }[] = [
+  { kind: "email", icon: Mail },
+  { kind: "task", icon: ListTodo },
+  { kind: "notice", icon: Bell },
+  { kind: "webhook", icon: Webhook },
+];
 
 const replaceAt = <T,>(list: T[], index: number, entry: T) => list.map((old, i) => (i === index ? entry : old));
 const removeAt = <T,>(list: T[], index: number) => list.filter((_, i) => i !== index);
@@ -78,9 +87,10 @@ const AutomationForm = ({
   const [form, setForm] = useState<AutomationInput>(() => ({
     name: automation?.name ?? "",
     event_type: automation?.event_type ?? startEvent,
+    timing: automation?.timing ?? findEvent(catalogue, startEvent)?.time?.usual ?? null,
     match: automation?.match ?? "all",
     conditions: automation?.conditions ?? [],
-    actions: automation?.actions ?? [NEW_ACTION],
+    actions: automation?.actions ?? [],
     is_active: automation?.is_active ?? false,
   }));
   // A test saves first, so a new automation can exist before this page is left.
@@ -93,18 +103,18 @@ const AutomationForm = ({
 
   const change = (changes: Partial<AutomationInput>) => setForm((known) => ({ ...known, ...changes }));
   const setConditions = (conditions: Condition[]) => change({ conditions });
-  const setActions = (actions: WebhookAction[]) => change({ actions });
+  const setActions = (actions: Action[]) => change({ actions });
 
   const event = findEvent(catalogue, form.event_type);
   const fields = eventFields(catalogue, event);
-  const { receivers } = automationParts(catalogue, connections, form);
-  const suggestedName = event ? `${event.label}${receivers ? ` → ${receivers}` : ""}`.slice(0, 120) : "";
+  const suggestedName = suggestName(catalogue, form);
 
   const store = async (is_active: boolean) => {
-    const input = { ...form, is_active, name: form.name.trim() || suggestedName };
+    const time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const input = { ...form, is_active, time_zone, name: form.name.trim() || suggestedName };
     const saved = savedId ? await automationService.update(savedId, input) : await automationService.create(input);
     setSavedId(saved.id);
-    change({ name: saved.name, is_active });
+    change({ is_active });
     return saved;
   };
 
@@ -128,7 +138,7 @@ const AutomationForm = ({
     setTestRun(undefined);
     const run = await testing.run(async () => automationService.test((await store(form.is_active)).id), {
       success: "Saved and tested",
-      failure: "Couldn't send a test",
+      failure: "Couldn't run the test",
     });
     if (run) setTestRun(run);
   };
@@ -139,7 +149,7 @@ const AutomationForm = ({
     <div className="space-y-4">
       <PageHeader
         title={automation ? "Edit automation" : "New automation"}
-        description="Choose what starts it, when it applies, and where the webhook goes"
+        description="Choose what starts it, when it applies, and what it does"
         badges={savedId && <StatusBadge kind="setup" value={form.is_active ? "active" : "inactive"} />}
         onBack={() => navigate(automationUrls.list)}
       />
@@ -161,7 +171,7 @@ const AutomationForm = ({
               <Field
                 label="Event"
                 required
-                hint={event && eventText(catalogue, event)}
+                hint={event && !event.time && eventText(catalogue, event)}
                 labelAction={
                   <Button
                     variant="link"
@@ -184,6 +194,11 @@ const AutomationForm = ({
                 />
               </Field>
             </div>
+            {event?.time && form.timing && (
+              <div className="mt-4">
+                <TimingFields time={event.time} timing={form.timing} onChange={(timing) => change({ timing })} />
+              </div>
+            )}
           </SectionCard>
 
           <SectionCard
@@ -232,36 +247,50 @@ const AutomationForm = ({
             <SectionCard
               key={index}
               tone="blue"
-              title={<PartTitle word="Then">send a webhook</PartTitle>}
+              title={<PartTitle word="Then">{ACTION_NAMES[action.kind].toLowerCase()}</PartTitle>}
               action={
-                form.actions.length > 1 && (
-                  <IconButton
-                    label="Remove webhook"
-                    icon={Trash2}
-                    danger
-                    onClick={() => setActions(removeAt(form.actions, index))}
-                  />
-                )
+                <IconButton
+                  label="Remove action"
+                  icon={Trash2}
+                  danger
+                  onClick={() => setActions(removeAt(form.actions, index))}
+                />
               }
             >
-              <WebhookFields
+              <ActionFields
                 action={action}
+                event={event}
+                catalogue={catalogue}
                 connections={connections}
-                fields={fields}
                 onChange={(next) => setActions(replaceAt(form.actions, index, next))}
                 onConnectionAdded={onConnectionsChanged}
               />
             </SectionCard>
           ))}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={form.actions.length >= MAX_ACTIONS}
-            onClick={() => setActions([...form.actions, NEW_ACTION])}
-          >
-            <Plus />
-            Add another webhook
-          </Button>
+          {form.actions.length < MAX_ACTIONS && (
+            <SectionCard
+              tone="blue"
+              title={
+                <PartTitle word={form.actions.length ? "And" : "Then"}>
+                  {form.actions.length ? "do something else" : "do this"}
+                </PartTitle>
+              }
+              contentClassName="grid grid-cols-2 gap-2 sm:grid-cols-4"
+            >
+              {ACTION_KINDS.map(({ kind, icon: Icon }) => (
+                <Button
+                  key={kind}
+                  variant="outline"
+                  className="h-auto flex-col gap-2 py-4"
+                  disabled={!event}
+                  onClick={() => setActions([...form.actions, newAction(kind, event)])}
+                >
+                  <Icon />
+                  {ACTION_NAMES[kind]}
+                </Button>
+              ))}
+            </SectionCard>
+          )}
         </div>
 
         <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
@@ -292,11 +321,11 @@ const AutomationForm = ({
                 onClick={handleTest}
               >
                 {!testing.busy && <Send />}
-                Save and send a test
+                Save and test
               </Button>
               <p className="text-xs text-muted-foreground">
-                A test sends the details of your newest record to the receiver, marked as a test. It is sent even when
-                the conditions are not met.
+                A test uses your newest record, even when the conditions are not met. Emails, tasks and notices go only
+                to you, and everything is marked as a test.
               </p>
             </div>
           </SectionCard>

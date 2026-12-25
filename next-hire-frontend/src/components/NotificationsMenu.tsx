@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
-import { Bell, FileText, TriangleAlert } from "lucide-react";
+import { Bell, FileText, TriangleAlert, Zap } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
-import { automationUrls } from "@/lib/automations";
+import { automationUrls, recordUrl } from "@/lib/automations";
 import { dashboardService, type Activity } from "@/services/dashboardService";
 
 const MAX_NOTIFICATIONS = 8;
@@ -19,11 +19,12 @@ const REFRESH_EVERY_MS = 5 * 60 * 1000;
 
 const notificationUrl = (role: string | undefined, activity: Activity) => {
   if (activity.run_id) return automationUrls.run(activity.run_id);
+  if (activity.module && activity.record_id) return recordUrl(activity.module, activity.record_id);
   if (role === "recruiter" && activity.submission_id) return `/dashboard/submissions/${activity.submission_id}`;
   return role === "vendor" ? "/dashboard/vendor/submissions" : "/dashboard/my-submissions";
 };
 
-/** Recent activity on the person's applications, and automations that failed. The badge counts what is new since they last opened it. */
+/** Recent activity on the person's applications, messages from automations, and automations that failed. The badge counts what is new since they last opened it. */
 export function NotificationsMenu() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -67,11 +68,13 @@ export function NotificationsMenu() {
         )}
         {activities.map((activity, index) => (
           <DropdownMenuItem
-            key={activity.submission_id ?? activity.run_id ?? index}
+            key={activity.submission_id ?? activity.run_id ?? activity.notice_id ?? index}
             onClick={() => navigate(notificationUrl(user?.role, activity))}
           >
             {activity.run_id ? (
               <TriangleAlert className="mt-0.5 text-red-600" />
+            ) : activity.notice_id ? (
+              <Zap className="mt-0.5 text-blue-600" />
             ) : (
               <FileText className="mt-0.5 text-muted-foreground" />
             )}

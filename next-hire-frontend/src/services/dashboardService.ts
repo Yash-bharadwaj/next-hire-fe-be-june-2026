@@ -47,6 +47,10 @@ export interface Activity {
   candidate?: string;
   /** What the automation was about. */
   record?: string;
+  /** A message from an automation: its id, and the kind of record it is about with its id. */
+  notice_id?: string;
+  module?: string;
+  record_id?: string;
   job?: string;
   company?: string;
   status?: string;

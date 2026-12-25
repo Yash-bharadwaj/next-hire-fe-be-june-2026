@@ -22,7 +22,9 @@ export const ConnectionsCard = ({ automations }: { automations: Automation[] }) 
   const [secret, setSecret] = useState<string>();
 
   const usedBy = ({ id }: Connection) =>
-    automations.filter(({ actions }) => actions.some(({ connection_id }) => connection_id === id)).length;
+    automations.filter(({ actions }) =>
+      actions.some((action) => action.kind === "webhook" && action.connection_id === id),
+    ).length;
 
   const handleDelete = async (connection: Connection) => {
     const agreed = await confirm({

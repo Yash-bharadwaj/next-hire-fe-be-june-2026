@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
+import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { isAllowed } from "@/lib/access";
 import { automationParts, automationUrls } from "@/lib/automations";
 import { formatTimeAgo } from "@/lib/format";
@@ -102,10 +103,12 @@ type AutomationListProps = Omit<AutomationRowProps, "automation"> & { automation
 /** Every automation as a sentence, with its switch and how it last went. */
 export const AutomationList = ({ automations, ...shared }: AutomationListProps) => {
   const [search, setSearch] = useState("");
+  const team = useTeamMembers();
   const term = search.trim().toLowerCase();
   const matching = automations.filter((automation) => {
-    const { event = "", conditions, receivers } = automationParts(shared.catalogue, shared.connections, automation);
-    return [automation.name, event, conditions, receivers].join(" ").toLowerCase().includes(term);
+    const names = { connections: shared.connections, team };
+    const { event = "", conditions, actions } = automationParts(shared.catalogue, names, automation);
+    return [automation.name, event, conditions, actions].join(" ").toLowerCase().includes(term);
   });
   return (
     <SectionCard
