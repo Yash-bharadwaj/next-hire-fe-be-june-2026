@@ -16,8 +16,6 @@ const TEST_INBOX = process.env.NODE_ENV === "production" ? "" : (process.env.EMA
  */
 export type EmailProblem = "failed" | "unverified";
 
-const sesClient = EMAIL_PROVIDER === "ses" ? new SESv2Client({ region: process.env.SES_REGION || "us-east-1" }) : null;
-
 // Validate SMTP configuration
 const validateEmailConfig = () => {
   const required = ["SMTP_HOST", "SMTP_USER", "SMTP_PASS", "FROM_EMAIL"];
@@ -37,6 +35,8 @@ if (EMAIL_PROVIDER === "ses") {
   if (!process.env.FROM_EMAIL) {
     logger.warn("EMAIL_PROVIDER=ses but FROM_EMAIL is not set");
   } else {
+    const sesClient = new SESv2Client({ region: process.env.SES_REGION || "us-east-1" });
+    transporter = nodemailer.createTransport({ SES: { sesClient, SendEmailCommand } });
     logger.info(`Email transporter configured successfully (provider: ses, from: ${process.env.FROM_EMAIL})`);
   }
 } else if (validateEmailConfig()) {
@@ -87,57 +87,19 @@ export interface EmailAttachment {
 }
 
 /** Whether emails can go out at all. */
-export const canSendEmail = () => !!process.env.FROM_EMAIL && (EMAIL_PROVIDER === "ses" || !!transporter);
+export const canSendEmail = () => !!process.env.FROM_EMAIL && !!transporter;
 
-const sendViaSES = async (options: EmailOptions): Promise<EmailProblem | undefined> => {
-  try {
-    const fromName = process.env.FROM_NAME || "The Next Hire";
-    await sesClient!.send(
-      new SendEmailCommand({
-        FromEmailAddress: `${fromName} <${process.env.FROM_EMAIL}>`,
-        Destination: { ToAddresses: [options.to] },
-        ...(options.replyTo && { ReplyToAddresses: [options.replyTo] }),
-        Content: {
-          Simple: {
-            Subject: { Data: options.subject, Charset: "UTF-8" },
-            Body: {
-              ...(options.html && { Html: { Data: options.html, Charset: "UTF-8" } }),
-              ...(options.text && { Text: { Data: options.text, Charset: "UTF-8" } }),
-            },
-            ...(options.stopUrl && { Headers: [{ Name: "List-Unsubscribe", Value: `<${options.stopUrl}>` }] }),
-            ...(options.attachments?.length && {
-              Attachments: options.attachments.map(({ filename, content, contentType, cid }) => ({
-                FileName: filename,
-                RawContent: content,
-                ContentType: contentType,
-                ContentTransferEncoding: "BASE64" as const,
-                ContentDisposition: cid ? ("INLINE" as const) : ("ATTACHMENT" as const),
-                ...(cid && { ContentId: cid }),
-              })),
-            }),
-          },
-        },
-      }),
-    );
-    logger.info(`Email sent successfully via SES to ${options.to}`);
-    return undefined;
-  } catch (error) {
-    const { message } = error as Error;
-    logger.error("Failed to send email via SES:", { error: message, to: options.to, subject: options.subject });
-    return /not verified/i.test(message) ? "unverified" : "failed";
-  }
-};
+/** Where an email to someone really goes. */
+export const inboxOf = (address: string) => TEST_INBOX || address;
 
 /** Sends an email. Gives back what went wrong, or nothing when it went out. */
 export const deliverEmail = async (given: EmailOptions): Promise<EmailProblem | undefined> => {
-  const options = TEST_INBOX ? { ...given, to: TEST_INBOX, subject: `[To ${given.to}] ${given.subject}` } : given;
+  const options = TEST_INBOX
+    ? { ...given, to: inboxOf(given.to), subject: `[To ${given.to}] ${given.subject}` }
+    : given;
   if (!process.env.FROM_EMAIL) {
     logger.error("FROM_EMAIL not configured in environment variables");
     return "failed";
-  }
-
-  if (EMAIL_PROVIDER === "ses") {
-    return sendViaSES(options);
   }
 
   if (!transporter) {
@@ -181,7 +143,7 @@ export const deliverEmail = async (given: EmailOptions): Promise<EmailProblem | 
       );
     }
 
-    return "failed";
+    return /not verified/i.test(message) ? "unverified" : "failed";
   }
 };
 

@@ -395,7 +395,9 @@ const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> =>
     ? { text: "You get this email because of a job application.", url: stopUrl(candidateId) }
     : undefined;
   const { title, text = "", document, attachment } = request;
-  const { html, pictures } = document ? await layOutEmail(document, stop) : { html: undefined, pictures: [] };
+  // A text written in the automation itself gets the same look as a template.
+  const page = document ?? { title, blocks: [{ type: "text" as const, text }] };
+  const { html, pictures } = await layOutEmail(page, stop);
   const start = Date.now();
   const problem = await deliverEmail({
     to: person.email,

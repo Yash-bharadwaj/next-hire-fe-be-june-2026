@@ -26,7 +26,7 @@ import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { mayUseAi } from "../middleware/rateLimits";
 import { Automation, AutomationPicture, AutomationTemplate } from "../models";
-import { canSendEmail, deliverEmail } from "../utils/email";
+import { canSendEmail, deliverEmail, inboxOf } from "../utils/email";
 import { searchAny } from "../utils/listQuery";
 
 const usesTemplate = (action: Action, id: string) =>
@@ -282,5 +282,5 @@ export const sendTestTemplate = asyncHandler(async (req: AuthRequest, res: Respo
   });
   if (problem === "unverified") throw createError(PROBLEMS.email_unverified.title, 502);
   if (problem) throw createError("The email could not be sent. Try again later.", 502);
-  res.json({ success: true, message: `Sent to ${me.email}` });
+  res.json({ success: true, message: `Sent to ${inboxOf(me.email)}. Not there? Look in spam.` });
 });
