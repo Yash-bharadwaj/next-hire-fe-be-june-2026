@@ -193,14 +193,19 @@ test("the clock only answers to its key", async () => {
 
 test("the log never holds the secret end of an address", async () => {
   const key = "a-secret-key-for-tests";
-  const refused = [{ body: "{ no json" }, { body: "{}" }].map(({ body }) =>
-    fetch(`${origin}/api/v1/incoming/${key}`, {
+  // Also when it is written in another way.
+  const refused = [
+    ["incoming", "{ no json"],
+    ["incoming", "{}"],
+    ["Incoming/", "{}"],
+  ].map(([path, body]) =>
+    fetch(`${origin}/api/v1/${path}/${key}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body,
     }).then(({ status }) => status),
   );
-  assert.deepEqual(await Promise.all(refused), [400, 404]);
-  await until("the log", () => log().includes("404 POST /api/v1/incoming/…"));
+  assert.deepEqual(await Promise.all(refused), [400, 404, 404]);
+  await until("the log", () => log().includes("404 POST /api/v1/Incoming//…"));
   assert(!log().includes(key));
 });

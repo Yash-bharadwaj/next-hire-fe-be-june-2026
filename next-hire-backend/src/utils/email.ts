@@ -7,6 +7,15 @@ import { logger } from "./logger";
 // generic SMTP transport (nodemailer), used for local development.
 const EMAIL_PROVIDER = process.env.EMAIL_PROVIDER || "smtp";
 
+// While trying things out, every email goes to this one inbox instead of to the people. Never in production.
+const TEST_INBOX = process.env.NODE_ENV === "production" ? "" : (process.env.EMAIL_TEST_INBOX ?? "").trim();
+
+/**
+ * Why an email didn't go out. "unverified" is Amazon's rule for new accounts:
+ * until it is lifted, they only send to addresses that were confirmed there.
+ */
+export type EmailProblem = "failed" | "unverified";
+
 const sesClient = EMAIL_PROVIDER === "ses" ? new SESv2Client({ region: process.env.SES_REGION || "us-east-1" }) : null;
 
 // Validate SMTP configuration
@@ -80,7 +89,7 @@ export interface EmailAttachment {
 /** Whether emails can go out at all. */
 export const canSendEmail = () => !!process.env.FROM_EMAIL && (EMAIL_PROVIDER === "ses" || !!transporter);
 
-const sendViaSES = async (options: EmailOptions): Promise<boolean> => {
+const sendViaSES = async (options: EmailOptions): Promise<EmailProblem | undefined> => {
   try {
     const fromName = process.env.FROM_NAME || "The Next Hire";
     await sesClient!.send(
@@ -111,21 +120,20 @@ const sendViaSES = async (options: EmailOptions): Promise<boolean> => {
       }),
     );
     logger.info(`Email sent successfully via SES to ${options.to}`);
-    return true;
+    return undefined;
   } catch (error) {
-    logger.error("Failed to send email via SES:", {
-      error: (error as Error).message,
-      to: options.to,
-      subject: options.subject,
-    });
-    return false;
+    const { message } = error as Error;
+    logger.error("Failed to send email via SES:", { error: message, to: options.to, subject: options.subject });
+    return /not verified/i.test(message) ? "unverified" : "failed";
   }
 };
 
-export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
+/** Sends an email. Gives back what went wrong, or nothing when it went out. */
+export const deliverEmail = async (given: EmailOptions): Promise<EmailProblem | undefined> => {
+  const options = TEST_INBOX ? { ...given, to: TEST_INBOX, subject: `[To ${given.to}] ${given.subject}` } : given;
   if (!process.env.FROM_EMAIL) {
     logger.error("FROM_EMAIL not configured in environment variables");
-    return false;
+    return "failed";
   }
 
   if (EMAIL_PROVIDER === "ses") {
@@ -134,7 +142,7 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
 
   if (!transporter) {
     logger.error("Email transporter not configured. Please check your .env file.");
-    return false;
+    return "failed";
   }
 
   try {
@@ -154,7 +162,7 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
     logger.info(`Email sent successfully to ${options.to}`, {
       messageId: info.messageId,
     });
-    return true;
+    return undefined;
   } catch (error) {
     // Mail servers add their own answer to the error.
     const { message, response, responseCode } = error as Error & { response?: string; responseCode?: number };
@@ -173,9 +181,12 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
       );
     }
 
-    return false;
+    return "failed";
   }
 };
+
+/** Sends an email, and says whether it went out. */
+export const sendEmail = async (options: EmailOptions): Promise<boolean> => !(await deliverEmail(options));
 
 export const sendOTPEmail = async (email: string, otp: string, name?: string): Promise<boolean> => {
   const html = `

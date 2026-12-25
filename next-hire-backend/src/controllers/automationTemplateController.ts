@@ -15,6 +15,7 @@ import { toHtmlDocument, toHtmlEmail } from "../automations/documents/html";
 import { keepLogo } from "../automations/documents/pictures";
 import { toPlainText } from "../automations/documents/text";
 import { findTeamMember } from "../automations/people";
+import { PROBLEMS } from "../automations/problems";
 import { sampleSource } from "../automations/sample";
 import { STARTERS } from "../automations/starters";
 import { fillMapping, fillTemplate, isMappingName } from "../automations/templates";
@@ -25,7 +26,7 @@ import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { mayUseAi } from "../middleware/rateLimits";
 import { Automation, AutomationPicture, AutomationTemplate } from "../models";
-import { canSendEmail, sendEmail } from "../utils/email";
+import { canSendEmail, deliverEmail } from "../utils/email";
 import { searchAny } from "../utils/listQuery";
 
 const usesTemplate = (action: Action, id: string) =>
@@ -271,15 +272,15 @@ export const sendTestTemplate = asyncHandler(async (req: AuthRequest, res: Respo
   const { document } = await fillWithNewest(req, template.toJSON());
   const { html, pictures } = await layOutEmail(document);
   const me = await findTeamMember(req.user!.userId);
-  const wasSent =
-    me &&
-    (await sendEmail({
-      to: me.email,
-      subject: `Test: ${document.title}`,
-      text: toPlainText(document.blocks),
-      html,
-      attachments: pictures,
-    }));
-  if (!wasSent) throw createError("The email could not be sent. Try again later.", 502);
+  if (!me) throw createError("The email could not be sent. Try again later.", 502);
+  const problem = await deliverEmail({
+    to: me.email,
+    subject: `Test: ${document.title}`,
+    text: toPlainText(document.blocks),
+    html,
+    attachments: pictures,
+  });
+  if (problem === "unverified") throw createError(PROBLEMS.email_unverified.title, 502);
+  if (problem) throw createError("The email could not be sent. Try again later.", 502);
   res.json({ success: true, message: `Sent to ${me.email}` });
 });

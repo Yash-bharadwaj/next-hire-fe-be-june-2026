@@ -278,6 +278,7 @@ export type ProblemCode =
   | "no_person"
   | "email_off"
   | "email_failed"
+  | "email_unverified"
   | "email_limit"
   | "no_template"
   | "to_approve"

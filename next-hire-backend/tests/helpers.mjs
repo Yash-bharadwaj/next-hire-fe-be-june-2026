@@ -72,6 +72,8 @@ export const startServer = async (settings = {}) => {
     DB_HOST: "",
     ...postgres,
     GEMINI_API_KEY: "",
+    EMAIL_PROVIDER: "",
+    EMAIL_TEST_INBOX: "",
     SMTP_HOST: "",
     SMTP_USER: "",
     SMTP_PASS: "",
