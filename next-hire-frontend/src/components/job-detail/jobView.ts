@@ -10,17 +10,35 @@ import type { Job } from "@/services/recruiterService";
 
 const WORK_HOURS_PER_YEAR = 2080;
 
-/** The bill rate for contract jobs, or the salary spread over a working year. */
-export const averageHourlyRate = (job: Job): string | null => {
+interface JobPay {
+  job_type?: string;
+  salary_min?: number;
+  salary_max?: number;
+  bill_rate_min?: number;
+  bill_rate_max?: number;
+  salary_currency?: string;
+}
+
+const averageHourlyAmount = (job: JobPay): number | null => {
   const isContract = job.job_type === "contract";
   const range = isContract ? [job.bill_rate_min, job.bill_rate_max] : [job.salary_min, job.salary_max];
   const known = range.map(Number).filter((amount) => amount > 0);
   if (known.length === 0) return null;
   const average = known.reduce((sum, amount) => sum + amount, 0) / known.length;
-  return formatCurrency(
-    Math.round(isContract ? average : average / WORK_HOURS_PER_YEAR),
-    job.salary_currency || undefined,
-  );
+  return Math.round(isContract ? average : average / WORK_HOURS_PER_YEAR);
+};
+
+/** The bill rate for contract jobs, or the salary spread over a working year. */
+export const averageHourlyRate = (job: Job): string | null => {
+  const amount = averageHourlyAmount(job);
+  return amount === null ? null : formatCurrency(amount, job.salary_currency || undefined);
+};
+
+/** What the job says about money, as the first line of its profitability: a year of the rate it names. */
+export const firstRate = (job: JobPay) => {
+  const rate = averageHourlyAmount(job);
+  if (!rate) return null;
+  return { isRevenue: job.job_type === "contract", rate, hours: WORK_HOURS_PER_YEAR };
 };
 
 /** The job as this page words it: names, ranges and fallbacks worked out. */

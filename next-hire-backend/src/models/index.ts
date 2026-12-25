@@ -12,6 +12,7 @@ import { Placement } from "./Placement";
 import { Task } from "./Task";
 import { JobTeamMember } from "./JobTeamMember";
 import { SavedJob } from "./SavedJob";
+import { SentEmail } from "./SentEmail";
 import { Experience } from "./Experience";
 import { Education } from "./Education";
 import { CandidateSkill } from "./CandidateSkill";
@@ -125,6 +126,9 @@ export function applyAssociations() {
   User.hasMany(Ticket, { foreignKey: "reporter_id", as: "reportedTickets" });
   User.hasMany(Ticket, { foreignKey: "assignee_id", as: "assignedTickets" });
 
+  // Emails to candidates
+  SentEmail.belongsTo(Submission, { foreignKey: "submission_id", as: "submission" });
+
   // Job Profitability
   Job.hasOne(JobProfitability, { foreignKey: "job_id", as: "profitability" });
   JobProfitability.belongsTo(Job, { foreignKey: "job_id", as: "job" });
@@ -209,6 +213,7 @@ export {
   Task,
   JobTeamMember,
   SavedJob,
+  SentEmail,
   Experience,
   Education,
   CandidateSkill,

@@ -142,6 +142,7 @@ const getRecruiterStats = async (userId: string) => {
     lastMonth,
     avgResponseHours,
     lastMonthAvgResponseHours,
+    newestPlacement,
   ] = await Promise.all([
     Job.count({ where: jobScope }),
     Job.count({ where: { [Op.and]: [jobScope, { status: "active" }] } }),
@@ -171,6 +172,11 @@ const getRecruiterStats = async (userId: string) => {
     revenueForRange(startOfLastMonth, startOfThisMonth),
     avgResponseHoursForRange(startOfThisMonth, now),
     avgResponseHoursForRange(startOfLastMonth, startOfThisMonth),
+    Placement.findOne({
+      where: { recruiter_id: userId },
+      attributes: ["salary_currency"],
+      order: [["created_at", "DESC"]],
+    }),
   ]);
 
   const percentChange = (current: number, previous: number) =>
@@ -198,7 +204,9 @@ const getRecruiterStats = async (userId: string) => {
       totalPlacements,
       activePlacements,
       totalRevenue: thisMonth.total,
-      revenueCurrency: revenueCurrencies.size > 1 ? null : ([...revenueCurrencies][0] ?? "USD"),
+      // Without revenue yet, the currency this person last hired in.
+      revenueCurrency:
+        revenueCurrencies.size > 1 ? null : ([...revenueCurrencies][0] ?? newestPlacement?.salary_currency ?? "USD"),
       revenueChangePercent: lastMonth.total > 0 ? percentChange(thisMonth.total, lastMonth.total) : null,
       avgResponseHours,
       responseTimeChangePercent:

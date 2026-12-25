@@ -15,6 +15,11 @@ test("an empty account has a report without numbers", async () => {
   assert.equal((await call(recruiter, "/dashboard/report?period=century")).status, 400);
 });
 
+test("a dashboard without revenue names the currency of the last hire", async () => {
+  const { overview } = await get(recruiter, "/dashboard/stats");
+  assert.equal(overview.revenueCurrency, "USD");
+});
+
 test("the report counts applications, hires and money, each currency for itself", async () => {
   const partner = (
     await get(recruiter, "/business-partners", {

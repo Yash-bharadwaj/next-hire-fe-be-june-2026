@@ -26,7 +26,7 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
 
   const columns: DataGridColumn<HappenedEvent>[] = [
     { field: "number", headerName: "No.", width: 70, filterable: false, link: ({ id }) => automationUrls.event(id) },
-    { field: "event_label", serverField: "event_type", headerName: "Trigger", width: 200 },
+    { field: "event_label", serverField: "event_type", headerName: "Trigger", width: 180, whole: true },
     {
       field: "created_at",
       headerName: "Time",
@@ -68,6 +68,7 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
       field: "ms",
       headerName: "Took",
       width: 90,
+      hidden: true,
       sortable: false,
       filterable: false,
       format: ({ ms }) => formatElapsed(ms),

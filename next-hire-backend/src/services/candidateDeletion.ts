@@ -9,6 +9,7 @@ import {
   Experience,
   Notification,
   SavedJob,
+  SentEmail,
   Submission,
   Ticket,
   User,
@@ -44,6 +45,7 @@ export const deleteCandidateRecords = async (candidate: Candidate): Promise<void
     await Experience.destroy({ where: ofCandidate, transaction });
     await Education.destroy({ where: ofCandidate, transaction });
     await CandidateResume.destroy({ where: ofCandidate, transaction });
+    await SentEmail.destroy({ where: ofCandidate, transaction });
     await SavedJob.destroy({ where: { user_id: candidate.user_id }, transaction });
     await CalendarEvent.destroy({ where: { created_by: candidate.user_id }, transaction });
     await Ticket.destroy({ where: { reporter_id: candidate.user_id }, transaction });

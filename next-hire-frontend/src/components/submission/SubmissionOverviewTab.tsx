@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Activity,
@@ -12,6 +13,7 @@ import {
   Target,
   Users,
 } from "lucide-react";
+import { EmailComposer } from "@/components/email/EmailComposer";
 import { Fact, FactGrid, IconLine } from "@/components/shared/Facts";
 import { IconCard } from "@/components/shared/IconCard";
 import { ContactLines, ProfileLinks, SkillsFact, TextFact } from "@/components/shared/PersonFacts";
@@ -43,6 +45,7 @@ const JobCard = ({ submission: { job, job_id } }: { submission: Submission }) =>
 const CandidateCard = ({ submission, canManage }: { submission: Submission; canManage: boolean }) => {
   const { candidate, ai_score } = submission;
   const email = candidate?.user?.email;
+  const [isWriting, setIsWriting] = useState(false);
   return (
     <IconCard icon={User} title="Candidate">
       <ContactLines email={email} phone={candidate?.phone} />
@@ -63,11 +66,9 @@ const CandidateCard = ({ submission, canManage }: { submission: Submission; canM
         <>
           <div className="flex items-center gap-2">
             {email && (
-              <Button asChild size="sm" variant="outline">
-                <a href={`mailto:${email}`}>
-                  <Mail />
-                  Email
-                </a>
+              <Button size="sm" variant="outline" onClick={() => setIsWriting(true)}>
+                <Mail />
+                Email
               </Button>
             )}
             {candidate?.phone && (
@@ -83,6 +84,13 @@ const CandidateCard = ({ submission, canManage }: { submission: Submission; canM
             <Link to={`/dashboard/candidates/${submission.candidate_id}`}>View Full Profile</Link>
           </Button>
         </>
+      )}
+      {isWriting && (
+        <EmailComposer
+          candidateId={submission.candidate_id}
+          submissionId={submission.id}
+          onClose={() => setIsWriting(false)}
+        />
       )}
     </IconCard>
   );

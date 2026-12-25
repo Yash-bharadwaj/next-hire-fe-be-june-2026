@@ -7,7 +7,9 @@ import {
   fieldsOf,
   findGap,
   isWrittenByAi,
+  findEvent,
   newAutomation,
+  withAgents,
   savedText,
   toShownText,
   toStoredText,
@@ -230,6 +232,14 @@ describe("automations", () => {
       "About 1.6 hours",
       "About 25 hours",
     ]);
+  });
+
+  it("fills in an agent where a ready-made one needs one", () => {
+    const agent = { id: "a", kind: "agent", module: "submission", is_active: true } as Template;
+    const start = { ...automation, actions: [{ kind: "agent" as const, agent_id: "", keep: [] }] };
+    const event = findEvent(catalogue, automation.event_type);
+    expect(withAgents(start, [{ ...agent, is_active: false }], event).actions).toMatchObject([{ agent_id: "" }]);
+    expect(withAgents(start, [agent], event).actions).toMatchObject([{ agent_id: "a" }]);
   });
 
   it("asks for a template that the event can fill", () => {

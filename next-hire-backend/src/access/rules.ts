@@ -16,6 +16,7 @@ import {
   job,
   on,
   placement,
+  sentEmail,
   skill,
   submission,
   task,
@@ -171,6 +172,11 @@ export const RULES = {
     admin: () => true,
   }),
   "settings.payRatePrompt": RECRUITER,
+
+  // Emails to candidates. Everyone sees those that went out in their own name.
+  "email.list": RECRUITER,
+  "email.send": RECRUITER,
+  "email.manage": on(sentEmail, { recruiter: (record, me) => record.owner_id === me }),
 
   // Automations. What one may react to and send follows the rules above, for its owner.
   "automation.use": RECRUITER,

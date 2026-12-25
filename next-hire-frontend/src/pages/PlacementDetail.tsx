@@ -159,7 +159,7 @@ const PlacementDetail = () => {
             </TabsContent>
             {canSeeJobFigures && (
               <TabsContent value="profitability">
-                <JobProfitabilityPanel state={profitability} currency={placement.job?.salary_currency} />
+                <JobProfitabilityPanel state={profitability} job={placement.job} />
               </TabsContent>
             )}
           </>

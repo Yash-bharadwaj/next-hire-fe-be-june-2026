@@ -16,6 +16,7 @@ import {
   Job,
   JobTeamMember,
   Placement,
+  SentEmail,
   Submission,
   Task,
   Ticket,
@@ -159,6 +160,13 @@ export const ticket: RecordKind<Ticket> = {
   param: "ticket",
   sentAs: ["ticket", "tickets"],
   load: (where) => Ticket.findAll({ where, attributes: ["id", "reporter_id", "assignee_id"] }),
+};
+
+export const sentEmail: RecordKind<SentEmail> = {
+  label: "email",
+  param: "email",
+  sentAs: ["sent_email", "sent_emails"],
+  load: (where) => SentEmail.findAll({ where, attributes: ["id", "owner_id"] }),
 };
 
 export const calendarEvent: RecordKind<CalendarEvent> = {

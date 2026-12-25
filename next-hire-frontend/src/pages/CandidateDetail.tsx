@@ -4,6 +4,7 @@ import { CandidateInterviewsTab, CandidateSubmissionsTab } from "@/components/ca
 import { CandidateOverviewTab } from "@/components/candidate-detail/CandidateOverviewTab";
 import { EditCandidateSheet } from "@/components/candidate-detail/EditCandidateSheet";
 import { SubmitToJobDialog } from "@/components/candidate-detail/SubmitToJobDialog";
+import { EmailComposer } from "@/components/email/EmailComposer";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { Timeline } from "@/components/shared/Timeline";
 import type { CandidateResume } from "@/services/candidateService";
@@ -86,7 +87,7 @@ const CandidateDetail = () => {
   const { notes, submissionByNote } = useMemo(() => collectNotes(submissions, user?.id), [submissions, user?.id]);
   const [searchParams, setSearchParams] = useSearchParams();
   // The pencil in the candidates list links here with ?edit=true.
-  const [openDialog, setOpenDialog] = useState<"edit" | "submit" | null>(
+  const [openDialog, setOpenDialog] = useState<"edit" | "submit" | "email" | null>(
     searchParams.get("edit") === "true" ? "edit" : null,
   );
 
@@ -153,10 +154,8 @@ const CandidateDetail = () => {
               path="/dashboard/candidates"
             />
             {candidateEmail && (
-              <Button variant="outline" size="sm" asChild>
-                <a href={`mailto:${candidateEmail}`}>
-                  <Mail /> Email
-                </a>
+              <Button variant="outline" size="sm" onClick={() => setOpenDialog("email")}>
+                <Mail /> Email
               </Button>
             )}
             {candidate.phone && (
@@ -280,6 +279,7 @@ const CandidateDetail = () => {
         </TabsContent>
       </Tabs>
 
+      {openDialog === "email" && <EmailComposer candidateId={candidate.id} onClose={() => setOpenDialog(null)} />}
       {openDialog === "submit" && (
         <SubmitToJobDialog
           candidate={candidate}

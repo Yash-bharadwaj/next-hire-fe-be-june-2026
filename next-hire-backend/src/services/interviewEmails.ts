@@ -4,7 +4,8 @@ import type { FilledBlock } from "../automations/types";
 import { Candidate, Interview, Job, Submission, User } from "../models";
 import { runInBackground } from "../utils/background";
 import { writeInvitation, type Invitation } from "../utils/calendarInvitation";
-import { sendEmail, senderOf } from "../utils/email";
+import { senderOf } from "../utils/email";
+import { emailCandidate } from "./candidateEmails";
 
 /** Everything that is said to a candidate about an interview: by email, and in the calendar. */
 
@@ -115,7 +116,7 @@ export const emailInterview = async (
   interview: Interview,
   occasion: Occasion,
   timeZone?: string,
-  replyTo?: string,
+  sender?: Pick<User, "id" | "email"> | null,
 ): Promise<boolean> => {
   const { title, firstName, guest, place } = factsOf(interview);
   if (!guest) return false;
@@ -137,14 +138,22 @@ export const emailInterview = async (
       : []),
   ];
   const page = { title: `${subject} ${title}`, blocks };
-  return sendEmail({
+  const message = {
     to: guest.email,
     subject: page.title.replace(/\s+/g, " "),
     text: toPlainText(blocks),
     html: (await layOutEmail(page)).html,
-    replyTo,
+    replyTo: sender?.email,
     invitation,
+  };
+  const problem = await emailCandidate(message, {
+    ownerId: sender?.id ?? interview.created_by,
+    candidateId: interview.submission!.candidate_id,
+    submissionId: interview.submission_id,
+    name: guest.name,
+    source: "interview",
   });
+  return !problem;
 };
 
 /** The same, without keeping the person waiting. */
@@ -152,11 +161,11 @@ export const emailInterviewLater = (id: string, occasion: Occasion, timeZone?: s
   runInBackground("interview email", async () => {
     const [interview, sender] = await Promise.all([
       findInterview(id),
-      userId ? User.findByPk(userId, { attributes: ["email"] }) : null,
+      userId ? User.findByPk(userId, { attributes: ["id", "email"] }) : null,
     ]);
     // One that is over, written down afterwards, is no news for the candidate.
     const isNews = interview && (occasion === "cancelled" || isStillPlanned(interview));
-    if (isNews) await emailInterview(interview, occasion, timeZone, sender?.email);
+    if (isNews) await emailInterview(interview, occasion, timeZone, sender);
   });
 
 const TOLD: (keyof Interview)[] = ["interview_type", "duration_minutes", "location", "meeting_link"];

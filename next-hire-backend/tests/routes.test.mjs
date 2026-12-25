@@ -3,13 +3,15 @@ import { execFileSync } from "node:child_process";
 import { createHmac, hkdfSync } from "node:crypto";
 import { join } from "node:path";
 import { test } from "node:test";
-import { startServer } from "./helpers.mjs";
+import { startMailServer, startServer } from "./helpers.mjs";
 
 /**
  * Calls every route of the API as every kind of person. A new route has to be
  * added to EXPECTED below, under the people it is for; until then this fails.
  */
+const { settings } = await startMailServer();
 const { call, get, login, newAccount, runSql, recruiter, candidate, vendor } = await startServer({
+  ...settings,
   RATE_LIMIT_ANONYMOUS_MAX: "100000",
   AUTH_RATE_LIMIT_MAX: "100000",
   EMAIL_RATE_LIMIT_MAX: "100000",
@@ -94,6 +96,11 @@ const EXPECTED = [
   [
     RECRUITERS,
     `GET /dashboard/report
+     GET /emails
+     GET /emails/receivers/:candidateId
+     POST /emails
+     POST /emails/draft
+     POST /emails/draft-with-ai
      GET /business-partners
      GET /business-partners/stats
      POST /business-partners
@@ -276,6 +283,7 @@ const EXPECTED = [
      POST /automation-connections/:id/example
      POST /automation-connections/:id/test`,
   ],
+  ["owner", "PUT /emails/:emailId"],
   [
     "admin owner",
     `PUT /tickets/:ticketId
@@ -398,6 +406,8 @@ const newRecords = async () => {
   const { ticket } = await get(recruiter, "/tickets", {
     json: { title: "Help", description: FOR_THE_OWNER, category: "Other", assignee_id: me.id },
   });
+  await get(recruiter, "/emails", { json: { candidate_id: added.id, subject: "Hello", text: FOR_THE_OWNER } });
+  const { sent_emails } = await get(recruiter, "/emails");
   const note = async (path) => {
     await get(recruiter, `${path}/notes`, { json: { title: "t", content: FOR_THE_OWNER, isPrivate: true } });
     const open = { title: "t", content: "For whoever reads notes here" };
@@ -485,6 +495,7 @@ const newRecords = async () => {
     taskId: () => task.id,
     eventId: () => event.id,
     ticketId: () => ticket.id,
+    emailId: () => sent_emails[0].id,
     attachmentId: () => nobodysId,
     resumeId: () => nobodysId,
     key: () => open.url.split("/").at(-1),

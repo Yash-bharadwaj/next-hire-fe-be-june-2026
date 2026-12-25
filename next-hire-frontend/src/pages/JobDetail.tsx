@@ -399,7 +399,7 @@ const JobDetail = () => {
         </TabsContent>
 
         <TabsContent value="profitability" className="space-y-6">
-          <JobProfitabilityPanel state={profitabilityState} currency={job.salary_currency || "USD"} />
+          <JobProfitabilityPanel state={profitabilityState} job={job} />
         </TabsContent>
       </Tabs>
 

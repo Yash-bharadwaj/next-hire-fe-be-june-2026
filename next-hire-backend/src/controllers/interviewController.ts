@@ -28,6 +28,7 @@ import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
 import { runInBackground } from "../utils/background";
 import { isTimeZone, zoneOf } from "../utils/timeZone";
+import { findTeamMember } from "../automations/people";
 import { scoreJobFit } from "../services/aiParsingService";
 import { buildCandidateProfileText, buildJobEmbeddingText } from "./candidateSearchController";
 import {
@@ -444,7 +445,7 @@ export const sendInterviewReminder = asyncHandler(async (req: AuthRequest, res: 
   if (!address) {
     throw createError("Candidate does not have an email on file", 400);
   }
-  if (!(await emailInterview(interview, "reminder", zoneOf(req)))) {
+  if (!(await emailInterview(interview, "reminder", zoneOf(req), await findTeamMember(req.user!.userId)))) {
     throw createError("Failed to send reminder email", 502);
   }
   res.json({ success: true, message: `Reminder sent to ${address}` });
@@ -668,7 +669,10 @@ export const deleteInterview = asyncHandler(async (req: AuthRequest, res: Respon
   // Read before it is gone, and told after.
   const planned = isStillPlanned(interview) ? await findInterview(id) : null;
   await interview.destroy();
-  if (planned) runInBackground("interview email", () => emailInterview(planned, "cancelled", zoneOf(req)));
+  if (planned) {
+    const sender = await findTeamMember(req.user!.userId);
+    runInBackground("interview email", () => emailInterview(planned, "cancelled", zoneOf(req), sender));
+  }
 
   res.json({
     success: true,

@@ -42,6 +42,7 @@ import {
   isWrittenByAi,
   newAction,
   newAutomation,
+  withAgents,
   suggestName,
   textFields,
   toOptions,
@@ -438,10 +439,11 @@ export const AutomationEditor = ({ id, from }: { id: string; from: { event?: str
   if (!catalogue.data || !connections.data || !templates.data || (!isNew && !automation.data)) {
     return <FormSkeleton label="Loading event" />;
   }
+  const start = newAutomation(catalogue.data, from);
   return (
     <AutomationForm
       automation={automation.data ?? undefined}
-      start={newAutomation(catalogue.data, from)}
+      start={withAgents(start, templates.data.templates, findEvent(catalogue.data, start.event_type))}
       catalogue={catalogue.data}
       connections={connections.data}
       templates={templates.data.templates}

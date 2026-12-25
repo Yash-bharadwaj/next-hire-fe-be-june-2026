@@ -368,6 +368,16 @@ export const newAutomation = (
   };
 };
 
+/** With the first agent that fits where a ready-made one leaves the choice open. */
+export const withAgents = (start: AutomationInput, templates: Template[], event?: CatalogueEvent): AutomationInput => {
+  const agent = fittingTemplates(templates, "agent", event)[0];
+  if (!agent) return start;
+  const actions = start.actions.map((action) =>
+    action.kind === "agent" && !action.agent_id ? { ...action, agent_id: agent.id } : action,
+  );
+  return { ...start, actions };
+};
+
 /** The ready-made ones that nothing of the person's does yet. */
 export const unusedIdeas = ({ ideas }: Catalogue, automations: Automation[]) =>
   ideas.filter(

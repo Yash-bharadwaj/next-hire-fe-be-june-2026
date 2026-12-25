@@ -157,14 +157,7 @@ const routes = createRoutesFromElements(
           }
         />
         <Route path="calendar" element={<TaskPlanner />} />
-        <Route
-          path="emails"
-          element={
-            <SamplePage>
-              <EmailCenter />
-            </SamplePage>
-          }
-        />
+        <Route path="emails" element={<EmailCenter />} />
         <Route path="settings" element={<Settings />} />
         <Route
           path="org-hierarchy"

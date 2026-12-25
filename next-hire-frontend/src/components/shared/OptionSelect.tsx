@@ -27,7 +27,12 @@ export const OptionSelect = <T extends string>({
   className,
   "aria-label": label,
 }: OptionSelectProps<T>) => (
-  <Select value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled}>
+  <Select
+    value={value}
+    // It also reports "" when the options change under a choice. Nobody chose that.
+    onValueChange={(next) => next && onChange(next as T)}
+    disabled={disabled}
+  >
     <SelectTrigger aria-label={label} className={className}>
       {Icon && <Icon className="mr-1.5 size-4 shrink-0 text-muted-foreground/70" />}
       <SelectValue placeholder={placeholder} />

@@ -13,6 +13,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { RowsSkeleton } from "@/components/Skeletons";
+import { firstRate } from "@/components/job-detail/jobView";
+import { Banner } from "@/components/shared/Banner";
 import { IconButton } from "@/components/shared/IconButton";
 import { EmptyState } from "@/components/shared/States";
 import { Button } from "@/components/ui/button";
@@ -195,15 +197,27 @@ const MarginCard = ({ title, icon: Icon, tone, from, minus, total, share }: Marg
 interface JobProfitabilityPanelProps {
   /** Lives in the page, so that changes survive a visit to another tab. */
   state: ReturnType<typeof useJobProfitability>;
-  currency?: string;
+  /** Its rate or salary is offered as a start while nothing is entered. */
+  job?: Parameters<typeof firstRate>[0];
 }
 
-export const JobProfitabilityPanel = ({ state, currency = "USD" }: JobProfitabilityPanelProps) => {
+export const JobProfitabilityPanel = ({ state, job }: JobProfitabilityPanelProps) => {
+  const currency = job?.salary_currency || "USD";
   const { profitability, loading, saving, totals, updateDraft, handleSave } = state;
   const money = (amount: number) => formatCurrency(amount, currency);
   const pct = (amount: number) => formatPct(amount, totals.totalRevenue);
 
   if (loading || !profitability) return <RowsSkeleton label="Loading profitability" />;
+
+  const start = job && firstRate(job);
+  const isEmpty =
+    !totals.totalRevenue && !totals.totalDirectCost && !totals.totalOverheads && !totals.totalOneTimeCosts;
+  const fillIn = ({ isRevenue, rate, hours }: NonNullable<typeof start>) =>
+    updateDraft((draft) =>
+      isRevenue
+        ? { ...draft, revenue: { ...draft.revenue, billRate: { rate, hours } } }
+        : { ...draft, direct_cost: { ...draft.direct_cost, payRate: { rate, hours } } },
+    );
 
   const renderLine = (section: HourlySection, tone: PanelTone) =>
     function LineRow({ label, key, hourly }: Line) {
@@ -259,6 +273,20 @@ export const JobProfitabilityPanel = ({ state, currency = "USD" }: JobProfitabil
           Save
         </Button>
       </div>
+
+      {isEmpty && start && (
+        <Banner
+          title="Nothing is entered yet"
+          action={
+            <Button size="sm" variant="outline" onClick={() => fillIn(start)}>
+              Fill In From Job
+            </Button>
+          }
+        >
+          The job names {start.isRevenue ? "a bill rate" : "a salary"} of about {money(start.rate)} an hour. Start with
+          it for a working year, then change what differs.
+        </Banner>
+      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {summary.map(({ label, value, tone }) => (

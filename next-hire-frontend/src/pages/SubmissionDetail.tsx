@@ -325,7 +325,7 @@ const SubmissionDetail = () => {
               />
             </TabsContent>
             <TabsContent value="profitability">
-              <JobProfitabilityPanel state={profitability} currency={job?.salary_currency} />
+              <JobProfitabilityPanel state={profitability} job={job} />
             </TabsContent>
             <TabsContent value="pitch">
               <SubmissionPitchTab submission={submission} skillMatrix={skillMatrix} />

@@ -9,7 +9,8 @@ import {
   Task,
 } from "../models";
 import { findInterview, invitationOf } from "../services/interviewEmails";
-import { canSendEmail, deliverEmail, type EmailProblem } from "../utils/email";
+import { emailCandidate, emailsPerDay, STOP_TEXT, withStopLink } from "../services/candidateEmails";
+import { canSendEmail, deliverEmail, type EmailOptions, type EmailProblem } from "../utils/email";
 import { mayDo } from "./access";
 import { answersInWords, askAgent, mayRun, readFor } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
@@ -88,12 +89,6 @@ export const notDone = (code: ProblemCode, detail?: string): Done => ({
 const done = (rest: Omit<Done, "attempt">): Done => ({ attempt: { at: new Date().toISOString(), ms: 0 }, ...rest });
 
 const DAY = 24 * 60 * 60_000;
-
-/**
- * Emails go out under the app's own name, so one account can't be used to flood
- * people. Emails sent at the same moment can go a few over it.
- */
-const emailsPerDay = () => Number(process.env.AUTOMATION_EMAILS_PER_DAY) || 200;
 
 /** The AI is shared and paid for by everyone, so one account can't use it all. */
 const answersPerDay = () => Number(process.env.AUTOMATION_AI_PER_DAY) || 200;
@@ -456,18 +451,16 @@ const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> =>
   if (morning) return { until: morning, why: "night", request };
   if ((await doneToday(automation.created_by, "email")) >= emailsPerDay()) return notDone("email_limit");
 
-  const stop: StopLink | undefined = isToCandidate
-    ? { text: "You get this email because of a job application.", url: stopUrl(candidateId) }
-    : undefined;
+  const stop: StopLink | undefined = isToCandidate ? { text: STOP_TEXT, url: stopUrl(candidateId) } : undefined;
   const { title, text = "", document, attachment } = request;
   // A text written in the automation itself gets the same look as a template.
   const page = document ?? { title, blocks: [{ type: "text" as const, text }] };
   const { html, pictures } = await layOutEmail(page, stop);
   const start = Date.now();
-  const problem = await deliverEmail({
+  const message: EmailOptions = {
     to: person.email,
     subject: title.replace(/\s+/g, " "),
-    text: stop ? `${text}\n\n--\n${stop.text} Stop these emails: ${stop.url}` : text,
+    text: stop ? withStopLink(text, stop) : text,
     html,
     replyTo: (await findTeamMember(automation.created_by))?.email,
     stopUrl: stop?.url,
@@ -484,7 +477,17 @@ const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> =>
           ]
         : []),
     ],
-  });
+  };
+  const problem = isToCandidate
+    ? await emailCandidate(message, {
+        ownerId: automation.created_by,
+        candidateId,
+        submissionId: run.context.submission?.id as string | undefined,
+        name: person.name,
+        source: "event",
+        text,
+      })
+    : await deliverEmail(message);
   const attempt = { at: new Date(start).toISOString(), ms: Date.now() - start };
   return { attempt: problem ? { ...attempt, problem: { code: EMAIL_PROBLEMS[problem] } } : attempt, request };
 };

@@ -13,6 +13,7 @@ export const RULE_NAMES = [
   "client.delete",
   "client.list",
   "client.manage",
+  "email.list",
   "interview.comment",
   "interview.list",
   "interview.manage",
