@@ -2,7 +2,12 @@ import { useState } from "react";
 import { AlertTriangle, Clock, Plug, Plus, Send } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ConnectionDialog } from "@/components/automation/ConnectionDialog";
-import { IntegrationCard, type AccountAction } from "@/components/automation/integrations/IntegrationCard";
+import {
+  ConnectionList,
+  type AccountAction,
+  type Connected,
+} from "@/components/automation/integrations/ConnectionList";
+import { IntegrationCard } from "@/components/automation/integrations/IntegrationCard";
 import { SystemEditor } from "@/components/automation/integrations/SystemEditor";
 import { TestDialog } from "@/components/automation/integrations/TestDialog";
 import { CardListSkeleton } from "@/components/Skeletons";
@@ -28,13 +33,10 @@ type Open =
 const STATES = [
   { value: "connected", label: "Connected" },
   { value: "attention", label: "Needs Attention" },
+  { value: "untested", label: "Not Used Yet" },
+  { value: "off", label: "Off" },
   { value: "none", label: "Not Connected" },
 ];
-
-const hasState = ({ accounts }: Integration, state: string) =>
-  state === "none"
-    ? accounts.every((account) => account.state === "off")
-    : accounts.some((account) => account.state === state);
 
 /** Described by the person, on a page of its own. */
 const isOwn = ({ category }: Integration) => category === "own";
@@ -55,12 +57,22 @@ const IntegrationList = () => {
 
   const integrations = data?.integrations ?? [];
   const words = search.trim().toLowerCase();
-  const shown = integrations.filter(
-    (one) =>
-      (category === ALL || one.category === category) &&
-      (state === ALL || hasState(one, state)) &&
-      `${one.name} ${one.description}`.toLowerCase().includes(words),
+  const fits = (one: Integration, ...more: string[]) =>
+    (category === ALL || one.category === category) &&
+    [one.name, one.description, ...more].join(" ").toLowerCase().includes(words);
+  const connected = integrations.flatMap((integration) =>
+    integration.accounts
+      // A service of the app that isn't set up is only something that can be connected.
+      .filter((account) => account.id || account.state !== "off")
+      .filter((account) => fits(integration, account.name) && (state === ALL || account.state === state))
+      .map((account) => ({ integration, account })),
   );
+  const available = integrations.filter((one) => {
+    const isSetUp = one.accounts.some((account) => account.id || account.state !== "off");
+    // These are only in the list: there is just one of each.
+    if (isSetUp && (one.by === "server" || isOwn(one))) return false;
+    return fits(one) && (state === ALL || (state === "none" && !isSetUp));
+  });
   const accounts = integrations.flatMap((one) => one.accounts);
   const count = (wanted: Account["state"]) => accounts.filter((one) => one.state === wanted).length;
   const messages = sumOf(accounts.map(({ worked, failed }) => worked + failed));
@@ -108,12 +120,10 @@ const IntegrationList = () => {
     if (connection) setOpen({ what: "edit", integration, connection });
   };
 
-  const connectOf = (integration: Integration) => {
-    if (!isOwn(integration)) return () => setOpen({ what: "connect", integration });
-    return integration.accounts.length ? undefined : () => navigate(integrationUrls.create);
-  };
+  const connect = (integration: Integration) =>
+    isOwn(integration) ? navigate(integrationUrls.create) : setOpen({ what: "connect", integration });
 
-  const handleAction = (integration: Integration) => (what: AccountAction, account: Account) => {
+  const handleAction = (what: AccountAction, { integration, account }: Connected) => {
     if (what === "test") setOpen({ what, integration, account });
     if (what === "edit") edit(integration, account.id);
     if (what === "switch") void handleSwitch(account);
@@ -170,20 +180,28 @@ const IntegrationList = () => {
           />
           {loading ? (
             <CardListSkeleton label="Loading integrations" />
-          ) : shown.length === 0 ? (
+          ) : connected.length + available.length === 0 ? (
             <EmptyState title="No integration fits" description="Try another word or filter." />
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {shown.map((integration) => (
-                <IntegrationCard
-                  key={integration.key}
-                  integration={integration}
-                  busy={busy}
-                  onConnect={connectOf(integration)}
-                  onAction={handleAction(integration)}
-                />
-              ))}
-            </div>
+            <>
+              {connected.length > 0 && <ConnectionList connections={connected} busy={busy} onAction={handleAction} />}
+              {available.length > 0 && (
+                <section aria-labelledby="available" className="space-y-3">
+                  <h2 id="available" className="text-base font-semibold text-foreground">
+                    Available Integrations
+                  </h2>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {available.map((integration) => (
+                      <IntegrationCard
+                        key={integration.key}
+                        integration={integration}
+                        onConnect={() => connect(integration)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           )}
         </>
       )}
