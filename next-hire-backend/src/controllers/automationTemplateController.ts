@@ -1,5 +1,5 @@
 import { Response } from "express";
-import { answersInWords, askAgent, readFor } from "../automations/agents";
+import { answersInWords, askAgent, mayRun, readFor } from "../automations/agents";
 import { explain } from "../automations/problems";
 import { agentResultsOf } from "../automations/results";
 import { createFiller, isTimeZone } from "../automations/texts";
@@ -213,6 +213,7 @@ export const importFile = asyncHandler(async (req: AuthRequest, res: Response) =
 /** What an agent says about the person's newest record. This one does ask the AI. */
 const tryAgent = async (req: AuthRequest, module: ModuleKey, content: AgentContent) => {
   const { context } = await sampleSource(req.user!.userId, module, zoneOf(req));
+  if (!(await mayRun(content, req.user!.userId, context))) throw createError(PROBLEMS.no_permission.title, 403);
   const data = await readFor(content, module, context);
   if (!(await mayUseAi(req.user!.userId))) {
     throw createError("That's a lot of AI requests at once. Please wait 15 minutes and try again.", 429);

@@ -326,6 +326,9 @@ test("previews show the newest record, and every example works", async () => {
   await get(recruiter, `/recruiter/submissions/${submission}/interviews`, {
     json: { scheduled_at: new Date(Date.now() + 9e7).toISOString(), interview_type: "phone", duration_minutes: 30 },
   });
+  await get(recruiter, "/tickets", {
+    json: { title: "Can't sign in", description: "Since this morning", category: "Other" },
+  });
   for (const { name, purpose: _purpose, ...starter } of starters) {
     const reply = await call(recruiter, "/automation-templates/preview", { json: { ...starter, time_zone: NOON } });
     assert.equal(reply.status, 200, `${name}: ${reply.text}`);

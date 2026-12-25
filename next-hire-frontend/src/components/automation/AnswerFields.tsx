@@ -8,6 +8,8 @@ import { removeAt, replaceAt } from "@/lib/lists";
 import type { KeptDetail, WebhookAction } from "@/services/automationService";
 
 const MAX_KEPT = 20;
+/** Stands for everything that the receiver answered. */
+const WHOLE = "*";
 
 /** A name that no detail of this automation has yet. It never changes, so texts that use it keep working. */
 const freeKey = (taken: string[]) => {
@@ -27,6 +29,7 @@ interface AnswerFieldsProps {
 export const AnswerFields = ({ action, onChange, takenKeys }: AnswerFieldsProps) => {
   const keep = action.keep ?? [];
   const setKeep = (next: KeptDetail[]) => onChange({ ...action, keep: next });
+  const add = (label: string, path: string) => setKeep([...keep, { key: freeKey(takenKeys), label, path }]);
   return (
     <div className="space-y-3">
       <CheckField
@@ -39,7 +42,8 @@ export const AnswerFields = ({ action, onChange, takenKeys }: AnswerFieldsProps)
       {action.awaits_answer && (
         <div className="space-y-3 rounded-lg border p-3">
           <p className="text-sm text-muted-foreground">
-            Keep a part of the answer, such as a new employee number, and use it in the actions below.
+            Keep a part of the answer, such as a new employee number, and use it in the actions below. An AI agent below
+            reads everything you keep here.
           </p>
           {keep.map((detail, index) => {
             const change = (changes: Partial<KeptDetail>) => setKeep(replaceAt(keep, index, { ...detail, ...changes }));
@@ -56,7 +60,8 @@ export const AnswerFields = ({ action, onChange, takenKeys }: AnswerFieldsProps)
                   </Field>
                   <Field label="Where it is in the answer" required>
                     <Input
-                      value={detail.path}
+                      value={detail.path === WHOLE ? "Everything" : detail.path}
+                      disabled={detail.path === WHOLE}
                       onChange={({ target }) => change({ path: target.value })}
                       maxLength={200}
                       placeholder="employee.id"
@@ -74,15 +79,23 @@ export const AnswerFields = ({ action, onChange, takenKeys }: AnswerFieldsProps)
               </div>
             );
           })}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={keep.length >= MAX_KEPT}
-            onClick={() => setKeep([...keep, { key: freeKey(takenKeys), label: "", path: "" }])}
-          >
-            <Plus />
-            Keep a detail
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" disabled={keep.length >= MAX_KEPT} onClick={() => add("", "")}>
+              <Plus />
+              Keep a detail
+            </Button>
+            {!keep.some(({ path }) => path === WHOLE) && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={keep.length >= MAX_KEPT}
+                onClick={() => add("Whole answer", WHOLE)}
+              >
+                <Plus />
+                Keep the whole answer
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </div>

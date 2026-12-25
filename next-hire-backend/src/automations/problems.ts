@@ -73,6 +73,10 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     title: "You no longer have access to this record",
     advice: "Nothing was sent. Ask to be added to the record again if you need it.",
   },
+  no_permission: {
+    title: "You don't have the permission that this agent needs",
+    advice: "The agent was not asked. Ask to be added to the record, or choose another permission for the agent.",
+  },
   turned_off: {
     title: "The automation was turned off before this was sent",
     advice: "Turn it on, then retry.",

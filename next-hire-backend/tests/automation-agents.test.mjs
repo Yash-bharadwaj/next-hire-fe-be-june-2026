@@ -23,13 +23,28 @@ const ai = createServer((request, reply) => {
 await new Promise((resolve) => ai.listen(0, "127.0.0.1", resolve));
 after(() => ai.close());
 
+/** Another system, which knows more about the candidate. */
+const told = [];
+let known = "";
+const partner = createServer((request, reply) => {
+  let body = "";
+  request.on("data", (part) => (body += part));
+  request.on("end", () => {
+    told.push(JSON.parse(body));
+    reply.writeHead(200, { "content-type": "application/json" }).end(known);
+  });
+});
+await new Promise((resolve) => partner.listen(0, "127.0.0.1", resolve));
+after(() => partner.close());
+
 const { mails, settings } = await startMailServer();
 const { call, get, newAccount, runsOf, recruiter, candidate } = await startServer({
   GEMINI_API_KEY: "only-for-tests",
   GEMINI_BASE_URL: `http://127.0.0.1:${ai.address().port}`,
   AUTOMATION_RETRY_MS: "50,50",
   AUTOMATION_NIGHT: "off",
-  AUTOMATION_AI_PER_DAY: "8",
+  AUTOMATION_AI_PER_DAY: "11",
+  AUTOMATION_ALLOW_PRIVATE_ADDRESSES: "true",
   ...settings,
 });
 
@@ -120,7 +135,7 @@ test("an agent reads the record, and later actions use what it says", async () =
   assert.deepEqual(generationConfig.responseSchema.properties.fit.enum, ["Strong", "Weak"]);
 
   const [listed] = (await get(recruiter, "/automation-templates?search=Screening")).templates;
-  assert.deepEqual([listed.results, listed.used_by], [{ done: 1, failed: 0 }, ["Screen"]]);
+  assert.deepEqual([listed.results.done, listed.results.failed, listed.used_by], [1, 0, ["Screen"]]);
   await off(automation);
 });
 
@@ -240,6 +255,84 @@ test("only a complete agent can be saved, by the one who uses it", async () => {
   );
 });
 
+test("an agent also reads what a webhook before it brings back", async () => {
+  say = () => GOOD;
+  known = JSON.stringify({ check: { verified: true, note: "Has worked for us before" }, tags: ["sql\u0000"] });
+  const agent = await save(screening());
+  const { connection } = await get(recruiter, "/automation-connections", {
+    json: { name: "Background check", url: `http://127.0.0.1:${partner.address().port}/check` },
+  });
+  const automation = await automate([
+    {
+      kind: "webhook",
+      connection_id: connection.id,
+      awaits_answer: true,
+      keep: [
+        { key: "detail_1", label: "Note", path: "check.note" },
+        { key: "detail_2", label: "Whole answer", path: "*" },
+        { key: "detail_3", label: "Not there", path: "check.nothing" },
+      ],
+    },
+    { kind: "agent", agent_id: agent.id },
+    { kind: "notice", to: "me", title: "{{answer.fit}}, {{answer.detail_1}}" },
+  ]);
+  asked.length = 0;
+  await apply("Checked first");
+  const run = await runOf(automation, "done");
+  assert.equal(told.length, 1);
+  assert.equal(run.steps[2].request.title, "Strong, Has worked for us before");
+  const text = asked[0].contents[0].parts[0].text;
+  const { answers_before, job } = JSON.parse(text.slice(text.indexOf("RECORD:") + 7));
+  assert.equal(job.title, "Checked first");
+  assert.deepEqual(answers_before, {
+    Note: "Has worked for us before",
+    "Whole answer": { check: { verified: true, note: "Has worked for us before" }, tags: ["sql"] },
+  });
+  await off(automation);
+});
+
+test("an agent has a type, a permission and settings of its own", async () => {
+  const profile = {
+    description: "Compares people with jobs",
+    area: "communications",
+    type: "analyzer",
+    permission: "jobs.delete",
+    parameters: { temperature: 0.7, max_tokens: 1000, minutes_saved: 30, hourly_cost: 40 },
+  };
+  const refused = (more) => refusal("/automation-templates", { json: screening({ ...profile, ...more }) });
+  assert.match(await refused({ area: "magic" }), /^400 Choose what the agent helps with/);
+  assert.match(await refused({ type: "magic" }), /^400 Choose what type/);
+  assert.match(await refused({ permission: "tickets.manage" }), /^400 This permission doesn't belong/);
+  assert.match(await refused({ parameters: { top: 1 } }), /^400 There is no parameter "top"/);
+  assert.match(await refused({ parameters: { temperature: 3 } }), /^400 "temperature" has to be a number from 0 to 2/);
+
+  // Every ready-made one can be turned on as it is.
+  const { starters } = await get(recruiter, "/automation-templates");
+  for (const { purpose: _purpose, ...starter } of starters.filter(({ kind }) => kind === "agent")) {
+    const made = await save(starter);
+    assert.deepEqual([made.name, made.content.permission], [starter.name, starter.content.permission]);
+  }
+
+  say = () => GOOD;
+  const agent = await save(screening(profile));
+  assert.deepEqual(Object.fromEntries(Object.keys(profile).map((key) => [key, agent.content[key]])), profile);
+  const automation = await automate([{ kind: "agent", agent_id: agent.id }]);
+  asked.length = 0;
+  await apply("With settings");
+  await runOf(automation, "done");
+  const { temperature, maxOutputTokens } = asked[0].generationConfig;
+  assert.deepEqual([temperature, maxOutputTokens], [0.7, 1000]);
+
+  const { templates } = await get(recruiter, "/automation-templates");
+  const { results } = templates.find(({ id }) => id === agent.id);
+  assert.deepEqual(
+    [results.done, results.failed, results.saved_minutes, results.saved_cost, results.by_day.at(-1)],
+    [1, 0, 30, 20, 1],
+  );
+  assert.ok(results.last_used && results.average_ms >= 0);
+  await off(automation);
+});
+
 test("the simulator asks nobody, and one person can't use up the AI", async () => {
   say = () => GOOD;
   const agent = await save(screening());
@@ -258,7 +351,7 @@ test("the simulator asks nobody, and one person can't use up the AI", async () =
   assert.equal(asked.length, 0);
 
   let limited;
-  for (let round = 0; round < 8 && !limited; round++) {
+  for (let round = 0; round < 11 && !limited; round++) {
     await apply(`Limit job ${round}`);
     await until("a result", async () => {
       const runs = await runsOf(recruiter, automation.id);

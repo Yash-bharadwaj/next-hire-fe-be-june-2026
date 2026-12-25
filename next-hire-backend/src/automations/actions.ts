@@ -10,7 +10,7 @@ import {
 } from "../models";
 import { canSendEmail, deliverEmail, type EmailProblem } from "../utils/email";
 import { mayDo } from "./access";
-import { answersInWords, askAgent, readFor } from "./agents";
+import { answersInWords, askAgent, mayRun, readFor } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
 import { findChangeable } from "./changeable";
 import { noteResult } from "./connectionHealth";
@@ -166,26 +166,41 @@ const fillFor = async (template: AutomationTemplate, { run, automation, module }
     { module, recordId: run.record_id, context: run.context, timeZone: timeZoneOf(automation) },
   );
 
-/** Reads "data.employees.0.id" from a receiver's answer. */
+/** Stands for all of an answer, instead of the place of one detail. */
+const WHOLE = "*";
+const LONGEST_WHOLE = 20_000;
+
+/** As data when it is JSON, otherwise as text. Of a very long one only the start. */
+const wholeAnswer = (answer = "", parsed: unknown) =>
+  parsed !== undefined && answer.length <= LONGEST_WHOLE
+    ? parsed
+    : answer.slice(0, LONGEST_WHOLE).split("\u0000").join("") || null;
+
+/** Reads "data.employees.0.id" from a receiver's answer, or all of it. */
 const readAnswer = (answer: string | undefined, keep: KeptDetail[]) => {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(answer ?? "");
+    // The database can't store an empty character.
+    parsed = JSON.parse(answer ?? "", (_key, value) =>
+      typeof value === "string" ? value.split("\u0000").join("") : value,
+    );
   } catch {
     parsed = undefined;
   }
   return Object.fromEntries(
     keep.map(({ key, path }) => [
       key,
-      path
-        .split(".")
-        .reduce<unknown>(
-          (inside, part) =>
-            typeof inside === "object" && inside !== null && Object.prototype.hasOwnProperty.call(inside, part)
-              ? (inside as Record<string, unknown>)[part]
-              : undefined,
-          parsed,
-        ) ?? null,
+      path === WHOLE
+        ? wholeAnswer(answer, parsed)
+        : (path
+            .split(".")
+            .reduce<unknown>(
+              (inside, part) =>
+                typeof inside === "object" && inside !== null && Object.prototype.hasOwnProperty.call(inside, part)
+                  ? (inside as Record<string, unknown>)[part]
+                  : undefined,
+              parsed,
+            ) ?? null),
     ]),
   );
 };
@@ -432,7 +447,9 @@ const startAgent = async (action: AgentAction, work: Work): Promise<Done | PutOf
   if (!agent) return notDone("no_template");
   const content = agent.content as AgentContent;
   const known = step.request && "agent" in step.request ? step.request.agent : undefined;
-  const data = known?.data ?? (await readFor(content, module, run.context));
+  if (!(await mayRun(content, owner, run.context))) return notDone("no_permission");
+  const before = automation.actions.slice(0, step.position).flatMap(keptBy);
+  const data = known?.data ?? (await readFor(content, module, run.context, before));
   const request = { agent: { instructions: content.instructions, data } };
   if (needsYes(work)) return { hold: "to_approve", request };
   if ((await doneToday(owner, "agent")) >= answersPerDay()) return { ...notDone("ai_limit"), request };

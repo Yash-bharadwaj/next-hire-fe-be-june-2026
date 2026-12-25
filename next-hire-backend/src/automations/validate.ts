@@ -3,7 +3,7 @@ import { isUuid } from "../utils/uuid";
 import { AutomationConnection, AutomationEventType, AutomationPicture } from "../models";
 import { TEMPLATE_KINDS, type AutomationTemplateAttributes } from "../models/Automation";
 import { canEmailCandidate, keptBy } from "./actions";
-import { keptOf, readingsFor } from "./agents";
+import { keptOf, MOST_TOKENS, permissionsFor, readingsFor } from "./agents";
 import {
   findEvent,
   findField,
@@ -16,6 +16,7 @@ import {
   type TimedEvent,
 } from "./catalogue";
 import { findChangeable, optionsOf } from "./changeable";
+import { CHOICES } from "./choices";
 import { findTeamMember } from "./people";
 import { urlProblem } from "./sendWebhook";
 import { findTemplate, isMappingName } from "./templates";
@@ -27,6 +28,7 @@ import {
   type Action,
   type AgentAnswer,
   type AgentContent,
+  type AgentParameters,
   type Block,
   type Condition,
   type KeptDetail,
@@ -581,8 +583,51 @@ const readAnswers = (value: unknown): AgentAnswer[] => {
   });
 };
 
+const PARAMETERS: Record<keyof AgentParameters, { least: number; most: number }> = {
+  temperature: { least: 0, most: 2 },
+  max_tokens: { least: 100, most: MOST_TOKENS },
+  minutes_saved: { least: 0, most: 1440 },
+  hourly_cost: { least: 0, most: 100_000 },
+};
+
+const readParameters = (value: unknown): AgentParameters => {
+  if (value === undefined || value === null) return {};
+  if (!isObject(value)) return refuse('Write the parameters like this: {"temperature": 0.7}');
+  for (const [name, given] of Object.entries(value)) {
+    const limits = Object.entries(PARAMETERS).find(([known]) => known === name)?.[1];
+    if (!limits) return refuse(`There is no parameter "${name}". You can use: ${Object.keys(PARAMETERS).join(", ")}`);
+    if (typeof given !== "number" || given < limits.least || given > limits.most) {
+      refuse(`"${name}" has to be a number from ${limits.least} to ${limits.most}`);
+    }
+  }
+  return value;
+};
+
+/** What the agent is for, and what its owner has to be allowed. All of it can be left out. */
+const readAgentProfile = (
+  module: ModuleKey,
+  { description, area, type, permission, parameters }: Partial<AgentContent>,
+) => {
+  const about = typeof description === "string" ? description.trim() : "";
+  if (about.length > 1000) refuse("The description can have up to 1000 characters");
+  if (area && !CHOICES.agent_areas.some(({ key }) => key === area)) refuse("Choose what the agent helps with");
+  if (type && !CHOICES.agent_types.some(({ key }) => key === type)) refuse("Choose what type of agent it is");
+  if (permission && !permissionsFor(module).some(({ key }) => key === permission)) {
+    refuse("This permission doesn't belong to what the agent is about");
+  }
+  const settings = readParameters(parameters);
+  return {
+    ...(about && { description: about }),
+    ...(area && { area }),
+    ...(type && { type }),
+    ...(permission && { permission }),
+    ...(Object.keys(settings).length > 0 && { parameters: settings }),
+  };
+};
+
 const readAgentContent = (module: ModuleKey, value: unknown): AgentContent => {
-  const { instructions, answers, include, readings } = isObject(value) ? value : {};
+  const given = isObject(value) ? value : {};
+  const { instructions, answers, include, readings } = given;
   const text = typeof instructions === "string" ? instructions.trim() : "";
   if (!text) refuse("Tell the agent what to do");
   if (text.length > 5000) refuse("The instructions can have up to 5000 characters");
@@ -595,6 +640,7 @@ const readAgentContent = (module: ModuleKey, value: unknown): AgentContent => {
     answers: readAnswers(answers),
     include: privates,
     readings: readingsFor(module).flatMap(({ key }) => (wanted.includes(key) ? [key] : [])),
+    ...readAgentProfile(module, given),
   };
 };
 

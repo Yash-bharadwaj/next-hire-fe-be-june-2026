@@ -1,0 +1,222 @@
+import { useState } from "react";
+import { Copy, Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { Field } from "@/components/shared/Field";
+import { IconButton } from "@/components/shared/IconButton";
+import { OptionSelect } from "@/components/shared/OptionSelect";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/hooks/use-confirm";
+import { useAction } from "@/hooks/useAction";
+import { isAllowed } from "@/lib/access";
+import { modulePermissions, moduleReadings, templateUrls, toOptions } from "@/lib/automations";
+import { agentFormGap, readParameters } from "@/lib/agents";
+import type { Catalogue } from "@/services/automationService";
+import { templateService, type TemplateContent, type TemplateInput } from "@/services/templateService";
+import { areaOf, savedAgent, type Agent } from "./agentLook";
+
+const EXAMPLE = '{"temperature": 0.7, "max_tokens": 1000}';
+
+interface AgentDialogProps {
+  /** Left out for a new one. */
+  agent?: Agent;
+  catalogue: Catalogue;
+  onSaved: () => Promise<void>;
+  onClose: () => void;
+}
+
+/** The form of an AI agent, to create one or to configure it. */
+export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogProps) => {
+  const navigate = useNavigate();
+  const confirm = useConfirm();
+  const { busy, run, runAndConfirm } = useAction();
+  const saved = agent && savedAgent(agent);
+  const [name, setName] = useState(agent?.name ?? "");
+  const [module, setModule] = useState(agent?.module ?? "");
+  const [content, setContent] = useState<TemplateContent>(agent?.content ?? {});
+  const [parameters, setParameters] = useState(content.parameters ? JSON.stringify(content.parameters) : "");
+  // Automations rely on the record that an agent reads, so that one stays.
+  const areas = catalogue.choices.agent_areas.filter((one) => !agent || one.module === agent.module);
+  const area = content.area ?? (agent ? (areaOf(catalogue, agent)?.key ?? "") : "");
+  const change = (changes: TemplateContent) => setContent((known) => ({ ...known, ...changes }));
+
+  const handleSubmit = async () => {
+    const gap = agentFormGap({ name, module, content, parameters, isNew: !agent });
+    if (gap) {
+      toast.error(gap);
+      return;
+    }
+    const input: TemplateInput = {
+      kind: "agent",
+      name,
+      module,
+      title: "",
+      content: {
+        // A new agent reads the longer texts too, and answers in one text.
+        readings: moduleReadings(catalogue, module).map(({ key }) => key),
+        answers: [{ key: "answer", label: "Answer", type: "text" }],
+        ...content,
+        parameters: readParameters(parameters),
+      },
+    };
+    const stored = await run(() => (saved ? templateService.update(saved.id, input) : templateService.create(input)), {
+      success: saved ? "Configuration saved" : "AI agent created",
+      failure: "Couldn't save the agent",
+    });
+    if (!stored) return;
+    await onSaved();
+    onClose();
+  };
+
+  const handleDelete = async () => {
+    if (!saved) return;
+    const agreed = await confirm({
+      title: `Delete ${saved.name}?`,
+      description: "This action cannot be undone.",
+      confirmText: "Delete",
+      variant: "destructive",
+    });
+    const messages = { success: "Agent deleted", failure: "Couldn't delete the agent" };
+    if (!agreed || !(await runAndConfirm(() => templateService.remove(saved.id), messages))) return;
+    await onSaved();
+    onClose();
+  };
+
+  const nameField = (
+    <Field label="Agent Name">
+      <Input
+        value={name}
+        onChange={({ target }) => setName(target.value)}
+        maxLength={120}
+        placeholder="e.g., Smart Resume Analyzer"
+      />
+    </Field>
+  );
+  const contextField = (
+    <Field label={agent ? "Context" : "Context/Module"}>
+      <OptionSelect
+        value={area}
+        onChange={(next) => {
+          const { module: record = "" } = areas.find(({ key }) => key === next) ?? {};
+          // Another record brings other permissions along.
+          change({ area: next, ...(record !== module && { permission: undefined }) });
+          setModule(record);
+        }}
+        options={toOptions(areas)}
+        placeholder="Select context or module"
+      />
+    </Field>
+  );
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent size={agent ? "xl" : "lg"}>
+        <DialogHeader>
+          <DialogTitle>{agent ? "Configure AI Agent" : "Create New AI Agent"}</DialogTitle>
+          <DialogDescription>
+            {agent ? "Change how this agent behaves." : "Say what the agent does and when it runs."}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleSubmit();
+          }}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            {nameField}
+            {agent ? (
+              contextField
+            ) : (
+              <Field label="Agent Type">
+                <OptionSelect
+                  value={content.type ?? ""}
+                  onChange={(type) => change({ type })}
+                  options={toOptions(catalogue.choices.agent_types)}
+                  placeholder="Select agent type"
+                />
+              </Field>
+            )}
+          </div>
+          {!agent && contextField}
+          <Field label="Description">
+            <Textarea
+              value={content.description ?? ""}
+              onChange={({ target }) => change({ description: target.value })}
+              maxLength={1000}
+              placeholder="Describe what this AI agent does..."
+              rows={3}
+            />
+          </Field>
+          <Field label={agent ? "Permission" : "Required Permission"}>
+            <OptionSelect
+              value={content.permission ?? ""}
+              onChange={(permission) => change({ permission })}
+              options={toOptions(modulePermissions(catalogue, module))}
+              placeholder={module ? "Select required permission" : "Select the context first"}
+              disabled={!module}
+            />
+          </Field>
+          <Field label="System Prompt">
+            <Textarea
+              value={content.instructions ?? ""}
+              onChange={({ target }) => change({ instructions: target.value })}
+              maxLength={5000}
+              placeholder="Enter the detailed system prompt for this AI agent..."
+              rows={agent ? 5 : 4}
+            />
+          </Field>
+          <Field
+            label={agent ? "Parameters (JSON)" : "Parameters (Optional)"}
+            hint={
+              agent &&
+              "To see what it saves, add how many minutes it saves you each time, and your cost for an hour: minutes_saved and hourly_cost."
+            }
+          >
+            <Textarea
+              value={parameters}
+              onChange={({ target }) => setParameters(target.value)}
+              placeholder={EXAMPLE}
+              rows={agent ? 3 : 2}
+              spellCheck={false}
+            />
+          </Field>
+          <DialogFooter className="gap-2">
+            {saved && (
+              <div className="flex flex-wrap items-center gap-1 sm:mr-auto">
+                <Button type="button" variant="outline" onClick={() => navigate(templateUrls.edit("agent", saved.id))}>
+                  Answers, reading and test
+                </Button>
+                <IconButton
+                  label="Make a copy"
+                  icon={Copy}
+                  onClick={() => navigate(templateUrls.create("agent", { copy: saved.id }))}
+                />
+                {isAllowed(saved, "automation.manageTemplate") && (
+                  <IconButton label="Delete" icon={Trash2} danger onClick={handleDelete} />
+                )}
+              </div>
+            )}
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy} disabled={busy}>
+              {agent ? "Save Configuration" : "Create Agent"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};

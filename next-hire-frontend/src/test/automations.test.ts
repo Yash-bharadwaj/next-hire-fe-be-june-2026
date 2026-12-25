@@ -17,6 +17,8 @@ import {
   withAgent,
   withEvent,
 } from "@/lib/automations";
+import { numbersOf } from "@/components/automation/agents/agentLook";
+import { agentFormGap, readParameters } from "@/lib/agents";
 import { emptyTemplate, listOptions, templateGap, withKeys } from "@/lib/templates";
 import type {
   Action,
@@ -105,7 +107,10 @@ const catalogue: Catalogue = {
     paper_directions: [{ key: "portrait", label: "Upright" }],
     changes: [],
     answers: [],
+    agent_areas: [],
+    agent_types: [],
   },
+  permissions: [],
   readings: [
     { key: "job.description", module: "job", label: "Job description" },
     { key: "candidate.career", module: "candidate", label: "Career" },
@@ -328,4 +333,59 @@ it("notices details that were typed with a wrong name", () => {
   const fields = [{ name: "title", label: "Title", type: "text" as const, path: "job.title", fullLabel: "Job: Title" }];
   expect(unknownDetail("Hi {{job.title}}", fields)).toBeUndefined();
   expect(unknownDetail("Hi {Title}", fields)).toContain("There is no detail {Title}");
+});
+
+describe("the form of an AI agent", () => {
+  const form = {
+    name: "Matcher",
+    module: "submission",
+    parameters: "",
+    isNew: true,
+    content: {
+      type: "analyzer",
+      description: "Compares people with jobs",
+      permission: "jobs.view",
+      instructions: "Compare the candidate with the job.",
+    },
+  };
+
+  it("says what is missing, in the order of the form", () => {
+    expect(agentFormGap(form)).toBeUndefined();
+    expect(agentFormGap({ ...form, name: " " })).toBe("Agent name is required");
+    expect(agentFormGap({ ...form, content: { ...form.content, instructions: "Short" } })).toMatch(/20 characters/);
+    expect(agentFormGap({ ...form, parameters: "{temperature}" })).toMatch(/as JSON/);
+    // One from the editor has no type or permission, and can still be configured.
+    expect(agentFormGap({ ...form, isNew: false, content: { instructions: form.content.instructions } })).toBe(
+      undefined,
+    );
+  });
+
+  it("reads parameters only when they are names with values", () => {
+    expect(readParameters('{"temperature": 0.7}')).toEqual({ temperature: 0.7 });
+    expect(readParameters("  ")).toEqual({});
+    expect(readParameters("[1]")).toBeUndefined();
+  });
+});
+
+describe("the numbers of an AI agent", () => {
+  const starter = { kind: "agent" as const, name: "A", module: "job", title: "", purpose: "", content: {} };
+  const by_day = Array.from({ length: 30 }, (_, day) => (day < 15 ? 2 : 3));
+
+  it("shows nothing done as nothing saved, and rates as unknown", () => {
+    expect(numbersOf(starter)).toMatchObject({ tasks: 0, successRate: null, savedCost: 0, trend: null });
+  });
+
+  it("counts from what the server says", () => {
+    const results = { done: 60, failed: 15, average_ms: 1200, last_used: null, saved_minutes: 600, saved_cost: null };
+    const agent = { ...starter, id: "1", updated_at: "", used_by: [], is_active: true, version: 1 };
+    const numbers = numbersOf({ ...agent, results: { ...results, by_day } });
+    expect(numbers).toMatchObject({
+      tasks: 75,
+      successRate: 80,
+      errorRate: 20,
+      savedCost: null,
+      perDay: 2.5,
+      trend: 50,
+    });
+  });
 });

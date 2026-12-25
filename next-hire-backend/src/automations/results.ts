@@ -2,7 +2,7 @@ import { col, fn } from "sequelize";
 import { Automation, AutomationRun, AutomationStep, type AutomationTemplate } from "../models";
 import type { RunStatus } from "../models/Automation";
 import { CHOICES } from "./choices";
-import type { ActionKind } from "./types";
+import type { ActionKind, AgentContent } from "./types";
 
 /** What an automation did in the days that runs are kept. Tests don't count. */
 export interface Results {
@@ -20,11 +20,17 @@ export interface Results {
 
 const MINUTES = new Map(CHOICES.actions.map(({ key, minutes }) => [key, minutes]));
 
-/** How often an agent answered in the days that runs are kept, and how often it couldn't. */
-export const agentResultsOf = async ({ id, created_by }: AutomationTemplate) => {
-  const rows = (await AutomationStep.findAll({
+/** How many days runs are kept, and results look back. */
+const DAYS_KEPT = 30;
+const DAY = 86_400_000;
+/** More than anyone's agent does in that time. See AUTOMATION_AI_PER_DAY. */
+const MOST_ROWS = 10_000;
+
+/** How an agent did in the days that runs are kept. Tests don't count. */
+export const agentResultsOf = async ({ id, created_by, content }: AutomationTemplate) => {
+  const rows = await AutomationStep.findAll({
     where: { kind: "agent", status: ["done", "failed"], action: { agent_id: id } },
-    attributes: ["status", [fn("COUNT", col("AutomationStep.id")), "count"]],
+    attributes: ["status", "finished_at", "attempts"],
     include: [
       {
         model: AutomationRun,
@@ -35,11 +41,30 @@ export const agentResultsOf = async ({ id, created_by }: AutomationTemplate) => 
         include: [{ model: Automation, as: "automation", attributes: [], required: true, where: { created_by } }],
       },
     ],
-    group: ["AutomationStep.status"],
-    raw: true,
-  })) as unknown as { status: "done" | "failed"; count: number | string }[];
-  const countOf = (wanted: string) => Number(rows.find(({ status }) => status === wanted)?.count ?? 0);
-  return { done: countOf("done"), failed: countOf("failed") };
+    order: [["finished_at", "DESC"]],
+    limit: MOST_ROWS,
+  });
+  const answered = rows.filter(({ status }) => status === "done");
+  const times = answered.flatMap(({ attempts }) => attempts.at(-1)?.ms ?? []);
+  const { minutes_saved = MINUTES.get("agent") ?? 0, hourly_cost } = (content as AgentContent).parameters ?? {};
+  const saved_minutes = answered.length * minutes_saved;
+  const today = Math.floor(Date.now() / DAY);
+  const by_day = Array.from({ length: DAYS_KEPT }, () => 0);
+  for (const { finished_at } of rows) {
+    const ago = finished_at ? today - Math.floor(finished_at.getTime() / DAY) : DAYS_KEPT;
+    if (ago < DAYS_KEPT) by_day[DAYS_KEPT - 1 - ago] += 1;
+  }
+  return {
+    done: answered.length,
+    failed: rows.length - answered.length,
+    average_ms: times.length ? Math.round(times.reduce((sum, ms) => sum + ms, 0) / times.length) : null,
+    last_used: rows[0]?.finished_at ?? null,
+    saved_minutes,
+    /** Only when the owner said what an hour costs. */
+    saved_cost: hourly_cost === undefined ? null : (saved_minutes / 60) * hourly_cost,
+    /** What it did on each day, today last. */
+    by_day,
+  };
 };
 
 /** Counts for all of these automations at once, and gives back how to read one. */

@@ -4,7 +4,7 @@ import { Op } from "sequelize";
 import { canEmailCandidate } from "../automations/actions";
 import { IMPORTS } from "../automations/mappings/targets";
 import { EVENTS, RECORD_LISTS, MODULES, modulesOf, toDefinition, type ModuleKey } from "../automations/catalogue";
-import { READINGS } from "../automations/agents";
+import { PERMISSIONS, READINGS } from "../automations/agents";
 import { resumeConnection, runTest } from "../automations/engine";
 import { explain } from "../automations/problems";
 import { CHANGEABLE, optionsOf } from "../automations/changeable";
@@ -51,6 +51,8 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
       can_use_ai: AI_IS_SET_UP,
       /** Longer texts that an AI agent can be allowed to read. */
       readings: READINGS.map(({ key, module, label }) => ({ key, module, label })),
+      /** What an AI agent can ask of its owner before it runs. */
+      permissions: PERMISSIONS.map(({ key, module, label }) => ({ key, module, label })),
       choices: CHOICES,
       /** What an action can change on a record. */
       changeable: CHANGEABLE.map((one) => ({ field: one.field, options: optionsOf(one), final: one.final ?? [] })),

@@ -157,6 +157,8 @@ export interface JsonSchema {
 
 interface AskOptions {
   maxOutputTokens?: number;
+  /** 0 is the most exact, 2 the most free. */
+  temperature?: number;
   /** What always counts, kept apart from the question, which can hold texts of others. */
   rules?: string;
   schema?: JsonSchema;
@@ -167,7 +169,7 @@ const callGeminiJSON = (prompt: string, maxOutputTokens?: number) => askForJson(
 /** Asks the AI for an answer as JSON. Throws an AIParsingError when none of the models gives one. */
 export async function askForJson(
   prompt: string,
-  { maxOutputTokens = 4096, rules, schema }: AskOptions = {},
+  { maxOutputTokens = 4096, temperature = 0.1, rules, schema }: AskOptions = {},
 ): Promise<JsonObject> {
   if (!GEMINI_API_KEY) {
     throw new AIParsingError("AI parsing is not configured on this server (missing GEMINI_API_KEY).");
@@ -186,7 +188,7 @@ export async function askForJson(
           generationConfig: {
             responseMimeType: "application/json",
             ...(schema && { responseSchema: schema }),
-            temperature: 0.1,
+            temperature,
             maxOutputTokens,
           },
         }),

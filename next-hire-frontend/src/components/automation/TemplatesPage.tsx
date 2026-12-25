@@ -1,16 +1,5 @@
-import { useState } from "react";
-import {
-  AlertTriangle,
-  Copy,
-  FileInput,
-  MessageSquareText,
-  Pencil,
-  Plus,
-  Power,
-  PowerOff,
-  Trash2,
-  Workflow,
-} from "lucide-react";
+import { useState, type ComponentType } from "react";
+import { Copy, FileInput, Pencil, Plus, Power, PowerOff, Trash2, Workflow } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { IconButton } from "@/components/shared/IconButton";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -42,7 +31,6 @@ import { BringInPage } from "./mapping/BringInPage";
 import { MappingEditor } from "./mapping/MappingEditor";
 import { KIND_ICONS, NewTemplateDialog, StartLinks } from "./NewTemplateDialog";
 import { AgentEditor } from "./AgentEditor";
-import { AiIsOff } from "./AiIsOff";
 import { TemplateEditor } from "./TemplateEditor";
 
 interface TemplatesPageProps {
@@ -52,9 +40,11 @@ interface TemplatesPageProps {
   noun: string;
   /** Which templates this page is for. */
   kinds: TemplateKind[];
+  /** Shows them all, in place of the usual list. */
+  Overview?: ComponentType<OverviewProps>;
 }
 
-interface LoadedProps extends TemplatesPageProps {
+export interface OverviewProps extends Omit<TemplatesPageProps, "Overview"> {
   catalogue: Catalogue;
   templates: Template[];
   starters: Starter[];
@@ -69,7 +59,13 @@ const TONES: Record<TemplateKind, StatCardData["tone"]> = {
   agent: "purple",
 };
 
-const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<LoadedProps, "title" | "description">) => {
+const TemplateGrid = ({
+  kinds,
+  noun,
+  templates,
+  catalogue,
+  onChanged,
+}: Omit<OverviewProps, "title" | "description">) => {
   const navigate = useNavigate();
   const { runAndConfirm } = useAction();
   const confirm = useConfirm();
@@ -101,13 +97,9 @@ const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<Loa
     title: toShownText(template.title, recordFields(catalogue, template.module)),
     about: moduleLabel(catalogue, template.module),
     used: template.used_by.length,
-    answers: (template.content.answers ?? []).map(({ label }) => label).join(", "),
-    answered: template.results?.done ?? 0,
-    failed: template.results?.failed ?? 0,
   }));
   type Row = (typeof rows)[number];
 
-  const hasAgents = kinds.includes("agent");
   const columns: DataGridColumn<Row>[] = [
     {
       field: "name",
@@ -117,14 +109,7 @@ const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<Loa
       link: ({ kind, id }) => templateUrls.edit(kind, id),
     },
     ...(kinds.length > 1 ? [{ field: "kindName", headerName: "Kind", width: 160 }] : []),
-    ...(hasAgents
-      ? [
-          { field: "answers", headerName: "Answers", width: 260, filterable: false },
-          { field: "answered", headerName: "Answered (30 days)", width: 170, filterable: false },
-          { field: "failed", headerName: "No answer (30 days)", width: 170, filterable: false },
-        ]
-      : []),
-    ...(kinds.some(isMapping) || hasAgents
+    ...(kinds.some(isMapping)
       ? []
       : [{ field: "title", headerName: "Subject or title", width: 260, filterable: false }]),
     { field: "about", headerName: "About", width: 130 },
@@ -196,16 +181,7 @@ const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<Loa
   );
 };
 
-/** How the person's agents did in the last 30 days. */
-const agentCards = (templates: Template[]): StatCardData[] => {
-  const sumOf = (what: "done" | "failed") => templates.reduce((sum, { results }) => sum + (results?.[what] ?? 0), 0);
-  return [
-    { title: "Answered in 30 days", value: sumOf("done"), icon: MessageSquareText, tone: "blue" },
-    { title: "No answer in 30 days", value: sumOf("failed"), icon: AlertTriangle, tone: "red" },
-  ];
-};
-
-const TemplateOverview = ({ title, description, ...loaded }: LoadedProps) => {
+const TemplateOverview = ({ title, description, ...loaded }: OverviewProps) => {
   const { kinds, noun, templates, starters, catalogue } = loaded;
   const [starting, setStarting] = useState(false);
   const links = { kinds, starters, catalogue };
@@ -221,7 +197,6 @@ const TemplateOverview = ({ title, description, ...loaded }: LoadedProps) => {
           </Button>
         }
       />
-      {kinds.includes("agent") && !catalogue.can_use_ai && <AiIsOff />}
       <StatCardGrid
         cards={[
           ...kinds.map((kind) => ({
@@ -236,7 +211,6 @@ const TemplateOverview = ({ title, description, ...loaded }: LoadedProps) => {
             icon: Workflow,
             tone: "green" as const,
           },
-          ...(kinds.includes("agent") ? agentCards(templates) : []),
         ]}
       />
       {templates.length ? (
@@ -252,7 +226,7 @@ const TemplateOverview = ({ title, description, ...loaded }: LoadedProps) => {
 };
 
 /** What a new template starts with: an example, a copy of another, or nothing. */
-const startOf = (params: URLSearchParams, { kinds, catalogue, templates, starters }: LoadedProps): TemplateInput => {
+const startOf = (params: URLSearchParams, { kinds, catalogue, templates, starters }: OverviewProps): TemplateInput => {
   const kind = kinds.find((known) => known === params.get("kind")) ?? kinds[0];
   const copied = templates.find(({ id }) => id === params.get("copy"));
   const from = copied ?? starters.find(({ name, ...one }) => one.kind === kind && name === params.get("starter"));
@@ -262,7 +236,7 @@ const startOf = (params: URLSearchParams, { kinds, catalogue, templates, starter
 };
 
 /** The page of some kinds of templates: all of them, or one of them to write. */
-export const TemplatesPage = (props: TemplatesPageProps) => {
+export const TemplatesPage = ({ Overview = TemplateOverview, ...props }: TemplatesPageProps) => {
   const { kinds, noun, title, description } = props;
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -290,14 +264,14 @@ export const TemplatesPage = (props: TemplatesPageProps) => {
     );
   }
 
-  const loaded: LoadedProps = {
+  const loaded: OverviewProps = {
     ...props,
     catalogue: catalogue.data,
     templates: stored.data.templates.filter(({ kind }) => kinds.includes(kind)),
     starters: stored.data.starters,
     onChanged: stored.refresh,
   };
-  if (!id) return <TemplateOverview {...loaded} />;
+  if (!id) return <Overview {...loaded} />;
 
   const template = loaded.templates.find((one) => one.id === id);
   if (!template && id !== "new") {

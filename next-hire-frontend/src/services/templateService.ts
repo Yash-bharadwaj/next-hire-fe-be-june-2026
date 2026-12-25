@@ -89,6 +89,28 @@ export interface TemplateContent {
   include?: string[];
   /** Longer texts that it may read. */
   readings?: string[];
+  /** What the agent does, in a sentence or two. */
+  description?: string;
+  /** The part of the business it helps with, such as "communications". */
+  area?: string;
+  /** What sort of work it does, such as "analyzer". */
+  type?: string;
+  /** What its owner has to be allowed for it to run. */
+  permission?: string;
+  parameters?: Record<string, number>;
+}
+
+/** How an agent did in the last 30 days. */
+export interface AgentResults {
+  done: number;
+  failed: number;
+  average_ms: number | null;
+  last_used: string | null;
+  saved_minutes: number;
+  /** Null until its parameters say what an hour costs. */
+  saved_cost: number | null;
+  /** What it did on each day, today last. */
+  by_day: number[];
 }
 
 export interface TemplateInput {
@@ -109,8 +131,8 @@ export interface Template extends TemplateInput, WithAccess {
   /** One that is off can't be chosen any more. */
   is_active: boolean;
   version: number;
-  /** Only of an AI agent: how often it answered in the last 30 days, and how often it couldn't. */
-  results?: { done: number; failed: number };
+  /** Only of an AI agent. */
+  results?: AgentResults;
 }
 
 export interface Logo {

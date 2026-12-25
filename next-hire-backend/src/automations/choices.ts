@@ -1,4 +1,5 @@
 import type { AutomationAttributes, AutomationTemplateAttributes, EventSource } from "../models/Automation";
+import type { ModuleKey } from "./catalogue";
 import { CHANGES } from "./mappings/changes";
 import type { Action, AgentAnswer, Block, Paper, TaskAction, Timing } from "./types";
 
@@ -75,6 +76,31 @@ export const CHOICES = {
     { key: "yes_no", label: "Yes or no" },
     { key: "choice", label: "One of these" },
   ] satisfies Choices<AgentAnswer["type"]>,
+  /**
+   * The parts of the business that agents help with, and the record that a new
+   * agent for it reads. Messages and reports are about a submission: that one
+   * brings the candidate and the job along.
+   */
+  agent_areas: [
+    { key: "jobs", label: "Jobs", module: "job" },
+    { key: "candidates", label: "Candidates", module: "candidate" },
+    { key: "submissions", label: "Submissions", module: "submission" },
+    { key: "interviews", label: "Interviews", module: "interview" },
+    { key: "communications", label: "Communications", module: "submission" },
+    { key: "reports", label: "Reports", module: "submission" },
+    { key: "placements", label: "Placements", module: "placement" },
+    { key: "clients", label: "Business Partners", module: "client" },
+    { key: "tasks", label: "Tasks", module: "task" },
+    { key: "tickets", label: "Tickets", module: "ticket" },
+  ] satisfies (Choices<string>[number] & { module: ModuleKey })[],
+  /** What sort of work an agent does. */
+  agent_types: [
+    { key: "data-processor", label: "Data Processor" },
+    { key: "content-generator", label: "Content Generator" },
+    { key: "analyzer", label: "Analyzer" },
+    { key: "scheduler", label: "Scheduler" },
+    { key: "communicator", label: "Communicator" },
+  ] satisfies Choices<string>,
   changes: CHANGES,
   blocks: [
     { key: "text", label: "Text" },

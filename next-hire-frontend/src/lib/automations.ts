@@ -77,6 +77,10 @@ export const recordFields = (catalogue: Catalogue, moduleKey: string): FieldInfo
 export const moduleReadings = ({ modules, readings }: Catalogue, moduleKey: string) =>
   readings.filter(({ module }) => modules.find(({ key }) => key === moduleKey)?.comes_with.includes(module));
 
+/** What an agent about this module can ask of its owner. */
+export const modulePermissions = ({ modules, permissions }: Catalogue, moduleKey: string) =>
+  permissions.filter(({ module }) => modules.find(({ key }) => key === moduleKey)?.comes_with.includes(module));
+
 export const eventFields = (catalogue: Catalogue, event?: CatalogueEvent): FieldInfo[] =>
   event ? recordFields(catalogue, event.module) : [];
 

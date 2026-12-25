@@ -177,6 +177,26 @@ export interface AgentContent {
   include?: string[];
   /** Longer texts it may read. See READINGS in agents.ts. */
   readings?: string[];
+  /** What it does, for the person who looks through the agents. */
+  description?: string;
+  /** The part of the business it helps with. See `agent_areas` in choices.ts. */
+  area?: string;
+  /** What sort of work it does. See `agent_types` in choices.ts. */
+  type?: string;
+  /** What its owner has to be allowed for it to run. See PERMISSIONS in agents.ts. */
+  permission?: string;
+  parameters?: AgentParameters;
+}
+
+/** The fine settings of an agent, which its owner writes as JSON. */
+export interface AgentParameters {
+  /** 0 keeps to the most likely words, 2 is the most free. */
+  temperature?: number;
+  /** How long its answers can be. */
+  max_tokens?: number;
+  /** For what it saves: how long a person takes for one, and what an hour of theirs costs. */
+  minutes_saved?: number;
+  hourly_cost?: number;
 }
 
 /** What a template holds, by its kind. */
@@ -274,6 +294,7 @@ export type ProblemCode =
   | "rejected"
   | "no_connection"
   | "no_access"
+  | "no_permission"
   | "turned_off"
   | "no_person"
   | "email_off"

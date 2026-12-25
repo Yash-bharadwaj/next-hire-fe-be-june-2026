@@ -22,11 +22,40 @@ const JOB_AND_CAREER = ["job.description", "candidate.career"];
 export const STARTERS: Starter[] = [
   {
     kind: "agent",
-    name: "Screen an applicant",
+    name: "Job Description Generator",
+    purpose: "Write a complete job description from the details of a job",
+    module: "job",
+    title: "",
+    content: {
+      area: "jobs",
+      type: "content-generator",
+      permission: "jobs.view",
+      description: "Generates a comprehensive job description based on the requirements of the role.",
+      instructions:
+        "Write a job description that makes suitable people want to apply. Say what the job is about, what the person will do and what they need to bring. Use the details of the job, and what is already written about it. Don't promise anything that isn't there. Avoid words that leave groups out.",
+      readings: ["job.description"],
+      answers: [
+        { key: "headline", label: "Headline", type: "text", hint: "One line, up to 12 words" },
+        {
+          key: "job_description",
+          label: "Job description",
+          type: "text",
+          hint: "150 to 300 words, in short paragraphs",
+        },
+      ],
+    },
+  },
+  {
+    kind: "agent",
+    name: "Candidate Matcher",
     purpose: "Compare a candidate with the job, and say what to ask",
     module: "submission",
     title: "",
     content: {
+      area: "candidates",
+      type: "analyzer",
+      permission: "candidates.view",
+      description: "Compares a candidate with the job they applied for: how well they fit, why, and what to ask.",
       instructions:
         "Compare the candidate with the job. Look at the required skills first, then at the years of experience and what they did. Give examples from their experience. Say clearly what is missing or not known.",
       readings: JOB_AND_CAREER,
@@ -46,11 +75,38 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "agent",
-    name: "Friendly update for a candidate",
-    purpose: "Write a personal message about where their application stands",
+    name: "Interview Scheduler",
+    purpose: "Suggest the right interview, and write the invitation",
     module: "submission",
     title: "",
     content: {
+      area: "interviews",
+      type: "scheduler",
+      permission: "interviews.schedule",
+      description:
+        "Suggests what kind of interview to hold and for how long, and writes the invitation that asks for suitable times.",
+      instructions:
+        "Suggest the next interview for this candidate and this job: which kind, how long, and what it should find out. Then write a short and friendly invitation that asks the candidate for three times that suit them. Name no date or time yourself. Leave out the greeting and the closing.",
+      readings: JOB_AND_CAREER,
+      answers: [
+        { key: "interview_kind", label: "Kind of interview", type: "choice", options: ["Phone", "Video", "In person"] },
+        { key: "minutes", label: "Length in minutes", type: "number", hint: "15 to 90" },
+        { key: "goal", label: "What to find out", type: "text", hint: "Two sentences" },
+        { key: "invitation", label: "Invitation", type: "text", hint: "Two to four sentences" },
+      ],
+    },
+  },
+  {
+    kind: "agent",
+    name: "Email Responder",
+    purpose: "Write a personal message about where an application stands",
+    module: "submission",
+    title: "",
+    content: {
+      area: "communications",
+      type: "communicator",
+      permission: "submissions.manage",
+      description: "Writes a personal message to a candidate about where their application stands.",
       instructions:
         "Write a short and friendly message to the candidate about the status of their application, in two to four sentences. Mention the job by name. Promise nothing, and don't name a reason if there is none in the record. Leave out the greeting and the closing.",
       readings: [],
@@ -59,11 +115,80 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "agent",
-    name: "Candidate summary for a client",
-    purpose: "Introduce a candidate in a few sentences, without contact details",
+    name: "Resume Parser",
+    purpose: "Turn a candidate's experience and education into a short profile",
+    module: "candidate",
+    title: "",
+    content: {
+      area: "candidates",
+      type: "data-processor",
+      permission: "candidates.view",
+      description: "Extracts what matters from a candidate's experience and education, and puts it in order.",
+      instructions:
+        "Read the candidate's experience and education, and put what matters in order for a recruiter who has one minute. Use only what is there. Mention gaps or missing details without judging them.",
+      readings: ["candidate.career"],
+      answers: [
+        { key: "current_role", label: "Current role", type: "text", hint: "Title and company, on one line" },
+        { key: "years", label: "Years of experience", type: "number" },
+        { key: "top_skills", label: "Top skills", type: "text", hint: "Up to eight, with commas between them" },
+        { key: "highest_education", label: "Highest education", type: "text", hint: "One line" },
+        { key: "profile", label: "Profile", type: "text", hint: "Three to five sentences" },
+      ],
+    },
+  },
+  {
+    kind: "agent",
+    name: "Skill Extractor",
+    purpose: "Set the skills that a job asks for beside those of the candidate",
     module: "submission",
     title: "",
     content: {
+      area: "candidates",
+      type: "data-processor",
+      permission: "candidates.view",
+      description: "Identifies and sorts the skills in a job description and in the profile of the candidate.",
+      instructions:
+        "Find every skill that the job asks for, and every skill that the candidate shows in their experience. Name each skill the usual way, such as JavaScript, so that the two lists can be compared.",
+      readings: JOB_AND_CAREER,
+      answers: [
+        { key: "asked_skills", label: "Skills the job asks for", type: "text", hint: "With commas between them" },
+        { key: "own_skills", label: "Skills of the candidate", type: "text", hint: "With commas between them" },
+        { key: "missing_skills", label: "Missing skills", type: "text", hint: "With commas. Empty when none is" },
+      ],
+    },
+  },
+  {
+    kind: "agent",
+    name: "Sentiment Analyzer",
+    purpose: "Notice how someone feels who writes a ticket",
+    module: "ticket",
+    title: "",
+    content: {
+      area: "communications",
+      type: "analyzer",
+      permission: "tickets.manage",
+      description: "Reads a ticket, and says how the person feels and how soon they need an answer.",
+      instructions:
+        "Read the ticket and say how the person who wrote it feels, and how soon they need an answer. Go by what they write, not by what others might feel.",
+      readings: ["ticket.description"],
+      answers: [
+        { key: "sentiment", label: "Sentiment", type: "choice", options: ["Positive", "Neutral", "Negative"] },
+        { key: "is_urgent", label: "Needs a quick answer", type: "yes_no" },
+        { key: "in_short", label: "In short", type: "text", hint: "What they need, in one or two sentences" },
+      ],
+    },
+  },
+  {
+    kind: "agent",
+    name: "Report Generator",
+    purpose: "Introduce a candidate to a client in a short report, without contact details",
+    module: "submission",
+    title: "",
+    content: {
+      area: "reports",
+      type: "content-generator",
+      permission: "submissions.manage",
+      description: "Writes a short report about a candidate for the client who has the job.",
       instructions:
         "Introduce the candidate to the client who has this job. Be factual and positive, without exaggeration. Leave out contact details, salary and anything private, and say nothing about interviews or how far the application is.",
       readings: JOB_AND_CAREER,
@@ -76,27 +201,15 @@ export const STARTERS: Starter[] = [
   },
   {
     kind: "agent",
-    name: "Prepare an interview",
-    purpose: "Questions that fit the candidate and the job",
-    module: "interview",
-    title: "",
-    content: {
-      instructions:
-        "Help the interviewer to prepare. Suggest questions that show whether the candidate has the skills for the job, based on what they did before. Ask nothing about private life.",
-      readings: JOB_AND_CAREER,
-      answers: [
-        { key: "interview_questions", label: "Questions", type: "text", hint: "Five to seven, each on its own line" },
-        { key: "look_at", label: "What to look at", type: "text", hint: "Gaps or claims to check, in two sentences" },
-      ],
-    },
-  },
-  {
-    kind: "agent",
-    name: "Check a job text",
+    name: "Job Text Checker",
     purpose: "Find what is missing or puts people off, before candidates do",
     module: "job",
     title: "",
     content: {
+      area: "jobs",
+      type: "analyzer",
+      permission: "jobs.edit",
+      description: "Reads a job as a candidate would, and says what is missing or could be worded better.",
       instructions:
         "Read this job as a candidate would. Say what they would still want to know, and which words could put people off or leave groups out. Suggest a better wording.",
       readings: ["job.description"],
@@ -104,6 +217,26 @@ export const STARTERS: Starter[] = [
         { key: "is_ready", label: "Ready to publish", type: "yes_no" },
         { key: "not_told", label: "What is missing", type: "text", hint: "Up to five points, each on its own line" },
         { key: "better_wording", label: "Better wording", type: "text" },
+      ],
+    },
+  },
+  {
+    kind: "agent",
+    name: "Interview Question Writer",
+    purpose: "Prepare an interview with questions that fit the candidate and the job",
+    module: "interview",
+    title: "",
+    content: {
+      area: "interviews",
+      type: "content-generator",
+      permission: "interviews.schedule",
+      description: "Prepares an interview: the questions to ask, and what to look at in the candidate's experience.",
+      instructions:
+        "Help the interviewer to prepare. Suggest questions that show whether the candidate has the skills for the job, based on what they did before. Ask nothing about private life.",
+      readings: JOB_AND_CAREER,
+      answers: [
+        { key: "interview_questions", label: "Questions", type: "text", hint: "Five to seven, each on its own line" },
+        { key: "look_at", label: "What to look at", type: "text", hint: "Gaps or claims to check, in two sentences" },
       ],
     },
   },

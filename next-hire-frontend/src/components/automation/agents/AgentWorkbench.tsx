@@ -1,0 +1,113 @@
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { ALL, FilterSelect } from "@/components/shared/FilterBar";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { SearchInput } from "@/components/shared/SearchInput";
+import { EmptyState } from "@/components/shared/States";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { useAction } from "@/hooks/useAction";
+import { templateService } from "@/services/templateService";
+import { AiIsOff } from "../AiIsOff";
+import type { OverviewProps } from "../TemplatesPage";
+import { AgentCard } from "./AgentCard";
+import { AgentDetailsDialog } from "./AgentDetailsDialog";
+import { AgentDialog } from "./AgentDialog";
+import { aboutAgent, areaOf, savedAgent, type Agent } from "./agentLook";
+import { AreaCards } from "./AreaCards";
+
+/** The parts of the business that have a card even without agents. */
+const ALWAYS_SHOWN = 6;
+
+/** What is open on top of the page. An agent is left out while a new one is made. */
+type Open = { what: "details"; agent: Agent } | { what: "form"; agent?: Agent };
+
+/** All AI agents: the person's own, and the ready-made ones that they can turn on. */
+export const AgentWorkbench = ({ title, description, catalogue, templates, starters, onChanged }: OverviewProps) => {
+  const [area, setArea] = useState(ALL);
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState<Open>();
+  const { busy, runAndConfirm } = useAction();
+
+  const names = new Set(templates.map(({ name }) => name));
+  const agents: Agent[] = [...templates, ...starters.filter(({ kind, name }) => kind === "agent" && !names.has(name))];
+  const nameOfArea = (agent: Agent) => areaOf(catalogue, agent)?.label ?? "";
+  const areas = catalogue.choices.agent_areas.map(({ key, label }) => ({
+    key,
+    name: label,
+    agents: agents.filter((agent) => areaOf(catalogue, agent)?.key === key),
+  }));
+  const words = search.trim().toLowerCase();
+  const shown = agents.filter(
+    (agent) =>
+      (area === ALL || areaOf(catalogue, agent)?.key === area) &&
+      `${agent.name} ${aboutAgent(agent)}`.toLowerCase().includes(words),
+  );
+
+  const handleSwitch = async (agent: Agent) => {
+    const saved = savedAgent(agent);
+    const turn = () => {
+      if (saved) return templateService.switch(saved.id, !saved.is_active);
+      const { kind, name, title: heading, content } = agent;
+      return templateService.create({ kind, name, module: agent.module, title: heading, content });
+    };
+    const messages = {
+      success: saved?.is_active ? `${agent.name} is off` : `${agent.name} is on. An automation can start it now.`,
+      failure: "Couldn't switch the agent",
+    };
+    if (await runAndConfirm(turn, messages)) await onChanged();
+  };
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title={title} description={description} />
+      {!catalogue.can_use_ai && <AiIsOff />}
+      <AreaCards areas={areas.filter((one, index) => index < ALWAYS_SHOWN || one.agents.length > 0)} />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-4">
+          <Label className="text-foreground/80">Filter by module</Label>
+          <FilterSelect
+            label="Module"
+            allLabel="All modules"
+            value={area}
+            onChange={setArea}
+            options={areas.map(({ key, name }) => ({ value: key, label: name }))}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search agents..." className="w-64" />
+          <Button onClick={() => setOpen({ what: "form" })}>
+            <Plus />
+            Add AI Agent
+          </Button>
+        </div>
+      </div>
+
+      {shown.length ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {shown.map((agent) => (
+            <AgentCard
+              key={savedAgent(agent)?.id ?? agent.name}
+              agent={agent}
+              moduleName={nameOfArea(agent)}
+              busy={busy}
+              onSwitch={() => handleSwitch(agent)}
+              onView={() => setOpen({ what: "details", agent })}
+              onConfigure={() => setOpen({ what: "form", agent })}
+            />
+          ))}
+        </div>
+      ) : (
+        <EmptyState title="No agents found" />
+      )}
+
+      {open?.what === "details" && (
+        <AgentDetailsDialog agent={open.agent} moduleName={nameOfArea(open.agent)} onClose={() => setOpen(undefined)} />
+      )}
+      {open?.what === "form" && (
+        <AgentDialog agent={open.agent} catalogue={catalogue} onSaved={onChanged} onClose={() => setOpen(undefined)} />
+      )}
+    </div>
+  );
+};

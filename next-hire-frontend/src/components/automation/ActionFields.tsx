@@ -210,11 +210,13 @@ const AgentFields = ({
   event,
   catalogue,
   templates,
+  fields,
   takenKeys,
   onChange,
 }: PartProps<AgentAction> & { takenKeys: string[] }) => {
   const own = action.keep.map(({ key }) => key);
   const others = takenKeys.filter((key) => !own.includes(key));
+  const fromBefore = fields.filter(({ path }) => path.startsWith("answer.")).map(({ label }) => label || "…");
   const choose = (id?: string) =>
     onChange(
       withAgent(
@@ -233,6 +235,11 @@ const AgentFields = ({
         onChange={choose}
         templates={templates}
         event={event}
+        hint={
+          fromBefore.length
+            ? `It reads the record, and what the actions before it found out: ${fromBefore.join(", ")}.`
+            : undefined
+        }
       />
       {action.keep.length > 0 && (
         <div className="space-y-1 text-sm">

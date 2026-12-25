@@ -127,7 +127,13 @@ export interface Catalogue {
     changes: Choice[];
     /** What an AI agent can answer with. */
     answers: Choice<AgentAnswer["type"]>[];
+    /** The parts of the business that AI agents help with, each with the record that a new one reads. */
+    agent_areas: (Choice & { module: string })[];
+    /** What sort of work an AI agent does. */
+    agent_types: Choice[];
   };
+  /** What an AI agent can ask of its owner before it runs. */
+  permissions: { key: string; module: string; label: string }[];
   /** Longer texts that an AI agent can be allowed to read. */
   readings: { key: string; module: string; label: string }[];
   /** What data from outside can become, with the fields that it can fill. */
