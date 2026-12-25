@@ -5,6 +5,7 @@ import { User } from "./User";
 import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
 import type { StoredNote, StoredAttachment } from "../types/records";
+import { isPastDeadline } from "../utils/jobPermissions";
 
 export interface JobAttributes {
   id: string;
@@ -47,6 +48,7 @@ export interface JobAttributes {
   start_date?: Date;
   end_date?: Date;
   application_deadline?: Date;
+  deadline_passed?: boolean;
   created_by: string; // User ID of recruiter who created this job
   assigned_to?: string; // User ID of recruiter assigned to this job (shown as "Assigned To" in the header)
   business_partner_id?: string; // Client (BusinessPartner with is_client=true) this job is for
@@ -112,6 +114,8 @@ export class Job extends Model<JobAttributes, JobCreationAttributes> implements 
   public start_date?: Date;
   public end_date?: Date;
   public application_deadline?: Date;
+  /** Its last day to apply is over, so only recruiters still see it. */
+  public readonly deadline_passed?: boolean;
   public created_by!: string;
   public assigned_to?: string;
   public business_partner_id?: string;
@@ -293,6 +297,12 @@ Job.init(
     application_deadline: {
       type: DataTypes.DATE,
       allowNull: true,
+    },
+    deadline_passed: {
+      type: new DataTypes.VIRTUAL(DataTypes.BOOLEAN, ["application_deadline"]),
+      get(this: Job) {
+        return isPastDeadline(this.getDataValue("application_deadline"));
+      },
     },
     notes_history: jsonArrayColumn("notes_history"),
     attachments: jsonArrayColumn("attachments"),

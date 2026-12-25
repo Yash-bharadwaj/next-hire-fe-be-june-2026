@@ -43,10 +43,18 @@ export const interviewScope = (userId?: string) => ({
   ],
 });
 
+// A deadline is a day, stored as its first moment in UTC. That day is over
+// everywhere on earth 36 hours later, so nobody loses part of their last day.
+const LAST_DAY_MS = 36 * 60 * 60 * 1000;
+
+/** Whether the last day to apply is over. */
+export const isPastDeadline = (deadline?: Date | string | null): boolean =>
+  !!deadline && Date.now() > new Date(deadline).getTime() + LAST_DAY_MS;
+
 /** Jobs that take applications: published, and not past their deadline. */
 export const openJobScope = () => ({
   status: "active",
-  application_deadline: { [Op.or]: [{ [Op.is]: null }, { [Op.gte]: new Date() }] },
+  application_deadline: { [Op.or]: [{ [Op.is]: null }, { [Op.gte]: new Date(Date.now() - LAST_DAY_MS) }] },
 });
 
 /** Jobs a vendor can work on. Shared by the vendor job board and its counts. */

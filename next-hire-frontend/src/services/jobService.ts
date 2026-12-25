@@ -40,6 +40,8 @@ export interface Job extends WithAccess {
   start_date?: string;
   end_date?: string;
   application_deadline?: string;
+  /** The last day to apply is over: only recruiters still see the job. */
+  deadline_passed?: boolean;
   created_by: string;
   assigned_to?: string;
   created_at: string;

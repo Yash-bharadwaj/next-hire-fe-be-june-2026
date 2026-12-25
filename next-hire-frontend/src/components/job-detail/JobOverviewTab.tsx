@@ -39,6 +39,16 @@ export const JobOverviewTab = ({ job, view, onChanged }: JobOverviewTabProps) =>
 
   return (
     <div className="space-y-6">
+      {job.status === "active" && job.deadline_passed && (
+        <Banner title="The application deadline has passed">
+          <p>
+            Candidates, vendors and visitors no longer find this job or apply to it.{" "}
+            <Link to={`/dashboard/jobs/${job.id}/edit`} className="font-medium underline">
+              Set a new deadline
+            </Link>
+          </p>
+        </Banner>
+      )}
       {/* Job Description */}
       <Card className="card-gradient border-green-200/50 shadow-lg">
         <CardHeader>

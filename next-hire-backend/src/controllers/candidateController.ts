@@ -19,7 +19,7 @@ import { AuthenticatedRequest } from "../middleware/auth";
 import { logger } from "../utils/logger";
 import { buildPagination, parseListQuery, parsePaging } from "../utils/listQuery";
 import { asksForSkill, buildJobSearch, JOB_SEARCH_FIELDS } from "../utils/jobSearch";
-import { openJobScope } from "../utils/jobPermissions";
+import { openJobScope, isPastDeadline } from "../utils/jobPermissions";
 import { JOB_LIST_ATTRIBUTES } from "../utils/listAttributes";
 import { withSubmissionCounts } from "../utils/submissionCounts";
 import { assertUsableFileReference } from "../services/fileAccessService";
@@ -272,7 +272,7 @@ export const applyToJob = asyncHandler(async (req: AuthenticatedRequest, res: Re
   }
 
   // Check application deadline
-  if (job.application_deadline && new Date() > job.application_deadline) {
+  if (isPastDeadline(job.application_deadline)) {
     throw createError("Application deadline has passed", 403);
   }
 

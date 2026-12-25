@@ -119,7 +119,7 @@ export class InfrastructureStack extends cdk.Stack {
       allocatedStorage: 20,
       storageType: rds.StorageType.GP3,
       parameterGroup: dbParameterGroup,
-      backupRetention: cdk.Duration.days(1),
+      backupRetention: cdk.Duration.days(7),
       deleteAutomatedBackups: true,
       removalPolicy: cdk.RemovalPolicy.SNAPSHOT,
     });
@@ -315,9 +315,10 @@ export class InfrastructureStack extends cdk.Stack {
       ],
       customRules: [
         {
-          source: '/<*>',
+          // Pages of the app: every address that isn't a file. A missing file stays a 404.
+          source: '</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|json|map|pdf|png|svg|ttf|txt|webp|woff|woff2)$)([^.]+$)/>',
           target: '/index.html',
-          status: '404-200',
+          status: '200',
         },
       ],
     });

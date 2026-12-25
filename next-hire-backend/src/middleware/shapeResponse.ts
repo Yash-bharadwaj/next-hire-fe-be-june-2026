@@ -93,6 +93,7 @@ const PUBLIC_JOB_FIELDS = new Set([
   "status",
   "priority",
   "application_deadline",
+  "deadline_passed",
   "created_at",
   "creator",
 ]);

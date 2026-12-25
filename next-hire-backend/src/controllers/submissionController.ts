@@ -4,7 +4,7 @@ import { Submission, Job, Candidate, User, Recruiter, Vendor, Interview } from "
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
 import { RULES } from "../access/rules";
-import { awaitingReviewScope, jobStaffScope } from "../utils/jobPermissions";
+import { awaitingReviewScope, jobStaffScope, isPastDeadline } from "../utils/jobPermissions";
 import { assertUsableFileReference } from "../services/fileAccessService";
 import { buildPagination, parsePaging, searchAny } from "../utils/listQuery";
 import type { Conditions, IncludeOptions, CountRow } from "../types/records";
@@ -40,7 +40,7 @@ export const createSubmission = asyncHandler(async (req: AuthRequest, res: Respo
   }
 
   // Check application deadline
-  if (job.application_deadline && new Date() > job.application_deadline) {
+  if (isPastDeadline(job.application_deadline)) {
     throw createError("Application deadline has passed", 400);
   }
 

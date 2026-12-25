@@ -152,7 +152,7 @@ test("a visitor gets what the public job pages show, and nothing about who is be
   const { id } = jobs.find(({ status }) => status === "active");
   const change = (json) => get(recruiter, `/recruiter/jobs/${id}`, { method: "PUT", json });
   const shown = `id job_id title external_description company_name location job_type remote_work_allowed salary_min
-    salary_max salary_currency experience_min experience_max required_skills status application_deadline created_at
+    salary_max salary_currency experience_min experience_max required_skills status application_deadline deadline_passed created_at
     positions_available creator`.split(/\s+/);
   const inList = async (who, path) => (await get(who, path)).jobs.find((job) => job.id === id);
   const { user: owner } = await get(recruiter, "/auth/me");
@@ -181,6 +181,30 @@ test("a visitor gets what the public job pages show, and nothing about who is be
 
   await change({ priority: "high" });
   assert.equal((await inList(null, "/jobs?limit=100")).priority, "high", "shown as Featured");
+});
+
+test("a job is public until its last day is over, and its recruiters are told when it is", async () => {
+  const { jobs } = await get(recruiter, "/recruiter/jobs?limit=100");
+  const { id } = jobs.find(({ status }) => status === "active");
+  const dayFromNow = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const find = (reply) => reply.jobs.find((job) => job.id === id);
+  for (const [day, isOpen] of [
+    [dayFromNow(1), true],
+    [dayFromNow(0), true],
+    [dayFromNow(-3), false],
+    [null, true],
+  ]) {
+    await get(recruiter, `/recruiter/jobs/${id}`, { method: "PUT", json: { application_deadline: day } });
+    assert.equal(!!find(await get(null, "/jobs?limit=100")), isOpen, `public list, ${day}`);
+    assert.equal(!!find(await get(candidate, "/candidate/jobs?limit=100")), isOpen, `candidates, ${day}`);
+    assert.equal(
+      find(await get(recruiter, "/recruiter/jobs?limit=100")).deadline_passed,
+      !isOpen,
+      `recruiters, ${day}`,
+    );
+    const refusal = (await call(candidate, `/candidate/jobs/${id}/apply`, { json: {} })).body.message ?? "";
+    assert.equal(refusal.includes("deadline"), !isOpen, `applying, ${day}`);
+  }
 });
 
 test("a web page can't be uploaded as a picture", async () => {
