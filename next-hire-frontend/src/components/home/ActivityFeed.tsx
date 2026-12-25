@@ -1,7 +1,17 @@
 import { isAllowed, type RuleName } from "@/lib/access";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, ArrowUpRight, Briefcase, Building2, Film, TrendingUp, Users, FileText } from "lucide-react";
+import {
+  Activity,
+  ArrowUpRight,
+  Briefcase,
+  Building2,
+  Film,
+  TrendingUp,
+  TriangleAlert,
+  Users,
+  FileText,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { loadMarketInsights, pickQuotes, type NewsItem } from "@/components/home/newsContent";
@@ -76,6 +86,7 @@ const ACTIVITY_ICONS: Record<string, LucideIcon> = {
   submission: FileText,
   application: Briefcase,
   interview: Users,
+  automation: TriangleAlert,
 };
 
 const NEWS_ICONS: Record<string, LucideIcon> = {
@@ -96,7 +107,7 @@ const ActivityRow = ({ item }: { item: ActivityRecord }) => {
           <span className="shrink-0 text-xs text-muted-foreground">{formatTimeAgo(item.timestamp)}</span>
         </div>
         <div className="mt-1 text-xs text-muted-foreground">
-          <p>{[item.candidate, item.company].filter(Boolean).join(" • ")}</p>
+          <p>{[item.candidate ?? item.record, item.company].filter(Boolean).join(" • ")}</p>
           {item.status && <StatusBadge kind="submission" value={item.status} className="mt-1" />}
         </div>
       </div>
@@ -164,7 +175,9 @@ export const ActivityFeed = () => {
     if (!data || data.items.length === 0) return <EmptyState icon={Activity} title="Nothing here yet" />;
     switch (data.kind) {
       case "activity":
-        return data.items.map((item, index) => <ActivityRow key={item.submission_id ?? index} item={item} />);
+        return data.items.map((item, index) => (
+          <ActivityRow key={item.submission_id ?? item.run_id ?? index} item={item} />
+        ));
       case "customers":
         return data.items.map((partner) => (
           <CustomerRow

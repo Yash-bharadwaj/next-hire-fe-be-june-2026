@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
-import { Bell, FileText } from "lucide-react";
+import { Bell, FileText, TriangleAlert } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,17 +11,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
+import { automationUrls } from "@/lib/automations";
 import { dashboardService, type Activity } from "@/services/dashboardService";
 
 const MAX_NOTIFICATIONS = 8;
 const REFRESH_EVERY_MS = 5 * 60 * 1000;
 
 const notificationUrl = (role: string | undefined, activity: Activity) => {
+  if (activity.run_id) return automationUrls.run(activity.run_id);
   if (role === "recruiter" && activity.submission_id) return `/dashboard/submissions/${activity.submission_id}`;
   return role === "vendor" ? "/dashboard/vendor/submissions" : "/dashboard/my-submissions";
 };
 
-/** Recent activity on the person's applications. The badge counts what is new since they last opened it. */
+/** Recent activity on the person's applications, and automations that failed. The badge counts what is new since they last opened it. */
 export function NotificationsMenu() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -65,10 +67,14 @@ export function NotificationsMenu() {
         )}
         {activities.map((activity, index) => (
           <DropdownMenuItem
-            key={activity.submission_id ?? index}
+            key={activity.submission_id ?? activity.run_id ?? index}
             onClick={() => navigate(notificationUrl(user?.role, activity))}
           >
-            <FileText className="mt-0.5 text-muted-foreground" />
+            {activity.run_id ? (
+              <TriangleAlert className="mt-0.5 text-red-600" />
+            ) : (
+              <FileText className="mt-0.5 text-muted-foreground" />
+            )}
             <div className="flex flex-col flex-1 min-w-0">
               <p className="text-sm">
                 {activity.candidate ? `${activity.candidate}: ` : ""}

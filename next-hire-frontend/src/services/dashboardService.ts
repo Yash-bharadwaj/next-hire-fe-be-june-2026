@@ -42,10 +42,14 @@ export interface Activity {
   type: string;
   action: string;
   submission_id?: string;
+  /** The newest failed run of an automation. */
+  run_id?: string;
   candidate?: string;
+  /** What the automation was about. */
+  record?: string;
   job?: string;
   company?: string;
-  status: string;
+  status?: string;
   timestamp: string;
 }
 
