@@ -137,6 +137,7 @@ const TemplateGrid = ({
       headerName: "Changed",
       width: 170,
       filterable: false,
+      whole: true,
       format: ({ updated_at }) => formatDateTime(updated_at),
     },
     {

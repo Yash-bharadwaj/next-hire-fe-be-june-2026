@@ -32,6 +32,7 @@ export const EventsView = ({ catalogue, refreshEvery }: { catalogue: Catalogue; 
       headerName: "Time",
       width: 170,
       filterable: false,
+      whole: true,
       format: ({ created_at }) => formatDateTime(created_at),
     },
     { field: "record_label", headerName: "Record", width: 200, filterable: false },

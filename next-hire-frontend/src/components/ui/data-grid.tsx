@@ -36,6 +36,8 @@ export interface DataGridColumn<Row> {
   // column) so it stays visible when the table scrolls horizontally,
   // instead of being scrolled out of view with no indication it exists.
   sticky?: "left" | "right";
+  /** Never cut off, such as a date and time. */
+  whole?: boolean;
   /** Left out until someone turns it on under "Columns". */
   hidden?: boolean;
 }
@@ -87,10 +89,10 @@ const GridCell = <Row extends GridRow>({ column, row }: { column: DataGridColumn
 
 /**
  * Wide text columns give way before the table has to scroll sideways, but not below this.
- * Badges, dates and amounts keep their width, so there is none for them.
+ * Badges, numbers and times keep their width, so there is none for them.
  */
-const narrowestWidth = <Row extends GridRow>({ renderCell, width = 0 }: DataGridColumn<Row>) =>
-  !renderCell && width > 150 ? Math.max(120, width * 0.62) : undefined;
+const narrowestWidth = <Row extends GridRow>({ renderCell, whole, width = 0 }: DataGridColumn<Row>) =>
+  !renderCell && !whole && width > 150 ? Math.max(100, width * 0.55) : undefined;
 
 const NO_FILTERS: Record<string, string[]> = {};
 

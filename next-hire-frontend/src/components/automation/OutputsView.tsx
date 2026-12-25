@@ -144,6 +144,7 @@ export const OutputsView = ({ refreshEvery }: { refreshEvery: number | false }) 
       headerName: "Time",
       width: 170,
       filterable: false,
+      whole: true,
       format: ({ created_at }) => formatDateTime(created_at),
     },
     {

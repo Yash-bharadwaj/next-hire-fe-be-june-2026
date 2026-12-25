@@ -161,3 +161,23 @@ test("a saved job stays saved until its heart is taken off", async () => {
   await get(candidate, `/candidate/jobs/${id}/saved`, { method: "DELETE" });
   assert.deepEqual(await saved(), []);
 });
+
+test("the next interview comes first, then the past ones from the newest back", async () => {
+  const { id: submission_id } = (await get(recruiter, "/submissions?limit=1")).submissions[0];
+  const own = [];
+  for (const days of [-30, 9, -2, 3]) {
+    const scheduled_at = new Date(Date.now() + days * 24 * 60 * 60_000).toISOString();
+    const { interview } = await get(recruiter, "/interviews", {
+      json: { submission_id, scheduled_at, interview_type: "phone" },
+    });
+    own.push([interview.id, days]);
+    // An application has one planned interview at a time.
+    await get(recruiter, `/interviews/${interview.id}`, { method: "PUT", json: { status: "completed" } });
+  }
+  const days = new Map(own);
+  const { interviews } = await get(recruiter, "/interviews?limit=100");
+  assert.deepEqual(
+    interviews.flatMap(({ id }) => days.get(id) ?? []),
+    [3, 9, -2, -30],
+  );
+});

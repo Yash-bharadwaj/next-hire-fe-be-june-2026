@@ -1,5 +1,5 @@
 import { Response } from "express";
-import { Op } from "sequelize";
+import { literal, Op } from "sequelize";
 import {
   Interview,
   Submission,
@@ -153,10 +153,16 @@ export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response
     whereConditions[Op.and] = andConditions;
   }
 
+  const now = sequelize.escape(new Date());
   const { count, rows: interviews } = await Interview.findAndCountAll({
     where: whereConditions,
     include: includeConditions,
-    order: [["scheduled_at", "ASC"]],
+    // The next one first, then the past ones from the newest back.
+    order: [
+      [literal(`CASE WHEN "Interview"."scheduled_at" >= ${now} THEN 0 ELSE 1 END`), "ASC"],
+      [literal(`CASE WHEN "Interview"."scheduled_at" >= ${now} THEN "Interview"."scheduled_at" END`), "ASC"],
+      ["scheduled_at", "DESC"],
+    ],
     limit,
     offset,
   });

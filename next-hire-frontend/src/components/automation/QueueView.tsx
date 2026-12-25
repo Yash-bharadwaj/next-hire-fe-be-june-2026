@@ -78,6 +78,7 @@ export const QueueView = ({ refreshEvery }: { refreshEvery: number | false }) =>
       headerName: "Runs At",
       width: 170,
       filterable: false,
+      whole: true,
       format: ({ next_attempt_at }) => next_attempt_at && formatDateTime(next_attempt_at),
     },
     { field: "reason", headerName: "Waiting For", width: 260, sortable: false, filterable: false, format: reasonOf },
