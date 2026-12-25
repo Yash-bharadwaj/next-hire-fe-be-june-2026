@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Copy, FileInput, Pencil, Plus, Trash2, Workflow } from "lucide-react";
+import { Copy, FileInput, Pencil, Plus, Power, PowerOff, Trash2, Workflow } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { IconButton } from "@/components/shared/IconButton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatCardGrid, type StatCardData } from "@/components/shared/StatCard";
 import { ErrorState, RecordError } from "@/components/shared/States";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { FormSkeleton, TableSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -72,6 +73,14 @@ const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<Loa
     if (await runAndConfirm(() => templateService.remove(template.id), messages)) await onChanged();
   };
 
+  const handleSwitch = async ({ id, name, is_active }: Template) => {
+    const messages = {
+      success: is_active ? `${name} is off. It can't be chosen any more.` : `${name} is on`,
+      failure: `Couldn't switch the ${noun}`,
+    };
+    if (await runAndConfirm(() => templateService.switch(id, !is_active), messages)) await onChanged();
+  };
+
   const rows = templates.map((template) => ({
     ...template,
     kindName: nameOfKind(template.kind),
@@ -102,6 +111,14 @@ const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<Loa
       format: ({ kind, used_by }) => (kind === "import" ? "Files you bring in" : used_by.join(", ") || "Nothing yet"),
     },
     {
+      field: "is_active",
+      headerName: "Status",
+      width: 110,
+      filterable: false,
+      renderCell: ({ is_active }) => <StatusBadge kind="setup" value={is_active ? "active" : "inactive"} />,
+    },
+    { field: "version", headerName: "Version", width: 100, filterable: false },
+    {
       field: "updated_at",
       headerName: "Changed",
       width: 170,
@@ -111,7 +128,7 @@ const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<Loa
     {
       field: "actions",
       headerName: "Actions",
-      width: kinds.includes("import") ? 160 : 120,
+      width: kinds.includes("import") ? 200 : 160,
       sortable: false,
       filterable: false,
       sticky: "right",
@@ -131,7 +148,14 @@ const TemplateGrid = ({ kinds, noun, templates, catalogue, onChanged }: Omit<Loa
             onClick={() => navigate(templateUrls.create(row.kind, { copy: row.id }))}
           />
           {isAllowed(row, "automation.manageTemplate") && (
-            <IconButton label="Delete" icon={Trash2} danger onClick={() => handleDelete(row)} />
+            <>
+              <IconButton
+                label={row.is_active ? "Turn off" : "Turn on"}
+                icon={row.is_active ? PowerOff : Power}
+                onClick={() => handleSwitch(row)}
+              />
+              <IconButton label="Delete" icon={Trash2} danger onClick={() => handleDelete(row)} />
+            </>
           )}
         </div>
       ),

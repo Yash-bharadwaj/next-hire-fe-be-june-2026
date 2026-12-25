@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Bell, FileText, ListTodo, Mail, Plus, Send, Trash2, Webhook, type LucideIcon } from "lucide-react";
+import { Bell, FileText, ListTodo, Mail, Plus, Replace, Send, Trash2, Webhook, type LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Field } from "@/components/shared/Field";
@@ -24,6 +24,7 @@ import {
   findEvent,
   findGap,
   newAction,
+  newAutomation,
   suggestName,
   toOptions,
   withEvent,
@@ -39,6 +40,7 @@ import {
   type Catalogue,
   type Condition,
   type Connection,
+  type Version,
 } from "@/services/automationService";
 import type { Template } from "@/services/templateService";
 import { ActionFields } from "./ActionFields";
@@ -48,6 +50,7 @@ import { EventDialog } from "./EventDialog";
 import { RunOutcome } from "./RunOutcome";
 import { RunPath } from "./RunPath";
 import { TimingFields } from "./TimingFields";
+import { VersionsCard } from "./VersionsCard";
 
 const MAX_CONDITIONS = 10;
 const MAX_ACTIONS = 5;
@@ -56,6 +59,7 @@ const ACTION_ICONS: Record<ActionKind, LucideIcon> = {
   task: ListTodo,
   notice: Bell,
   document: FileText,
+  change: Replace,
   webhook: Webhook,
 };
 
@@ -69,8 +73,8 @@ const PartTitle = ({ word, children }: { word: string; children: ReactNode }) =>
 interface AutomationFormProps {
   /** Left out for a new one. */
   automation?: Automation;
-  /** The event a new one starts with. */
-  startEvent?: string;
+  /** What a new one starts with. */
+  start: AutomationInput;
   catalogue: Catalogue;
   connections: Connection[];
   templates: Template[];
@@ -80,7 +84,7 @@ interface AutomationFormProps {
 
 const AutomationForm = ({
   automation,
-  startEvent = "",
+  start,
   catalogue,
   connections,
   templates,
@@ -88,15 +92,10 @@ const AutomationForm = ({
   onConnectionsChanged,
 }: AutomationFormProps) => {
   const navigate = useNavigate();
-  const [form, setForm] = useState<AutomationInput>(() => ({
-    name: automation?.name ?? "",
-    event_type: automation?.event_type ?? startEvent,
-    timing: automation?.timing ?? findEvent(catalogue, startEvent)?.time?.usual ?? null,
-    match: automation?.match ?? "all",
-    conditions: automation?.conditions ?? [],
-    actions: automation?.actions ?? [],
-    is_active: automation?.is_active ?? false,
-  }));
+  const [form, setForm] = useState<AutomationInput>(() => {
+    const { name, event_type, timing, match, conditions, actions, is_active } = automation ?? start;
+    return { name, event_type, timing, match, conditions, actions, is_active };
+  });
   // A test saves first, so a new automation can exist before this page is left.
   const [savedId, setSavedId] = useState(automation?.id);
   const [module, setModule] = useState(findEvent(catalogue, form.event_type)?.module ?? "");
@@ -147,6 +146,12 @@ const AutomationForm = ({
       failure: "Couldn't run the test",
     });
     if (run) setTestRun(run);
+  };
+
+  const handleBringBack = ({ number, content }: Version<AutomationInput>) => {
+    setForm((known) => ({ ...known, ...content }));
+    setModule(findEvent(catalogue, content.event_type)?.module ?? "");
+    toast.success(`Version ${number} is back in the editor. Save to use it.`);
   };
 
   const isBusy = saving.busy || testing.busy;
@@ -275,6 +280,7 @@ const AutomationForm = ({
                 takenKeys={takenKeys}
                 onChange={(next) => setActions(replaceAt(form.actions, index, next))}
                 onConnectionAdded={onConnectionsChanged}
+                automationId={savedId}
               />
             </SectionCard>
           ))}
@@ -286,7 +292,7 @@ const AutomationForm = ({
                   {form.actions.length ? "do something else" : "do this"}
                 </PartTitle>
               }
-              contentClassName="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5"
+              contentClassName="grid grid-cols-2 gap-2 sm:grid-cols-3"
             >
               {catalogue.choices.actions.map(({ key, label }) => {
                 const Icon = ACTION_ICONS[key];
@@ -339,7 +345,7 @@ const AutomationForm = ({
               </Button>
               <p className="text-xs text-muted-foreground">
                 A test uses your newest record, even when the conditions are not met. Emails, tasks and notices go only
-                to you, and everything is marked as a test.
+                to you and are marked as a test. Records stay as they are.
               </p>
             </div>
           </SectionCard>
@@ -348,6 +354,13 @@ const AutomationForm = ({
               <RunOutcome run={testRun} />
               <RunPath run={testRun} catalogue={catalogue} />
             </SectionCard>
+          )}
+          {automation && (
+            <VersionsCard
+              queryKey={["automations", "versions", automation.id]}
+              load={() => automationService.listVersions(automation.id)}
+              onBringBack={handleBringBack}
+            />
           )}
         </div>
       </div>
@@ -367,7 +380,7 @@ const AutomationForm = ({
 };
 
 /** The page that makes or changes one automation. */
-export const AutomationEditor = ({ id, startEvent }: { id: string; startEvent?: string }) => {
+export const AutomationEditor = ({ id, from }: { id: string; from: { event?: string; idea?: string } }) => {
   const isNew = id === "new";
   const navigate = useNavigate();
   const catalogue = useCatalogue();
@@ -401,7 +414,7 @@ export const AutomationEditor = ({ id, startEvent }: { id: string; startEvent?: 
   return (
     <AutomationForm
       automation={automation.data ?? undefined}
-      startEvent={startEvent}
+      start={newAutomation(catalogue.data, from)}
       catalogue={catalogue.data}
       connections={connections.data}
       templates={templates.data.templates}

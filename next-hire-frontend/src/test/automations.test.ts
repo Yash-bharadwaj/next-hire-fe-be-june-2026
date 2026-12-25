@@ -6,12 +6,15 @@ import {
   eventText,
   fieldsOf,
   findGap,
+  newAutomation,
+  savedText,
   toShownText,
   toStoredText,
+  unusedIdeas,
   withEvent,
 } from "@/lib/automations";
 import { emptyTemplate, listOptions, templateGap } from "@/lib/templates";
-import type { AutomationInput, Catalogue, Connection, Timing } from "@/services/automationService";
+import type { Automation, AutomationInput, Catalogue, Connection, Timing } from "@/services/automationService";
 import type { Template, TemplateInput } from "@/services/templateService";
 
 const catalogue: Catalogue = {
@@ -92,7 +95,8 @@ const catalogue: Catalogue = {
   },
   imports: [],
   lists: [{ key: "job.submissions", module: "job", label: "Submissions of the job" }],
-  first_ideas: [],
+  changeable: [{ field: "submission.status", options: ["hired"], final: [] }],
+  ideas: [],
 };
 const automation: AutomationInput = {
   name: "",
@@ -172,10 +176,42 @@ describe("automations", () => {
     expect(gapOf({ ...automation, actions })).toBe("Choose where to send the webhook");
   });
 
+  it("changes a record only when the event brings one", () => {
+    const change = { kind: "change" as const, field: "submission.status", value: "hired" };
+    const withChange = { ...automation, actions: [change] };
+    expect(automationParts(catalogue, names, withChange).actions).toBe("set Submission: Status to Hired");
+    expect(gapOf(withChange)).toBeUndefined();
+    expect(gapOf({ ...withChange, actions: [{ ...change, value: "" }] })).toBe("Choose the new value");
+    expect(withEvent(catalogue, withChange, "job.created").actions).toEqual([]);
+  });
+
+  it("offers the ready-made ones that aren't used, and starts filled in", () => {
+    const idea = { key: "tell-me", problem: "", name: "Tell me", event_type: "submission.hired", actions: [email] };
+    const known = { ...catalogue, ideas: [idea] };
+    const own = (kind: "email" | "webhook") =>
+      [{ event_type: "submission.hired", actions: [{ kind }] }] as unknown as Automation[];
+    expect(unusedIdeas(known, own("webhook"))).toEqual([idea]);
+    expect(unusedIdeas(known, own("email"))).toEqual([]);
+    expect(newAutomation(known, { idea: "tell-me" })).toMatchObject({ name: "Tell me", actions: [email] });
+    expect(newAutomation(known, { event: "task.due" }).timing?.unit).toBe("days");
+  });
+
+  it("puts saved time in words", () => {
+    expect([0, 1, 40, 60, 95, 1500].map(savedText)).toEqual([
+      "None yet",
+      "About 1 minute",
+      "About 40 minutes",
+      "About 1 hour",
+      "About 1.6 hours",
+      "About 25 hours",
+    ]);
+  });
+
   it("asks for a template that the event can fill", () => {
-    const template = { id: "1", kind: "email", module: "submission" } as Template;
+    const template = { id: "1", kind: "email", module: "submission", is_active: true } as Template;
     const withTemplate = { ...automation, actions: [{ kind: "email" as const, to: "me", template_id: "1" }] };
     expect(gapOf(withTemplate, [template])).toBeUndefined();
+    expect(gapOf(withTemplate, [{ ...template, is_active: false }])).toBe("Choose an email that fits this event");
     expect(gapOf(withTemplate, [{ ...template, module: "interview" }])).toBe("Choose an email that fits this event");
     expect(gapOf(withTemplate)).toBe("Choose an email that fits this event");
   });

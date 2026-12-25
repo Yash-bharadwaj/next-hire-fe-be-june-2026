@@ -73,6 +73,8 @@ export const readRecord = async (target: Target, { fields }: MappingContent, rec
     }
   }
   const values = target.finish?.(read) ?? read;
+  // What is worked out counts, so that a preview shows what will be saved.
+  const shown = { ...read, ...values };
   const missing = new Set<string>();
   for (const { name, label, isRequired } of target.fields) {
     if (!isRequired || read[name] !== undefined || problems.has(name)) continue;
@@ -91,7 +93,7 @@ export const readRecord = async (target: Target, { fields }: MappingContent, rec
       .map((field) => ({
         name: field.name,
         label: field.label,
-        value: read[field.name] === undefined ? null : inWords(field, read[field.name]),
+        value: shown[field.name] === undefined ? null : inWords(field, shown[field.name]),
         ...(problems.has(field.name) && { problem: problems.get(field.name) }),
         ...(missing.has(field.name) && { is_missing: true as const }),
         ...(instead.has(field.name) && { is_instead: true as const }),

@@ -277,7 +277,7 @@ export const Simulator = ({ catalogue }: { catalogue: Catalogue }) => {
               description="None of your automations waits for this event."
               action={
                 <Button asChild variant="outline" size="sm">
-                  <Link to={automationUrls.create(type)}>Automate it</Link>
+                  <Link to={automationUrls.create({ event: type })}>Automate it</Link>
                 </Button>
               }
             />

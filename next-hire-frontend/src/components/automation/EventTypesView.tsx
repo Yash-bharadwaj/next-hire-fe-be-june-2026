@@ -68,7 +68,7 @@ export const EventTypesView = ({ catalogue, onChanged }: EventTypesViewProps) =>
       renderCell: (row) => (
         <div className="flex items-center gap-1">
           <Button asChild variant="ghost" size="sm">
-            <Link to={automationUrls.create(row.id)}>
+            <Link to={automationUrls.create({ event: row.id })}>
               <Zap />
               Automate
             </Link>

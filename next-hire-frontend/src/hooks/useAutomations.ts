@@ -20,6 +20,15 @@ export const useAutomations = () =>
     missingShownByPage: true,
   });
 
+/** What colleagues share. */
+export const useSharedAutomations = () =>
+  useApiQuery({
+    key: ["automations", "shared"],
+    load: automationService.listShared,
+    failureMessage: "Couldn't load what your colleagues share",
+    missingShownByPage: true,
+  });
+
 export const useConnections = () =>
   useApiQuery({
     key: ["automations", "connections"],

@@ -68,6 +68,8 @@ export interface CatalogueEvent {
   to?: string[];
   time?: TimedEvent;
   can_email_candidate?: boolean;
+  /** What the candidate already gets from the app at that moment. */
+  alreadyEmailed?: string;
 }
 
 export interface ImportTarget {
@@ -82,6 +84,22 @@ export interface ImportTargetField extends Pick<CatalogueField, "name" | "label"
   /** What a new record gets when there is nothing to put here. */
   usual?: string;
   hint?: string;
+}
+
+export interface Changeable {
+  /** "submission.status" */
+  field: string;
+  options: string[];
+  /** Values that nobody can take back. */
+  final: string[];
+}
+
+/** A ready-made automation, to start from. */
+export interface Idea extends Pick<AutomationInput, "name" | "event_type" | "timing" | "actions"> {
+  key: string;
+  /** The problem that it takes away. */
+  problem: string;
+  conditions?: Condition[];
 }
 
 export interface Catalogue {
@@ -110,8 +128,9 @@ export interface Catalogue {
   imports: ImportTarget[];
   /** Lists of records that a template about this module can show. */
   lists: { key: string; module: string; label: string }[];
-  /** The events many people start with. */
-  first_ideas: string[];
+  /** What an action can change on a record. */
+  changeable: Changeable[];
+  ideas: Idea[];
 }
 
 export interface Condition {
@@ -187,7 +206,15 @@ export interface DocumentAction extends AnyAction {
   template_id: string;
 }
 
-export type Action = WebhookAction | EmailAction | TaskAction | NoticeAction | DocumentAction;
+/** Gives a field of the record, or of what it belongs to, another value. */
+export interface ChangeAction extends AnyAction {
+  kind: "change";
+  /** "submission.status" */
+  field: string;
+  value: string;
+}
+
+export type Action = WebhookAction | EmailAction | TaskAction | NoticeAction | DocumentAction | ChangeAction;
 export type ActionKind = Action["kind"];
 
 export interface AutomationInput {
@@ -210,7 +237,44 @@ export interface Automation extends AutomationInput, WithAccess {
   created_at: string;
   updated_at: string;
   last_run: { id: string; status: RunStatus; created_at: string } | null;
-  failed_runs: number;
+  /** The last 30 days, without tests. */
+  results: AutomationResults;
+  version: number;
+  /** Colleagues can take a copy. */
+  is_shared: boolean;
+}
+
+export interface AutomationResults {
+  /** Events that met its conditions, and those that didn't. */
+  ran: number;
+  not_met: number;
+  done: number;
+  failed: number;
+  /** Actions that were done, and about how long a person would have taken. */
+  actions: number;
+  saved_minutes: number;
+}
+
+/** A colleague's automation, to take a copy of. */
+export interface SharedAutomation extends Omit<AutomationInput, "is_active" | "time_zone"> {
+  id: string;
+  shared_by: string;
+  /** Its event, which can be one that the colleague made. */
+  event?: CatalogueEvent;
+  /** The person has a copy already, and the colleague changed theirs since. */
+  taken: boolean;
+  is_newer: boolean;
+}
+
+/** One change of an automation or template, and how it was afterwards. */
+export interface Version<Content> {
+  id: string;
+  number: number;
+  what: "created" | "changed" | "turned_on" | "turned_off";
+  parts: string[];
+  content: Content;
+  changed_by: string | null;
+  created_at: string;
 }
 
 export interface Connection extends WithAccess {
@@ -266,6 +330,10 @@ export interface AutomationRun extends WithAccess {
   finished_at: string | null;
 }
 
+interface ChangedRecord {
+  change: { field: string; from: string; to: string };
+}
+
 interface SentWebhook {
   url: string;
   body: string;
@@ -310,7 +378,7 @@ export interface Output extends WithAccess {
 /** An output with all that was sent and answered. */
 export interface RunStep extends Output {
   /** What was sent or made, or will be after a yes. */
-  request: ({ places?: FilledPlace[] } & (SentWebhook | SentMessage)) | null;
+  request: ({ places?: FilledPlace[] } & (SentWebhook | SentMessage | ChangedRecord)) | null;
   attempts: { at: string; ms: number; status?: number; answer?: string; problem?: RunProblem }[];
   /** Only in a simulation: its finished pages, and what would hold it back. */
   pages?: Partial<Record<PagePart, string>>;
@@ -345,9 +413,21 @@ export const automationService = {
   get: async (id: string) => (await read(apiClient.get<{ automation: Automation }>(`/automations/${id}`))).automation,
   create: async (input: AutomationInput) =>
     (await read(apiClient.post<{ automation: Automation }>("/automations", input))).automation,
-  update: async (id: string, changes: Partial<AutomationInput>) =>
+  update: async (id: string, changes: Partial<AutomationInput & Pick<Automation, "is_shared">>) =>
     (await read(apiClient.put<{ automation: Automation }>(`/automations/${id}`, changes))).automation,
   remove: (id: string) => apiClient.delete(`/automations/${id}`),
+  listVersions: async (id: string) =>
+    (await read(apiClient.get<{ versions: Version<AutomationInput>[] }>(`/automations/${id}/versions`))).versions,
+  listShared: async () => (await read(apiClient.get<{ shared: SharedAutomation[] }>("/automations/shared"))).shared,
+  /** Of an own one, or of one that a colleague shares. The copy is off. */
+  copy: async (id: string) =>
+    (
+      await read(
+        apiClient.post<{ automation: Automation }>(`/automations/${id}/copy`, {
+          time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+      )
+    ).automation,
   /** Without a sample it uses the person's newest record. */
   test: async (id: string, sample: Sample = {}) =>
     (await read(apiClient.post<{ run: AutomationRunDetail }>(`/automations/${id}/test`, sample, TEST_TIMEOUT_MS))).run,

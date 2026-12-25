@@ -20,6 +20,7 @@ import { mappingGap, pathsIn, shownValue, sourceFields, tidy, withFile } from "@
 import type { Catalogue } from "@/services/automationService";
 import { templateService, type Template, type TemplateInput, type TheirFile } from "@/services/templateService";
 import { CodeBox } from "../CodeBox";
+import { VersionsCard } from "../VersionsCard";
 import { BringInPage } from "./BringInPage";
 import { LinkBoard } from "./LinkBoard";
 import type { Result } from "./TargetRow";
@@ -277,6 +278,18 @@ export const MappingEditor = ({ start, template, catalogue, onSaved }: MappingEd
             {JSON.stringify(preview.data.body, null, 2)}
           </CodeBox>
         </SectionCard>
+      )}
+      {template && (
+        <VersionsCard
+          queryKey={["automations", "versions", template.id]}
+          load={() => templateService.listVersions(template.id)}
+          onBringBack={({ number, content }) => {
+            // The file at hand may not be the one that this version was made for.
+            setFile(undefined);
+            change({ name: content.name, content: content.content });
+            toast.success(`Version ${number} is back in the editor. Save to use it.`);
+          }}
+        />
       )}
     </div>
   );

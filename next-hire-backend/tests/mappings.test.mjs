@@ -172,6 +172,13 @@ test("the preview shows our record, and what is wrong with it", async () => {
     await field({ name: "job_type", text: "{{contractType}}" }, { contractType: "XK" }),
     /isn't one of the target's choices/,
   );
+  // What somebody sees is what is saved: 25 an hour is 52,000 a year.
+  const hourly = await preview([
+    { name: "salary_min", text: "25" },
+    { name: "salary_period", text: "hourly" },
+  ]);
+  assert.equal(shownBy(hourly).salary_min, "52,000");
+
   const values = [{ from: "xk", to: "contract" }];
   assert.equal(await field({ name: "job_type", text: "{{contractType}}", values }, { contractType: "XK" }), "Contract");
   assert.match(await field({ name: "salary_min", text: "{{pay.range}}" }), /several numbers/);
