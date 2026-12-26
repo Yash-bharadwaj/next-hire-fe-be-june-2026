@@ -21,6 +21,8 @@ export interface Integration {
   by: "address" | "mapping" | "account" | "link" | "server";
   /** What to do in the other system, in order. */
   steps: string[];
+  /** A page there that does the first steps by itself. */
+  start?: { label: string; url: string };
   address?: {
     label: string;
     placeholder: string;
@@ -83,6 +85,19 @@ export const CALENDAR_LINK = "calendar-link";
 /** The one that people describe themselves. */
 export const OWN = "own";
 
+/** Fills in the form for a new Slack app, which can only post in the channel that the person chooses. */
+const SLACK_APP = `https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComponent(
+  JSON.stringify({
+    display_information: {
+      name: "The Next Hire",
+      description: "Hiring updates from The Next Hire",
+      background_color: "#457a65",
+    },
+    features: { bot_user: { display_name: "The Next Hire", always_online: false } },
+    oauth_config: { scopes: { bot: ["incoming-webhook"] } },
+  }),
+)}`;
+
 export const INTEGRATIONS: Integration[] = [
   {
     key: OWN,
@@ -106,10 +121,11 @@ export const INTEGRATIONS: Integration[] = [
     description: "Post in a channel when something happens here.",
     by: "address",
     steps: [
-      'At api.slack.com/apps, press "Create New App", give it a name and choose your workspace.',
-      'Open "Incoming Webhooks", turn it on, and press "Add New Webhook to Workspace".',
-      "Choose the channel, copy the address, and paste it here. Each channel has its own address.",
+      'Open Slack with the button below, choose your workspace, and press "Next" and "Create and Install".',
+      'Choose the channel and press "Allow".',
+      'Press "Go to App Settings", open "Incoming Webhooks", copy the address, and paste it here. Each channel has its own address.',
     ],
+    start: { label: "Create the Slack App", url: SLACK_APP },
     address: {
       label: "Slack Address",
       placeholder: "https://hooks.slack.com/services/…",
@@ -240,8 +256,9 @@ export const INTEGRATIONS: Integration[] = [
     description: "Add candidates or clients to your HubSpot contacts.",
     by: "address",
     steps: [
-      "In HubSpot, create a key for your own app that may write contacts.",
-      "Copy its access token, and paste it here.",
+      'In HubSpot, open "Development", then "Keys" and "Service keys". You need to be a super admin there.',
+      'Press "Create service key", give it a name, and add the scope "crm.objects.contacts.write".',
+      "Create it, copy the key, and paste it here.",
     ],
     address: {
       label: "Address",
@@ -249,7 +266,7 @@ export const INTEGRATIONS: Integration[] = [
       host: /^api\.hubapi\.com$/,
       fixed: "https://api.hubapi.com",
     },
-    sign_in: { type: "bearer", secret_label: "Access Token" },
+    sign_in: { type: "bearer", secret_label: "Service Key" },
     operations: [
       {
         key: "contact",

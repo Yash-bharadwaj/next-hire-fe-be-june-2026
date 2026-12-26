@@ -56,8 +56,14 @@ const Finished = ({ output: { id, request, attempts }, catalogue }: { output: Ru
   }
   if ("body" in request) {
     const answer = attempts.at(-1)?.answer;
+    const filled = request.method ? (request.places ?? []).filter(({ value }) => value !== null) : [];
     return (
       <div className="space-y-4">
+        {filled.map(({ name, value }) => (
+          <Fact key={name} label={name} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+            {value}
+          </Fact>
+        ))}
         <CodeBox label={`The data for ${hostOf(request.url)}`}>{prettyJson(request.body)}</CodeBox>
         {answer && <CodeBox label="Response">{prettyJson(answer)}</CodeBox>}
       </div>

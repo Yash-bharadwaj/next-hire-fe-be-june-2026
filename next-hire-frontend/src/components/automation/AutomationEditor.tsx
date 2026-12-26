@@ -136,7 +136,7 @@ const AutomationForm = ({
   const event = findEvent(catalogue, form.event_type);
   const fields = eventFields(catalogue, event);
   const takenKeys = answerFields(form.actions, form.actions.length).map(({ name }) => name);
-  const suggestedName = suggestName(catalogue, form);
+  const suggestedName = suggestName(catalogue, form, connections);
 
   const store = async (is_active: boolean) => {
     const time_zone = myTimeZone();

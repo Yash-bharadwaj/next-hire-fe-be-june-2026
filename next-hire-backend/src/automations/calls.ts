@@ -1,7 +1,7 @@
 import type { AutomationConnection } from "../models";
 import { putAt } from "../utils/putAt";
 import { applyRules } from "./mappings/changes";
-import { findIntegration } from "./integrations";
+import { findIntegration, OWN } from "./integrations";
 import { sendRequest, type SendResult } from "./sendWebhook";
 import { forgetPass, signInAt, withQuery } from "./signIn";
 import type { Filler } from "./texts";
@@ -19,6 +19,13 @@ export const operationsOf = ({ operations, integration }: Pick<AutomationConnect
 
 export const findOperation = (connection: AutomationConnection, key: unknown) =>
   operationsOf(connection).find((one) => one.key === key);
+
+/**
+ * An address as people may see it. For most systems whoever knows the whole
+ * address can send to it, so it is as secret as a password.
+ */
+export const shownAddress = ({ integration }: Pick<AutomationConnection, "integration">, url: string) =>
+  integration === OWN || findIntegration(integration)?.address?.fixed ? url : `${new URL(url).origin}/…`;
 
 /** The ones that an automation fills in. */
 export const inputsOf = ({ fields }: Operation) => fields.filter(({ value }) => value === undefined);
@@ -89,7 +96,11 @@ export const prepareCall = (
     for (const field of fields) {
       const isInput = field.value === undefined;
       const value = isInput ? readValue(field, values[field.key] ?? "", filler) : field.value;
-      if (isInput) places.push({ name: nameOfField(field), value: value === null ? null : String(value) });
+      if (isInput) {
+        // People read the words themselves, not the signs that keep them safe on the way.
+        const shown = field.change === "escape" ? filler.fill(values[field.key] ?? "") : value;
+        places.push({ name: nameOfField(field), value: value === null ? null : String(shown) });
+      }
       if (value === null && isInput) {
         if (field.required || field.in === "path") throw new ValueProblem(nameOfField(field));
         continue;

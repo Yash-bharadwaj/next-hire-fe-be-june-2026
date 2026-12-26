@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy } from "lucide-react";
+import { Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Banner } from "@/components/shared/Banner";
 import { Field } from "@/components/shared/Field";
@@ -109,6 +109,14 @@ export const ConnectionDialog = ({ integration, connection, onSaved, onClose }: 
       onClose={onClose}
     >
       {integration && !connection && <StepList steps={integration.steps} />}
+      {integration?.start && !connection && (
+        <Button variant="outline" asChild>
+          <a href={integration.start.url} target="_blank" rel="noreferrer">
+            <ExternalLink />
+            {integration.start.label}
+          </a>
+        </Button>
+      )}
       <Field label="Name" required>
         <Input
           value={name}
@@ -121,7 +129,7 @@ export const ConnectionDialog = ({ integration, connection, onSaved, onClose }: 
         <Field
           label={integration?.address?.label ?? "Webhook Address"}
           required
-          hint="Copy it from the receiving system. It starts with https://"
+          hint="Copy it from the receiving system. It starts with https://. Share it with nobody: whoever has it can send there."
         >
           <Input
             value={url}

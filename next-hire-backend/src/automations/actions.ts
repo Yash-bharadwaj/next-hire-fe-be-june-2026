@@ -16,7 +16,7 @@ import { answersInWords, askAgent, mayRun, readFor } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
 import { findChangeable } from "./changeable";
 import { noteResult, noteTest } from "./connectionHealth";
-import { findOperation, prepareCall, sendCall } from "./calls";
+import { findOperation, prepareCall, sendCall, shownAddress } from "./calls";
 import { headersFor, webhookPass } from "./connectionTest";
 import { withoutPrivate } from "./context";
 import { layOutEmail } from "./documents/email";
@@ -252,7 +252,7 @@ const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | Pu
   const prepared = await prepare();
   if (!prepared) return notDone("no_template");
   const { body, places } = prepared;
-  const request = { url: connection.url, body, places };
+  const request = { url: shownAddress(connection, connection.url), body, places };
   if (needsYes(work)) return { hold: "to_approve", request };
   // Kept before it is sent: if the server stops now, the next attempt sends the same.
   await step.update({ request });
@@ -289,13 +289,13 @@ const callSystem = async (action: CallAction, work: Work): Promise<Done | PutOff
   const known = step.request && "body" in step.request ? step.request : call;
   const { method, url } = call;
   const { body, places } = known;
-  const request = { method, url, body, places };
+  const request = { method, url: shownAddress(connection, url), body, places };
   if (needsYes(work)) return { hold: "to_approve", request };
   await step.update({ request });
 
   const { fullAnswer, cause, ...result } = await sendCall(
     connection,
-    { ...call, ...request },
+    { ...call, body },
     { id: step.id, needsAnswer: !!action.keep?.length },
   );
   await (run.is_test ? noteTest(connection, result.attempt) : noteResult(connection, cause));

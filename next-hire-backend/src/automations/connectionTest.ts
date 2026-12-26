@@ -4,7 +4,7 @@ import { AIParsingError, askForJson } from "../services/aiParsingService";
 import { findAccount, isSignedIn, withCalendar } from "../services/calendar/accounts";
 import { askWhenBusy } from "../services/calendar/google";
 import { deliverEmail } from "../utils/email";
-import { AS_TYPED, prepareCall, sendCall } from "./calls";
+import { AS_TYPED, prepareCall, sendCall, shownAddress } from "./calls";
 import { noteResult, noteTest } from "./connectionHealth";
 import { withoutPrivate } from "./context";
 import { GOOGLE_CALENDAR } from "./integrations";
@@ -142,7 +142,7 @@ export const testOperation = async (
   }
   return {
     ...(await conclude(connection, result)),
-    sent: `${method} ${url}${body ? `\n\n${body}` : ""}`,
+    sent: `${method} ${shownAddress(connection, url)}${body ? `\n\n${body}` : ""}`,
     learned,
     whole: fullAnswer,
   };

@@ -357,11 +357,15 @@ const ACTION_WORDS: Partial<Record<ActionKind, string>> = {
 export const suggestName = (
   catalogue: Catalogue,
   { event_type, timing, actions }: Pick<AutomationInput, "event_type" | "timing" | "actions">,
+  connections: Pick<Connection, "id" | "name">[] = [],
 ): string => {
   const event = findEvent(catalogue, event_type);
   if (!event) return "";
   const start = event.time ? capitalize(timedText(event.time, timing)) : event.label;
-  const kinds = [...new Set(actions.map((action) => ACTION_WORDS[action.kind] ?? action.kind))];
+  const wordFor = (action: Action) =>
+    (action.kind === "call" && connections.find(({ id }) => id === action.connection_id)?.name) ||
+    (ACTION_WORDS[action.kind] ?? action.kind);
+  const kinds = [...new Set(actions.map(wordFor))];
   return [start, joinWithAnd(kinds)].filter(Boolean).join(": ").slice(0, 120);
 };
 

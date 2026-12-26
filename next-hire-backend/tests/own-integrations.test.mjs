@@ -275,3 +275,38 @@ test("a webhook and a call each need their own kind of system", async () => {
     403,
   );
 });
+
+test("the secret address of a chat is never shown again, and an approval reads as people wrote it", async () => {
+  const { connection } = await get(recruiter, "/automation-connections", {
+    json: { integration: "slack", name: "Hiring", url: "https://hooks.slack.com/services/T0/B0/verysecret" },
+  });
+  const action = {
+    kind: "call",
+    connection_id: connection.id,
+    operation: "post",
+    approve: true,
+    values: { message: "R&D wants <{{job.title}}>" },
+  };
+  const { automation } = await get(recruiter, "/automations", {
+    json: { name: "Tell the team", event_type: "job.created", is_active: true, actions: [action] },
+  });
+  await get(recruiter, "/recruiter/jobs", {
+    json: {
+      title: "Planner",
+      description: "x",
+      company_name: "Acme",
+      location: "Pune",
+      job_type: "full_time",
+      status: "active",
+    },
+  });
+  const { id } = await until("an approval", async () =>
+    (await runsOf(recruiter, automation.id)).find(({ status }) => status === "to_approve"),
+  );
+  const { run } = await get(recruiter, `/automation-runs/${id}`);
+  const { request } = run.steps[0];
+  assert.equal(request.url, "https://hooks.slack.com/…");
+  assert.ok(!JSON.stringify(run).includes("verysecret"));
+  assert.equal(request.places[0].value, "R&D wants <Planner>");
+  assert.equal(JSON.parse(request.body).text, "R&amp;D wants &lt;Planner&gt;");
+});
