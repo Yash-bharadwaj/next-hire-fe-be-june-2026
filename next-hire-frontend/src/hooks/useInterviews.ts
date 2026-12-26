@@ -7,6 +7,9 @@ import {
   type UpdateInterviewRequest,
 } from "@/services/interviewService";
 import { useAccess } from "@/hooks/useAccess";
+import { useConfirm } from "@/hooks/use-confirm";
+import { getErrorMessage, getErrorStatus } from "@/lib/errors";
+import { toast } from "sonner";
 
 export const useInterviewDetail = (interviewId: string | undefined) => {
   const { data: interview, ...query } = useApiQuery({
@@ -20,13 +23,35 @@ export const useInterviewDetail = (interviewId: string | undefined) => {
 
 export const useInterviewManagement = () => {
   const { busy, run, runAndConfirm } = useAction();
+  const confirm = useConfirm();
 
   const createInterview = async (data: CreateInterviewRequest) => {
-    const response = await run(() => interviewService.createInterview(data), {
-      success: (result) => result.message || "Interview scheduled",
-      failure: "Couldn't create interview",
+    const failure = "Couldn't create interview";
+    const first = await run(
+      () =>
+        interviewService.createInterview(data).catch((error) => {
+          if (getErrorStatus(error) !== 409) throw error;
+          return { taken: getErrorMessage(error, "This submission already has an interview.") };
+        }),
+      { failure },
+    );
+    if (!first) return null;
+    if (!("taken" in first)) {
+      toast.success(first.message || "Interview scheduled");
+      return first.data.interview;
+    }
+    const agreed = await confirm({
+      title: "Move the planned interview?",
+      description: `${first.taken} The candidate gets an email with the new time.`,
+      confirmText: "Move Interview",
+      cancelText: "Keep as It Is",
     });
-    return response?.data.interview ?? null;
+    if (!agreed) return null;
+    const moved = await run(() => interviewService.createInterview({ ...data, replace: true }), {
+      success: (result) => result.message || "Interview moved",
+      failure,
+    });
+    return moved?.data.interview ?? null;
   };
 
   const updateInterview = (interviewId: string, data: UpdateInterviewRequest) =>

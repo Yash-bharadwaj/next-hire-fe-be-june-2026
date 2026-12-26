@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/useAction";
 import { outputService, type EditedEmail } from "@/services/automationActivityService";
 import type { RunStep } from "@/services/automationService";
+import { receiverOf } from "./receiver";
 
 type EmailRequest = Extract<NonNullable<RunStep["request"]>, { title: string }>;
 
@@ -37,7 +38,7 @@ const EditEmailDialog = ({ request, busy, onSend, onClose }: EditEmailDialogProp
     <FormDialog
       size="lg"
       title="Edit Email"
-      description={`This email goes to ${request.to}. Your changes are only for this one.`}
+      description={`This email goes to ${receiverOf(request)}. Your changes are only for this one.`}
       confirmText="Approve and Send"
       disabled={!isComplete}
       busy={busy}

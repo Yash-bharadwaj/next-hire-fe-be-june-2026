@@ -1084,6 +1084,7 @@ export const scheduleInterview = asyncHandler(async (req: AuthenticatedRequest, 
       meeting_link,
     },
     userId!,
+    { replace: req.body.replace === true, timeZone: zoneOf(req) },
   );
 
   logger.info(`Interview scheduled/updated for submission ${submissionId} by user ${userId}`);

@@ -172,7 +172,7 @@ test("the next interview comes first, then the past ones from the newest back", 
   for (const days of [-30, 9, -2, 3]) {
     const scheduled_at = new Date(Date.now() + days * 24 * 60 * 60_000).toISOString();
     const { interview } = await get(recruiter, "/interviews", {
-      json: { submission_id, scheduled_at, interview_type: "phone" },
+      json: { submission_id, scheduled_at, interview_type: "phone", replace: true },
     });
     own.push([interview.id, days]);
     // An application has one planned interview at a time.
@@ -184,4 +184,24 @@ test("the next interview comes first, then the past ones from the newest back", 
     interviews.flatMap(({ id }) => days.get(id) ?? []),
     [3, 9, -2, -30],
   );
+});
+
+test("a planned interview is only moved by someone who means it", async () => {
+  const { id: submission_id } = (await get(recruiter, "/submissions?limit=1")).submissions[0];
+  const at = (days) => new Date(Date.now() + days * 24 * 60 * 60_000).toISOString();
+  const plan = (days, more = {}) =>
+    call(recruiter, "/interviews", {
+      json: { submission_id, scheduled_at: at(days), interview_type: "phone", ...more },
+    });
+  // Whatever an earlier test planned moves along.
+  const first = await plan(20, { replace: true });
+  assert(first.status < 300, first.text);
+  const { id, scheduled_at } = first.body.data.interview;
+  const again = await plan(21);
+  assert.equal(again.status, 409);
+  assert.match(again.body.message, /already has an interview on /);
+  assert.equal((await get(recruiter, `/interviews/${id}`)).interview.scheduled_at, scheduled_at);
+  const moved = await plan(21, { replace: true });
+  assert.equal(moved.body.data.interview.id, id);
+  await get(recruiter, `/interviews/${id}`, { method: "PUT", json: { status: "completed" } });
 });

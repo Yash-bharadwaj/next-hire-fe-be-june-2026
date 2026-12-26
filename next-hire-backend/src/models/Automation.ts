@@ -14,6 +14,7 @@ import type {
   StepAttempt,
   Timing,
 } from "../automations/types";
+import { openAddress, sealAddress } from "../automations/secrets";
 import { User } from "./User";
 
 /*
@@ -187,6 +188,7 @@ export interface AutomationConnectionAttributes {
   /** The key of what it connects to. See integrations.ts. */
   integration: string;
   name: string;
+  /** Stored encrypted, because it is often all that someone needs to send there. Read and set as plain text. */
   url: string;
   /** Encrypted, like `secret`. Neither is ever sent to the app again. */
   signing_secret: string;
@@ -241,7 +243,18 @@ AutomationConnection.init(
     created_by: owner,
     integration: { type: DataTypes.STRING(40), allowNull: false, defaultValue: "webhook" },
     name: { type: DataTypes.STRING(120), allowNull: false },
-    url: { type: DataTypes.TEXT, allowNull: false },
+    url: {
+      type: DataTypes.TEXT,
+      allowNull: false,
+      get() {
+        const stored = this.getDataValue("url");
+        // Left out of what was loaded.
+        return stored && openAddress(stored);
+      },
+      set(address: string) {
+        this.setDataValue("url", sealAddress(address));
+      },
+    },
     signing_secret: { type: DataTypes.TEXT, allowNull: false },
     sign_in: { type: DataTypes.JSON, allowNull: true },
     // The name of the column is from when a key in a header was the only way to sign in.

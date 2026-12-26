@@ -1,7 +1,7 @@
 import { Response } from "express";
 import { findOperation, inputsOf, nameOfField, operationsOf } from "../automations/calls";
 import { isModule } from "../automations/catalogue";
-import { readValues } from "../automations/connectionInput";
+import { readValues, typedText } from "../automations/connectionInput";
 import { testConnection, testOperation, testService } from "../automations/connectionTest";
 import { GOOGLE_CALENDAR, INTEGRATION_CATEGORIES } from "../automations/integrations";
 import { listIntegrations, SERVICES } from "../automations/integrationStates";
@@ -18,7 +18,7 @@ export const getIntegrations = asyncHandler(async (req: AuthRequest, res: Respon
 const readTry = (connection: AutomationConnection, key: unknown, values: unknown) => {
   const operation = findOperation(connection, key);
   if (!operation) throw createError("Choose what to try", 400);
-  return [operation, readValues(operation, values, (text) => text.slice(0, 5000))] as const;
+  return [operation, readValues(operation, values, typedText)] as const;
 };
 
 /** Asks a connected system for real, and gives its whole answer as an example for a mapping. */

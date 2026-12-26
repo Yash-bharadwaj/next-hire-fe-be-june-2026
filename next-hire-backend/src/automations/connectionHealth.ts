@@ -14,7 +14,7 @@ const FAILURES = 5;
 const PATIENCE = 24 * 60 * 60_000;
 
 /** These say something about one message or about our pace, not about the connection. */
-const NOT_ITS_FAULT: ProblemCode[] = ["rejected", "too_many", "internal"];
+const NOT_ITS_FAULT: ProblemCode[] = ["rejected", "too_many", "already_there", "internal"];
 
 const isBroken = ({ failures, failing_since }: AutomationConnection, problem: RunProblem) => {
   if (problem.code === "gone") return true;

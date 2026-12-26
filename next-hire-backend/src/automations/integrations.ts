@@ -1,4 +1,4 @@
-import type { Operation, OperationField, SignIn } from "./types";
+import type { Operation, OperationField, ProblemCode, SignIn } from "./types";
 
 /**
  * What the app can be connected to. The Integrations page draws its cards,
@@ -21,6 +21,8 @@ export interface Integration {
   by: "address" | "mapping" | "account" | "link" | "server";
   /** What to do in the other system, in order. */
   steps: string[];
+  /** Where the other system explains this itself, for when its pages have changed since. */
+  guide?: string;
   /** A page there that does the first steps by itself. */
   start?: { label: string; url: string };
   address?: {
@@ -39,8 +41,19 @@ export interface Integration {
   operations?: Operation[];
   /** Whether the other system can check our signature, so that the person needs the signing secret. */
   checks_signature?: boolean;
+  /** What its refusals mean, the first that fits. Left out: what the status usually means. */
+  refusals?: Refusal[];
   /** What happens when someone presses Check, said before they do. */
   test?: string;
+}
+
+/** An answer of a system that says no, and what the person can do about it there. */
+export interface Refusal {
+  status: number;
+  /** Also has to be in the answer. */
+  says?: RegExp;
+  code: ProblemCode;
+  advice: string;
 }
 
 export const INTEGRATION_CATEGORIES = [
@@ -75,6 +88,9 @@ const contact = (name: string, label: string, required?: true): OperationField =
   type: "text",
   ...(required && { required }),
 });
+
+const NEW_SLACK_ADDRESS =
+  "The webhook or its channel was removed in Slack. Add a new webhook there, and put its address in the connection.";
 
 /** People sign in to it at Google. */
 export const GOOGLE_CALENDAR = "google-calendar";
@@ -139,7 +155,23 @@ export const INTEGRATIONS: Integration[] = [
         name: "Post a Message",
         method: "POST",
         path: "",
-        fields: [message("text", { change: "escape" })],
+        fields: [message("text", { writes: "slack" })],
+      },
+    ],
+    guide: "https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/",
+    refusals: [
+      {
+        status: 403,
+        says: /action_prohibited/,
+        code: "not_allowed",
+        advice: "An administrator of your Slack workspace restricts who may post. Ask them to allow the app.",
+      },
+      { status: 403, code: "gone", advice: NEW_SLACK_ADDRESS },
+      { status: 404, code: "gone", advice: NEW_SLACK_ADDRESS },
+      {
+        status: 410,
+        code: "gone",
+        advice: "The channel is archived. Open it again in Slack, or connect another channel.",
       },
     ],
     test: "Posts your message in the channel, where everyone in it can read it.",
@@ -188,8 +220,17 @@ export const INTEGRATIONS: Integration[] = [
           { key: "version", in: "body", name: "attachments.0.content.version", value: "1.4" },
           { key: "block", in: "body", name: "attachments.0.content.body.0.type", value: "TextBlock" },
           { key: "wrap", in: "body", name: "attachments.0.content.body.0.wrap", value: true },
-          message("attachments.0.content.body.0.text", { change: "plain_links" }),
+          message("attachments.0.content.body.0.text", { writes: "teams" }),
         ],
+      },
+    ],
+    guide:
+      "https://support.microsoft.com/en-us/teams/apps-service/create-incoming-webhooks-with-workflows-for-microsoft-teams",
+    refusals: [
+      {
+        status: 401,
+        code: "refused_key",
+        advice: 'Open the workflow in Teams and let "Anyone" trigger it. The template for a whole channel does that.',
       },
     ],
     test: "Posts your message in the channel. Teams first takes it and posts it a moment later, so look in the channel.",
@@ -204,7 +245,7 @@ export const INTEGRATIONS: Integration[] = [
     by: "address",
     steps: [
       "In the Twilio Console, copy your Account SID and put it at the end of the address below.",
-      "Create an API key, and enter its SID and secret here.",
+      'Open "Settings", "Account settings" and "API keys & auth tokens", create a standard API key, and enter its SID and secret here.',
     ],
     address: {
       label: "Address with Your Account SID",
@@ -240,9 +281,24 @@ export const INTEGRATIONS: Integration[] = [
             required: true,
             hint: "One of your Twilio numbers",
           },
-          message("Body"),
+          message("Body", { writes: "sms" }),
         ],
         answer: ["sid", "status"],
+      },
+    ],
+    guide: "https://www.twilio.com/docs/iam/api-keys/keys-in-console",
+    refusals: [
+      {
+        status: 400,
+        says: /"code":\s*21211\b/,
+        code: "rejected",
+        advice: "Twilio doesn't know the phone number. Write it with the country code, such as +919812345678.",
+      },
+      {
+        status: 400,
+        says: /"code":\s*21608\b/,
+        code: "rejected",
+        advice: "A trial account of Twilio only writes to numbers that you verified there.",
       },
     ],
     test: "Sends a text message. Twilio counts it on your bill.",
@@ -282,6 +338,24 @@ export const INTEGRATIONS: Integration[] = [
           contact("company", "Company"),
         ],
         answer: ["id"],
+      },
+    ],
+    guide: "https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/account-service-keys",
+    refusals: [
+      {
+        status: 409,
+        code: "already_there",
+        advice: "HubSpot already has a contact with this email address. Nothing was added or changed there.",
+      },
+      {
+        status: 401,
+        code: "refused_key",
+        advice: "HubSpot doesn't know this key. Copy the service key again and put it in the connection.",
+      },
+      {
+        status: 403,
+        code: "not_allowed",
+        advice: 'Add the scope "crm.objects.contacts.write" to the service key in HubSpot, then retry.',
       },
     ],
     test: "Adds a contact in HubSpot with the values you enter here.",
@@ -329,6 +403,14 @@ export const INTEGRATIONS: Integration[] = [
       placeholder: "https://hooks.zapier.com/hooks/catch/…",
       host: /^hooks\.zapier\.com$/,
     },
+    guide: "https://help.zapier.com/hc/en-us/articles/8496288690317",
+    refusals: [
+      {
+        status: 404,
+        code: "not_found",
+        advice: "The Zap was turned off or deleted. Turn it on in Zapier, then retry.",
+      },
+    ],
     test: `${SENDS_ONE} In Zapier, press "Test trigger" to see it. A Zap that is on will run.`,
   },
   {
@@ -350,6 +432,7 @@ export const INTEGRATIONS: Integration[] = [
       placeholder: "https://hook.eu1.make.com/…",
       host: /^hook\.([a-z0-9-]+\.)?(make|integromat)\.com$/,
     },
+    guide: "https://apps.make.com/gateway",
     test: `${SENDS_ONE} In Make, press "Run once" first to see it. A scenario that is on will run.`,
   },
   {
@@ -362,8 +445,16 @@ export const INTEGRATIONS: Integration[] = [
     by: "address",
     steps: [
       'In n8n, start a workflow with the node "Webhook" and set its method to POST.',
-      "Copy the production address, and paste it here.",
-      "Turn the workflow on, because n8n answers at that address only then.",
+      'Choose "Production URL" at the top of the node, copy the address, and paste it here.',
+      "Publish the workflow, because n8n answers at that address only then.",
+    ],
+    guide: "https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook",
+    refusals: [
+      {
+        status: 404,
+        code: "not_found",
+        advice: "Publish the workflow in n8n, and use its production address, not the one for tests.",
+      },
     ],
     checks_signature: true,
     address: { label: "n8n address", placeholder: "https://example.app.n8n.cloud/webhook/…" },

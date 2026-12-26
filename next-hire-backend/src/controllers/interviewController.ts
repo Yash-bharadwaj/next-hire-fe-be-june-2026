@@ -392,6 +392,7 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
       notes,
     },
     userId!,
+    { replace: req.body.replace === true, timeZone: zoneOf(req) },
   );
 
   // Fetch created interview with associations

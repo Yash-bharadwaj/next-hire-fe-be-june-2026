@@ -174,6 +174,11 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "Nothing had to be changed.",
     isSkip: true,
   },
+  already_there: {
+    title: "The other system already has this",
+    advice: "Nothing was added or changed there.",
+    isSkip: true,
+  },
   not_possible: {
     title: "This was already closed",
     advice: "Nothing was changed. A submission stays as it is once somebody is hired or rejected.",
@@ -224,6 +229,6 @@ export const explain = (problem?: RunProblem | null) =>
   problem && {
     code: problem.code,
     title: PROBLEMS[problem.code].title,
-    advice: PROBLEMS[problem.code].advice,
+    advice: problem.advice ?? PROBLEMS[problem.code].advice,
     detail: problem.detail,
   };

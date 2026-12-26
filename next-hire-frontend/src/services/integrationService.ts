@@ -30,6 +30,8 @@ export interface Integration {
   description: string;
   by: "address" | "mapping" | "account" | "link" | "server";
   steps: string[];
+  /** Where the other system explains this itself. */
+  guide?: string;
   /** A page there that does the first steps by itself. */
   start?: { label: string; url: string };
   /** `fixed`: the same for everyone, so nobody has to type it. */

@@ -130,6 +130,8 @@ export interface CreateInterviewRequest {
   meeting_link?: string;
   interviewer_id?: string;
   notes?: string;
+  /** Moves the interview that is already planned. Without it the server refuses. */
+  replace?: true;
 }
 
 export interface UpdateInterviewRequest {

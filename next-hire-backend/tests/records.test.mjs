@@ -230,7 +230,7 @@ test("candidates and vendors open their own applications, not each other's", asy
   ]) {
     assert.equal((await call(token, `/submissions/${id}`)).status, status);
   }
-  await get(owner, "/interviews", { json: { submission_id: mine.id, scheduled_at: tomorrow } });
+  await get(owner, "/interviews", { json: { submission_id: mine.id, scheduled_at: tomorrow, replace: true } });
   const [own] = (await get(candidate, "/interviews")).interviews;
   await get(candidate, `/interviews/${own.id}`);
 });

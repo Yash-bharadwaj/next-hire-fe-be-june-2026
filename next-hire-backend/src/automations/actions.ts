@@ -16,15 +16,15 @@ import { answersInWords, askAgent, mayRun, readFor } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
 import { findChangeable } from "./changeable";
 import { noteResult, noteTest } from "./connectionHealth";
-import { findOperation, prepareCall, sendCall, shownAddress } from "./calls";
-import { headersFor, webhookPass } from "./connectionTest";
+import { findOperation, prepareCall, sendCall, sendEvent, shownAddress } from "./calls";
+import { headersFor } from "./connectionTest";
 import { withoutPrivate } from "./context";
 import { layOutEmail } from "./documents/email";
 import type { StopLink } from "./documents/html";
 import { fileName, toPdf } from "./documents/pdf";
 import { toPlainText } from "./documents/text";
 import { findRecruiter, findTeamMember, type KnownPerson } from "./people";
-import { sendWebhook, type SendResult } from "./sendWebhook";
+import type { SendResult } from "./sendWebhook";
 import { stopUrl, wantsNoEmails } from "./stopEmails";
 import { fillMapping, fillTemplate, findTemplate } from "./templates";
 import { createFiller, dayFromNow, endOfNight } from "./texts";
@@ -252,18 +252,18 @@ const callWebhook = async (action: WebhookAction, work: Work): Promise<Done | Pu
   const prepared = await prepare();
   if (!prepared) return notDone("no_template");
   const { body, places } = prepared;
-  const request = { url: shownAddress(connection, connection.url), body, places };
+  const request = { url: shownAddress(connection), body, places };
   if (needsYes(work)) return { hold: "to_approve", request };
   // Kept before it is sent: if the server stops now, the next attempt sends the same.
   await step.update({ request });
 
-  const pass = await webhookPass(connection);
-  if ("problem" in pass) return { ...notDone("sign_in_failed", pass.problem.detail), request };
-  const { fullAnswer, ...result } = await sendWebhook(
-    pass.url,
+  const { fullAnswer, ...result } = await sendEvent(
+    connection,
     body,
-    { ...headersFor(connection, step.id, body, run.is_test), ...pass.headers },
-    { needsAnswer: !!action.keep?.length },
+    headersFor(connection, step.id, body, run.is_test),
+    {
+      needsAnswer: !!action.keep?.length,
+    },
   );
   await (run.is_test ? noteTest(connection, result.attempt) : noteResult(connection, result.attempt.problem));
   return {
@@ -397,9 +397,13 @@ const doneToday = (owner: string, kind: Action["kind"]) =>
   });
 
 /** What the email will say. Once a person said yes to it, or it was tried before, it stays the same. */
-const prepareEmail = async (action: EmailAction, receiver: string, work: Work): Promise<MessageRequest | undefined> => {
+const prepareEmail = async (
+  action: EmailAction,
+  receiver: { to: string; to_email: string },
+  work: Work,
+): Promise<MessageRequest | undefined> => {
   const { step, automation } = work;
-  if (step.request && "title" in step.request) return { ...step.request, to: receiver };
+  if (step.request && "title" in step.request) return { ...step.request, ...receiver };
 
   const owner = automation.created_by;
   const template = action.template_id ? await findTemplate(action.template_id, owner, "email") : undefined;
@@ -411,7 +415,7 @@ const prepareEmail = async (action: EmailAction, receiver: string, work: Work): 
   const own = textsOf(action, work);
   const places = [...(filled?.places ?? own.places), ...(attachment?.places ?? [])];
   return {
-    to: receiver,
+    ...receiver,
     title: filled ? filled.document.title || automation.name : own.title,
     text: filled ? toPlainText(filled.document.blocks) : (own.text ?? ""),
     ...(filled && { document: filled.document }),
@@ -441,7 +445,7 @@ const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> =>
   if (!person?.email) return notDone("no_person");
   if (isToCandidate && (await wantsNoEmails(candidateId))) return notDone("opted_out");
 
-  const request = await prepareEmail(action, person.name, work);
+  const request = await prepareEmail(action, { to: person.name, to_email: person.email }, work);
   if (!request) return notDone("no_template");
   if (needsYes(work)) return { hold: "to_approve", request };
   // "Dear ," is worse than a late email, so a person looks at it first.

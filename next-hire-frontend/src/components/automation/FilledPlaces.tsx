@@ -1,5 +1,16 @@
+import { Fact } from "@/components/shared/Facts";
 import { ToneBadge } from "@/components/shared/StatusBadge";
 import type { FilledPlace } from "@/services/templateService";
+
+/** What another system gets, in the words that people wrote and without its technical signs. */
+export const SentValues = ({ places = [] }: { places?: FilledPlace[] }) =>
+  places
+    .filter(({ value }) => value !== null)
+    .map(({ name, value }) => (
+      <Fact key={name} label={name} className="whitespace-pre-wrap">
+        {value}
+      </Fact>
+    ));
 
 /** Every detail of a template or mapping, and whether the record had it. */
 export const FilledPlaces = ({ places }: { places: FilledPlace[] }) => {

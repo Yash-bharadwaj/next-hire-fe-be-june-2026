@@ -1,11 +1,12 @@
 import { AutomationConnection, CalendarAccount, CalendarLink, IncomingAddress } from "../models";
 import { logger } from "../utils/logger";
-import { encrypt, readOldSecret } from "./secrets";
+import { encrypt, isOldAddress, openAddress, readOldSecret } from "./secrets";
 
 /**
  * Once SECRETS_KEY is set, what was stored before it is still encrypted with
  * the key of the sign-ins. This encrypts it again, so that the key of the
- * sign-ins can be changed without breaking every connection.
+ * sign-ins can be changed without breaking every connection. Addresses from
+ * before they were stored like keys are encrypted too.
  */
 export const renewSecrets = async () => {
   let count = 0;
@@ -18,8 +19,12 @@ export const renewSecrets = async () => {
   for (const connection of await AutomationConnection.findAll()) {
     const signing_secret = renew(connection.signing_secret);
     const secret = connection.secret ? renew(connection.secret) : undefined;
-    if (signing_secret || secret) {
+    const stored = connection.getDataValue("url");
+    const url = isOldAddress(stored) ? openAddress(stored) : undefined;
+    if (url) count += 1;
+    if (signing_secret || secret || url) {
       await connection.update({
+        ...(url && { url }),
         ...(signing_secret && { signing_secret }),
         ...(secret && { secret }),
       });
@@ -37,5 +42,5 @@ export const renewSecrets = async () => {
     const refresh_token = account.refresh_token ? renew(account.refresh_token) : undefined;
     if (refresh_token) await account.update({ refresh_token });
   }
-  if (count) logger.info(`Encrypted ${count} stored secrets with SECRETS_KEY`);
+  if (count) logger.info(`Encrypted ${count} stored secrets again`);
 };

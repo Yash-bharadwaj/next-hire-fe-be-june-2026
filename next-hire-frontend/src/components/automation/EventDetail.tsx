@@ -1,4 +1,4 @@
-import { Zap } from "lucide-react";
+import { RotateCw, Zap } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Fact, FactGrid } from "@/components/shared/Facts";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -7,11 +7,12 @@ import { EmptyState, RecordError } from "@/components/shared/States";
 import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import { DetailSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
+import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useCatalogue } from "@/hooks/useAutomations";
 import { automationUrls, moduleLabel, recordUrl } from "@/lib/automations";
 import { formatDateTime, formatElapsed } from "@/lib/format";
-import { happenedEventService, type HappenedEventDetail } from "@/services/automationActivityService";
+import { happenedEventService, outputService, type HappenedEventDetail } from "@/services/automationActivityService";
 import { Changes } from "./Changes";
 import { CodeBox } from "./CodeBox";
 import { More } from "./More";
@@ -24,43 +25,56 @@ const isMoving = (event?: HappenedEventDetail) =>
 type Run = HappenedEventDetail["runs"][number];
 
 /** What one automation made of the event. */
-const RunCard = ({ run }: { run: Run }) => (
-  <SectionCard
-    tone="blue"
-    title={run.automation.name}
-    action={
-      <span className="flex gap-1">
-        <StatusBadge kind="automationRun" value={run.status} />
-        {run.is_test && <ToneBadge tone="purple">Manual</ToneBadge>}
-      </span>
-    }
-    contentClassName="space-y-4"
-  >
-    {run.steps.length > 0 ? (
-      <ul className="divide-y text-sm">
-        {run.steps.map((step) => (
-          <li key={step.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 first:pt-0">
-            <Link to={automationUrls.output(step.id)} className="w-24 text-blue-700 hover:underline">
-              Output {step.number}
-            </Link>
-            <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
-              {stepTitle(step, run.is_test)}
-              {step.problem && step.status !== "done" && (
-                <span className="block text-xs text-muted-foreground">{step.problem.title}</span>
+const RunCard = ({ run, onChanged }: { run: Run; onChanged: () => void }) => {
+  const { busy, run: act } = useAction();
+  const retry = async (id: string) => {
+    await act(() => outputService.retry(id), { success: "Trying again", failure: "Couldn't try again" });
+    onChanged();
+  };
+  return (
+    <SectionCard
+      tone="blue"
+      title={run.automation.name}
+      action={
+        <span className="flex gap-1">
+          <StatusBadge kind="automationRun" value={run.status} />
+          {run.is_test && <ToneBadge tone="purple">Manual</ToneBadge>}
+        </span>
+      }
+      contentClassName="space-y-4"
+    >
+      {run.steps.length > 0 ? (
+        <ul className="divide-y text-sm">
+          {run.steps.map((step) => (
+            <li key={step.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 first:pt-0">
+              <Link to={automationUrls.output(step.id)} className="w-24 text-blue-700 hover:underline">
+                Output {step.number}
+              </Link>
+              <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
+                {stepTitle(step, run.is_test)}
+                {step.problem && step.status !== "done" && (
+                  <span className="block text-xs text-muted-foreground">{step.problem.title}</span>
+                )}
+              </span>
+              {step.status === "failed" && !run.is_test && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => retry(step.id)}>
+                  <RotateCw />
+                  Retry
+                </Button>
               )}
-            </span>
-            <StatusBadge kind="automationRun" value={step.status} />
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <p className="text-sm text-muted-foreground">Its conditions were not met, so it did nothing.</p>
-    )}
-    <Button asChild variant="outline" size="sm">
-      <Link to={automationUrls.run(run.id)}>View Steps</Link>
-    </Button>
-  </SectionCard>
-);
+              <StatusBadge kind="automationRun" value={step.status} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">Its conditions were not met, so it did nothing.</p>
+      )}
+      <Button asChild variant="outline" size="sm">
+        <Link to={automationUrls.run(run.id)}>View Steps</Link>
+      </Button>
+    </SectionCard>
+  );
+};
 
 /** The page of one event: what changed, who did it, and what each automation made of it. */
 export const EventDetail = ({ id }: { id: string }) => {
@@ -123,7 +137,7 @@ export const EventDetail = ({ id }: { id: string }) => {
         </More>
       </SectionCard>
       {runs.length > 0 ? (
-        runs.map((run) => <RunCard key={run.id} run={run} />)
+        runs.map((run) => <RunCard key={run.id} run={run} onChanged={query.refresh} />)
       ) : (
         <SectionCard title="Events" tone="blue">
           <EmptyState

@@ -3,7 +3,9 @@ import { Transaction } from "sequelize";
 import { Candidate, Interview, Job, Placement, sequelize, Submission, User } from "../models";
 import { logger } from "../utils/logger";
 import { todayIn } from "../utils/timeZone";
+import { createError } from "../middleware/errorHandler";
 import { bookMeeting } from "./calendar/interviews";
+import { whenOf } from "./interviewEmails";
 import { withSubmissionStatus } from "./statusChanges";
 
 /** Where an application stays when an interview is planned: decided already, or in a named round. */
@@ -29,7 +31,8 @@ const newMeetingLink = (submissionId: string) => `https://meet.jit.si/next-hire-
 /**
  * Schedules a submission's interview, or moves the one already scheduled, and
  * moves the submission along with it. Fields left undefined keep their value
- * when an interview is moved, and `before` is how it was then.
+ * when an interview is moved, and `before` is how it was then. Moving one also
+ * writes to the candidate, so it is refused until someone says that they mean it.
  */
 export const saveScheduledInterview = async (
   submission: Submission,
@@ -44,10 +47,15 @@ export const saveScheduledInterview = async (
     notes?: string;
   },
   userId: string,
+  { replace, timeZone }: { replace: boolean; timeZone?: string },
 ): Promise<{ interview: Interview; before?: Interview }> => {
   const existing = await Interview.findOne({
     where: { submission_id: submission.id, status: "scheduled" },
   });
+  if (existing && !replace) {
+    const when = whenOf(existing, timeZone);
+    throw createError(`This submission already has an interview on ${when}.`, 409);
+  }
   const before = existing?.get({ plain: true }) as Interview | undefined;
   const interviewType = values.interview_type || existing?.interview_type || "phone";
   const id = existing?.id ?? randomUUID();

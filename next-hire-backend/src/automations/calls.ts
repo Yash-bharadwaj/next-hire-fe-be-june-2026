@@ -2,10 +2,11 @@ import type { AutomationConnection } from "../models";
 import { putAt } from "../utils/putAt";
 import { applyRules } from "./mappings/changes";
 import { findIntegration, OWN } from "./integrations";
-import { sendRequest, type SendResult } from "./sendWebhook";
+import { sendRequest, sendWebhook, type SendResult } from "./sendWebhook";
 import { forgetPass, signInAt, withQuery } from "./signIn";
 import type { Filler } from "./texts";
-import type { FilledPlace, Operation, OperationField, RunProblem } from "./types";
+import { TEXT_STYLES } from "./textStyles";
+import type { FilledPlace, Operation, OperationField, RunProblem, ShownAddress, StepAttempt } from "./types";
 
 /*
  * Calls to connected systems. What a system can do is described as data, by us
@@ -20,12 +21,44 @@ export const operationsOf = ({ operations, integration }: Pick<AutomationConnect
 export const findOperation = (connection: AutomationConnection, key: unknown) =>
   operationsOf(connection).find((one) => one.key === key);
 
+/** Whether knowing the address is enough to send there. It is, unless we know better. */
+const isSecretAddress = (integration: string) => integration !== OWN && !findIntegration(integration)?.address?.fixed;
+
 /**
- * An address as people may see it. For most systems whoever knows the whole
- * address can send to it, so it is as secret as a password.
+ * An address as people may see it, and as it is kept with what was sent. The
+ * real one only leaves the connection to make the request.
  */
-export const shownAddress = ({ integration }: Pick<AutomationConnection, "integration">, url: string) =>
-  integration === OWN || findIntegration(integration)?.address?.fixed ? url : `${new URL(url).origin}/…`;
+export const shownAddress = (
+  { integration, url: base }: Pick<AutomationConnection, "integration" | "url">,
+  address = base,
+): ShownAddress => {
+  const url = new URL(address);
+  if (isSecretAddress(integration)) return `${url.origin}/…` as ShownAddress;
+  // People may have put a key in there themselves.
+  new URL(base).searchParams.forEach((_value, name) => url.searchParams.set(name, "…"));
+  return decodeURI(url.toString()) as ShownAddress;
+};
+
+/** What a refusal means in this very system, or usually. */
+const readRefusal = (
+  { integration, sign_in: signIn }: AutomationConnection,
+  { status, answer = "", problem }: StepAttempt,
+): RunProblem | undefined => {
+  if (!problem || !status) return undefined;
+  const { detail } = problem;
+  const known = findIntegration(integration)?.refusals?.find(
+    (one) => one.status === status && (one.says?.test(answer) ?? true),
+  );
+  if (known) return { code: known.code, advice: known.advice, detail };
+  // Whoever signed in is known there. Without that, the address itself was refused.
+  return status === 403 && signIn && signIn.type !== "none" ? { code: "not_allowed", detail } : undefined;
+};
+
+/** The same result, with the refusal in the words of this system. */
+const explained = (connection: AutomationConnection, result: SendResult): SendResult => {
+  const problem = readRefusal(connection, result.attempt);
+  return problem ? { ...result, attempt: { ...result.attempt, problem } } : result;
+};
 
 /** The ones that an automation fills in. */
 export const inputsOf = ({ fields }: Operation) => fields.filter(({ value }) => value === undefined);
@@ -36,6 +69,16 @@ export const nameOfField = ({ label, name }: OperationField) => label || name;
 export const AS_TYPED: Pick<Filler, "fill" | "valueOf"> = { fill: (text) => text.trim(), valueOf: () => undefined };
 
 class ValueProblem extends Error {}
+
+/** What people wrote, in the style that the system reads. */
+const inStyle = (field: OperationField, text: string) => {
+  if (!field.writes) return text;
+  const { write, longest } = TEXT_STYLES[field.writes];
+  const written = write(text);
+  if (written.length <= longest) return written;
+  const [is, most] = [written.length, longest].map((count) => count.toLocaleString("en-US"));
+  throw new ValueProblem(`${nameOfField(field)} has ${is} characters, and up to ${most} are possible`);
+};
 
 /** A text as the kind of value that the system expects, or null when there is nothing to send. */
 const readValue = (field: OperationField, text: string, { fill, valueOf }: Pick<Filler, "fill" | "valueOf">) => {
@@ -96,17 +139,15 @@ export const prepareCall = (
     for (const field of fields) {
       const isInput = field.value === undefined;
       const value = isInput ? readValue(field, values[field.key] ?? "", filler) : field.value;
-      if (isInput) {
-        // People read the words themselves, not the signs that keep them safe on the way.
-        const shown = field.change === "escape" ? filler.fill(values[field.key] ?? "") : value;
-        places.push({ name: nameOfField(field), value: value === null ? null : String(shown) });
-      }
+      // Before it gets the style of the system: people check the words themselves.
+      if (isInput) places.push({ name: nameOfField(field), value: value === null ? null : String(value) });
       if (value === null && isInput) {
         if (field.required || field.in === "path") throw new ValueProblem(nameOfField(field));
         continue;
       }
-      if (field.in === "body" && isForm) form.push([field.name, value]);
-      if (field.in === "body" && !isForm && !putAt(body, field.name, value)) {
+      const sent = isInput && typeof value === "string" ? inStyle(field, value) : value;
+      if (field.in === "body" && isForm) form.push([field.name, sent]);
+      if (field.in === "body" && !isForm && !putAt(body, field.name, sent)) {
         throw new ValueProblem(`"${field.name}" doesn't fit with the other names`);
       }
       if (field.in === "header") headers[field.name] = String(value);
@@ -177,10 +218,27 @@ export const sendCall = async (
   // Refused, so nothing was done. The pass may have ended before its time.
   if (result.attempt.status === 401 && forgetPass(connection)) result = await send();
 
+  result = explained(connection, result);
   const { attempt } = result;
   const cause = attempt.problem;
   if (!cause) return result;
   const isUnsure = !REPEATABLE.includes(method) && mayHaveArrived(attempt);
-  const code = isUnsure ? "maybe_arrived" : attempt.status === 403 ? "not_allowed" : cause.code;
-  return { ...result, cause, attempt: { ...attempt, problem: { ...cause, code } } };
+  return {
+    ...result,
+    cause,
+    attempt: isUnsure ? { ...attempt, problem: { ...cause, code: "maybe_arrived" } } : attempt,
+  };
+};
+
+/** Sends one message in JSON to a connection that takes events as they are. */
+export const sendEvent = async (
+  connection: AutomationConnection,
+  body: string,
+  headers: Record<string, string>,
+  options?: { needsAnswer?: boolean },
+): Promise<SendResult> => {
+  const pass = await signInAt(connection);
+  if ("problem" in pass) return { attempt: { at: new Date().toISOString(), ms: 0, problem: pass.problem } };
+  const address = withQuery(connection.url, pass.query);
+  return explained(connection, await sendWebhook(address, body, { ...headers, ...pass.headers }, options));
 };

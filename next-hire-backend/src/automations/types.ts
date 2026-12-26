@@ -1,4 +1,6 @@
 import type { AiUse } from "../services/aiPrices";
+import type { TextStyleName } from "./textStyles";
+
 /** `{ status: { from: "active", to: "closed" } }` */
 export type RecordedChanges = Record<string, { from: unknown; to: unknown }>;
 
@@ -93,6 +95,8 @@ export interface OperationField {
   /** For a text of several lines. */
   long?: true;
   change?: Change;
+  /** How the system reads the text. Only for ready-made ones. See textStyles.ts. */
+  writes?: TextStyleName;
 }
 
 /** Something that can be done in a connected system, such as "Create an employee". */
@@ -342,10 +346,24 @@ export interface FilledDocument extends Omit<TemplateContent, "blocks"> {
   blocks: FilledBlock[];
 }
 
+declare const isShown: unique symbol;
+/**
+ * An address without what has to stay secret in it. Only shownAddress() in
+ * calls.ts makes one, so the real address can't be kept or shown by mistake.
+ */
+export type ShownAddress = string & { readonly [isShown]: true };
+
 /** What an action sent or made, for the run's page. */
 export type ActionRequest = { places?: FilledPlace[] } & (
-  | { url: string; body: string; method?: Operation["method"] }
-  | { to?: string; title: string; text?: string; document?: FilledDocument; attachment?: FilledDocument }
+  | { url: ShownAddress; body: string; method?: Operation["method"] }
+  | {
+      to?: string;
+      to_email?: string;
+      title: string;
+      text?: string;
+      document?: FilledDocument;
+      attachment?: FilledDocument;
+    }
   | { change: { field: string; from: string; to: string } }
   /** What the agent was told, what it read, and what it said, which is empty until it did. */
   | { agent: { instructions: string; data: string; answers?: FilledPlace[] } }
@@ -392,6 +410,7 @@ export type ProblemCode =
   | "not_reached"
   | "no_record"
   | "already_so"
+  | "already_there"
   | "not_possible"
   | "paused"
   | "ai_off"
@@ -403,6 +422,8 @@ export interface RunProblem {
   code: ProblemCode;
   /** What the receiver or the network said, for the technical details. */
   detail?: string;
+  /** What to do about it in this very system, when that is known. */
+  advice?: string;
 }
 
 export interface StepAttempt {

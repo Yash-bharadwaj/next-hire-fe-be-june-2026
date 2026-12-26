@@ -403,6 +403,7 @@ interface SentWebhook {
 
 interface SentMessage {
   to?: string;
+  to_email?: string;
   title: string;
   text?: string;
   /** A finished page, and one that came along as a PDF. `outputService.getFile` loads them. */

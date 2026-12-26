@@ -28,11 +28,12 @@ import { AgentAnswers } from "./AgentAnswers";
 import { Attempts, prettyJson } from "./Attempts";
 import { CodeBox } from "./CodeBox";
 import { Decision } from "./Decision";
-import { FilledPlaces } from "./FilledPlaces";
+import { FilledPlaces, SentValues } from "./FilledPlaces";
 import { More } from "./More";
 import { OutputPage } from "./OutputPage";
 import { PageDialog } from "./PageDialog";
 import { PagePreview } from "./PagePreview";
+import { receiverOf } from "./receiver";
 import { Station } from "./Station";
 
 const SENDS: Partial<Record<RunStep["status"], string>> = {
@@ -189,12 +190,20 @@ const SentMessage = ({ step, catalogue }: { step: RunStep; catalogue: Catalogue 
   const [open, setOpen] = useState<PagePart>();
   if (step.request && "change" in step.request) return <ChangedValue {...step.request.change} catalogue={catalogue} />;
   if (step.request && "agent" in step.request) return <AgentAnswers {...step.request.agent} />;
+  if (step.request && "body" in step.request && step.request.method) {
+    return (
+      <div className="space-y-2 rounded-md border bg-surface p-3">
+        <SentValues places={step.request.places} />
+      </div>
+    );
+  }
   if (!step.request || !("title" in step.request)) return null;
   const { request, pages } = step;
   const page = open && request[open];
   const html = open && pages?.[open];
   return (
     <div className="space-y-2 rounded-md border bg-surface p-3 text-sm [overflow-wrap:anywhere]">
+      {receiverOf(request) && <p className="text-xs text-muted-foreground">To {receiverOf(request)}</p>}
       <p className="font-medium text-foreground">{request.title}</p>
       {request.text && !request.document && <p className="whitespace-pre-wrap text-muted-foreground">{request.text}</p>}
       <div className="flex flex-wrap gap-2">

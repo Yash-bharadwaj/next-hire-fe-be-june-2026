@@ -39,6 +39,29 @@ export const readOldSecret = (stored: string): string | undefined => {
 
 export const decrypt = (stored: string): string => readOldSecret(stored) ?? decryptWith(key(), stored);
 
+/*
+ * The address of a connection is often all that someone needs to send there,
+ * so it is stored like a key. One from before that is still plain text.
+ */
+const SEALED = "sealed:";
+/** Shown when the key of the server was changed, so that the person can enter the address again. */
+const LOST_ADDRESS = "https://address-is-lost.invalid/";
+
+export const isSealed = (stored: string) => stored.startsWith(SEALED);
+export const sealAddress = (address: string) => `${SEALED}${encrypt(address)}`;
+export const openAddress = (stored: string): string => {
+  if (!isSealed(stored)) return stored;
+  try {
+    return decrypt(stored.slice(SEALED.length));
+  } catch {
+    return LOST_ADDRESS;
+  }
+};
+
+/** Whether it has to be stored again: it is plain text, or sealed with the key from before. */
+export const isOldAddress = (stored: string) =>
+  !isSealed(stored) || readOldSecret(stored.slice(SEALED.length)) !== undefined;
+
 export const hashOf = (key: string) => createHash("sha256").update(key).digest("hex");
 
 /** The secret end of an address: encrypted to show it to its owner, and hashed to find it. */

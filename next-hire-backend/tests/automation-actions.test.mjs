@@ -236,7 +236,7 @@ test("before an interview it runs once, and again when the interview moves", asy
   assert(!(await labels()).some((label) => label.endsWith("Far")));
   assert.deepEqual(await theirs.runs(), []);
 
-  const json = { interview_type: "video", scheduled_at: new Date(Date.now() + 21 * HOUR).toISOString() };
+  const json = { interview_type: "video", scheduled_at: new Date(Date.now() + 21 * HOUR).toISOString(), replace: true };
   await get(recruiter, `/recruiter/submissions/${soon.submission.id}/interviews`, { json });
   await until(
     "the moved interview",

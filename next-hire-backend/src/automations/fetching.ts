@@ -8,7 +8,7 @@ import { isUuid } from "../utils/uuid";
 import { findOperation, prepareCall, sendCall } from "./calls";
 import { CHOICES } from "./choices";
 import { noteResult } from "./connectionHealth";
-import { readValues } from "./connectionInput";
+import { readValues, typedText } from "./connectionInput";
 import { incomingOf, mayStillAdd, takeIn, type Received } from "./incoming";
 import { isEmptyList, parseJson } from "./mappings/theirs";
 import { MAX_RECORDS_ANSWER } from "./sendWebhook";
@@ -45,8 +45,9 @@ const readPlan = async (body: Record<string, unknown>, template: AutomationTempl
     throw createError("Choose the unique ID in the source first, so that no record is added twice", 409);
   }
   const values = readValues(operation, body.values, (text, name) => {
-    if (fieldsIn(text).some((path) => path !== SINCE)) throw createError(`${name} has a detail that isn't known`, 400);
-    return text.slice(0, 5000);
+    if (fieldsIn(text).some((path) => path !== SINCE))
+      throw createError(`"${name}" has a detail that isn't known`, 400);
+    return typedText(text, name);
   });
   return { connection_id: connection.id, operation: operation.key, values, every: Number(body.every) };
 };

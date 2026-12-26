@@ -225,6 +225,9 @@ export const readConnection = (body: Record<string, unknown>, before?: Automatio
   };
 };
 
+/** A value that somebody typed. Never cut off in silence. */
+export const typedText = (text: string, name: string) => readText(text, `"${name}"`, LONGEST_VALUE);
+
 /** The values for a test or an automation: only of fields that the operation has. */
 export const readValues = (
   operation: Operation,

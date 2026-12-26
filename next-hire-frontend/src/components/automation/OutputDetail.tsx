@@ -23,9 +23,10 @@ import type { Catalogue, PagePart, RunProblem, RunStep } from "@/services/automa
 import { Attempts, prettyJson } from "./Attempts";
 import { CodeBox } from "./CodeBox";
 import { Decision } from "./Decision";
-import { FilledPlaces } from "./FilledPlaces";
+import { FilledPlaces, SentValues } from "./FilledPlaces";
 import { cancelQuestion, canRetry, canRunNow, isWaiting } from "./outputActions";
 import { OutputPage } from "./OutputPage";
+import { receiverOf } from "./receiver";
 import { REFRESH_EVERY } from "./RefreshToggle";
 import { ChangedValue, CONNECTION_PROBLEMS, stepTitle } from "./StepStation";
 
@@ -56,14 +57,9 @@ const Finished = ({ output: { id, request, attempts }, catalogue }: { output: Ru
   }
   if ("body" in request) {
     const answer = attempts.at(-1)?.answer;
-    const filled = request.method ? (request.places ?? []).filter(({ value }) => value !== null) : [];
     return (
       <div className="space-y-4">
-        {filled.map(({ name, value }) => (
-          <Fact key={name} label={name} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-            {value}
-          </Fact>
-        ))}
+        {request.method && <SentValues places={request.places} />}
         <CodeBox label={`The data for ${hostOf(request.url)}`}>{prettyJson(request.body)}</CodeBox>
         {answer && <CodeBox label="Response">{prettyJson(answer)}</CodeBox>}
       </div>
@@ -77,6 +73,7 @@ const Finished = ({ output: { id, request, attempts }, catalogue }: { output: Ru
   });
   return (
     <div className="space-y-6">
+      <Fact label="To">{receiverOf(request)}</Fact>
       {!request.document && (
         <div className="space-y-2 text-sm [overflow-wrap:anywhere]">
           <p className="font-medium text-foreground">{request.title}</p>

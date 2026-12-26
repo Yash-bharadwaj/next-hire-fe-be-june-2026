@@ -83,7 +83,7 @@ export const FetchCard = ({ templateId, fetch, catalogue, onChanged }: FetchCard
           disabled={!operation}
           onClick={() => save(!isOn, isOn ? "Turned off" : "Turned on")}
         >
-          {isOn ? "Turn Off" : "Turn On"}
+          {isOn ? "Turn Off Fetch" : "Turn On Fetch"}
         </Button>
       }
       contentClassName="space-y-4"

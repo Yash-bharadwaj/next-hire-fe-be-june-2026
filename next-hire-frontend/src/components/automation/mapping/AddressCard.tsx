@@ -48,7 +48,7 @@ export const AddressCard = ({ templateId, address, onChanged }: AddressCardProps
       tone="green"
       action={
         <Button variant="outline" size="sm" loading={busy} onClick={handleSwitch}>
-          {isOpen ? "Turn Off" : "Turn On"}
+          {isOpen ? "Turn Off Delivery" : "Turn On Delivery"}
         </Button>
       }
       contentClassName="space-y-4"

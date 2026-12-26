@@ -166,7 +166,7 @@ export const STATUS = {
     skipped: ["Not Done", "gray"],
     not_met: ["Conditions Not Met", "gray"],
     // An event that no automation was waiting for.
-    unused: ["No Event", "gray"],
+    unused: ["Nothing to Do", "gray"],
   }),
   /** Integrations, templates, events and other things that are simply on or off. */
   connection: define({

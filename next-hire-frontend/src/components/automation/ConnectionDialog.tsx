@@ -108,7 +108,24 @@ export const ConnectionDialog = ({ integration, connection, onSaved, onClose }: 
       onConfirm={handleSave}
       onClose={onClose}
     >
-      {integration && !connection && <StepList steps={integration.steps} />}
+      {integration && !connection && (
+        <div className="space-y-2">
+          <StepList steps={integration.steps} />
+          {integration.guide && (
+            <p className="text-xs text-muted-foreground">
+              Does it look different there?{" "}
+              <a
+                href={integration.guide}
+                target="_blank"
+                rel="noreferrer"
+                className="text-blue-700 underline-offset-2 hover:underline"
+              >
+                Read the instructions of {integration.name}
+              </a>
+            </p>
+          )}
+        </div>
+      )}
       {integration?.start && !connection && (
         <Button variant="outline" asChild>
           <a href={integration.start.url} target="_blank" rel="noreferrer">

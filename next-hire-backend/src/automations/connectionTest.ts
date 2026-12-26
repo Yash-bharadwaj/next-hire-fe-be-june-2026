@@ -4,7 +4,7 @@ import { AIParsingError, askForJson } from "../services/aiParsingService";
 import { findAccount, isSignedIn, withCalendar } from "../services/calendar/accounts";
 import { askWhenBusy } from "../services/calendar/google";
 import { deliverEmail } from "../utils/email";
-import { AS_TYPED, prepareCall, sendCall, shownAddress } from "./calls";
+import { AS_TYPED, prepareCall, sendCall, sendEvent, shownAddress } from "./calls";
 import { noteResult, noteTest } from "./connectionHealth";
 import { withoutPrivate } from "./context";
 import { GOOGLE_CALENDAR } from "./integrations";
@@ -12,8 +12,7 @@ import { findTeamMember } from "./people";
 import { explain } from "./problems";
 import { sampleEvent } from "./sample";
 import { decrypt, signatureHeaders } from "./secrets";
-import { MAX_RECORDS_ANSWER, sendWebhook, type SendResult } from "./sendWebhook";
-import { signInAt, withQuery } from "./signIn";
+import { MAX_RECORDS_ANSWER, type SendResult } from "./sendWebhook";
 import type { Operation, ProblemCode, RunProblem, StepAttempt } from "./types";
 
 /** What goes along with every message about an event, besides the pass. */
@@ -22,12 +21,6 @@ export const headersFor = (connection: AutomationConnection, id: string, body: s
   // Also with a mapping, when nothing in the body can say so.
   ...(isTest && { "webhook-test": "true" }),
 });
-
-/** The address of a webhook with all that lets it in. */
-export const webhookPass = async (connection: AutomationConnection) => {
-  const pass = await signInAt(connection);
-  return "problem" in pass ? pass : { url: withQuery(connection.url, pass.query), headers: pass.headers };
-};
 
 /** What a test finds out, in this order, and which problems mean that it stopped there. */
 const CHECKS: { key: string; label: string; stops: ProblemCode[] }[] = [
@@ -105,14 +98,7 @@ export const testConnection = async (connection: AutomationConnection, eventType
       ? withoutPrivate(sample.module, sample.context)
       : { message: `The Next Hire is connected to "${connection.name}".` },
   });
-  const pass = await webhookPass(connection);
-  const result =
-    "problem" in pass
-      ? notTried(pass.problem)
-      : await sendWebhook(pass.url, body, {
-          ...headersFor(connection, randomUUID(), body, true),
-          ...pass.headers,
-        });
+  const result = await sendEvent(connection, body, headersFor(connection, randomUUID(), body, true));
   return { ...(await conclude(connection, result)), sent: body };
 };
 
