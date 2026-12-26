@@ -93,40 +93,6 @@ export interface CandidateJobFilters extends JobSearchFilters {
   for_me?: boolean;
 }
 
-export interface CreateJobRequest {
-  title: string;
-  description: string;
-  external_description?: string;
-  company_name: string;
-  location: string;
-  city?: string;
-  state?: string;
-  country?: string;
-  job_type: JobType;
-  salary_min?: number;
-  salary_max?: number;
-  salary_currency?: string;
-  bill_rate_min?: number;
-  bill_rate_max?: number;
-  experience_min?: number;
-  experience_max?: number;
-  required_skills?: string[];
-  preferred_skills?: string[];
-  education_requirements?: string;
-  status?: JobStatus;
-  priority?: JobPriority;
-  positions_available?: number;
-  max_submissions_allowed?: number;
-  vendor_eligible?: boolean;
-  remote_work_allowed?: boolean;
-  start_date?: string;
-  end_date?: string;
-  application_deadline?: string;
-  assigned_to?: string;
-}
-
-export type UpdateJobRequest = Partial<CreateJobRequest>;
-
 export type JobsResponse = PaginatedResponse<Job, "jobs">;
 
 /** `needs_skills`: the candidate asked for matching jobs but has no skills on their profile. */
@@ -220,17 +186,6 @@ class JobService {
   async getJobById(id: string, isPublic: boolean = true): Promise<SingleJobResponse> {
     const endpoint = isPublic ? `${this.baseUrl}/${id}/public` : `${this.baseUrl}/${id}`;
     const response = await apiClient.get<SingleJobResponse["data"]>(endpoint);
-    return response.data;
-  }
-
-  // Recruiter-specific methods
-  async createJob(data: CreateJobRequest): Promise<SingleJobResponse> {
-    const response = await apiClient.post<SingleJobResponse["data"]>(this.baseUrl, data);
-    return response.data;
-  }
-
-  async updateJob(id: string, data: UpdateJobRequest): Promise<SingleJobResponse> {
-    const response = await apiClient.put<SingleJobResponse["data"]>(`${this.baseUrl}/${id}`, data);
     return response.data;
   }
 

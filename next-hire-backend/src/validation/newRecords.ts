@@ -1,5 +1,5 @@
 import { body } from "express-validator";
-import { currencyValidation } from "../validators/phoneValidator";
+import { currencyValidation, phoneValidation } from "../validators/phoneValidator";
 
 const isGiven = (value: unknown) => value !== undefined && value !== null && value !== "";
 
@@ -92,6 +92,7 @@ export const newCandidateRules = [
     .isLength({ max: 100 })
     .withMessage("Last name must be less than 100 characters"),
   body("email").isEmail().withMessage("Valid email is required"),
+  phoneValidation(),
   body("location").optional({ values: "falsy" }).isString(),
   body("experience_years")
     .optional({ values: "falsy" })

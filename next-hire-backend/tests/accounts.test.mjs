@@ -102,12 +102,10 @@ test("what happened with a candidate on a job is for the recruiters on that job"
     assert.notEqual((await remind()).status, 403, role);
     assert.equal((await details(colleague)).submissions.length, 1, role);
     // They can edit the job, but not make it theirs and then delete it.
-    for (const path of [`/jobs/${job_id}`, `/recruiter/jobs/${job_id}`]) {
-      const change = (json) => call(colleague, path, { method: "PUT", json });
-      assert.equal((await change({ assigned_to: user.id })).status, 403, path);
-      assert.equal((await change({ assigned_to: null })).status, 403, path);
-      assert.equal((await change({ priority: "high" })).status, 200, path);
-    }
+    const change = (json) => call(colleague, `/recruiter/jobs/${job_id}`, { method: "PUT", json });
+    assert.equal((await change({ assigned_to: user.id })).status, 403, role);
+    assert.equal((await change({ assigned_to: null })).status, 403, role);
+    assert.equal((await change({ priority: "high" })).status, 200, role);
     assert.equal((await call(colleague, `/jobs/${job_id}`, { method: "DELETE" })).status, 403, role);
   }
 });

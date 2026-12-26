@@ -1,6 +1,6 @@
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { jobService, CreateJobRequest, UpdateJobRequest } from "@/services/jobService";
+import { jobService } from "@/services/jobService";
 import { useAccess } from "@/hooks/useAccess";
 
 // KPI cards for the Jobs list page - stable regardless of whatever status/
@@ -29,19 +29,7 @@ export const useJob = (jobId: string | null, isPublic: boolean = true) => {
 };
 
 export const useJobManagement = () => {
-  const { busy, run, runAndConfirm } = useAction();
-
-  const createJob = (data: CreateJobRequest) =>
-    run(async () => (await jobService.createJob(data)).data.job, {
-      success: "Job created",
-      failure: "Couldn't create job",
-    });
-
-  const updateJob = (jobId: string, data: UpdateJobRequest) =>
-    run(async () => (await jobService.updateJob(jobId, data)).data.job, {
-      success: "Job updated",
-      failure: "Couldn't update job",
-    });
+  const { busy, runAndConfirm } = useAction();
 
   const deleteJob = (jobId: string) =>
     runAndConfirm(() => jobService.deleteJob(jobId), {
@@ -49,5 +37,5 @@ export const useJobManagement = () => {
       failure: "Couldn't delete job",
     });
 
-  return { loading: busy, createJob, updateJob, deleteJob };
+  return { loading: busy, deleteJob };
 };

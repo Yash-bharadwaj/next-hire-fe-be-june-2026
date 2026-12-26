@@ -331,6 +331,32 @@ test("candidates come in with an account, and nobody is there twice", async () =
   );
 });
 
+test("what stands for nothing is nothing, unless it is a name", async () => {
+  const people = [
+    { firstName: "Na", lastName: "Null", emailAddress: "na@example.com", phone: "N/A", currency: "none" },
+    { firstName: "Kim", lastName: "-", emailAddress: "kim@example.com", phone: "not available", currency: "INR" },
+    { firstName: "Lee", lastName: "Ho", emailAddress: "lee@example.com", phone: "call me", currency: "INR" },
+  ];
+  const { theirs, fields } = await readFile(people, { module: "candidate" });
+  const content = { theirs, fields };
+  const { template } = await post("", { kind: "import", module: "candidate", name: "Gaps", content });
+  // The phone that can't be one is already known when the file is only looked at.
+  for (const step of ["import-check", "import"]) {
+    const { rows } = await post(`/${template.id}/${step}`, { text: JSON.stringify(people) });
+    assert.deepEqual(
+      rows.map(({ status }) => status),
+      ["new", "new", "problem"],
+      step,
+    );
+    assert.match(rows[2].problems[0].text, /phone/i);
+  }
+  const { candidates } = await get(recruiter, "/candidate-search/search?search=Null");
+  assert.deepEqual(
+    [candidates[0].last_name, candidates[0].phone, candidates[0].salary_currency],
+    ["Null", null, "USD"],
+  );
+});
+
 test("a mapping that can't work is refused with a reason", async () => {
   const { theirs, fields } = await readFile(FILE);
   const refused = (content, module = "job") =>

@@ -1,3 +1,4 @@
+import { keepWithTeam } from "./people";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { statusChangedAt, trackStatusChanges } from "./statusChangedAt";
@@ -121,3 +122,5 @@ Ticket.init(
 );
 
 trackStatusChanges(Ticket);
+
+keepWithTeam(Ticket, "assignee_id");

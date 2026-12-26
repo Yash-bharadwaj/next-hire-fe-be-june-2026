@@ -18,7 +18,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/useAction";
 import { useMoveSubmission } from "@/hooks/useMoveSubmission";
 import { getStatusLabel } from "@/lib/status";
-import { jobService } from "@/services/jobService";
 import { recruiterService } from "@/services/recruiterService";
 import type { Submission, SubmissionStatus } from "@/services/submissionService";
 import { DECISION_STATUSES, getCandidateName, getSubmissionEvents } from "./submissionView";
@@ -139,7 +138,7 @@ export const AddAttachmentDialog = ({ submission, onClose, onDone }: SubmissionD
 export const ChangeAssignmentDialog = ({ submission, onClose, onDone }: SubmissionDialogProps) => {
   const { busy, runAndConfirm } = useAction();
   const handleReassign = async (assigned_to: string) => {
-    const saved = await runAndConfirm(() => jobService.updateJob(submission.job_id, { assigned_to }), {
+    const saved = await runAndConfirm(() => recruiterService.updateJob(submission.job_id, { assigned_to }), {
       success: "Assignment updated",
       failure: "Couldn't update the assignment",
     });

@@ -139,7 +139,6 @@ const EXPECTED = [
      POST /jobs/ai-search
      POST /jobs/parse
      POST /jobs/parse-text
-     POST /jobs
      GET /recruiter/profile
      PUT /recruiter/profile
      GET /recruiter/goals
@@ -239,7 +238,6 @@ const EXPECTED = [
      POST /business-partners/:id/attachments
      DELETE /business-partners/:id/attachments/:attachmentId
      GET /candidate-search/match/:jobId
-     PUT /jobs/:id
      GET /recruiter/jobs/:jobId
      PUT /recruiter/jobs/:jobId
      POST /recruiter/jobs/:jobId/notes

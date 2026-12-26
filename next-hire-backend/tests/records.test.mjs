@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startServer } from "./helpers.mjs";
 
-const { origin, call, get, newAccount, recruiter: owner, candidate, vendor } = await startServer();
+const { origin, call, get, newAccount, runSql, recruiter: owner, candidate, vendor } = await startServer();
 const { token: colleague, user: colleagueUser } = await newAccount("recruiter");
 const { token: other } = await newAccount("recruiter");
 const { user: outsider } = await newAccount("candidate");
@@ -134,7 +134,6 @@ test("only a recruiter can be put on a record", async () => {
   for (const [path, options] of [
     [`/recruiter/jobs/${job.id}`, put({ account_manager_id: outsider.id })],
     [`/recruiter/jobs/${job.id}`, put({ assigned_to: outsider.id })],
-    [`/jobs/${job.id}`, put({ assigned_to: outsider.id })],
     [`/recruiter/jobs/${job.id}/team-members`, { json: { user_id: outsider.id, role: "recruiter" } }],
     [`/interviews/${interview.id}`, put({ interviewer_id: outsider.id })],
     [`/business-partners/${client.id}`, put({ assigned_to: outsider.id })],
@@ -145,6 +144,25 @@ test("only a recruiter can be put on a record", async () => {
     assert.equal(reply.status, 400, `${path}: ${reply.text}`);
     assert.match(reply.text, /Only a recruiter/, path);
   }
+});
+
+test("nobody who left gets new work, and what they did before can still be edited", async () => {
+  const { token, user } = await newAccount("recruiter");
+  const theirs = await get(owner, "/recruiter/tasks", { json: { title: "Theirs", assigned_to: user.id } });
+  await runSql("UPDATE users SET status = 'suspended' WHERE id = ?", [user.id]);
+  assert.equal((await call(token, "/recruiter/jobs")).status, 401);
+  for (const [path, options] of [
+    [`/recruiter/jobs/${job.id}`, put({ account_manager_id: user.id })],
+    [`/recruiter/jobs/${job.id}/team-members`, { json: { user_id: user.id, role: "recruiter" } }],
+    [`/interviews/${interview.id}`, put({ interviewer_id: user.id })],
+    [`/business-partners/${client.id}`, put({ assigned_to: user.id })],
+    [`/recruiter/tasks/${task.id}`, put({ assigned_to: user.id })],
+  ]) {
+    const reply = await call(owner, path, options);
+    assert.equal(reply.status, 400, `${path}: ${reply.text}`);
+    assert.match(reply.text, /active in the team/, path);
+  }
+  await get(owner, `/recruiter/tasks/${theirs.id}`, put({ title: "Still theirs", assigned_to: user.id }));
 });
 
 test("a file opens for whoever may open its record", async () => {

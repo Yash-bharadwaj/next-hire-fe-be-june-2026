@@ -21,4 +21,4 @@ export const currencyValidation = () =>
     .withMessage("The currency needs three letters, such as INR");
 
 export const phoneValidation = () =>
-  body("phone").optional({ values: "null" }).custom(isPhoneNumber).withMessage("Valid phone number is required");
+  body("phone").optional({ values: "falsy" }).custom(isPhoneNumber).withMessage("Valid phone number is required");

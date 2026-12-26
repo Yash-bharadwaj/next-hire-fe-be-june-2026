@@ -1,7 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import type { RecordRule } from "../access/records";
 import { RULES, type Audience, type RuleName } from "../access/rules";
-import { assertRecruiters } from "../access/people";
 import { mayUse } from "../access/permissions";
 import { viewerInclude, viewerOf, type Viewer } from "../access/viewer";
 import { actAs } from "../automations/actor";
@@ -32,17 +31,14 @@ export const findSignedIn = async (token: string, isRefreshToken = false): Promi
   return isCurrent ? user : null;
 };
 
-/** Fields that put a person on a record. Whatever the route, that person has to be a recruiter. */
-const PEOPLE_FIELDS = ["assigned_to", "primary_recruiter_id", "account_manager_id", "interviewer_id", "assignee_id"];
-
 /** The id of the record a request is about: "/jobs/:jobId", "/jobs/:id", or `submission_id` sent along. */
 const namedRecord = ({ params, body }: Request, { param }: RecordRule): string =>
   params[`${param}Id`] ?? params.id ?? String(body?.[`${param}_id`] ?? "");
 
 /**
  * The one place that decides whether a request goes through: who is asking,
- * whether the rule names them, whether the record is theirs, and whether the
- * people they put on it may be there. Used by accessRouter.
+ * whether the rule names them, and whether the record is theirs. Used by
+ * accessRouter.
  */
 export const requireAccess = (rule: RuleName) => {
   const audience: Audience = RULES[rule];
@@ -61,7 +57,6 @@ export const requireAccess = (rule: RuleName) => {
       if (!mayUse(req.user, rule)) throw createError("Your role doesn't allow this", 403);
       if ("assertAllowed" in audience) await audience.assertAllowed(req.user, namedRecord(req, audience));
       if (req.method !== "POST" && !maySeePay(req.user)) dropPayFields(req.body);
-      if (req.method !== "GET") await assertRecruiters(PEOPLE_FIELDS.map((field) => req.body?.[field]));
       actAs({ userId: user.id }, next);
     } catch (error) {
       next(error);

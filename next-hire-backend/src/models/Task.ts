@@ -1,3 +1,4 @@
+import { keepWithTeam } from "./people";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
@@ -186,3 +187,5 @@ Task.init(
     ],
   },
 );
+
+keepWithTeam(Task, "assigned_to");

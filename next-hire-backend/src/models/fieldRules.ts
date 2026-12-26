@@ -1,4 +1,10 @@
-import { type Model, type ModelStatic, type Sequelize, type ValidationErrorItem } from "sequelize";
+import {
+  type Model,
+  type ModelStatic,
+  type Sequelize,
+  type ValidationError,
+  type ValidationErrorItem,
+} from "sequelize";
 import { createError } from "../utils/appError";
 
 /*
@@ -129,7 +135,7 @@ export const keepInOrder = <Record extends Model>(
   });
 
 /** What a rule inside a model means, such as `validate: { min: 0 }`. */
-export const describeInvalid = ({ path, type, validatorKey, validatorArgs }: ValidationErrorItem): string => {
+const describeInvalid = ({ path, type, validatorKey, validatorArgs }: ValidationErrorItem): string => {
   const label = labelOf(path ?? "This");
   if (type?.startsWith("notNull")) return `${label} is required`;
   const [least, most] = (validatorArgs ?? []).flat() as unknown[];
@@ -152,3 +158,7 @@ export const describeInvalid = ({ path, type, validatorKey, validatorArgs }: Val
       return `${label} isn't valid`;
   }
 };
+
+/** Why the database's own rules refused a record, in words. */
+export const reasonOf = ({ errors: [first] }: ValidationError): string =>
+  first ? describeInvalid(first) : "Something in it isn't valid";

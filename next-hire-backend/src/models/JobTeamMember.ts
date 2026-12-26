@@ -1,3 +1,4 @@
+import { keepWithTeam } from "./people";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
@@ -89,3 +90,5 @@ JobTeamMember.init(
     indexes: [{ fields: ["job_id"] }, { unique: true, fields: ["job_id", "user_id"] }],
   },
 );
+
+keepWithTeam(JobTeamMember, "user_id");

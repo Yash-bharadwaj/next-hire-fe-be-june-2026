@@ -1,3 +1,4 @@
+import { keepWithTeam } from "./people";
 import { keepInOrder, keepTrue } from "./fieldRules";
 import { DEFAULT_COUNTRY } from "../utils/country";
 import { DataTypes, Model, Optional } from "sequelize";
@@ -449,3 +450,5 @@ keepTrue(Job, (job) =>
     ? "The application deadline has to be today or later"
     : undefined,
 );
+
+keepWithTeam(Job, "assigned_to", "primary_recruiter_id", "account_manager_id");

@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { ForeignKeyConstraintError, UniqueConstraintError, ValidationError } from "sequelize";
 import { toAppError } from "../ai/problems";
 import { AiError } from "../ai/types";
-import { describeInvalid, labelOf } from "../models/fieldRules";
+import { labelOf, reasonOf } from "../models/fieldRules";
 import { createError, type AppError } from "../utils/appError";
 import { loggedUrl } from "../utils/loggedUrl";
 import { logger } from "../utils/logger";
@@ -17,7 +17,7 @@ export const errorHandler = (given: AppError, req: Request, res: Response, _next
     message = field && others.length === 0 ? `${labelOf(field)} is already in use` : "This already exists";
   } else if (err instanceof ValidationError) {
     statusCode = 400;
-    message = err.errors[0] ? describeInvalid(err.errors[0]) : "Something in it isn't valid";
+    message = reasonOf(err);
   }
 
   // What was chosen is gone, or something else still needs what should go.

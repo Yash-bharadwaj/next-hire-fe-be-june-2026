@@ -104,12 +104,28 @@ export const convert = ({ type, options, longest }: TargetField, given: NonNulla
   }
 };
 
+/** What systems and people write where there is nothing to write. */
+const EMPTY_SIGNS = /^(n\/a|[-.?]+)$/i;
+const EMPTY_WORDS = /^(na|none|nil|null|unknown|tbd|not (available|applicable|provided|specified|given))$/i;
+/** Here such a word can be meant: there are people called Null and Na. */
+const NAMES = ["first_name", "last_name", "company_name", "title", "city"];
+
+const isNothing = (value: TheirValue, name: string): boolean => {
+  if (typeof value !== "string") return false;
+  const text = value.trim();
+  return EMPTY_SIGNS.test(text) || (!NAMES.includes(name) && EMPTY_WORDS.test(text));
+};
+
 /** What their record has for one field, after its rules. */
 export const theirValueFor = (field: MappedField, record: FlatRecord): TheirValue => {
-  const only = onlyPlaceIn(field.text);
-  if (only) return applyRules(valueAt(record, only), field);
-  const words = fillPlaces(field.text, (path) => {
+  const read = (path: string): TheirValue => {
     const value = valueAt(record, path);
+    return isNothing(value, field.name) ? null : value;
+  };
+  const only = onlyPlaceIn(field.text);
+  if (only) return applyRules(read(only), field);
+  const words = fillPlaces(field.text, (path) => {
+    const value = read(path);
     return value === null ? "" : asText(value);
   });
   // "{{city}}, {{country}}" without a city is the country, and with neither it is nothing.

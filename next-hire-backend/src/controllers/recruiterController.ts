@@ -29,7 +29,6 @@ import { logger } from "../utils/logger";
 import { mayUseAi } from "../middleware/rateLimits";
 import { runInBackground } from "../utils/background";
 import { editableFields } from "../access/fields";
-import { assertRecruiters } from "../access/people";
 import { RULES } from "../access/rules";
 import { knownTo } from "../access/viewer";
 import {
@@ -571,8 +570,6 @@ export const addJobTeamMember = asyncHandler(async (req: AuthenticatedRequest, r
   if (!job) {
     throw createError("Job not found", 404);
   }
-
-  await assertRecruiters([user_id]);
 
   const existing = await JobTeamMember.findOne({ where: { job_id: jobId, user_id } });
   if (existing) {

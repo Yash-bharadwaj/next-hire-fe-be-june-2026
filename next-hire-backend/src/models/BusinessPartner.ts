@@ -1,3 +1,4 @@
+import { keepWithTeam } from "./people";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
@@ -326,3 +327,5 @@ BusinessPartner.init(
     ],
   },
 );
+
+keepWithTeam(BusinessPartner, "assigned_to");

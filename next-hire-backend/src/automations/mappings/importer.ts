@@ -1,7 +1,8 @@
 import type { Request } from "express";
-import type { Model } from "sequelize";
+import { ValidationError, type Model } from "sequelize";
 import { createError } from "../../middleware/errorHandler";
 import { type AutomationTemplate, ImportedRecord, sequelize } from "../../models";
+import { reasonOf } from "../../models/fieldRules";
 import { unknownPassword } from "../../services/newRecords";
 import { logger } from "../../utils/logger";
 import { maySee } from "../access";
@@ -262,12 +263,12 @@ export const bringIn = async (template: AutomationTemplate, text: unknown, repla
         );
       });
     } catch (error) {
-      const { statusCode, message, name } = error as Error & { statusCode?: number };
-      const isClear = !!statusCode || name === "SequelizeValidationError";
-      if (!isClear) logger.error("A record from a file could not be saved:", error);
+      const { statusCode, message } = error as Error & { statusCode?: number };
+      const reason = error instanceof ValidationError ? reasonOf(error) : statusCode && message;
+      if (!reason) logger.error("A record from a file could not be saved:", error);
       if (!row.record) row.record_id = undefined;
       Object.assign(row, { status: "problem" });
-      row.problems.push({ label: "Saving", text: isClear ? message : "It could not be saved. Try it again" });
+      row.problems.push({ label: "Saving", text: reason || "It could not be saved. Try it again" });
     }
   }
   return rows.map(shown);
