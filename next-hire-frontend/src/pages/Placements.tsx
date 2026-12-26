@@ -104,8 +104,8 @@ const RECRUITER_COLUMNS: DataGridColumn<PlacementRow>[] = [
     field: "margin",
     hidden: true,
     serverField: "commission_percentage",
-    headerName: "Margin",
-    width: 80,
+    headerName: "Commission %",
+    width: 120,
     filterable: false,
   },
 ];
@@ -180,9 +180,9 @@ const Placements = () => {
   const count = (value?: number) => (value ?? 0).toString();
   // Amounts can't be added across currencies, so the server leaves them out
   // when placements don't all share one.
-  const cardMoney = (value?: number | null) => {
+  const cardMoney = (value?: number | null, currency?: string | null) => {
     if (!stats?.totalPlacements) return "—";
-    return stats.currency ? formatCompactCurrency(value, stats.currency) || "—" : "Mixed";
+    return currency ? formatCompactCurrency(value, currency) || "—" : "Mixed";
   };
 
   const navigationCards = [
@@ -215,14 +215,19 @@ const Placements = () => {
       ? [
           {
             title: "Total Commission",
-            value: cardMoney(stats?.totalCommission),
+            value: cardMoney(stats?.totalCommission, stats?.commissionCurrency),
             icon: Banknote,
             tone: "purple" as const,
           },
-          { title: "Avg Salary", value: cardMoney(stats?.avgSalary), icon: TrendingUp, tone: "indigo" as const },
           {
-            title: "Avg Margin",
-            value: stats?.avgCommissionPercentage ? `${Math.round(stats.avgCommissionPercentage)}%` : "—",
+            title: "Avg Salary",
+            value: cardMoney(stats?.avgSalary, stats?.currency),
+            icon: TrendingUp,
+            tone: "indigo" as const,
+          },
+          {
+            title: "Avg Commission %",
+            value: stats?.avgCommissionPercentage ? `${Number(stats.avgCommissionPercentage.toFixed(1))}%` : "—",
             icon: Award,
             tone: "amber" as const,
           },

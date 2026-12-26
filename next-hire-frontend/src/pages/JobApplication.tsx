@@ -278,7 +278,7 @@ export default function JobApplication() {
                     id="expected_salary"
                     type="number"
                     min="0"
-                    step="1000"
+                    step="any"
                     value={formData.expected_salary}
                     onChange={(e) => handleInputChange("expected_salary", e.target.value)}
                     placeholder="e.g., 75000"

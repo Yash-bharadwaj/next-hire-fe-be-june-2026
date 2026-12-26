@@ -115,6 +115,7 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
             type={type}
             min={type === "number" ? 0 : undefined}
             max={field.max}
+            step={type === "number" && !field.whole ? "any" : undefined}
             value={value}
             onChange={(event) => change(event.target.value)}
             disabled={disabled || field.locked}

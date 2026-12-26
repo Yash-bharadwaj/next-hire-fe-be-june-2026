@@ -270,7 +270,7 @@ const Reports = () => {
             loading={loading}
             cards={[
               { title: "Avg Commission", value: amount(money?.average_commission), icon: Wallet, tone: "green" },
-              { title: "Avg Margin", value: formatPercent(money?.average_margin ?? null), icon: Percent, tone: "blue" },
+              { title: "Avg Commission %", value: formatPercent(money?.average_margin ?? null), icon: Percent, tone: "blue" },
               { title: "Avg Salary", value: amount(money?.average_salary), icon: Banknote, tone: "purple" },
             ]}
           />

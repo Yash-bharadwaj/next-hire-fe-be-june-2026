@@ -17,7 +17,7 @@ const AVAILABILITY: FormField = {
   required: true,
   options: statusOptions("availability"),
 };
-const EXPERIENCE: FormField = { name: "experience_years", label: "Years of Experience", type: "number", max: 50 };
+const EXPERIENCE: FormField = { name: "experience_years", label: "Years of Experience", type: "number", max: 50, whole: true };
 const CURRENT_SALARY: FormField = { name: "current_salary", label: "Current Salary", type: "number" };
 const EXPECTED_SALARY: FormField = { name: "expected_salary", label: "Expected Salary", type: "number" };
 const CURRENCY: FormField = { name: "salary_currency", label: "Salary Currency", type: "currency" };

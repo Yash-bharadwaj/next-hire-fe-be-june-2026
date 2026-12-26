@@ -34,7 +34,7 @@ const getFigures = (placement: Placement, canManage: boolean, seesPay: boolean) 
     const { commission_percentage, performance_rating } = placement;
     figures.push(
       { label: "Commission", value: money(placement.commission_amount) },
-      { label: "Margin", value: commission_percentage != null ? `${commission_percentage}%` : "—" },
+      { label: "Commission %", value: commission_percentage != null ? `${commission_percentage}%` : "—" },
       { label: "Performance", value: performance_rating != null ? `${performance_rating} / 5` : "—" },
     );
     if (placement.placement_type !== "permanent") {

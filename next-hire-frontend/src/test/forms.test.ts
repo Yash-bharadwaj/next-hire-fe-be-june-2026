@@ -1,7 +1,8 @@
 import { publicDescription, splitExternalDescription } from "@/lib/jobDescription";
 import { describe, expect, it } from "vitest";
 import { EMPTY_JOB_FORM, jobFormSchema, toJobForm, toJobRequest } from "@/components/job-form/jobForm";
-import { findMissing, toFormValues, toServerValues, type FormField } from "@/lib/valueForm";
+import { changeTerms, placementFields } from "@/lib/placementFields";
+import { findMissing, toFormValues, toServerValues, type FormField, type FormValues } from "@/lib/valueForm";
 import type { Job } from "@/services/recruiterService";
 
 const FIELDS: FormField[] = [
@@ -84,5 +85,25 @@ describe("job form", () => {
     expect(publicDescription({ external_description: "Hello\n\nExpenses Paid: No" })).toBe("Hello");
     expect(publicDescription({ external_description: "Expenses Paid: No" })).toBe("");
     expect(publicDescription({ external_description: null })).toBe("");
+  });
+});
+
+describe("the terms of a placement", () => {
+  const terms = { placement_type: "permanent", salary: "1200000", commission_percentage: "", commission_amount: "" };
+
+  it("works the commission out from the percentage, and again when the salary changes", () => {
+    const withShare = changeTerms(terms, { commission_percentage: "8.5" });
+    expect(withShare.commission_amount).toBe("102000");
+    expect(changeTerms(withShare, { salary: "1000000" }).commission_amount).toBe("85000");
+    expect(changeTerms(withShare, { commission_percentage: "" }).commission_amount).toBe("");
+    expect(changeTerms(terms, { commission_amount: "5000" }).commission_amount).toBe("5000");
+  });
+
+  it("asks for a reason only when a placement ended, and shows pay only to those who may see it", () => {
+    const names = (values: FormValues, seesPay = true) => placementFields(values, seesPay).map(({ name }) => name);
+    expect(names({ status: "terminated" })).toContain("termination_reason");
+    expect(names({ status: "active" })).not.toContain("termination_reason");
+    expect(names({ status: "active" }, false)).not.toContain("salary");
+    expect(names({ ...terms, status: "active" })).not.toContain("billing_rate");
   });
 });

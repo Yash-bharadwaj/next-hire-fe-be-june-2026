@@ -11,7 +11,7 @@ import {
   BusinessPartnerContact,
 } from "../models";
 import { changePlacement, recordPlacement, removePlacement } from "../services/hiring/placements";
-import { HIRED_PLACEMENTS } from "../services/revenue";
+import { asOneAmount, HIRED_PLACEMENTS } from "../services/revenue";
 import { withOnboardingStatus, withPlacementStatus } from "../services/statusChanges";
 import { AuthenticatedRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
@@ -195,7 +195,7 @@ const AGENCY_FIELDS = [
 
 /** The amounts of all placements in one currency. */
 interface MoneyRow {
-  salary_currency: string | null;
+  salary_currency: string;
   totalCommission: number | string | null;
   avgSalary: number | string | null;
   percentageSum: number | string | null;
@@ -506,6 +506,12 @@ export const getPlacementStats = asyncHandler(async (req: AuthenticatedRequest, 
   // reported when every placement shares one. Percentages always can.
   const money = moneyRows as unknown as MoneyRow[];
   const shared = money.length === 1 ? money[0] : null;
+  // Many placements have no commission yet, and those are in nobody's way.
+  const commissions = money.map((row) => [row.salary_currency, Number(row.totalCommission) || 0] as const);
+  const commission = asOneAmount(
+    Object.fromEntries(commissions.filter(([, amount]) => amount)),
+    shared?.salary_currency,
+  );
   const percentageCount = money.reduce((sum, row) => sum + Number(row.percentageCount), 0);
   const percentageSum = money.reduce((sum, row) => sum + Number(row.percentageSum), 0);
 
@@ -521,8 +527,9 @@ export const getPlacementStats = asyncHandler(async (req: AuthenticatedRequest, 
       monthlyStats,
       // What the agency earns stays between its recruiters.
       ...(userRole === "recruiter" && {
-        currency: shared ? shared.salary_currency || "USD" : null,
-        totalCommission: shared ? Number(shared.totalCommission) || 0 : 0,
+        currency: shared?.salary_currency ?? null,
+        totalCommission: commission.amount,
+        commissionCurrency: commission.currency,
         avgSalary: shared ? Number(shared.avgSalary) || 0 : 0,
         avgCommissionPercentage: percentageCount ? percentageSum / percentageCount : 0,
       }),

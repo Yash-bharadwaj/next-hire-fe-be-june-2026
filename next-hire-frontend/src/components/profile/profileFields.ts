@@ -79,7 +79,7 @@ const candidate: ProfileKind = {
       description: "Update your professional details and experience",
       icon: Briefcase,
       fields: [
-        { name: "experience_years", label: "Years of Experience", type: "number", max: 50 },
+        { name: "experience_years", label: "Years of Experience", type: "number", max: 50, whole: true },
         { name: "current_salary", label: "Current Salary", type: "number" },
         { name: "expected_salary", label: "Expected Salary", type: "number" },
         { name: "salary_currency", label: "Salary Currency", type: "currency" },
@@ -163,7 +163,7 @@ const vendor: ProfileKind = {
       fields: [
         { name: "company_name", label: "Company Name", required: true, placeholder: "Enter company name" },
         WEBSITE,
-        { name: "years_in_business", label: "Years in Business", type: "number", max: 100 },
+        { name: "years_in_business", label: "Years in Business", type: "number", max: 100, whole: true },
         {
           name: "specializations",
           label: "Specializations",

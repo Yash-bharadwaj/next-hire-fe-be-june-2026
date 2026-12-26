@@ -28,6 +28,8 @@ export interface FormField {
   placeholder?: string;
   required?: boolean;
   max?: number;
+  /** A count, such as years: no fractions. */
+  whole?: boolean;
   options?: { value: string; label: string }[];
   tone?: Tone;
   /** For a day: the name of the one it can't lie before. */

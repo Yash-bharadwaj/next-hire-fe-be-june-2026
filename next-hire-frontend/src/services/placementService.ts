@@ -207,6 +207,8 @@ export interface PlacementStatsResponse {
     // placements don't all share one.
     currency?: string | null;
     totalCommission?: number;
+    /** Null when commissions came in several currencies. */
+    commissionCurrency?: string | null;
     avgSalary?: number;
     avgCommissionPercentage?: number;
   };

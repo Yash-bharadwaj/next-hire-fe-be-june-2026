@@ -150,7 +150,7 @@ const Dashboards = () => {
     {
       title: "Executive Dashboard",
       description: "What your placements bring in, and from whom",
-      features: ["Revenue over Time", "Revenue by Client", "Commission, Margin and Salary"],
+      features: ["Revenue over Time", "Revenue by Client", "Commission and Salary"],
       icon: BarChart3,
       color: "from-emerald-400/20 to-teal-600/20",
       route: "/dashboard/reports?tab=financial",

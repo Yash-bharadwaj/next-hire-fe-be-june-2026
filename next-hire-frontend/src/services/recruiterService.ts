@@ -3,6 +3,7 @@ import type { DocumentRecord } from "@/components/DocumentsPanel";
 import type { NoteRecord } from "@/components/NotesPanel";
 import { AI_TIMEOUT_MS, apiClient, ApiResponse, PaginatedResponse } from "@/lib/api";
 import type { Submission } from "@/services/submissionService";
+import { hereAndNow } from "@/lib/here";
 
 export type { Submission };
 
@@ -484,7 +485,7 @@ class RecruiterService {
   ): Promise<SingleSubmissionResponse> {
     const response = await apiClient.put<SingleSubmissionResponse["data"]>(
       `/recruiter/submissions/${submissionId}/status`,
-      data,
+      { ...data, ...hereAndNow() },
     );
     return response.data;
   }
