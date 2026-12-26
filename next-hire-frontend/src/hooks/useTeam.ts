@@ -4,10 +4,11 @@ import { useApiQuery } from "@/hooks/useApiQuery";
 import { teamService } from "@/services/teamService";
 
 /** Everyone in the team, with their role, department and manager. */
-export const usePeople = () =>
+export const usePeople = (enabled = true) =>
   useApiQuery({
     key: ["team", "people"],
     load: teamService.getPeople,
+    enabled,
     failureMessage: "Couldn't load the team",
     missingShownByPage: true,
     refreshOnReturn: true,

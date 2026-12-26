@@ -626,6 +626,7 @@ export const automationFilter = (params: URLSearchParams) => {
 /** The addresses of the automation screens. */
 export const automationUrls = {
   list: `${SETTINGS}?tab=event-binding`,
+  switchedOn: `${SETTINGS}?tab=event-binding&state=on`,
   edit: (id: string) => `${SETTINGS}?tab=event-binding&automation=${id}`,
   /** Empty, with an event, or filled in from a ready-made one. */
   create: (from: { event?: string; idea?: string } = {}) =>

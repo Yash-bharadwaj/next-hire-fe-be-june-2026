@@ -21,6 +21,7 @@ import {
   sequelize,
 } from "../models";
 import { saveScheduledInterview, syncPlacement } from "../services/hiringService";
+import { openWorkAsked } from "../services/team/openWork";
 import { emailInterviewLater } from "../services/interviewEmails";
 import { inviteTeamLater } from "../services/teamInvitations";
 import { zoneOf } from "../utils/timeZone";
@@ -424,7 +425,7 @@ export const listJobs = asyncHandler(async (req: AuthenticatedRequest, res: Resp
   });
 
   const { rows: jobs, count: total } = await Job.findAndCountAll({
-    where: buildJobListWhere(req, filterConditions),
+    where: buildJobListWhere(req, [...filterConditions, ...openWorkAsked(req, "jobs")]),
     attributes: JOB_LIST_ATTRIBUTES,
     include: jobListIncludes,
     order,
@@ -472,7 +473,7 @@ export const exportJobsCsv = asyncHandler(async (req: AuthenticatedRequest, res:
   const { filterConditions } = parseListQuery(req.query, { fields: jobListFields });
 
   const jobs = await Job.findAll({
-    where: buildJobListWhere(req, filterConditions),
+    where: buildJobListWhere(req, [...filterConditions, ...openWorkAsked(req, "jobs")]),
     attributes: JOB_LIST_ATTRIBUTES,
     order: [["created_at", "DESC"]],
   });
@@ -1180,7 +1181,7 @@ export const listTasks = asyncHandler(async (req: AuthenticatedRequest, res: Res
   }
 
   const { rows: tasks, count: total } = await Task.findAndCountAll({
-    where: whereConditions,
+    where: { [Op.and]: [whereConditions, ...openWorkAsked(req, "tasks")] },
     include: [
       jobPersonInclude("assignee"),
       jobPersonInclude("creator"),

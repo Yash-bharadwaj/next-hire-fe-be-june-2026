@@ -7,6 +7,7 @@ import { IconButton } from "@/components/shared/IconButton";
 import { StatCardGrid, StatTone } from "@/components/shared/StatCard";
 import { FilterBar, ALL } from "@/components/shared/FilterBar";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
+import { NO_OPEN_WORK, OpenWorkChip } from "@/components/team/OpenWorkFilter";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { getStatusLabel, statusOptions, PRIORITY_OPTIONS } from "@/lib/status";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -85,7 +86,7 @@ const isOverdue = ({ status, due_date }: Task) => {
   return ["not_started", "in_progress"].includes(status) && !!due && due < startOfToday();
 };
 
-const DEFAULT_FILTERS = { search: "", status: ALL, priority: ALL, sort: "dueDate" };
+const DEFAULT_FILTERS = { search: "", status: ALL, priority: ALL, sort: "dueDate", ...NO_OPEN_WORK };
 
 const SORT_OPTIONS = [
   { value: "dueDate", label: "Sort by Due Date" },
@@ -104,10 +105,11 @@ const TaskPlanner = () => {
   const confirm = useConfirm();
   const navigate = useNavigate();
 
-  const { tasks, loading, refresh: fetchTasks } = useTasks({});
+  const { filters, setFilters, clearFilters } = useUrlFilters(DEFAULT_FILTERS);
+  const { open_work_of } = filters;
+  const { tasks, loading, refresh: fetchTasks } = useTasks({ open_work_of: open_work_of || undefined });
   const teamOptions = useTeamMembers();
 
-  const { filters, setFilters, clearFilters } = useUrlFilters(DEFAULT_FILTERS);
   const { search, status: statusFilter, priority: priorityFilter, sort } = filters;
 
   const [showAddTask, setShowAddTask] = useState(false);
@@ -235,6 +237,7 @@ const TaskPlanner = () => {
     <div className="space-y-4">
       <PageHeader
         title="Task Planner"
+        badges={<OpenWorkChip personId={open_work_of} onRemove={() => setFilters(NO_OPEN_WORK)} />}
         description="Tasks from jobs, submissions and business partners, and your own, in one place"
         actions={
           <Dialog open={showAddTask} onOpenChange={setShowAddTask}>
@@ -360,9 +363,9 @@ const TaskPlanner = () => {
           {filteredTasks.length === 0 ? (
             <EmptyState
               icon={ListTodo}
-              title={tasks.length === 0 ? "No tasks yet" : "No tasks match your filters"}
+              title={tasks.length === 0 && !open_work_of ? "No tasks yet" : "No tasks match your filters"}
               description={
-                tasks.length === 0
+                tasks.length === 0 && !open_work_of
                   ? "Tasks created here or from the Tasks tab of a job, submission or business partner show up here."
                   : "Try adjusting your search or filters."
               }

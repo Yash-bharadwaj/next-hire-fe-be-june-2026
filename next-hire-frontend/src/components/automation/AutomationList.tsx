@@ -167,7 +167,7 @@ export const AutomationList = ({ automations, ...shared }: AutomationListProps) 
           ))}
         </ul>
       ) : (
-        <EmptyState compact title="Nothing matches your search" />
+        <EmptyState compact title={term ? "Nothing matches your search" : "No event is switched on"} />
       )}
     </SectionCard>
   );

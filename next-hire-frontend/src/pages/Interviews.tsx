@@ -9,6 +9,7 @@ import { FilterBar, ALL } from "@/components/shared/FilterBar";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { getStatusLabel, statusOptions } from "@/lib/status";
+import { NO_OPEN_WORK, OpenWorkChip } from "@/components/team/OpenWorkFilter";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
 import { useState } from "react";
@@ -37,7 +38,7 @@ import { EmptyState, ErrorState } from "@/components/shared/States";
 import { TableSkeleton } from "@/components/Skeletons";
 import { TasksPanel } from "@/components/TasksPanel";
 
-const DEFAULT_FILTERS = { search: "", status: ALL, type: ALL, when: ALL };
+const DEFAULT_FILTERS = { search: "", status: ALL, type: ALL, when: ALL, ...NO_OPEN_WORK };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WHEN_OPTIONS = [
@@ -85,6 +86,7 @@ const Interviews = () => {
       status: filters.status === ALL ? undefined : filters.status,
       interview_type: filters.type === ALL ? undefined : filters.type,
       ...getPeriod(filters.when),
+      open_work_of: filters.open_work_of || undefined,
     },
   });
   const { query, setQuery } = server;
@@ -144,7 +146,13 @@ const Interviews = () => {
   };
 
   const activeInterviewCardId =
-    filters.status === "scheduled" ? "scheduled" : filters.status === "completed" ? "completed" : "all";
+    filters.status === "scheduled"
+      ? "scheduled"
+      : filters.status === "completed"
+        ? "completed"
+        : filters.open_work_of
+          ? undefined
+          : "all";
 
   const navigationCards = [
     {
@@ -186,6 +194,7 @@ const Interviews = () => {
       {/* Header */}
       <PageHeader
         title="Interviews"
+        badges={<OpenWorkChip personId={filters.open_work_of} onRemove={() => setFilters(NO_OPEN_WORK)} />}
         actions={
           <>
             <RefreshButton onClick={refresh} loading={loading} />

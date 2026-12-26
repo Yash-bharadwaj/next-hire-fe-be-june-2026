@@ -40,6 +40,7 @@ import {
 import { createNoteHandlers } from "../utils/noteHandlers";
 import { buildPagination, parsePaging, searchAny } from "../utils/listQuery";
 import type { Conditions, IncludeOptions, CountRow } from "../types/records";
+import { openWorkAsked } from "../services/team/openWork";
 
 // Get interviews (role-based access)
 export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -80,7 +81,7 @@ export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response
   }
 
   // Role-based filtering
-  const andConditions: Conditions[] = [];
+  const andConditions: Conditions[] = openWorkAsked(req, "interviews");
   if (userRole === "recruiter") {
     andConditions.push(interviewScope(req.user!));
   } else if (userRole === "candidate") {

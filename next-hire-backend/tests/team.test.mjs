@@ -316,6 +316,55 @@ test("team leads see the work of everyone below them, and only that", async () =
   assert.deepEqual(await Promise.all([lead, outsider].map(({ token }) => lists(token))), [false, true]);
 });
 
+test("each number of someone's open work leads to exactly those records", async () => {
+  const person = await join("Nora");
+  const other = await join("Omar");
+  const newJob = (title, more = {}) =>
+    get(person.token, "/recruiter/jobs", {
+      json: {
+        title,
+        description: "Text",
+        company_name: "Acme",
+        location: "Remote",
+        job_type: "full_time",
+        status: "active",
+        ...more,
+      },
+    });
+  const { id: userId } = (await get(person.token, "/auth/me")).user;
+  await newJob("Open");
+  await newJob("Draft", { status: "draft" });
+  const closed = await newJob("Closed");
+  await get(person.token, `/recruiter/jobs/${closed.id}`, { method: "PUT", json: { status: "closed" } });
+  await get(person.token, "/recruiter/tasks", { json: { title: "To do", assigned_to: userId } });
+  const { id: done } = await get(person.token, "/recruiter/tasks", { json: { title: "Done", assigned_to: userId } });
+  await get(person.token, `/recruiter/tasks/${done}`, { method: "PUT", json: { status: "completed" } });
+  await get(person.token, "/business-partners", { json: { name: "Client of Nora", is_client: true } });
+
+  const lists = {
+    jobs: "/recruiter/jobs",
+    clients: "/business-partners",
+    tasks: "/recruiter/tasks",
+    placements: "/placements",
+    interviews: "/interviews",
+  };
+  // Someone who sees everything, and the person themselves.
+  for (const token of [boss, person.token]) {
+    const work = (await get(boss, `/team/${person.id}`)).open_work;
+    assert.equal(work.may_open, true);
+    assert.deepEqual([work.jobs, work.clients, work.tasks], [2, 1, 1]);
+    for (const [kind, path] of Object.entries(lists)) {
+      const { pagination } = await get(token, `${path}?open_work_of=${person.id}`);
+      const count = Array.isArray(work[kind]) ? work[kind].length : work[kind];
+      assert.equal(pagination.totalItems ?? pagination.total, count, kind);
+    }
+  }
+  for (const path of Object.values(lists)) {
+    assert.equal((await call(other.token, `${path}?open_work_of=${person.id}`)).status, 403, path);
+    assert.equal((await call(boss, `${path}?open_work_of=me`)).status, 400, path);
+  }
+});
+
 test("someone who leaves: signed out, their team and work passed on, and back again", async () => {
   const chief = await join("Cleo");
   const leaving = await join("Lee", { manager_id: chief.id, role_id: roleId("Team Lead") });

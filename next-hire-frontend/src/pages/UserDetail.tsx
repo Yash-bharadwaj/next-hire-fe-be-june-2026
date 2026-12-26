@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   Briefcase,
   Building2,
   CalendarCheck,
   CalendarPlus,
+  ChevronRight,
   ClipboardList,
   Clock,
   Crown,
@@ -32,9 +34,14 @@ import { Timeline, type TimelineEvent } from "@/components/shared/Timeline";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { DetailSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useAuth } from "@/contexts/AuthContext";
+import { useAccess } from "@/hooks/useAccess";
 import { useGoBack } from "@/hooks/useGoBack";
 import { usePeople, usePerson } from "@/hooks/useTeam";
+import { automationUrls } from "@/lib/automations";
+import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { describeChange, isPresent, levelHint, levelLabel, lineTo, teamUrls } from "@/lib/team";
 import type { Member, OpenWork, TeamChange } from "@/services/teamService";
@@ -59,27 +66,109 @@ const toEvent = (change: TeamChange): TimelineEvent => {
   };
 };
 
-const WorkList = ({ work }: { work: OpenWork }) => {
-  const entries = [
-    { label: "Open Jobs", count: work.jobs, icon: Briefcase },
-    { label: "Business Partners", count: work.clients, icon: Building2 },
-    { label: "Open Tasks", count: work.tasks, icon: ClipboardList },
-    { label: "Planned Interviews", count: work.interviews.length, icon: CalendarCheck },
-    { label: "Running Placements", count: work.placements, icon: Trophy },
-    { label: "Events Switched On", count: work.events, icon: Zap },
+interface WorkEntry {
+  label: string;
+  count: number;
+  icon: LucideIcon;
+  /** The list with exactly these records. */
+  to?: string;
+  onClick?: () => void;
+}
+
+const WorkBox = ({ label, count, icon: Icon, to, onClick }: WorkEntry) => {
+  const className = "flex w-full items-center gap-3 rounded-lg border bg-card p-3 text-left";
+  const content = (
+    <>
+      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg font-semibold leading-6">{count}</span>
+        <span className="block text-xs text-muted-foreground">{label}</span>
+      </span>
+    </>
+  );
+  if (!to && !onClick) return <div className={className}>{content}</div>;
+  const clickable = cn(
+    className,
+    "transition-colors hover:border-primary/50 hover:bg-accent/40",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  );
+  const inside = (
+    <>
+      {content}
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground/70" />
+    </>
+  );
+  return to ? (
+    <Link to={to} className={clickable}>
+      {inside}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={clickable}>
+      {inside}
+    </button>
+  );
+};
+
+/** What someone still has to do. Each number opens the list with exactly those records. */
+const WorkList = ({ person, work }: { person: Member; work: OpenWork }) => {
+  const { user } = useAuth();
+  const { mayOpen } = useAccess();
+  const [showingEvents, setShowingEvents] = useState(false);
+  const listAt = (path: string) =>
+    work.may_open && mayOpen(path) ? `${path}?open_work_of=${encodeURIComponent(person.id)}` : undefined;
+  const isMe = user?.id === person.id;
+  const entries: WorkEntry[] = [
+    { label: "Open Jobs", count: work.jobs, icon: Briefcase, to: listAt("/dashboard/jobs") },
+    { label: "Business Partners", count: work.clients, icon: Building2, to: listAt("/dashboard/business-partners") },
+    { label: "Open Tasks", count: work.tasks, icon: ClipboardList, to: listAt("/dashboard/calendar") },
+    {
+      label: "Planned Interviews",
+      count: work.interviews.length,
+      icon: CalendarCheck,
+      to: listAt("/dashboard/interviews"),
+    },
+    { label: "Running Placements", count: work.placements, icon: Trophy, to: listAt("/dashboard/placements") },
+    {
+      label: "Events Switched On",
+      count: work.events,
+      icon: Zap,
+      // Everyone only sees their own events there.
+      ...(isMe && mayOpen(automationUrls.list)
+        ? { to: automationUrls.switchedOn }
+        : { onClick: () => setShowingEvents(true) }),
+    },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {entries.map(({ label, count, icon: Icon }) => (
-        <div key={label} className="flex items-center gap-3 rounded-lg border bg-card p-3">
-          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <div className="flex min-w-0 flex-col-reverse">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="text-lg font-semibold leading-6">{count}</dd>
-          </div>
-        </div>
-      ))}
-    </dl>
+    <>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {entries.map((entry) => (
+          <li key={entry.label} className="flex">
+            <WorkBox {...entry} />
+          </li>
+        ))}
+      </ul>
+      <Dialog open={showingEvents} onOpenChange={setShowingEvents}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Events Switched On</DialogTitle>
+            <DialogDescription>
+              They work with the access of {person.name}, who is the only one who can change them.
+            </DialogDescription>
+          </DialogHeader>
+          {work.event_names?.length ? (
+            <ul className="divide-y text-sm">
+              {work.event_names.map((name, index) => (
+                <li key={index} className="py-2 [overflow-wrap:anywhere]">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState compact icon={Zap} title="No event is switched on" />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };
 
@@ -185,7 +274,7 @@ const PersonPage = ({ person, work, history }: { person: Member; work?: OpenWork
         )}
         {work && (
           <SectionCard title="Open Work">
-            <WorkList work={work} />
+            <WorkList person={person} work={work} />
           </SectionCard>
         )}
         {history && (

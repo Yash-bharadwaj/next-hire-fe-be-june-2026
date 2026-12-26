@@ -667,6 +667,7 @@ class RecruiterService {
       job_id?: string;
       submission_id?: string;
       business_partner_id?: string;
+      open_work_of?: string;
     } = {},
   ): Promise<TasksResponse> {
     const response = await apiClient.get<TasksResponse["data"]>("/recruiter/tasks", filters);

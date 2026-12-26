@@ -7,16 +7,21 @@ import { ConnectionsCard } from "@/components/automation/ConnectionsCard";
 import { IdeasCard } from "@/components/automation/IdeasCard";
 import { SharedCard } from "@/components/automation/SharedCard";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { RemovableChip } from "@/components/shared/RemovableChip";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { EmptyState, ErrorState } from "@/components/shared/States";
 import { RowsSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
 import { useAutomations, useCatalogue, useConnections } from "@/hooks/useAutomations";
+import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { automationUrls, savedText, unusedIdeas } from "@/lib/automations";
 import type { Automation, AutomationResults } from "@/services/automationService";
 
 const NONE: Automation[] = [];
+
+/** `state=on` shows only what is switched on, for the number on a person's page. */
+const DEFAULT_FILTERS = { state: "" };
 
 const Bindings = () => {
   const automations = useAutomations();
@@ -25,6 +30,9 @@ const Bindings = () => {
   const parts = [automations, catalogue, connections];
   const failed = parts.find(({ missing }) => missing);
   const list = automations.data ?? NONE;
+  const { filters, setFilters, clearFilters } = useUrlFilters(DEFAULT_FILTERS);
+  const isOnlyOn = filters.state === "on";
+  const active = list.filter((one) => one.is_active);
   const sumOf = (name: keyof AutomationResults) => list.reduce((sum, { results }) => sum + results[name], 0);
 
   return (
@@ -32,6 +40,7 @@ const Bindings = () => {
       <PageHeader
         title="Event Binding"
         description="When something happens, let the app do the follow-up by itself"
+        badges={isOnlyOn && <RemovableChip label="Switched On" onRemove={clearFilters} />}
         actions={
           <Button asChild>
             <Link to={automationUrls.create()}>
@@ -44,13 +53,16 @@ const Bindings = () => {
       <StatCardGrid
         loading={automations.loading}
         missing={automations.missing}
+        activeId={filters.state}
         cards={[
           {
             title: "Active",
-            value: list.filter((one) => one.is_active).length,
+            id: "on",
+            value: active.length,
             hint: `of ${list.length}`,
             icon: Power,
             tone: "green",
+            onClick: () => setFilters({ state: isOnlyOn ? "" : "on" }),
           },
           {
             title: "Runs, 30 Days",
@@ -83,7 +95,7 @@ const Bindings = () => {
         </SectionCard>
       ) : list.length ? (
         <AutomationList
-          automations={list}
+          automations={isOnlyOn ? active : list}
           catalogue={catalogue.data}
           connections={connections.data}
           onChanged={automations.refresh}

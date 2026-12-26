@@ -13,6 +13,7 @@ import { createNoteHandlers } from "../utils/noteHandlers";
 import { monthGroupExpr } from "../utils/dateGrouping";
 import { buildPagination, getFacetOptions, ListFields, parseListQuery, searchAny } from "../utils/listQuery";
 import type { Conditions } from "../types/records";
+import { openWorkAsked } from "../services/team/openWork";
 
 // Helper function to include common associations
 const includeAssociations = [
@@ -113,7 +114,7 @@ export const getBusinessPartners = asyncHandler(async (req: AuthenticatedRequest
 
   // Apply filters. Search is an extra AND entry: adding it to the ownership
   // Op.or above would show other recruiters' partners.
-  const conditions: Conditions[] = [...filterConditions];
+  const conditions: Conditions[] = [...filterConditions, ...openWorkAsked(req, "clients")];
   if (status) {
     whereConditions.status = status;
   }

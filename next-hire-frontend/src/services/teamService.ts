@@ -42,6 +42,9 @@ export interface OpenWork {
   placements: number;
   /** Events that are on. They stop when their owner leaves. */
   events: number;
+  event_names?: string[];
+  /** Whether the lists show the same records, so that the numbers can lead there. */
+  may_open?: boolean;
   interviews: { id: string; scheduled_at: string; job: string | null; candidate: string | null }[];
 }
 

@@ -16,6 +16,8 @@ import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
 import { ExportMenu } from "@/components/shared/ExportMenu";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { RemovableChip } from "@/components/shared/RemovableChip";
+import { NO_OPEN_WORK, OpenWorkChip } from "@/components/team/OpenWorkFilter";
+import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { getStatusLabel } from "@/lib/status";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -117,6 +119,7 @@ const Placements = () => {
   const isCandidate = may("candidate.ownProfile");
 
   const [statusFilter, setStatusFilter] = useState<StatusCard | "">("");
+  const { filters, clearFilters: clearOpenWork } = useUrlFilters(NO_OPEN_WORK);
   const {
     rows: placements,
     totalItems,
@@ -129,7 +132,7 @@ const Placements = () => {
   } = useServerTable<Placement>({
     endpoint: "/placements",
     rowsKey: "placements",
-    params: { status: statusFilter || undefined },
+    params: { status: statusFilter || undefined, open_work_of: filters.open_work_of || undefined },
   });
   const { stats, loading: statsLoading, missing: noStats, refresh: refreshStats } = usePlacementStats();
   const refresh = () => {
@@ -168,8 +171,12 @@ const Placements = () => {
     if (agreed && (await deletePlacement(placement.id))) refresh();
   };
 
-  const activeCardId = statusFilter || "all";
+  const activeCardId = statusFilter || (filters.open_work_of ? undefined : "all");
   const clearFilter = () => setStatusFilter("");
+  const showAll = () => {
+    clearFilter();
+    clearOpenWork();
+  };
   const count = (value?: number) => (value ?? 0).toString();
   // Amounts can't be added across currencies, so the server leaves them out
   // when placements don't all share one.
@@ -201,7 +208,7 @@ const Placements = () => {
       value: count(stats?.totalPlacements),
       icon: Trophy,
       tone: "orange" as const,
-      onClick: clearFilter,
+      onClick: showAll,
     },
     // Figures, not filters
     ...(canRecord
@@ -253,7 +260,7 @@ const Placements = () => {
       ]
     : COLUMNS.filter(({ field }) => seesPay || field !== "salary");
 
-  const hasFilters = isFiltered || statusFilter !== "";
+  const hasFilters = isFiltered || statusFilter !== "" || filters.open_work_of !== "";
   const showGrid = totalItems > 0 || loading || hasFilters;
 
   return (
@@ -269,7 +276,10 @@ const Placements = () => {
               : "Track successful placements"
         }
         badges={
-          statusFilter && <RemovableChip label={getStatusLabel("placement", statusFilter)} onRemove={clearFilter} />
+          <>
+            <OpenWorkChip personId={filters.open_work_of} onRemove={clearOpenWork} />
+            {statusFilter && <RemovableChip label={getStatusLabel("placement", statusFilter)} onRemove={clearFilter} />}
+          </>
         }
         actions={
           <>

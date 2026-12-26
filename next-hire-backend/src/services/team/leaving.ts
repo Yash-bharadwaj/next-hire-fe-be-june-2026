@@ -1,5 +1,5 @@
-import { Op, type Transaction, type WhereOptions } from "sequelize";
-import { knownTo, type Viewer } from "../../access/viewer";
+import type { Transaction } from "sequelize";
+import { covers, type Viewer } from "../../access/viewer";
 import { createError } from "../../middleware/errorHandler";
 import {
   Automation,
@@ -12,39 +12,16 @@ import {
   Submission,
   Task,
 } from "../../models";
-import { JOB_STAFF_FIELDS, knownTasks, knowsJob } from "../../utils/jobPermissions";
+import { knowsJob } from "../../utils/jobPermissions";
 import { applyEdit, remember } from "./changes";
 import { changeTeam, loadTeam, nameOf, statusOf } from "./members";
+import { allOpenWork, openWork } from "./openWork";
 import { actorIn, assertMayChange, assertStillAdministered, findIn } from "./rules";
-
-const theirs = (id: string, ...columns: string[]) => ({ [Op.or]: columns.map((column) => ({ [column]: id })) });
-
-/** What someone still has to do, as conditions on each kind of record. */
-const allOpenWork = (id: string) => ({
-  jobs: { status: { [Op.ne]: "closed" }, ...theirs(id, ...JOB_STAFF_FIELDS) } as WhereOptions,
-  clients: theirs(id, "created_by", "assigned_to") as WhereOptions,
-  tasks: { assigned_to: id, status: { [Op.notIn]: ["completed", "cancelled", "not_applicable"] } } as WhereOptions,
-  placements: { recruiter_id: id, status: ["active", "on_hold"] } as WhereOptions,
-  interviews: { interviewer_id: id, status: "scheduled", scheduled_at: { [Op.gte]: new Date() } } as WhereOptions,
-  events: { created_by: id, is_active: true } as WhereOptions,
-});
-
-/** The same, without what belongs to confidential jobs the viewer may not know of. */
-const openWork = (viewer: Viewer, id: string) => {
-  const work = allOpenWork(id);
-  const both = (...conditions: WhereOptions[]): WhereOptions => ({ [Op.and]: conditions });
-  return {
-    ...work,
-    jobs: both(work.jobs, knownTo(viewer, "id")),
-    placements: both(work.placements, knownTo(viewer, "job_id")),
-    tasks: both(work.tasks, knownTasks(viewer)),
-  };
-};
 
 /** What someone still has to do, for their page and before they are deactivated. */
 export const countOpenWork = async (viewer: Viewer, id: string) => {
   const where = openWork(viewer, id);
-  const [jobs, clients, tasks, placements, allInterviews, events, allJobs] = await Promise.all([
+  const [jobs, clients, tasks, placements, allInterviews, allEvents, allJobs] = await Promise.all([
     Job.count({ where: where.jobs }),
     BusinessPartner.count({ where: where.clients }),
     Task.count({ where: where.tasks }),
@@ -66,7 +43,7 @@ export const countOpenWork = async (viewer: Viewer, id: string) => {
       order: [["scheduled_at", "ASC"]],
       limit: 50,
     }),
-    Automation.count({ where: where.events }),
+    Automation.findAll({ where: where.events, attributes: ["name"], order: [["name", "ASC"]] }),
     Job.count({ where: allOpenWork(id).jobs }),
   ]);
   const interviews = allInterviews.filter(({ submission }) => !submission?.job || knowsJob(submission.job, viewer));
@@ -77,7 +54,10 @@ export const countOpenWork = async (viewer: Viewer, id: string) => {
     clients,
     tasks,
     placements,
-    events,
+    events: allEvents.length,
+    event_names: allEvents.map(({ name }) => name),
+    /** Whether the lists show this viewer the same records, so that the numbers can lead there. */
+    may_open: covers(viewer, id),
     interviews: interviews.map(({ id, scheduled_at, submission }) => ({
       id,
       scheduled_at,

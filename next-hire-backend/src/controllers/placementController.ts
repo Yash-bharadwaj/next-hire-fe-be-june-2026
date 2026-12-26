@@ -25,6 +25,7 @@ import { userNames } from "../utils/userNames";
 import type { Conditions } from "../types/records";
 import { placementScope } from "../utils/jobPermissions";
 import { listFieldsFor } from "../access/payFields";
+import { openWorkAsked } from "../services/team/openWork";
 
 // Get placements with filters and pagination
 const placementListFields: ListFields = {
@@ -91,7 +92,7 @@ export const getPlacements = asyncHandler(async (req: AuthenticatedRequest, res:
 
   // Apply filters. Anything that could collide with the role restriction
   // above goes in its own AND entry, so it can't replace it.
-  const conditions: Conditions[] = [...filterConditions];
+  const conditions: Conditions[] = [...filterConditions, ...openWorkAsked(req, "placements")];
   if (status) {
     whereConditions.status = status;
   }

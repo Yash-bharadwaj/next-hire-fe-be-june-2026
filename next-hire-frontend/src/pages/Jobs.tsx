@@ -8,6 +8,7 @@ import { AiImportDialog } from "@/components/shared/AiImportDialog";
 import { IconButton } from "@/components/shared/IconButton";
 import { ExportMenu } from "@/components/shared/ExportMenu";
 import { StatCardGrid } from "@/components/shared/StatCard";
+import { NO_OPEN_WORK, OpenWorkChip } from "@/components/team/OpenWorkFilter";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { getStatusLabel } from "@/lib/status";
 import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
@@ -134,7 +135,7 @@ type JobRow = ReturnType<typeof toJobRow>;
 
 const jobPage = (job: { id: string }) => `/dashboard/jobs/${job.id}`;
 
-const DEFAULT_CARD = { status: ALL, priority: ALL, show: ALL };
+const DEFAULT_CARD = { status: ALL, priority: ALL, show: ALL, ...NO_OPEN_WORK };
 
 const Jobs = () => {
   const navigate = useNavigate();
@@ -160,6 +161,7 @@ const Jobs = () => {
       status: card.status === ALL ? undefined : card.status,
       priority: card.priority === ALL ? undefined : card.priority,
       quiet: card.show === "quiet" ? "true" : undefined,
+      open_work_of: card.open_work_of || undefined,
     },
   });
   const refresh = () => {
@@ -216,7 +218,9 @@ const Jobs = () => {
           ? "on-hold"
           : card.priority === "high"
             ? "high-priority"
-            : "all";
+            : card.open_work_of
+              ? undefined
+              : "all";
 
   const showCard = useCallback(
     (chosen: Partial<typeof DEFAULT_CARD>) => setCard({ ...DEFAULT_CARD, ...chosen }),
@@ -513,6 +517,7 @@ const Jobs = () => {
       <PageHeader
         title="Jobs"
         count={totalItems}
+        badges={<OpenWorkChip personId={card.open_work_of} onRemove={() => showCard({})} />}
         actions={
           <>
             <RefreshButton onClick={refresh} loading={loading} />

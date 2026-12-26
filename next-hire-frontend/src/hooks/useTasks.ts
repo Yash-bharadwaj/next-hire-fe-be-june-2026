@@ -7,6 +7,8 @@ export interface TaskScope {
   job_id?: string;
   submission_id?: string;
   business_partner_id?: string;
+  /** Only what this person still has to do. */
+  open_work_of?: string;
 }
 
 const NO_TASKS: Task[] = [];
@@ -16,6 +18,7 @@ export const getTasksKey = (scope: TaskScope) => [
   scope.job_id ?? null,
   scope.submission_id ?? null,
   scope.business_partner_id ?? null,
+  scope.open_work_of ?? null,
 ];
 
 export const useTasks = (scope: TaskScope, enabled = true) => {

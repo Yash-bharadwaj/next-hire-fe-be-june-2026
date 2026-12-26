@@ -7,6 +7,8 @@ import { ExportMenu } from "@/components/shared/ExportMenu";
 import { formatDate } from "@/lib/format";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { RemovableChip } from "@/components/shared/RemovableChip";
+import { NO_OPEN_WORK, OpenWorkChip } from "@/components/team/OpenWorkFilter";
+import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { partnerTypeOf, getStatusLabel } from "@/lib/status";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -79,6 +81,7 @@ const BusinessPartners = () => {
   const confirm = useConfirm();
 
   const [activeCardFilter, setActiveCardFilter] = useState<CardFilter | null>(null);
+  const { filters, clearFilters: clearOpenWork } = useUrlFilters(NO_OPEN_WORK);
   const {
     rows: businessPartners,
     totalItems,
@@ -91,7 +94,10 @@ const BusinessPartners = () => {
   } = useServerTable<BusinessPartner>({
     endpoint: "/business-partners",
     rowsKey: "businessPartners",
-    params: activeCardFilter ? CARD_FILTERS[activeCardFilter] : undefined,
+    params: {
+      ...(activeCardFilter && CARD_FILTERS[activeCardFilter]),
+      open_work_of: filters.open_work_of || undefined,
+    },
   });
 
   const { stats, loading: statsLoading, missing: noStats, refresh: refreshStats } = useBusinessPartnerStats();
@@ -198,6 +204,10 @@ const BusinessPartners = () => {
   const activePartners = stats?.activePartners || 0;
 
   const handleClearFilter = () => setActiveCardFilter(null);
+  const showAll = () => {
+    handleClearFilter();
+    clearOpenWork();
+  };
 
   const handleViewDetails = (partnerId: string) => {
     navigate(`/dashboard/business-partners/${partnerId}`);
@@ -210,7 +220,7 @@ const BusinessPartners = () => {
       value: totalPartners.toString(),
       icon: Building2,
       tone: "blue" as const,
-      onClick: handleClearFilter,
+      onClick: showAll,
     },
     {
       id: "lead",
@@ -379,7 +389,7 @@ const BusinessPartners = () => {
     },
   ];
 
-  const hasFilters = isFiltered || activeCardFilter !== null;
+  const hasFilters = isFiltered || activeCardFilter !== null || filters.open_work_of !== "";
 
   return (
     <div className="space-y-4">
@@ -388,12 +398,15 @@ const BusinessPartners = () => {
         title="Business Partners"
         description="Manage client relationships and partnerships"
         badges={
-          activeCardFilter && (
-            <RemovableChip
-              label={{ lead: "Leads", client: "Clients", vendor: "Vendors", active: "Active" }[activeCardFilter]}
-              onRemove={handleClearFilter}
-            />
-          )
+          <>
+            <OpenWorkChip personId={filters.open_work_of} onRemove={clearOpenWork} />
+            {activeCardFilter && (
+              <RemovableChip
+                label={{ lead: "Leads", client: "Clients", vendor: "Vendors", active: "Active" }[activeCardFilter]}
+                onRemove={handleClearFilter}
+              />
+            )}
+          </>
         }
         actions={
           <>
