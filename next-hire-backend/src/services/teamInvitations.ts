@@ -25,7 +25,7 @@ const TEXTS: Record<News, { subject: string; opening: string }> = {
 /** Since when their calendar follows the interviews by itself, if it does. */
 const followsSince = async (userId: string): Promise<Date | undefined> => {
   const [account, link] = await Promise.all([findAccount(userId), findLink(userId)]);
-  const since = [isSignedIn(account) && account.created_at, isRead(link) && link.created_at];
+  const since = [isSignedIn(account) && account.created_at, isRead(link) && link.read_since];
   return since.flatMap((date) => (date ? [new Date(date)] : [])).sort((a, b) => a.getTime() - b.getTime())[0];
 };
 

@@ -11,6 +11,8 @@ export interface CalendarLinkAttributes {
   key_hash: string;
   /** When a calendar last read it. Empty until one does. */
   last_read_at?: Date | null;
+  /** Since when one reads it without a long break. */
+  read_since?: Date | null;
   created_at?: Date;
   updated_at?: Date;
 }
@@ -24,6 +26,7 @@ export class CalendarLink
   public key!: string;
   public key_hash!: string;
   public last_read_at?: Date | null;
+  public read_since?: Date | null;
   public readonly created_at!: Date;
   public readonly updated_at!: Date;
 }
@@ -41,6 +44,7 @@ CalendarLink.init(
     key: { type: DataTypes.TEXT, allowNull: false },
     key_hash: { type: DataTypes.STRING(64), allowNull: false, unique: true },
     last_read_at: { type: DataTypes.DATE, allowNull: true },
+    read_since: { type: DataTypes.DATE, allowNull: true },
   },
   { sequelize, modelName: "CalendarLink", tableName: "calendar_links" },
 );

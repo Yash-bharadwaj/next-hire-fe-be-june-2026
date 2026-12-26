@@ -23,6 +23,7 @@ import { sentEmails } from "./0019-sent-emails";
 import { hiredCandidates } from "./0020-hired-candidates";
 import { calendarAccounts } from "./0021-calendar-accounts";
 import { calendarLinks } from "./0022-calendar-links";
+import { calendarLinkSince } from "./0023-calendar-link-since";
 
 /**
  * Database changes, each applied once per database and in this order.
@@ -67,6 +68,7 @@ const migrations: Migration[] = [
   hiredCandidates,
   calendarAccounts,
   calendarLinks,
+  calendarLinkSince,
 ];
 
 const TABLE = "schema_migrations";

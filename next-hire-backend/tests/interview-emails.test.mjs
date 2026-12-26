@@ -163,11 +163,14 @@ test("a calendar link shows the interviews someone holds, until it is replaced o
   assert.match(entry, /^SUMMARY:Interview: Carl Candidate for Analyst/m);
   assert.equal((await cardOf()).accounts[0].state, "connected");
 
+  // This one came by email before the calendar read the link, so the email goes on following it.
+  await change(id, { duration_minutes: 30 });
+  assert.equal((await mail(2, "recruiter_demo")).line("METHOD"), "REQUEST");
   // The calendar has the next one by itself, so nothing is said to the one who planned it.
-  await runSql("UPDATE calendar_links SET created_at = '2020-01-01 00:00:00.000 +00:00'");
+  await runSql("UPDATE calendar_links SET read_since = '2020-01-01 00:00:00.000 +00:00'");
   await change(id, { scheduled_at: "2035-03-03T09:30:00.000Z" });
-  await mail(2);
-  assert.equal(mailsTo("recruiter_demo").length, 1);
+  await mail(3);
+  assert.equal(mailsTo("recruiter_demo").length, 2);
   assert.match((await read()).text, /DTSTART:20350303T093000Z/);
   await change(id, { status: "cancelled" });
   assert(!(await read()).text.includes(id));

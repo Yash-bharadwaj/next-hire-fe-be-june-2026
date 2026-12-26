@@ -101,6 +101,10 @@ export const senderOf = () => ({
 /** Where an email to someone really goes. */
 export const inboxOf = (address: string) => TEST_INBOX || address;
 
+/** The accounts of the demo data have addresses at a domain that belongs to somebody else. */
+const isDemoAddress = (address: string) =>
+  process.env.NODE_ENV === "production" && /_demo@next-hire\.com$/i.test(address);
+
 const ADDRESS = /[^\s<>@,;:]+@[^\s<>@,;:]+/g;
 
 /** An address as a log may hold it: enough to find the email, not who it is. */
@@ -111,6 +115,10 @@ export const deliverEmail = async (given: EmailOptions): Promise<EmailProblem | 
   const options = TEST_INBOX
     ? { ...given, to: inboxOf(given.to), subject: `[To ${given.to}] ${given.subject}` }
     : given;
+  if (isDemoAddress(options.to)) {
+    logger.warn("Email not sent: demo accounts have no mailbox");
+    return "unverified";
+  }
   if (!process.env.FROM_EMAIL) {
     logger.error("FROM_EMAIL not configured in environment variables");
     return "failed";

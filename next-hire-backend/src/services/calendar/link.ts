@@ -51,7 +51,8 @@ export const readLink = async (key: string): Promise<string | undefined> => {
     order: [["scheduled_at", "ASC"]],
     limit: MOST,
   });
-  await link.update({ last_read_at: new Date() });
+  const now = new Date();
+  await link.update({ last_read_at: now, ...((!isRead(link) || !link.read_since) && { read_since: now }) });
   return writeCalendar(
     "The Next Hire Interviews",
     interviews.map((one) => appointmentOf(one, one.submission, new Date(one.updated_at))),
