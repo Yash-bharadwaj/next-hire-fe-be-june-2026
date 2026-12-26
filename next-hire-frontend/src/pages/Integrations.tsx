@@ -276,6 +276,7 @@ const IntegrationList = () => {
       )}
       {open?.what === "test" && (
         <TestDialog
+          integration={open.integration}
           test={open.integration.test}
           service={open.integration.key}
           operations={

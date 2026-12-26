@@ -19,6 +19,7 @@ import { useAction } from "@/hooks/useAction";
 import { automationService, type Connection } from "@/services/automationService";
 import type { Integration } from "@/services/integrationService";
 import type { SignIn } from "@/services/connectionTypes";
+import { IntegrationTitle } from "./integrations/IntegrationIcon";
 import { SignInFields } from "./integrations/SignInFields";
 import { emptySignIn, isSignInComplete } from "./integrations/signIns";
 import { StepList } from "./integrations/StepList";
@@ -95,9 +96,10 @@ export const ConnectionDialog = ({ integration, connection, onSaved, onClose }: 
 
   if (created) return <SecretDialog secret={created.secret} onClose={() => onSaved(created.connection)} />;
 
+  const title = connection ? `Edit ${connection.name}` : integration ? `Connect ${integration.name}` : "Add Connection";
   return (
     <FormDialog
-      title={connection ? `Edit ${connection.name}` : integration ? `Connect ${integration.name}` : "Add Connection"}
+      title={integration ? <IntegrationTitle integration={integration}>{title}</IntegrationTitle> : title}
       description={
         integration?.description ??
         "The system that receives your webhooks, such as Zapier, Make, n8n or your own server."

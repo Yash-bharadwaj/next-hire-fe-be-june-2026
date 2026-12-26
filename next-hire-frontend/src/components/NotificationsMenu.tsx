@@ -8,6 +8,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
@@ -76,7 +77,13 @@ export function NotificationsMenu() {
           </span>
         )}
       </div>
-      <DropdownMenuContent align="end" className="w-80">
+      <DropdownMenuContent
+        align="end"
+        className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-80 overflow-y-auto pt-0"
+      >
+        <DropdownMenuLabel className="sticky top-0 z-10 -mx-1 mb-1 border-b bg-popover px-3 py-2.5">
+          Notifications
+        </DropdownMenuLabel>
         {activities.length === 0 && (
           <p className="p-4 text-sm text-center text-muted-foreground">
             {failed ? "Couldn't load notifications" : "You're all caught up"}

@@ -54,7 +54,7 @@ export const HourlyCost = ({ cost, onSaved }: HourlyCostProps) => {
             </DialogDescription>
           </DialogHeader>
           <form
-            className="space-y-6"
+            className="flex flex-col gap-6"
             onSubmit={(event) => {
               event.preventDefault();
               void handleSave();

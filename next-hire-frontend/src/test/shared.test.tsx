@@ -99,3 +99,21 @@ describe("DataGrid", () => {
     expect(names()).toEqual(["Asha", "Bea"]);
   });
 });
+
+describe("Pop-ups", () => {
+  it("keep their heading and buttons in place, and never within a grid, where they would scroll away", () => {
+    render(
+      <FormDialog title="Add Task" description="For you" confirmText="Save" onConfirm={() => {}} onClose={() => {}}>
+        <Input aria-label="Title" />
+      </FormDialog>,
+    );
+    const dialog = screen.getByRole("dialog");
+    const heading = screen.getByRole("heading", { name: "Add Task" }).closest("[data-pop-up-heading]");
+    const buttons = screen.getByRole("button", { name: "Save" }).closest("[data-pop-up-buttons]");
+    expect(heading).toHaveProperty("className", expect.stringContaining("sticky top-0"));
+    expect(buttons).toHaveProperty("className", expect.stringContaining("sm:sticky"));
+    for (let one = buttons?.parentElement; one && one !== dialog; one = one.parentElement) {
+      expect(one.classList).not.toContain("grid");
+    }
+  });
+});

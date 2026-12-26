@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   CalendarDays,
   Contact,
@@ -41,12 +42,39 @@ const TONES: Record<string, string> = {
   green: "bg-green-100 text-green-600",
 };
 
-/** The picture of an integration, the same wherever it shows. */
-export const IntegrationIcon = ({ icon, tone }: Pick<Integration, "icon" | "tone">) => {
+/**
+ * The logos, by the key of their integration: a file with that name in
+ * assets/integrations is all that a new one needs. They come from the open
+ * collections "logos" and "simple-icons" of Iconify (CC0) and are part of the
+ * app, so that no other server learns who opens this page.
+ */
+const LOGOS = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>("@/assets/integrations/*.svg", { eager: true, query: "?url", import: "default" }),
+  ).map(([path, url]) => [path.split("/").pop()?.replace(".svg", ""), url]),
+);
+
+type Pictured = Pick<Integration, "key" | "icon" | "tone">;
+
+/** The logo of an integration, or an icon for what has none. The same wherever it shows. */
+export const IntegrationIcon = ({ integration: { key, icon, tone } }: { integration: Pictured }) => {
+  const logo = LOGOS[key];
   const Icon = ICONS[icon] ?? Plug;
-  return (
+  return logo ? (
+    <div className="shrink-0 rounded-lg border border-border bg-white p-[7px]">
+      <img src={logo} alt="" className="size-5 object-contain" />
+    </div>
+  ) : (
     <div className={cn("shrink-0 rounded-lg p-2", TONES[tone] ?? "bg-muted text-foreground")}>
       <Icon className="size-5" aria-hidden />
     </div>
   );
 };
+
+/** The heading of a pop-up about an integration, with its logo. */
+export const IntegrationTitle = ({ integration, children }: { integration: Pictured; children: ReactNode }) => (
+  <span className="flex items-center gap-3 text-left leading-tight">
+    <IntegrationIcon integration={integration} />
+    {children}
+  </span>
+);

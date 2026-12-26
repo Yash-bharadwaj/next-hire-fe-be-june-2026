@@ -1,28 +1,26 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { BrandLogo } from "@/components/shared/BrandLogo";
 import { cn } from "@/lib/utils";
 
 export type AuthTheme = "company" | "vendor" | "candidate";
 
-const PANEL_THEMES: Record<AuthTheme, { panel: string; glow: string; logo: string; soft: string; text: string }> = {
+const PANEL_THEMES: Record<AuthTheme, { panel: string; glow: string; soft: string; text: string }> = {
   company: {
     panel: "from-green-700 via-green-600 to-emerald-600",
     glow: "bg-emerald-400/10",
-    logo: "from-green-600 to-emerald-500",
     soft: "text-green-100",
     text: "text-green-100/75",
   },
   vendor: {
     panel: "from-vendor-700 via-vendor-600 to-vendor-500",
     glow: "bg-vendor-400/10",
-    logo: "from-vendor-600 to-vendor-500",
     soft: "text-vendor-100",
     text: "text-vendor-100/75",
   },
   candidate: {
     panel: "from-candidate-700 via-candidate-600 to-candidate-500",
     glow: "bg-candidate-400/10",
-    logo: "from-candidate-600 to-candidate-500",
     soft: "text-candidate-100",
     text: "text-candidate-100/75",
   },
@@ -62,7 +60,7 @@ export const AuthSplitLayout = ({
   question,
   footer,
 }: AuthSplitLayoutProps) => {
-  const { panel, glow, logo, soft, text } = PANEL_THEMES[theme];
+  const { panel, glow, soft, text } = PANEL_THEMES[theme];
   const { badge, headline, points } = pitch;
   return (
     <main className="flex h-screen overflow-hidden">
@@ -115,12 +113,7 @@ export const AuthSplitLayout = ({
 
       <div className="flex flex-1 overflow-y-auto bg-white px-8 py-8">
         <div className="m-auto w-full max-w-sm space-y-6">
-          <div className="flex items-center gap-3 lg:hidden">
-            <div className={cn("flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br", logo)}>
-              <span className="text-xs font-semibold text-white">TNH</span>
-            </div>
-            <span className="font-semibold text-foreground">thenexthire</span>
-          </div>
+          <BrandLogo className="lg:hidden" />
 
           <div className="space-y-1">
             <h2 className="text-xl font-semibold text-foreground">{title}</h2>

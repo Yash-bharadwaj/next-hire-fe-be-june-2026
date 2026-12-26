@@ -73,7 +73,7 @@ const ConnectionRow = ({
   const act = (what: AccountAction) => () => onAction(what, connected);
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-3 lg:grid-cols-[auto_minmax(0,1fr)_11rem_9rem_9rem]">
-      <IntegrationIcon icon={integration.icon} tone={integration.tone} />
+      <IntegrationIcon integration={integration} />
       <div className="min-w-0">
         <p className="truncate text-sm font-medium text-foreground">{name}</p>
         <p className="truncate text-xs text-muted-foreground">{summaryOf(connected)}</p>

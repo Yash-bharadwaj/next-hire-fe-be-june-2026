@@ -45,7 +45,7 @@ export const FormDialog = ({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <form
-        className="space-y-4"
+        className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           onConfirm();

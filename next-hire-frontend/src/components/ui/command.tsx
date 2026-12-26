@@ -31,7 +31,7 @@ interface CommandDialogProps extends DialogProps {
 const CommandDialog = ({ title, children, shouldFilter, ...props }: CommandDialogProps) => {
   return (
     <Dialog {...props}>
-      <DialogContent className="overflow-hidden p-0 shadow-lg">
+      <DialogContent bare>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">Type to search, then pick a result.</DialogDescription>
         <Command

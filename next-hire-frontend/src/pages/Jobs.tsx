@@ -657,14 +657,15 @@ const Jobs = () => {
           <DialogHeader>
             <DialogTitle>AI Pay Rate Estimation Prompt</DialogTitle>
             <DialogDescription>
-              This is your own prompt; other recruiters have theirs. It is sent to the AI (with the job's title,
-              location, currency, skills, experience level, work schedule, and description filled in) to estimate a
-              pay/bill rate range automatically when a new job is created. The estimate is always expressed in the job's
-              own salary currency, never converted to USD. Use {"{{job_title}}"}, {"{{location}}"}, {"{{currency}}"},{" "}
-              {"{{skills}}"}, {"{{experience_level}}"}, {"{{work_schedule}}"}, and {"{{job_description}}"} as
-              placeholders.
+              Your own prompt, which estimates a pay and bill rate range when you create a job. Other recruiters have
+              theirs.
             </DialogDescription>
           </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            These placeholders are filled in from the job: {"{{job_title}}"}, {"{{location}}"}, {"{{currency}}"},{" "}
+            {"{{skills}}"}, {"{{experience_level}}"}, {"{{work_schedule}}"} and {"{{job_description}}"}. The estimate is
+            always in the job's own currency.
+          </p>
           {loadingPayRatePrompt ? (
             <RowsSkeleton label="Loading prompt" />
           ) : (

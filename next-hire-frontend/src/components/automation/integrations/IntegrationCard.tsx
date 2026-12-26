@@ -25,7 +25,7 @@ export const IntegrationCard = ({ integration, onConnect }: IntegrationCardProps
     <Card className="border border-border shadow-sm transition-colors duration-200 hover:border-input hover:shadow-md">
       <CardContent className="flex h-full flex-col gap-3 p-4">
         <div className="flex items-start gap-3">
-          <IntegrationIcon icon={integration.icon} tone={integration.tone} />
+          <IntegrationIcon integration={integration} />
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-sm font-medium text-foreground">{name}</h3>
             <p className="mt-0.5 line-clamp-3 text-sm text-muted-foreground">{description}</p>

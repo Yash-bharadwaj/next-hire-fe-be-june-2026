@@ -1,3 +1,4 @@
+import { IntegrationTitle } from "./IntegrationIcon";
 import { AddressField } from "@/components/automation/mapping/AddressField";
 import { ErrorState } from "@/components/shared/States";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,9 @@ export const CalendarLinkDialog = ({ integration, onClose }: CalendarLinkDialogP
     <Dialog open onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{integration.name}</DialogTitle>
+          <DialogTitle>
+            <IntegrationTitle integration={integration}>{integration.name}</IntegrationTitle>
+          </DialogTitle>
           <DialogDescription>
             Add this address to your calendar once. New, moved and cancelled interviews then follow by themselves.
           </DialogDescription>

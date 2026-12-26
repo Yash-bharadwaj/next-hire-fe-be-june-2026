@@ -148,7 +148,7 @@ const AddTaskDialog = ({ scope, teamMembers, onAdded }: AddTaskDialogProps) => {
           <DialogTitle>Add Task</DialogTitle>
           <DialogDescription>Give it a title, a person and a day.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleAdd} className="space-y-3">
+        <form onSubmit={handleAdd} className="flex flex-col gap-3">
           <Input
             autoFocus
             aria-label="Task Title"

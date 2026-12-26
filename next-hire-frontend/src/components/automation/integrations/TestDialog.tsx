@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Circle, Send, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -19,9 +19,10 @@ import { useCatalogue } from "@/hooks/useAutomations";
 import { getErrorMessage } from "@/lib/errors";
 import { formatElapsed } from "@/lib/format";
 import type { Operation } from "@/services/connectionTypes";
-import { integrationService, type Account, type TestResult } from "@/services/integrationService";
+import { integrationService, type Account, type Integration, type TestResult } from "@/services/integrationService";
 import { prettyJson } from "../Attempts";
 import { CodeBox } from "../CodeBox";
+import { IntegrationTitle } from "./IntegrationIcon";
 import { OperationInputs } from "./OperationInputs";
 
 const SHORT = "short";
@@ -59,6 +60,8 @@ const Result = ({ checks, ms, status, answer, problem, sent, learned = [] }: Tes
 );
 
 interface TestDialogProps {
+  /** Whose logo it shows. */
+  integration?: Integration;
   /** What the test does, said before it is done. */
   test?: string;
   /** For a service of the app, which has no connection: its key. */
@@ -73,12 +76,27 @@ interface TestDialogProps {
 }
 
 /** Tries a connection for real and shows how far it came. */
-export const TestDialog = ({ test, service, operations = [], account, onTested, onEdit, onClose }: TestDialogProps) => {
+export const TestDialog = ({
+  integration,
+  test,
+  service,
+  operations = [],
+  account,
+  onTested,
+  onEdit,
+  onClose,
+}: TestDialogProps) => {
   const { id, name } = account;
+  const title = `Check Connection: ${name}`;
   const catalogue = useCatalogue();
   const [event, setEvent] = useState(SHORT);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TestResult>();
+  const outcome = useRef<HTMLDivElement>(null);
+  // It appears below the fields, often out of view.
+  useEffect(() => {
+    if (result) outcome.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [result]);
   const events = catalogue.data?.events ?? [];
   const [operationKey, setOperationKey] = useState(operations[0]?.key);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -111,11 +129,13 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
     <Dialog open onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Check Connection: {name}</DialogTitle>
+          <DialogTitle>
+            {integration ? <IntegrationTitle integration={integration}>{title}</IntegrationTitle> : title}
+          </DialogTitle>
           <DialogDescription>{test}</DialogDescription>
         </DialogHeader>
         <form
-          className="grid min-w-0 gap-4"
+          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (!open && !busy) void handleTest();
@@ -159,7 +179,7 @@ export const TestDialog = ({ test, service, operations = [], account, onTested, 
               <Spinner /> Waiting for the answer…
             </p>
           )}
-          {result && <Result {...result} />}
+          <div ref={outcome}>{result && <Result {...result} />}</div>
           <DialogFooter>
             {result && !result.problem && id && (
               <Button variant="outline" asChild>

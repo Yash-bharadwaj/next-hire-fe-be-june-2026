@@ -8,7 +8,8 @@ import { UserAvatar } from "@/components/shared/UserAvatar";
 import { ReportingLine } from "@/components/team/ReportingLine";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { PopUpBody, PopUpHeading } from "@/components/ui/pop-up";
 import { formatPeople, levelHint, levelLabel, lineTo, teamUrls } from "@/lib/team";
 import type { Member } from "@/services/teamService";
 import type { usePersonActions } from "./usePersonActions";
@@ -26,79 +27,81 @@ export const PersonPanel = ({ person, people, actions, onSelect, onClose }: Pers
   const team = people.filter(({ manager }) => manager?.id === person.id);
   return (
     <Sheet open onOpenChange={onClose}>
-      <SheetContent className="w-full space-y-5 overflow-y-auto sm:max-w-md">
-        <SheetHeader className="space-y-0">
-          <div className="flex items-center gap-4 pr-6 text-left">
-            <UserAvatar size="lg" name={person.name} src={person.profile_image_url} />
-            <div className="min-w-0">
-              <SheetTitle className="truncate">{person.name}</SheetTitle>
-              <SheetDescription>{person.job_title ?? "No job title"}</SheetDescription>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <ToneBadge tone="blue">
-                  {levelLabel(person.level)}, {levelHint(person.level ?? 0).toLowerCase()}
-                </ToneBadge>
-                {person.status !== "active" && <StatusBadge kind="user" value={person.status} />}
+      <SheetContent className="flex w-full flex-col p-0 sm:max-w-md">
+        <PopUpBody className="gap-5">
+          <PopUpHeading>
+            <div className="flex items-center gap-4 text-left">
+              <UserAvatar size="lg" name={person.name} src={person.profile_image_url} />
+              <div className="min-w-0">
+                <SheetTitle className="truncate">{person.name}</SheetTitle>
+                <SheetDescription>{person.job_title ?? "No job title"}</SheetDescription>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <ToneBadge tone="blue">
+                    {levelLabel(person.level)}, {levelHint(person.level ?? 0).toLowerCase()}
+                  </ToneBadge>
+                  {person.status !== "active" && <StatusBadge kind="user" value={person.status} />}
+                </div>
               </div>
             </div>
-          </div>
-        </SheetHeader>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" asChild>
-            <Link to={teamUrls.person(person.id)}>
-              <UserRound />
-              Open Profile
-            </Link>
-          </Button>
-          {actions.mayManage && (
-            <Button size="sm" variant="outline" onClick={() => actions.editPerson(person)}>
-              <Pencil />
-              Edit
+          </PopUpHeading>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" asChild>
+              <Link to={teamUrls.person(person.id)}>
+                <UserRound />
+                Open Profile
+              </Link>
             </Button>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <ActionsMenuTrigger />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">{actions.menuFor(person)}</DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        <div className="space-y-2">
-          <IconLine icon={Building2}>{person.department?.name}</IconLine>
-          <IconLine icon={Crown}>{person.role?.name}</IconLine>
-          <ContactLines email={person.email} phone={person.phone} />
-        </div>
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold">Reporting Line</h3>
-          <ReportingLine line={lineTo(person.id, people)} />
-        </section>
-        <section className="space-y-2">
-          <h3 className="text-sm font-semibold">{team.length ? `Team (${team.length})` : "Team"}</h3>
-          {team.length === 0 && <p className="text-sm text-muted-foreground">Nobody reports to {person.name}.</p>}
-          {person.team_size > team.length && (
-            <p className="text-xs text-muted-foreground">
-              {formatPeople(person.team_size)} in all, on every level below
-            </p>
-          )}
-          <ul>
-            {team.map((one) => (
-              <li key={one.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(one.id)}
-                  className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <UserAvatar name={one.name} src={one.profile_image_url} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{one.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {one.job_title ?? one.role?.name}
+            {actions.mayManage && (
+              <Button size="sm" variant="outline" onClick={() => actions.editPerson(person)}>
+                <Pencil />
+                Edit
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <ActionsMenuTrigger />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">{actions.menuFor(person)}</DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <div className="space-y-2">
+            <IconLine icon={Building2}>{person.department?.name}</IconLine>
+            <IconLine icon={Crown}>{person.role?.name}</IconLine>
+            <ContactLines email={person.email} phone={person.phone} />
+          </div>
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold">Reporting Line</h3>
+            <ReportingLine line={lineTo(person.id, people)} />
+          </section>
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold">{team.length ? `Team (${team.length})` : "Team"}</h3>
+            {team.length === 0 && <p className="text-sm text-muted-foreground">Nobody reports to {person.name}.</p>}
+            {person.team_size > team.length && (
+              <p className="text-xs text-muted-foreground">
+                {formatPeople(person.team_size)} in all, on every level below
+              </p>
+            )}
+            <ul>
+              {team.map((one) => (
+                <li key={one.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(one.id)}
+                    className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <UserAvatar name={one.name} src={one.profile_image_url} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{one.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {one.job_title ?? one.role?.name}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </PopUpBody>
       </SheetContent>
     </Sheet>
   );

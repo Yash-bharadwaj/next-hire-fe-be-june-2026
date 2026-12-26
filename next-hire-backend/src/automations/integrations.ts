@@ -370,7 +370,7 @@ export const INTEGRATIONS: Integration[] = [
         advice: 'Add the scope "crm.objects.contacts.write" to the service key in HubSpot, then retry.',
       },
     ],
-    test: "Adds a contact in HubSpot with the values you enter here.",
+    test: "Adds or updates a contact in HubSpot with the values you enter here.",
   },
   {
     key: CALENDAR_LINK,

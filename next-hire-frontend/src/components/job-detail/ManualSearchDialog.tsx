@@ -21,7 +21,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { candidateSearchService } from "@/services/candidateSearchService";
@@ -110,17 +109,19 @@ export const ManualSearchDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent size="xl" className="flex flex-col p-0">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b">
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <Search className="size-5 text-green-600" />
-            Manual Search — Candidates for <span className="text-green-700 font-semibold">{jobTitle}</span>
+      <DialogContent size="xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 leading-tight">
+            <Search className="size-5 shrink-0 text-green-600" />
+            <span>
+              Manual Search: Candidates for <span className="text-green-700">{jobTitle}</span>
+            </span>
           </DialogTitle>
           <DialogDescription>Search all candidates and submit the ones that fit.</DialogDescription>
         </DialogHeader>
 
         {/* Filters */}
-        <div className="px-6 py-4 border-b bg-surface">
+        <div className="rounded-lg border bg-surface p-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Match Score Slider */}
             <div>
@@ -174,7 +175,7 @@ export const ManualSearchDialog = ({
         </div>
 
         {/* Results */}
-        <ScrollArea className="flex-1 min-h-0 px-6">
+        <div>
           {loading ? (
             <div className="py-6">
               <p className="mb-4 text-center text-sm text-muted-foreground">AI is ranking candidates by match…</p>
@@ -185,7 +186,7 @@ export const ManualSearchDialog = ({
           ) : visibleCandidates.length === 0 ? (
             <EmptyState compact icon={Users} title="No candidates match the current filters" />
           ) : (
-            <div className="space-y-3 py-4">
+            <div className="space-y-3">
               {visibleCandidates.map((c) => {
                 const isAlreadySourced = sourcedCandidateIds.has(c.id);
                 return (
@@ -245,10 +246,10 @@ export const ManualSearchDialog = ({
               })}
             </div>
           )}
-        </ScrollArea>
+        </div>
 
         {/* Footer */}
-        <DialogFooter className="border-t bg-surface px-6 py-4">
+        <DialogFooter>
           <Button variant="outline" onClick={() => handleOpenChange(false)}>
             Cancel
           </Button>

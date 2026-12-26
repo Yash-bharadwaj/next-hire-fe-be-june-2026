@@ -16,13 +16,13 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { activeUrl, sidebarFor, type NavEntry, type NavSection } from "@/config/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { BrandLogo } from "@/components/shared/BrandLogo";
 import { cn } from "@/lib/utils";
 
 interface Accent {
   sidebar: string;
   header: string;
   logo: string;
-  name: string;
   label: string;
   active: string;
   idle: string;
@@ -35,7 +35,6 @@ const ACCENTS: Record<string, Accent> = {
     sidebar: "from-green-50 to-green-50/80",
     header: "border-green-100/50 from-green-50 to-green-100/30",
     logo: "from-green-600 to-green-500 shadow-green-500/20",
-    name: "from-green-700 to-green-600",
     label: "text-green-700",
     active: "from-green-500 to-green-600 shadow-green-500/30 focus-visible:ring-green-600",
     idle: "hover:bg-green-100/60 hover:text-green-700 focus-visible:ring-green-600",
@@ -45,7 +44,6 @@ const ACCENTS: Record<string, Accent> = {
     sidebar: "from-vendor-50 to-vendor-50/80",
     header: "border-vendor-100/50 from-vendor-50 to-vendor-100/30",
     logo: "from-vendor-600 to-vendor-500 shadow-vendor-500/20",
-    name: "from-vendor-700 to-vendor-600",
     label: "text-vendor-700",
     active: "from-vendor-500 to-vendor-600 shadow-vendor-500/30 focus-visible:ring-vendor-600",
     idle: "hover:bg-vendor-100/60 hover:text-vendor-700 focus-visible:ring-vendor-600",
@@ -55,7 +53,6 @@ const ACCENTS: Record<string, Accent> = {
     sidebar: "from-candidate-50 to-candidate-50/80",
     header: "border-candidate-100/50 from-candidate-50 to-candidate-100/30",
     logo: "from-candidate-600 to-candidate-500 shadow-candidate-500/20",
-    name: "from-candidate-700 to-candidate-600",
     label: "text-candidate-700",
     active: "from-candidate-500 to-candidate-600 shadow-candidate-500/30 focus-visible:ring-candidate-600",
     idle: "hover:bg-candidate-100/60 hover:text-candidate-700 focus-visible:ring-candidate-600",
@@ -65,7 +62,6 @@ const ACCENTS: Record<string, Accent> = {
     sidebar: "from-client-50 to-client-50/80",
     header: "border-client-100/50 from-client-50 to-client-100/30",
     logo: "from-client-600 to-client-500 shadow-client-500/20",
-    name: "from-client-700 to-client-600",
     label: "text-client-700",
     active: "from-client-500 to-client-600 shadow-client-500/30 focus-visible:ring-client-600",
     idle: "hover:bg-client-100/60 hover:text-client-700 focus-visible:ring-client-600",
@@ -205,20 +201,19 @@ export const AppSidebar = () => {
       >
         <Link to="/dashboard" className="flex items-center gap-2">
           <span className="sr-only">Home</span>
-          <span
-            className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-xs font-semibold text-white shadow-lg",
-              accent.logo,
-            )}
-          >
-            TNH
-          </span>
-          {!collapsed && (
+          {collapsed ? (
+            <span
+              className={cn(
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-xs font-semibold text-white shadow-lg",
+                accent.logo,
+              )}
+            >
+              TNH
+            </span>
+          ) : (
             <span>
-              <span className={cn("block bg-gradient-to-r bg-clip-text font-semibold text-transparent", accent.name)}>
-                thenexthire
-              </span>
-              <span className={cn("block text-xs font-medium", accent.label)}>{menu.subtitle}</span>
+              <BrandLogo />
+              <span className={cn("mt-1 block text-xs font-medium", accent.label)}>{menu.subtitle}</span>
             </span>
           )}
         </Link>

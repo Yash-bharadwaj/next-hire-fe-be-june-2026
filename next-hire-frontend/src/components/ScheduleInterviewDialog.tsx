@@ -1,7 +1,7 @@
 import { Field } from "@/components/shared/Field";
 import { DatePicker } from "@/components/shared/DatePicker";
 import React, { useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -117,7 +117,7 @@ export const ScheduleInterviewDialog: React.FC<ScheduleInterviewDialogProps> = (
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
           {/* Interview Type */}
           <Field label="Interview Type">
             <Select value={interviewType} onValueChange={(value) => setInterviewType(value as InterviewType)}>
@@ -249,7 +249,7 @@ export const ScheduleInterviewDialog: React.FC<ScheduleInterviewDialogProps> = (
           </Field>
 
           {/* Action Buttons */}
-          <div className="flex justify-end gap-3 pt-4 border-t">
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={handleClose}>
               Cancel
             </Button>
@@ -257,7 +257,7 @@ export const ScheduleInterviewDialog: React.FC<ScheduleInterviewDialogProps> = (
               {loading && <Loader2 className="animate-spin" />}
               Schedule Interview
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

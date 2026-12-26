@@ -136,7 +136,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-6"
+          className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault();
             void handleSubmit();

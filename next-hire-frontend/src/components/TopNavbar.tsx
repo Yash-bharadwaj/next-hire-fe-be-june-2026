@@ -89,9 +89,11 @@ export function TopNavbar() {
             <div className="p-4 border-b border-green-100 bg-gradient-to-r from-green-50 to-green-100/50">
               <div className="flex items-center gap-3">
                 <UserAvatar name={displayName} src={avatarUrl} size="md" />
-                <div className="flex-1">
-                  <p className="font-semibold text-foreground capitalize">{displayName}</p>
-                  <p className="text-sm text-green-600">{userEmail}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold capitalize text-foreground">{displayName}</p>
+                  <p className="truncate text-sm text-green-600" title={userEmail}>
+                    {userEmail}
+                  </p>
                 </div>
                 <StatusBadge kind="user" value={user?.status ?? "active"} />
               </div>
