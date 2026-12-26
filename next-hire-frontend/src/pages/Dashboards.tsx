@@ -107,7 +107,7 @@ const Dashboards = () => {
 
     const revenue = [
       {
-        title: "Total Revenue",
+        title: "Revenue This Month",
         value: overview.revenueCurrency
           ? formatCurrency(overview.totalRevenue || 0, overview.revenueCurrency)
           : overview.totalRevenue
