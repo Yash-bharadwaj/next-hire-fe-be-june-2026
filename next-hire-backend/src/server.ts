@@ -66,7 +66,9 @@ app.use(
   cors({
     // Requests without an origin come from other servers and from health checks.
     origin: (origin, callback) =>
-      !origin || isAppOrigin(origin) ? callback(null, true) : callback(new Error("Not allowed by CORS")),
+      !origin || isAppOrigin(origin)
+        ? callback(null, true)
+        : callback(Object.assign(new Error("Not allowed from this address"), { statusCode: 403 })),
     credentials: true,
   }),
 );
