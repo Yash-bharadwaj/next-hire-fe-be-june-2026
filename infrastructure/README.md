@@ -19,11 +19,22 @@ of the database before either one, and turn them on one at a time.
 
 The `cdk.json` file tells the CDK Toolkit how to execute your app.
 
+## The domain
+
+`thenexthire.ai` is registered at GoDaddy, which also holds its DNS. The landing page (`thenexthire.ai` and `www`) is a
+Framer site and has nothing to do with this stack.
+
+* `app.thenexthire.ai` is the app. It is connected to the Amplify app outside this stack
+  (`aws amplify create-domain-association`, only the prefix `app`). Once it opens, set `appUrl` in `cdk.json` to it and
+  deploy, so that the links in emails lead there. The server accepts both addresses.
+* Emails: `thenexthire.ai` is an identity in Amazon SES (us-east-1), with `mail.thenexthire.ai` for bounces. The domain
+  tells receivers to refuse unsigned mail (DMARC `p=reject`), so set `senderAddress` only once SES shows DKIM as verified.
+
 ## Google Calendar
 
 Recruiters can connect their Google Calendar once the app has a Google Cloud project: enable the Google Calendar API, and
 create an OAuth client of the type "Web application" with the redirect URI
-`https://main.d2iuw7uqhboofs.amplifyapp.com/dashboard/connect/google`. Then store its secret with
+`<appUrl>/dashboard/connect/google`. Then store its secret with
 `aws secretsmanager create-secret --name nexthire/google-client-secret --secret-string '<secret>'`, put its ID in
 `googleClientId` in `cdk.json`, and deploy.
 

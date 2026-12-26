@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import { appUrl } from "./appUrl";
 import type { Invitation } from "./calendarInvitation";
 import { logger } from "./logger";
 
@@ -208,8 +209,7 @@ export const sendOTPEmail = async (email: string, otp: string, name?: string): P
 };
 
 export const sendPasswordResetEmail = async (email: string, resetToken: string, name?: string): Promise<boolean> => {
-  const frontendBase = process.env.FRONTEND_URL?.trim() || "http://localhost:8080";
-  const resetUrl = `${frontendBase}/reset-password?token=${resetToken}`;
+  const resetUrl = `${appUrl()}/reset-password?token=${resetToken}`;
 
   const html = `
     <!DOCTYPE html>

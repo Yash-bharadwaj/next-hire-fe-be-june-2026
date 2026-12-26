@@ -9,6 +9,7 @@ import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 
 import { sequelize } from "./models";
+import { appOrigins, isAppOrigin } from "./utils/appUrl";
 import { loggedUrl } from "./utils/loggedUrl";
 import { logger } from "./utils/logger";
 import { errorHandler } from "./middleware/errorHandler";
@@ -50,37 +51,22 @@ if (process.env.NODE_ENV === "production") {
 // breaking PDF/image preview for locally-stored documents (S3-hosted ones
 // aren't affected since the iframe points at S3, not this API). Widen
 // frame-ancestors to the same origins already trusted for CORS below.
-const frameAncestors =
-  process.env.NODE_ENV === "production"
-    ? ["'self'", "https://*.amplifyapp.com", ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : [])]
-    : ["'self'", "http://localhost:3000", "http://localhost:5173", "http://localhost:8080"];
-
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
     contentSecurityPolicy: {
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-        "frame-ancestors": frameAncestors,
+        "frame-ancestors": ["'self'", ...appOrigins()],
       },
     },
   }),
 );
 app.use(
   cors({
-    origin:
-      process.env.NODE_ENV === "production"
-        ? (origin, callback) => {
-            // Allow server-to-server / health-check requests with no Origin header,
-            // any Amplify-hosted frontend (*.amplifyapp.com), and an optional
-            // explicit FRONTEND_URL override (e.g. for a future custom domain).
-            if (!origin || /\.amplifyapp\.com$/.test(origin) || origin === process.env.FRONTEND_URL) {
-              callback(null, true);
-            } else {
-              callback(new Error("Not allowed by CORS"));
-            }
-          }
-        : ["http://localhost:3000", "http://localhost:5173", "http://localhost:8080"],
+    // Requests without an origin come from other servers and from health checks.
+    origin: (origin, callback) =>
+      !origin || isAppOrigin(origin) ? callback(null, true) : callback(new Error("Not allowed by CORS")),
     credentials: true,
   }),
 );

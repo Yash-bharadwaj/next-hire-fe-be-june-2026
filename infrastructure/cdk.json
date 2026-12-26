@@ -21,6 +21,8 @@
     "privateDatabase": false,
     "separateSecretsKey": false,
     "googleClientId": "",
+    "appUrl": "https://main.d2iuw7uqhboofs.amplifyapp.com",
+    "senderAddress": "exclusivesvr@gmail.com",
     "@aws-cdk-containers/ecs-service-extensions:enableDefaultLogDriver": true,
     "@aws-cdk/aws-apigateway:authorizerChangeDeploymentLogicalId": true,
     "@aws-cdk/aws-apigateway:disableCloudWatchRole": true,
