@@ -394,6 +394,10 @@ const createDraftJobFromParsedDescription = async (
   source: "file" | "text",
   file?: { tempFilePath: string; filename: string; originalname: string; mimetype: string },
 ) => {
+  if (!parsed.title && !parsed.location && parsed.required_skills.length === 0) {
+    const advice = file ? "Choose another one" : "Paste the job description itself, not only a link to it";
+    throw createError(`No job was found in this ${source}. ${advice}`, 422);
+  }
   const title = parsed.title || "Untitled Position";
 
   const job = await Job.create({
@@ -480,25 +484,21 @@ export const parseJobDescriptionAndCreateJob = asyncHandler(async (req: AuthRequ
     throw error;
   }
 
-  let parsed: ParsedJobDescription;
-  try {
-    parsed = await parseJobDescription(userId!, text);
-  } catch (error) {
+  const read = async () => {
+    const parsed = await parseJobDescription(userId!, text);
+    const { filename, originalname, mimetype } = req.file!;
+    const file = { tempFilePath, filename, originalname, mimetype };
+    return { parsed, job: await createDraftJobFromParsedDescription(parsed, userId!, "file", file) };
+  };
+  const data = await read().catch(async (error) => {
     await cleanupTempFile();
     throw error;
-  }
-
-  const created = await createDraftJobFromParsedDescription(parsed, userId!, "file", {
-    tempFilePath,
-    filename: req.file.filename,
-    originalname: req.file.originalname,
-    mimetype: req.file.mimetype,
   });
 
   res.status(201).json({
     success: true,
     message: "Job description parsed and draft job created successfully",
-    data: { job: created, parsed },
+    data,
   });
 });
 

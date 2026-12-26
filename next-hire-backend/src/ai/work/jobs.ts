@@ -1,6 +1,6 @@
 import { askAi } from "../gateway";
 import type { ObjectShape } from "../types";
-import { count, country, currency, line, lines, oneOf, salary, text, yearsFrom, yearsTo } from "./answers";
+import { count, country, currency, line, lines, oneOf, PAY_PERIODS, text, yearly, yearsFrom, yearsTo } from "./answers";
 
 export const JOB_TYPES = ["full_time", "part_time", "contract", "temporary"] as const;
 export type JobType = (typeof JOB_TYPES)[number];
@@ -37,17 +37,23 @@ const SHAPE: ObjectShape = {
     state: { type: "text", about: "In English, such as Maharashtra or Bavaria. The city tells it too" },
     country: { type: "text", about: "Its two letters, such as IN or DE. The city tells it too" },
     job_type: { type: "choice", options: JOB_TYPES },
-    salary_min: { type: "number" },
-    salary_max: { type: "number" },
+    salary_min: { type: "number", about: 'In whole numbers: "18 LPA" is 1800000, "15k" is 15000' },
+    salary_max: { type: "number", about: "The same. Only if the text names an upper limit" },
+    salary_period: {
+      type: "choice",
+      options: PAY_PERIODS,
+      about: "What these amounts are paid for. LPA and p.a. are a year",
+    },
     salary_currency: { type: "text", about: "Its three letters, such as INR or USD, if the text allows to tell" },
     experience_min_years: { type: "number" },
-    experience_max_years: { type: "number" },
+    experience_max_years: { type: "number", about: 'Only if the text names an upper limit: "2 years" has none' },
     required_skills: { type: "list", of: { type: "text" }, about: SKILLS },
     preferred_skills: { type: "list", of: { type: "text" }, about: SKILLS },
     education_requirements: { type: "text" },
     description: {
       type: "text",
-      about: "The role, its responsibilities and requirements in a few clear sentences, as plain text",
+      about:
+        "The role, its responsibilities and requirements in a few clear sentences, as plain text. With the pay as it is written",
     },
     positions_available: { type: "number" },
   },
@@ -74,8 +80,8 @@ export const parseJobDescription = async (userId: string, posting: string): Prom
     state: line(given.state),
     country: country(given.country),
     job_type: oneOf(JOB_TYPES, given.job_type),
-    salary_min: salary(given.salary_min),
-    salary_max: salary(given.salary_max),
+    salary_min: yearly(given.salary_min, given.salary_period),
+    salary_max: yearly(given.salary_max, given.salary_period),
     salary_currency: currency(given.salary_currency),
     experience_min_years: yearsFrom(given.experience_min_years),
     experience_max_years: yearsTo(given.experience_max_years),

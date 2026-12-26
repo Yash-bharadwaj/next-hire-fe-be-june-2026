@@ -1,6 +1,20 @@
 import { askAi } from "../gateway";
 import type { ObjectShape } from "../types";
-import { currency, line, lines, link, number, objects, oneOf, salary, text, texts, yes, type Given } from "./answers";
+import {
+  currency,
+  line,
+  lines,
+  link,
+  number,
+  objects,
+  oneOf,
+  text,
+  texts,
+  yes,
+  type Given,
+  PAY_PERIODS,
+  yearly,
+} from "./answers";
 
 const SKILL_CATEGORIES = ["technical", "soft", "language", "certification", "other"] as const;
 export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
@@ -72,7 +86,12 @@ const SHAPE: ObjectShape = {
     },
     expected_salary: {
       type: "number",
-      about: 'The yearly salary the candidate asks for, as a whole number: "18 LPA" is 1800000',
+      about: 'What the candidate asks for, not what they earn now, in whole numbers: "18 LPA" is 1800000',
+    },
+    salary_period: {
+      type: "choice",
+      options: PAY_PERIODS,
+      about: "What this amount is paid for. LPA and p.a. are a year",
     },
     salary_currency: { type: "text", about: "Its three letters, such as INR or USD" },
     notice_period: { type: "text", about: 'As written, such as "30 days"' },
@@ -198,7 +217,7 @@ export const parseResume = async (userId: string, resume: string): Promise<Parse
     current_employer: line(given.current_employer),
     current_job_title: line(given.current_job_title),
     total_experience_years: number(given.total_experience_years),
-    expected_salary: salary(given.expected_salary),
+    expected_salary: yearly(given.expected_salary, given.salary_period),
     salary_currency: currency(given.salary_currency),
     notice_period: line(given.notice_period),
     skills: readSkills(given.skills),

@@ -103,7 +103,8 @@ test("the calendar follows a change, once for each, and a link of another servic
 
 test("busy times are for the person and those on the same job", async () => {
   google.busy = [{ start: inDays(1), end: inDays(1.1) }];
-  const times = `from=${inDays(1)}&to=${inDays(2)}`;
+  // Not up to the second day: the interview of the demo data is there, a few seconds more or less.
+  const times = `from=${inDays(1)}&to=${inDays(1.9)}`;
   const busy = async (more = "") =>
     (await get(recruiter, `/submissions/${submission_id}/busy-times?${times}${more}`)).busy;
   assert.deepEqual(await busy(), google.busy);

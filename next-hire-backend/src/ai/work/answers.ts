@@ -29,7 +29,14 @@ const within = (least: number, most: number) => (value: unknown) => {
   const given = number(value);
   return given !== undefined && given >= least && given <= most ? given : undefined;
 };
-export const salary = within(0, 99_999_999);
+
+/** How often each is paid in a year of full-time work. */
+const A_YEAR = { hour: 2080, day: 260, week: 52, month: 12, year: 1 };
+export const PAY_PERIODS = Object.keys(A_YEAR) as (keyof typeof A_YEAR)[];
+const storableSalary = within(0, 99_999_999);
+/** What someone is paid in a year, as the app keeps it: 15000 a month is 180000. A model would do this sum wrong at times. */
+export const yearly = (amount: unknown, period: unknown): number | undefined =>
+  storableSalary((number(amount) ?? NaN) * A_YEAR[oneOf(PAY_PERIODS, period) ?? "year"]);
 const experience = within(0, 60);
 /** Whole years, as the forms have them: "18 months" is at least 1, and at most 2. */
 export const yearsFrom = (value: unknown) => {
