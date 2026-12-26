@@ -15,6 +15,7 @@ import {
   Job,
 } from "../models";
 import { sequelize } from "../config/database";
+import { findableCandidates } from "../utils/findableCandidates";
 import { containing } from "../utils/searchOperators";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { jobStaffScope } from "../utils/jobPermissions";
@@ -58,15 +59,11 @@ const candidateListFields: ListFields = {
   created_at: { path: "created_at", filterable: false },
 };
 
-const VERIFIED_CANDIDATE = { role: "candidate", email_verified: true };
-
-// Only verified candidates are listed, each with what a row or result card
-// shows. A function, because Sequelize changes the include objects it is given.
+// What a row or result card shows of a candidate. A function, because Sequelize changes the include objects it is given.
 const candidateListIncludes = (): Includeable[] => [
   {
     model: User,
     as: "user",
-    where: VERIFIED_CANDIDATE,
     attributes: ["id", "email", "status", "created_at"],
   },
   {
@@ -122,9 +119,13 @@ export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Respo
   const { salary_min, salary_max } = maySeePay(req.user!) ? req.query : {};
 
   if (req.query.facet) {
-    const options = await getFacetOptions(Candidate, candidateListFields, String(req.query.facet), {}, [
-      { model: User, as: "user", attributes: [], where: VERIFIED_CANDIDATE },
-    ]);
+    const options = await getFacetOptions(
+      Candidate,
+      candidateListFields,
+      String(req.query.facet),
+      findableCandidates(),
+      [{ model: User, as: "user", attributes: [] }],
+    );
     res.json({ success: true, data: { options } });
     return;
   }
@@ -135,7 +136,7 @@ export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Respo
 
   // Build where conditions for candidates
   const candidateWhere: Conditions = {};
-  const conditions: Conditions[] = [candidateWhere, ...filterConditions];
+  const conditions: Conditions[] = [candidateWhere, findableCandidates(), ...filterConditions];
 
   // Search in name and bio
   if (search) {
@@ -352,8 +353,7 @@ export const updateCandidateByRecruiter = asyncHandler(async (req: AuthRequest, 
 
 /** The cards above the list of candidates. Each one opens the list it counts. */
 export const getCandidateStats = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const count = (where: Conditions) =>
-    Candidate.count({ where, include: [{ model: User, as: "user", attributes: [], where: VERIFIED_CANDIDATE }] });
+  const count = (where: Conditions) => Candidate.count({ where: { [Op.and]: [findableCandidates(), where] } });
 
   const [activeCount, placedCount, interviewingCount, availableCount, totalSubmissions, rated] = await Promise.all([
     count(await inStage("active", req.user!)),
@@ -453,11 +453,14 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
 
     if (existingUser.role === "candidate") {
       const existingCandidate = await Candidate.findOne({ where: { user_id: existingUser.id } });
+      const isListed = await Candidate.count({
+        where: { [Op.and]: [{ user_id: existingUser.id }, findableCandidates()] },
+      });
       res.status(409).json({
         success: false,
-        message: existingUser.email_verified
+        message: isListed
           ? `A candidate with the email address ${email} is here already.`
-          : `The candidate with the email address ${email} signed up themselves, but hasn't confirmed the address yet. They appear in the list as soon as they do.`,
+          : `Someone with the email address ${email} is known here, but hasn't confirmed the address yet. They appear in the list as soon as they do, or when a vendor submits them.`,
         data: { existing_candidate_id: existingCandidate?.id || null },
       });
       return;

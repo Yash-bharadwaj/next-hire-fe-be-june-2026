@@ -95,3 +95,18 @@ test("a client passes a new name on to its jobs, which stay when it goes", async
   const { company_name, business_partner_id, client_contact_id } = await readJob();
   assert.deepEqual([company_name, business_partner_id, client_contact_id], ["After", null, null]);
 });
+
+test("the team finds whom a vendor put forward, and not the rest of the pool", async () => {
+  const [forward, kept] = [await newInPool(), await newInPool()];
+  const listed = async (query = "limit=100") =>
+    (await get(recruiter, `/candidate-search/search?${query}`)).candidates.map(({ id }) => id);
+  const cards = () => get(recruiter, "/candidate-search/stats");
+  const before = await cards();
+  assert(!(await listed()).includes(forward));
+
+  assert.equal((await submit(await newJob(), forward)).status, 201);
+  assert((await listed()).includes(forward));
+  assert(!(await listed()).includes(kept));
+  assert.equal((await cards()).activeCount, before.activeCount + 1);
+  assert.equal((await listed("stage=active&limit=100")).length, before.activeCount + 1);
+});

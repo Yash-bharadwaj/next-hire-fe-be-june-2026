@@ -2,6 +2,7 @@ import { Response } from "express";
 import { Op } from "sequelize";
 import { User, Vendor, Job, Submission, Candidate, sequelize } from "../models";
 import { applyFor } from "../services/hiring/applying";
+import { unknownPassword } from "../services/newRecords";
 import { deleteCandidateRecords } from "../services/candidateDeletion";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthenticatedRequest } from "../middleware/auth";
@@ -337,11 +338,11 @@ export const createCandidate = asyncHandler(async (req: AuthenticatedRequest, re
   }
 
   const { user, candidate } = await sequelize.transaction(async (transaction) => {
-    // An account they can activate later: inactive, with a placeholder password.
+    // An account they can activate later: inactive, with a password that nobody knows.
     const user = await User.create(
       {
         email: email.toLowerCase(),
-        password: "temp_password_" + Date.now(),
+        password: await unknownPassword(),
         role: "candidate",
         status: "inactive",
         email_verified: false,

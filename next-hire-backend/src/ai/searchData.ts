@@ -13,6 +13,7 @@ import {
 } from "../models";
 import { companyOf } from "../services/companies";
 import { logger } from "../utils/logger";
+import { JOIN_FINDABLE } from "../utils/findableCandidates";
 import { atItsMaker, knownModel } from "./catalogue";
 import { embedTexts, searchModelOf, TEXTS_AT_ONCE } from "./gateway";
 import { AiError } from "./types";
@@ -102,9 +103,6 @@ export const prepareNewCandidate = async (userId: string, id: string) => {
   if (model) await prepareCandidates(searcher, spaceOf(model), [id]);
 };
 
-/** Whoever can be found: the account is theirs, and it is a candidate's. */
-const FINDABLE = "JOIN users u ON u.id = c.user_id AND u.role = 'candidate' AND u.email_verified";
-
 /** Changed since the last look: the profile itself, or one of its parts. */
 const IS_NEWER = [
   "c.updated_at > v.checked_at",
@@ -115,7 +113,7 @@ const IS_NEWER = [
 
 const findUnprepared = async (space: string, limit: number): Promise<string[]> => {
   const rows = await sequelize.query<{ id: string }>(
-    `SELECT c.id FROM candidates c ${FINDABLE}
+    `SELECT c.id FROM candidates c ${JOIN_FINDABLE}
      LEFT JOIN candidate_vectors v ON v.record_id = c.id AND v.model = :space
      WHERE v.record_id IS NULL OR ${IS_NEWER}
      LIMIT :limit`,
@@ -129,7 +127,7 @@ export const progressOf = async (model: string): Promise<{ total: number; ready:
   const [row] = await sequelize.query<Record<"total" | "known" | "empty", string | number | null>>(
     `SELECT COUNT(*) AS total, COUNT(v.record_id) AS known,
        SUM(CASE WHEN v.text_hash = :nothing THEN 1 ELSE 0 END) AS empty
-     FROM candidates c ${FINDABLE}
+     FROM candidates c ${JOIN_FINDABLE}
      LEFT JOIN candidate_vectors v ON v.record_id = c.id AND v.model = :space`,
     { replacements: { space: spaceOf(model), nothing: hashOf(NOTHING.text) }, type: QueryTypes.SELECT },
   );
@@ -211,7 +209,7 @@ const alikeness = (one: number[], other: number[]): number => {
 const searchFast = (space: string, vector: number[], limit: number) =>
   sequelize.query<{ id: string; alike: string | number }>(
     `SELECT c.id, 1 - (v.fast <=> :vector::vector) AS alike
-     FROM candidate_vectors v JOIN candidates c ON c.id = v.record_id ${FINDABLE}
+     FROM candidate_vectors v JOIN candidates c ON c.id = v.record_id ${JOIN_FINDABLE}
      WHERE v.model = :space AND v.fast IS NOT NULL
      ORDER BY v.fast <=> :vector::vector LIMIT :limit`,
     { replacements: { vector: JSON.stringify(vector), space, limit }, type: QueryTypes.SELECT },
@@ -220,7 +218,7 @@ const searchFast = (space: string, vector: number[], limit: number) =>
 /** Without the extension of Postgres for this, the app compares them itself. */
 const searchHere = async (space: string, vector: number[], limit: number) => {
   const rows = await CandidateVector.findAll({ where: { model: space } });
-  const findable = await sequelize.query<{ id: string }>(`SELECT c.id FROM candidates c ${FINDABLE}`, {
+  const findable = await sequelize.query<{ id: string }>(`SELECT c.id FROM candidates c ${JOIN_FINDABLE}`, {
     type: QueryTypes.SELECT,
   });
   const ids = new Set(findable.map(({ id }) => id));
