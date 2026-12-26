@@ -8,6 +8,7 @@ import { AuthenticatedRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachments";
 import { editableFields } from "../access/fields";
+import { coveredBy } from "../access/viewer";
 import { createNoteHandlers } from "../utils/noteHandlers";
 import { monthGroupExpr } from "../utils/dateGrouping";
 import { buildPagination, getFacetOptions, ListFields, parseListQuery, searchAny } from "../utils/listQuery";
@@ -102,7 +103,7 @@ export const getBusinessPartners = asyncHandler(async (req: AuthenticatedRequest
 
   if (userRole === "recruiter") {
     // Recruiters can see partners they created or are assigned to
-    whereConditions[Op.or] = [{ created_by: userId }, { assigned_to: userId }];
+    Object.assign(whereConditions, coveredBy(req.user!, "created_by", "assigned_to"));
   }
 
   if (req.query.facet) {
@@ -326,11 +327,7 @@ export const deleteBusinessPartner = asyncHandler(async (req: AuthenticatedReque
 });
 
 export const getBusinessPartnerStats = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const userId = req.user?.userId;
-
-  const whereConditions: Conditions = {
-    [Op.or]: [{ created_by: userId }, { assigned_to: userId }],
-  };
+  const whereConditions: Conditions = coveredBy(req.user!, "created_by", "assigned_to");
 
   const [
     totalPartners,

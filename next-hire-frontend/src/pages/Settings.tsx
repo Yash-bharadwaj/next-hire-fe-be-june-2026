@@ -1,5 +1,8 @@
-import { useSearchParams } from "react-router-dom";
+import type { ComponentType } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { SamplePage } from "@/components/shared/SamplePage";
+import { useAccess } from "@/hooks/useAccess";
+import { teamUrls } from "@/lib/team";
 import AIWorkbench from "./AIWorkbench";
 import UserManagement from "./UserManagement";
 import Permissions from "./Permissions";
@@ -10,37 +13,30 @@ import EventBinding from "./EventBinding";
 import EventManager from "./EventManager";
 import MappingBuilder from "./MappingBuilder";
 
-const TABS = [
-  "users",
-  "permissions",
-  "roles",
-  "application-usage",
-  "integrations",
-  "event-binding",
-  "event-manager",
-  "mapping-builder",
-  "ai-workbench",
-];
+const TABS: Record<string, ComponentType> = {
+  users: UserManagement,
+  permissions: Permissions,
+  roles: Roles,
+  integrations: Integrations,
+  "event-binding": EventBinding,
+  "event-manager": EventManager,
+  "mapping-builder": MappingBuilder,
+  "ai-workbench": AIWorkbench,
+  // Not connected to the server yet, unlike the others.
+  "application-usage": () => (
+    <SamplePage>
+      <ApplicationUsageReport />
+    </SamplePage>
+  ),
+};
 
 const Settings = () => {
   const [searchParams] = useSearchParams();
-  const requestedTab = searchParams.get("tab") ?? "";
-  const currentTab = TABS.includes(requestedTab) ? requestedTab : "users";
-  // Connected to the server, unlike the other tabs.
-  if (currentTab === "integrations") return <Integrations />;
-  if (currentTab === "event-binding") return <EventBinding />;
-  if (currentTab === "event-manager") return <EventManager />;
-  if (currentTab === "mapping-builder") return <MappingBuilder />;
-  if (currentTab === "ai-workbench") return <AIWorkbench />;
-
-  return (
-    <SamplePage>
-      {currentTab === "users" && <UserManagement />}
-      {currentTab === "permissions" && <Permissions />}
-      {currentTab === "roles" && <Roles />}
-      {currentTab === "application-usage" && <ApplicationUsageReport />}
-    </SamplePage>
-  );
+  const { mayOpen } = useAccess();
+  const Tab = TABS[searchParams.get("tab") ?? ""];
+  // Everyone in the team may see the org hierarchy, so settings always open somewhere.
+  if (!Tab) return <Navigate to={mayOpen(teamUrls.users) ? teamUrls.users : teamUrls.chart} replace />;
+  return <Tab />;
 };
 
 export default Settings;

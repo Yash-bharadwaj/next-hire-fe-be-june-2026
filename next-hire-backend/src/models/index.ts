@@ -25,6 +25,9 @@ import { CalendarAccount } from "./CalendarAccount";
 import { CalendarEntry } from "./CalendarEntry";
 import { CalendarLink } from "./CalendarLink";
 import { CalendarEvent } from "./CalendarEvent";
+import { Department } from "./Department";
+import { TeamChange } from "./TeamChange";
+import { TeamRole } from "./TeamRole";
 import { Ticket } from "./Ticket";
 import {
   Automation,
@@ -63,6 +66,10 @@ export function applyAssociations() {
     as: "createdCandidates",
   });
   Recruiter.belongsTo(User, { foreignKey: "user_id", as: "user" });
+
+  // The team
+  Recruiter.belongsTo(TeamRole, { foreignKey: "role_id", as: "teamRole" });
+  Recruiter.belongsTo(Department, { foreignKey: "department_id", as: "department" });
   Vendor.belongsTo(User, { foreignKey: "user_id", as: "user" });
 
   // Jobs
@@ -231,6 +238,9 @@ export {
   CalendarEntry,
   CalendarEvent,
   CalendarLink,
+  Department,
+  TeamChange,
+  TeamRole,
   Ticket,
   Automation,
   AutomationConnection,

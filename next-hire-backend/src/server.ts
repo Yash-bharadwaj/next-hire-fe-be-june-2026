@@ -21,6 +21,7 @@ import { findMissingColumns, runMigrations } from "./migrations";
 import { renewSecrets } from "./automations/renewSecrets";
 import { startEngine, stopEngine } from "./automations/engine";
 import { startRecording } from "./automations/recorder";
+import { logSetupLink } from "./services/team/firstAdministrator";
 import { startFollowingInterviews } from "./services/calendar/interviews";
 
 // Routes
@@ -135,6 +136,7 @@ const startServer = async () => {
     }
 
     await renewSecrets();
+    await logSetupLink();
     startRecording();
     startFollowingInterviews();
     startEngine();

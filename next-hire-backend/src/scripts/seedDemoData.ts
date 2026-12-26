@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import bcrypt from "bcrypt";
-import { User, Candidate, Recruiter, Vendor, Job, Submission, Interview, Placement } from "../models";
+import { User, Candidate, Recruiter, Vendor, Job, Submission, Interview, Placement, TeamRole } from "../models";
 import { runMigrations } from "../migrations";
 import { logger } from "../utils/logger";
 
@@ -34,15 +34,27 @@ async function main() {
   const candidateUser = await upsertUser("candidate_demo@next-hire.com", "candidate");
   const vendorUser = await upsertUser("vendor_demo@next-hire.com", "vendor");
 
+  const usual = await TeamRole.findOne({ where: { is_default: true }, rejectOnEmpty: true });
   await Recruiter.findOrCreate({
     where: { user_id: recruiterUser.id },
     defaults: {
+      role_id: usual.id,
       user_id: recruiterUser.id,
       first_name: "Rita",
       last_name: "Recruiter",
       phone: "+1-555-1000",
     },
   });
+
+  // Its password is in this file, so there must never be one on a server.
+  if (!process.env.DB_HOST && process.env.NODE_ENV !== "production" && process.env.NODE_ENV !== "test") {
+    const administrator = await TeamRole.findOne({ where: { is_administrator: true }, rejectOnEmpty: true });
+    const { id: user_id } = await upsertUser("administrator_demo@next-hire.com", "recruiter");
+    await Recruiter.findOrCreate({
+      where: { user_id },
+      defaults: { user_id, role_id: administrator.id, first_name: "Asha", last_name: "Administrator" },
+    });
+  }
 
   const [candidate] = await Candidate.findOrCreate({
     where: { user_id: candidateUser.id },

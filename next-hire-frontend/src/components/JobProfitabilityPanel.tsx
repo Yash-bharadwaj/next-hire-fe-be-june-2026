@@ -1,3 +1,4 @@
+import { isAllowed, type WithAccess } from "@/lib/access";
 import { useState, type ReactNode } from "react";
 import {
   Briefcase,
@@ -198,7 +199,7 @@ interface JobProfitabilityPanelProps {
   /** Lives in the page, so that changes survive a visit to another tab. */
   state: ReturnType<typeof useJobProfitability>;
   /** Says how to start while nothing is entered: with the bill rate of a contract, or the fee for a hire. */
-  job?: Parameters<typeof firstRate>[0];
+  job?: Parameters<typeof firstRate>[0] & WithAccess;
 }
 
 export const JobProfitabilityPanel = ({ state, job }: JobProfitabilityPanelProps) => {
@@ -261,7 +262,8 @@ export const JobProfitabilityPanel = ({ state, job }: JobProfitabilityPanelProps
   ];
 
   return (
-    <div className="space-y-6">
+    // Whoever may only look sees the same figures, without being able to type in them.
+    <fieldset disabled={!isAllowed(job, "job.manage")} className="min-w-0 space-y-6">
       <div className="flex items-center justify-between">
         <h3 className="text-base font-semibold text-foreground">Profitability Analysis</h3>
         <Button onClick={handleSave} loading={saving}>
@@ -413,6 +415,6 @@ export const JobProfitabilityPanel = ({ state, job }: JobProfitabilityPanelProps
           share={pct(totals.netMargin)}
         />
       </div>
-    </div>
+    </fieldset>
   );
 };

@@ -8,12 +8,12 @@ import { useAccess } from "@/hooks/useAccess";
 /** Shows a page only to people who may open it, as listed in config/pages. */
 export const PageAccess = ({ children = <Outlet /> }: { children?: ReactNode }) => {
   const { mayOpen } = useAccess();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const goBack = useGoBack("/dashboard");
-  if (mayOpen(pathname)) return <>{children}</>;
+  if (mayOpen(pathname + search)) return <>{children}</>;
   return (
     <AccessDenied
-      message="This page is for another type of account."
+      message="Your role doesn't include this page."
       action={
         <Button variant="outline" onClick={goBack}>
           Go Back

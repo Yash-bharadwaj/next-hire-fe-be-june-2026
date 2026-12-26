@@ -283,8 +283,6 @@ export const getVendorSubmissions = asyncHandler(async (req: AuthRequest, res: R
 // job via job_id) - powers the top-level Submissions page, which shows
 // everything by default instead of requiring a job to be picked first.
 export const getAllSubmissions = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const userId = req.user?.userId;
-
   const { status, search, job_id, company_name, awaiting_review } = req.query;
   const { page, limit, offset } = parsePaging(req.query, 20);
   const statusScope: Conditions = awaiting_review === "true" ? awaitingReviewScope() : status ? { status } : {};
@@ -312,7 +310,7 @@ export const getAllSubmissions = asyncHandler(async (req: AuthRequest, res: Resp
         model: Job,
         as: "job",
         attributes: ["id", "job_id", "title", "company_name", "status", "salary_currency"],
-        where: jobStaffScope(userId),
+        where: jobStaffScope(req.user!),
       },
       {
         model: Candidate,
@@ -381,7 +379,10 @@ export const getSubmissionStats = asyncHandler(async (req: AuthRequest, res: Res
     where = { submitted_by: userId };
   }
 
-  const jobConditions = [...(isRecruiter ? [jobStaffScope(userId)] : []), ...(company_name ? [{ company_name }] : [])];
+  const jobConditions = [
+    ...(isRecruiter ? [jobStaffScope(req.user!)] : []),
+    ...(company_name ? [{ company_name }] : []),
+  ];
   const scopedJob = {
     model: Job,
     as: "job",
@@ -402,7 +403,7 @@ export const getSubmissionStats = asyncHandler(async (req: AuthRequest, res: Res
     !isRecruiter
       ? []
       : Job.findAll({
-          where: jobStaffScope(userId),
+          where: jobStaffScope(req.user!),
           attributes: [[fn("DISTINCT", col("company_name")), "company_name"]],
           order: [["company_name", "ASC"]],
           raw: true,

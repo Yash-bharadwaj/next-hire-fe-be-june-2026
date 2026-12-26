@@ -23,14 +23,12 @@ import {
 } from "../models";
 import { createError } from "../middleware/errorHandler";
 import { JOB_STAFF_FIELDS } from "../utils/jobPermissions";
-import type { JWTPayload } from "../utils/jwt";
 import { isUuid } from "../utils/uuid";
-
-export type Role = JWTPayload["role"];
-export type Viewer = Pick<JWTPayload, "userId" | "role">;
+import type { PermissionKey } from "./permissionList";
+import type { Role, Viewer } from "./viewer";
 
 /** Says whether a record belongs to this person. */
-type Belongs<T> = (record: T, userId: string) => boolean;
+type Belongs<T> = (record: T, viewer: Viewer) => boolean;
 
 /** A kind of record that rules can be about. */
 export interface RecordKind<T extends { id: string }> {
@@ -49,6 +47,8 @@ export interface RecordKind<T extends { id: string }> {
 /** "These people, on the records that belong to them." */
 export interface RecordRule {
   roles: readonly Role[];
+  /** What someone in the team needs on top. Filled in from the list of permissions. */
+  permission?: PermissionKey;
   param: string;
   sentAs: readonly [one: string, list: string];
   /** Loads records of this kind to ask `belongs` about, so several rules can judge them after one query. */
@@ -254,31 +254,35 @@ export const automationEvent: RecordKind<AutomationEvent> = {
     }),
 };
 
+/** Permissions are for the team. Candidates and vendors have none, and need none. */
+export const hasPermission = ({ role, permissions }: Viewer, permission?: PermissionKey) =>
+  role !== "recruiter" || !permission || permissions.has(permission);
+
 /** One rule about one kind of record: which roles, and for each of them which records. */
 export const on = <T extends { id: string }>(
   { label, param, sentAs, load, numberField }: RecordKind<T>,
   who: Partial<Record<Role, Belongs<T>>>,
 ): RecordRule => {
-  const belongs = (record: T, { role, userId }: Viewer) => !!who[role]?.(record, userId);
   const find = async (id: string): Promise<T | undefined> => {
     // Anything that doesn't look like an id can only be a number, or Postgres refuses the query.
     const where = [...(isUuid(id) ? [{ id }] : []), ...(numberField ? [{ [numberField]: id }] : [])];
     return where.length > 0 ? (await load({ [Op.or]: where }))[0] : undefined;
   };
-  return {
+  const rule: RecordRule = {
     roles: Object.keys(who) as Role[],
     param,
     sentAs,
     load: (ids) => load({ id: ids }),
-    belongs: (viewer, record) => belongs(record as T, viewer),
+    belongs: (viewer, record) => hasPermission(viewer, rule.permission) && !!who[viewer.role]?.(record as T, viewer),
     isAllowed: async (viewer, id) => {
       const record = await find(id);
-      return !!record && belongs(record, viewer);
+      return !!record && rule.belongs(viewer, record);
     },
     assertAllowed: async (viewer, id) => {
       const record = await find(id);
       if (!record) throw createError(`${label.charAt(0).toUpperCase()}${label.slice(1)} not found`, 404);
-      if (!belongs(record, viewer)) throw createError(`You don't have access to this ${label}`, 403);
+      if (!rule.belongs(viewer, record)) throw createError(`You don't have access to this ${label}`, 403);
     },
   };
+  return rule;
 };

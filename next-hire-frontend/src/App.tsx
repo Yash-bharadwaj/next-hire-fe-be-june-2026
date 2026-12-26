@@ -55,6 +55,8 @@ const TaskPlanner = lazyPage(() => import("./pages/TaskPlanner"));
 const EmailCenter = lazyPage(() => import("./pages/EmailCenter"));
 const Settings = lazyPage(() => import("./pages/Settings"));
 const AccountManagement = lazyPage(() => import("./pages/AccountManagement"));
+const AcceptInvitation = lazyPage(() => import("./pages/AcceptInvitation"));
+const SetUp = lazyPage(() => import("./pages/SetUp"));
 const OrgHierarchy = lazyPage(() => import("./pages/OrgHierarchy"));
 const CommunicationManager = lazyPage(() => import("./pages/CommunicationManager"));
 const Login = lazyPage(() => import("./pages/Login"));
@@ -79,7 +81,7 @@ const VendorCandidates = lazyPage(() => import("./pages/VendorCandidates"));
 const JobPage = () => {
   const { id } = useParams();
   const { may } = useAccess();
-  return may("job.manage") ? <JobDetail /> : <Navigate to={`/job/${id}`} replace />;
+  return may("job.list") ? <JobDetail /> : <Navigate to={`/job/${id}`} replace />;
 };
 
 const routes = createRoutesFromElements(
@@ -96,6 +98,8 @@ const routes = createRoutesFromElements(
     {/* Forgot/Reset Password Routes */}
     <Route path="/forgot-password" element={<ForgotPassword />} />
     <Route path="/reset-password" element={<ResetPassword />} />
+    <Route path="/accept-invitation" element={<AcceptInvitation />} />
+    <Route path="/set-up" element={<SetUp />} />
     <Route path="/stop-emails/:token" element={<StopEmails />} />
 
     {/* Public Job Routes */}
@@ -140,14 +144,7 @@ const routes = createRoutesFromElements(
         <Route path="search" element={<AdvancedSearch />} />
         <Route path="search-jobs" element={<SearchJobs />} />
         <Route path="advanced-search" element={<AdvancedSearch />} />
-        <Route
-          path="users/:id"
-          element={
-            <SamplePage>
-              <UserDetail />
-            </SamplePage>
-          }
-        />
+        <Route path="users/:id" element={<UserDetail />} />
         <Route path="reports" element={<Reports />} />
         <Route
           path="sourcing-pipeline"
@@ -160,14 +157,7 @@ const routes = createRoutesFromElements(
         <Route path="calendar" element={<TaskPlanner />} />
         <Route path="emails" element={<EmailCenter />} />
         <Route path="settings" element={<Settings />} />
-        <Route
-          path="org-hierarchy"
-          element={
-            <SamplePage>
-              <OrgHierarchy />
-            </SamplePage>
-          }
-        />
+        <Route path="org-hierarchy" element={<OrgHierarchy />} />
         <Route path="communication-manager" element={<CommunicationManager />} />
         <Route path="jobs/:id" element={<JobPage />} />
         <Route path="submissions" element={<Submissions />} />

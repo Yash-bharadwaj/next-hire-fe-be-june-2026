@@ -1,3 +1,4 @@
+import { isAllowed } from "@/lib/access";
 import { ScoreBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import { formatCount, formatYears } from "@/lib/format";
 import { EmptyState } from "@/components/shared/States";
@@ -29,11 +30,13 @@ type MoveSubmission = (submissionId: string, stageId: string) => void;
 
 interface CandidateCardProps {
   submission: Submission;
-  /** Left out for the copy that follows the pointer while dragging. */
+  /** Left out where it can't be moved. */
   onMove?: MoveSubmission;
+  /** The copy that follows the pointer while dragging. */
+  isLifted?: boolean;
 }
 
-const CandidateCard = ({ submission, onMove }: CandidateCardProps) => {
+const CandidateCard = ({ submission, onMove, isLifted }: CandidateCardProps) => {
   const navigate = useNavigate();
   const { candidate } = submission;
   const name = [candidate?.first_name, candidate?.last_name].filter(Boolean).join(" ") || "Unknown Candidate";
@@ -41,7 +44,7 @@ const CandidateCard = ({ submission, onMove }: CandidateCardProps) => {
   return (
     <div
       className={`p-3 bg-white rounded-lg border shadow-sm transition-shadow ${
-        onMove ? "border-border hover:shadow-md" : "border-blue-300 shadow-lg rotate-1"
+        isLifted ? "border-blue-300 shadow-lg rotate-1" : "border-border hover:shadow-md"
       }`}
     >
       <div className="flex items-start justify-between gap-1 mb-1">
@@ -83,7 +86,7 @@ const CandidateCard = ({ submission, onMove }: CandidateCardProps) => {
   );
 };
 
-const DraggableCandidateCard = ({ submission, onMove }: Required<CandidateCardProps>) => {
+const DraggableCandidateCard = ({ submission, onMove }: Required<Omit<CandidateCardProps, "isLifted">>) => {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: submission.id });
   return (
     <div
@@ -120,7 +123,8 @@ const underPointer: CollisionDetection = (event) => {
 interface SourcingFunnelProps {
   submissions: Submission[];
   onMove: MoveSubmission;
-  onAddCandidates: () => void;
+  /** Left out for whoever may only look. */
+  onAddCandidates?: () => void;
   /** Asks the AI for the missing match scores. */
   onScore: (submissions: Submission[]) => Promise<unknown>;
 }
@@ -180,13 +184,19 @@ export const SourcingFunnel = ({ submissions, onMove, onAddCandidates, onScore }
                     {stage.title}
                     <Badge variant="secondary">{stageSubmissions.length}</Badge>
                   </CardTitle>
-                  <IconButton label="Add Candidate" icon={Plus} size="icon-xs" onClick={onAddCandidates} />
+                  {onAddCandidates && (
+                    <IconButton label="Add Candidate" icon={Plus} size="icon-xs" onClick={onAddCandidates} />
+                  )}
                 </div>
               </CardHeader>
               <StageDropArea id={stage.id}>
-                {stageSubmissions.map((submission) => (
-                  <DraggableCandidateCard key={submission.id} submission={submission} onMove={onMove} />
-                ))}
+                {stageSubmissions.map((submission) =>
+                  isAllowed(submission, "submission.manage") ? (
+                    <DraggableCandidateCard key={submission.id} submission={submission} onMove={onMove} />
+                  ) : (
+                    <CandidateCard key={submission.id} submission={submission} />
+                  ),
+                )}
                 {stageSubmissions.length === 0 && (
                   <EmptyState
                     compact
@@ -204,7 +214,7 @@ export const SourcingFunnel = ({ submissions, onMove, onAddCandidates, onScore }
           );
         })}
       </div>
-      <DragOverlay>{dragged && <CandidateCard submission={dragged} />}</DragOverlay>
+      <DragOverlay>{dragged && <CandidateCard submission={dragged} isLifted />}</DragOverlay>
     </DndContext>
   );
 };

@@ -25,19 +25,30 @@ const PAGES: Record<string, RuleName> = {
   "/dashboard/search": "candidate.view",
   "/dashboard/advanced-search": "candidate.view",
   "/dashboard/business-partners": "client.list",
-  "/dashboard/business-partners/:id": "client.manage",
+  "/dashboard/business-partners/:id": "client.view",
   "/dashboard/calendar": "task.list",
   "/dashboard/dashboards": "job.list",
   "/dashboard/reports": "report.view",
   "/dashboard/emails": "email.list",
 
-  // Sample pages, for the agency until they are built.
-  "/dashboard/users/:id": "recruiter.viewTeam",
+  // The team. Each tab of the settings has its own rule.
+  "/dashboard/settings": "team.view",
+  "/dashboard/settings?tab=users": "team.manage",
+  "/dashboard/settings?tab=roles": "role.manage",
+  "/dashboard/settings?tab=permissions": "role.manage",
+  "/dashboard/settings?tab=application-usage": "team.manage",
+  "/dashboard/settings?tab=integrations": "automation.use",
+  "/dashboard/settings?tab=ai-workbench": "automation.use",
+  "/dashboard/settings?tab=event-binding": "automation.use",
+  "/dashboard/settings?tab=event-manager": "automation.use",
+  "/dashboard/settings?tab=mapping-builder": "automation.use",
+  "/dashboard/org-hierarchy": "team.view",
+  "/dashboard/users/:id": "team.view",
+  "/dashboard/connect/google": "team.view",
+  "/dashboard/communication-manager": "automation.use",
+
+  // A sample page, for the agency until it is built.
   "/dashboard/sourcing-pipeline": "recruiter.viewTeam",
-  "/dashboard/settings": "recruiter.viewTeam",
-  "/dashboard/connect/google": "recruiter.viewTeam",
-  "/dashboard/org-hierarchy": "recruiter.viewTeam",
-  "/dashboard/communication-manager": "recruiter.viewTeam",
 
   "/dashboard/submissions": "submission.stats",
   "/dashboard/submissions/:id": "submission.stats",
@@ -60,7 +71,11 @@ const PAGES: Record<string, RuleName> = {
 
 /** The rule for this address, with or without "?tab=…". */
 export const pageRule = (url: string): RuleName | undefined => {
-  const pathname = url.split("?")[0].replace(/(.)\/+$/, "$1");
+  const [address, query] = url.split("?");
+  const pathname = address.replace(/(.)\/+$/, "$1");
+  const tab = new URLSearchParams(query).get("tab");
+  const ofTab = tab ? PAGES[`${pathname}?tab=${tab}`] : undefined;
+  if (ofTab) return ofTab;
   // "/jobs/new" is a page of its own, not the job called "new".
   const page =
     Object.keys(PAGES).find((path) => path === pathname) ??

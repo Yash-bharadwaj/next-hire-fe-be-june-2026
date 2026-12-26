@@ -29,7 +29,9 @@ describe("access", () => {
   it("tells pages apart and keeps unknown ones closed", () => {
     expect(pageRule("/dashboard/jobs/new")).toBe("job.create");
     expect(pageRule("/dashboard/jobs/123")).toBe("account.own");
-    expect(pageRule("/dashboard/settings/?tab=users")).toBe("recruiter.viewTeam");
+    expect(pageRule("/dashboard/settings/?tab=users")).toBe("team.manage");
+    expect(pageRule("/dashboard/settings?tab=event-binding")).toBe("automation.use");
+    expect(pageRule("/dashboard/settings")).toBe("team.view");
     expect(pageRule("/dashboard/secret")).toBeUndefined();
   });
 

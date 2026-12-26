@@ -1,3 +1,4 @@
+import { Allowed } from "@/components/shared/Allowed";
 import { getErrorMessage } from "@/lib/errors";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { useConfirm } from "@/hooks/use-confirm";
@@ -277,126 +278,128 @@ export const JobTeamTab = ({ job, onJobChanged }: JobTeamTabProps) => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h3 className="text-base font-semibold text-foreground">Team Members</h3>
-        <Dialog open={managing} onOpenChange={setManaging}>
-          <DialogTrigger asChild>
-            <Button>
-              <UserPlus />
-              Add/Edit Member
-            </Button>
-          </DialogTrigger>
-          <DialogContent size="xl">
-            <DialogHeader>
-              <DialogTitle className="text-base font-semibold text-foreground">Manage Team Members</DialogTitle>
-              <DialogDescription>Add, change or remove the people working on this job.</DialogDescription>
-            </DialogHeader>
-            <div className="bg-gradient-to-r from-green-50 to-blue-50 rounded-lg p-6 border border-green-200/30">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {["Name", "Role", "Email", "Status", "Actions"].map((heading) => (
-                      <TableHead key={heading}>{heading}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {fixedRoles.map((role) => (
-                    <TableRow key={role.label}>
-                      <TableCell>
-                        <PersonName person={role.person} emptyText="Not assigned" />
-                      </TableCell>
-                      <TableCell className="text-foreground/80">{role.label}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{role.person?.email ?? "—"}</TableCell>
-                      <TableCell>
-                        <StatusBadge kind="user" value={role.person?.status}>
-                          {role.person ? undefined : "—"}
-                        </StatusBadge>
-                      </TableCell>
-                      <TableCell>
-                        {role.field && (
-                          <IconButton
-                            label={`Change ${role.label}`}
-                            icon={Pencil}
-                            variant="outline"
-                            onClick={() => setChangingRole(role)}
-                          />
-                        )}
-                      </TableCell>
+        <Allowed rule="job.manage" on={job}>
+          <Dialog open={managing} onOpenChange={setManaging}>
+            <DialogTrigger asChild>
+              <Button>
+                <UserPlus />
+                Add/Edit Member
+              </Button>
+            </DialogTrigger>
+            <DialogContent size="xl">
+              <DialogHeader>
+                <DialogTitle className="text-base font-semibold text-foreground">Manage Team Members</DialogTitle>
+                <DialogDescription>Add, change or remove the people working on this job.</DialogDescription>
+              </DialogHeader>
+              <div className="bg-gradient-to-r from-green-50 to-blue-50 rounded-lg p-6 border border-green-200/30">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      {["Name", "Role", "Email", "Status", "Actions"].map((heading) => (
+                        <TableHead key={heading}>{heading}</TableHead>
+                      ))}
                     </TableRow>
-                  ))}
+                  </TableHeader>
+                  <TableBody>
+                    {fixedRoles.map((role) => (
+                      <TableRow key={role.label}>
+                        <TableCell>
+                          <PersonName person={role.person} emptyText="Not assigned" />
+                        </TableCell>
+                        <TableCell className="text-foreground/80">{role.label}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{role.person?.email ?? "—"}</TableCell>
+                        <TableCell>
+                          <StatusBadge kind="user" value={role.person?.status}>
+                            {role.person ? undefined : "—"}
+                          </StatusBadge>
+                        </TableCell>
+                        <TableCell>
+                          {role.field && (
+                            <IconButton
+                              label={`Change ${role.label}`}
+                              icon={Pencil}
+                              variant="outline"
+                              onClick={() => setChangingRole(role)}
+                            />
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
 
-                  {teamMembers.map(({ id, member, role }) => (
-                    <TableRow key={id}>
+                    {teamMembers.map(({ id, member, role }) => (
+                      <TableRow key={id}>
+                        <TableCell>
+                          <PersonName person={member} emptyText="Unknown" />
+                        </TableCell>
+                        <TableCell>
+                          <Select
+                            value={role}
+                            onValueChange={(value) => handleRoleChange(id, value as JobTeamMemberRole)}
+                            disabled={savingId === id}
+                          >
+                            <SelectTrigger aria-label="Role" className="w-40">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                                <SelectItem key={value} value={value}>
+                                  {label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{member?.email ?? "—"}</TableCell>
+                        <TableCell>
+                          <StatusBadge kind="user" value={member?.status}>
+                            {member ? undefined : "—"}
+                          </StatusBadge>
+                        </TableCell>
+                        <TableCell>
+                          <IconButton
+                            label={`Remove ${formatPersonName(member) ?? "team member"}`}
+                            icon={Trash2}
+                            danger
+                            variant="outline"
+                            loading={savingId === id}
+                            onClick={() => handleRemove(id)}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+
+                    <TableRow>
                       <TableCell>
-                        <PersonName person={member} emptyText="Unknown" />
-                      </TableCell>
-                      <TableCell>
-                        <Select
-                          value={role}
-                          onValueChange={(value) => handleRoleChange(id, value as JobTeamMemberRole)}
-                          disabled={savingId === id}
-                        >
-                          <SelectTrigger aria-label="Role" className="w-40">
-                            <SelectValue />
+                        <Select value="" onValueChange={handleAdd} disabled={savingId === "new"}>
+                          <SelectTrigger aria-label="Add a team member">
+                            <SelectValue placeholder={savingId === "new" ? "Adding..." : "Select user to add..."} />
                           </SelectTrigger>
                           <SelectContent>
-                            {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                              <SelectItem key={value} value={value}>
-                                {label}
+                            {colleaguesToAdd.map((colleague) => (
+                              <SelectItem key={colleague.id} value={colleague.id}>
+                                {formatPersonName(colleague)}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{member?.email ?? "—"}</TableCell>
-                      <TableCell>
-                        <StatusBadge kind="user" value={member?.status}>
-                          {member ? undefined : "—"}
-                        </StatusBadge>
-                      </TableCell>
-                      <TableCell>
-                        <IconButton
-                          label={`Remove ${formatPersonName(member) ?? "team member"}`}
-                          icon={Trash2}
-                          danger
-                          variant="outline"
-                          loading={savingId === id}
-                          onClick={() => handleRemove(id)}
-                        />
+                      <TableCell colSpan={4} className="text-muted-foreground text-sm">
+                        {colleaguesToAdd.length > 0
+                          ? "Select a user from the dropdown to add them to the team"
+                          : "Everyone is already on this team"}
                       </TableCell>
                     </TableRow>
-                  ))}
-
-                  <TableRow>
-                    <TableCell>
-                      <Select value="" onValueChange={handleAdd} disabled={savingId === "new"}>
-                        <SelectTrigger aria-label="Add a team member">
-                          <SelectValue placeholder={savingId === "new" ? "Adding..." : "Select user to add..."} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {colleaguesToAdd.map((colleague) => (
-                            <SelectItem key={colleague.id} value={colleague.id}>
-                              {formatPersonName(colleague)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </TableCell>
-                    <TableCell colSpan={4} className="text-muted-foreground text-sm">
-                      {colleaguesToAdd.length > 0
-                        ? "Select a user from the dropdown to add them to the team"
-                        : "Everyone is already on this team"}
-                    </TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setManaging(false)}>
-                Close
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+                  </TableBody>
+                </Table>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setManaging(false)}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </Allowed>
       </div>
 
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6">

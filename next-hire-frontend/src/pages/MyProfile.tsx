@@ -1,7 +1,8 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Pencil, Save, X } from "lucide-react";
+import { Network, Pencil, Save, X } from "lucide-react";
+import { teamUrls } from "@/lib/team";
 import { toast } from "sonner";
 import { AvatarUpload } from "@/components/profile/AvatarUpload";
 import { ExperienceSection } from "@/components/profile/ExperienceSection";
@@ -84,10 +85,20 @@ export default function MyProfile() {
       </Button>
     </>
   ) : (
-    <Button onClick={() => setDraft(saved)}>
-      <Pencil />
-      Edit Profile
-    </Button>
+    <>
+      {user?.role === "recruiter" && (
+        <Button variant="outline" asChild>
+          <Link to={teamUrls.person(user.id)}>
+            <Network />
+            My Place in the Team
+          </Link>
+        </Button>
+      )}
+      <Button onClick={() => setDraft(saved)}>
+        <Pencil />
+        Edit Profile
+      </Button>
+    </>
   );
 
   const [personal, ...otherSections] = kind.sections.map((section) => ({

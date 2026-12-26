@@ -17,12 +17,20 @@ const { call, get, login, newAccount, runSql, recruiter, candidate, vendor } = a
   EMAIL_RATE_LIMIT_MAX: "100000",
 });
 
-const [colleague, interviewer, stranger, otherCandidate, otherVendor, admin] = await Promise.all(
-  ["recruiter", "recruiter", "recruiter", "candidate", "vendor", "recruiter"].map(newAccount),
+const [colleague, interviewer, stranger, otherCandidate, otherVendor, admin, boss] = await Promise.all(
+  ["recruiter", "recruiter", "recruiter", "candidate", "vendor", "recruiter", "recruiter"].map(newAccount),
 );
 await runSql("UPDATE users SET role = 'admin' WHERE id = ?", [admin.user.id]);
 
-/** Everyone who might knock on the door. The colleague and the interviewer work on the owner's records. */
+await runSql(
+  "UPDATE recruiters SET role_id = (SELECT id FROM team_roles WHERE name = 'Administrator') WHERE user_id = ?",
+  [boss.user.id],
+);
+
+/**
+ * Everyone who might knock on the door. The colleague and the interviewer work
+ * on the owner's records. The boss is an administrator of the team.
+ */
 const PEOPLE = {
   visitor: null,
   owner: recruiter,
@@ -34,10 +42,13 @@ const PEOPLE = {
   vendor,
   otherVendor: otherVendor.token,
   admin: await login(admin.email),
+  boss: boss.token,
 };
 
 const TEAM = "colleague owner";
 const RECRUITERS = `${TEAM} interviewer stranger`;
+/** What stays with one person, also for the boss: their events, emails, calendar and tickets, and changing their notes. */
+const PERSONAL = /^\w+ .(automation|emails|calendar-events|tickets).|:noteId$/;
 const CANDIDATES = "candidate otherCandidate";
 const VENDORS = "otherVendor vendor";
 const SIGNED_IN = `${RECRUITERS} ${CANDIDATES} ${VENDORS} admin`;
@@ -55,6 +66,10 @@ const EXPECTED = [
      POST /auth/refresh-token
      POST /auth/forgot-password
      POST /auth/reset-password
+     POST /auth/invitation
+     POST /auth/invitation/accept
+     POST /auth/set-up/check
+     POST /auth/set-up
      GET /jobs
      GET /jobs/:id/public
      GET /locations/states
@@ -164,6 +179,30 @@ const EXPECTED = [
      POST /integrations/:key/test
      GET /automation-templates/logos
      POST /automation-templates/logos`,
+  ],
+  [
+    RECRUITERS,
+    `GET /team
+     GET /team/:id
+     GET /departments
+     GET /roles`,
+  ],
+  [
+    "boss",
+    `POST /team
+     PUT /team
+     POST /team/import
+     PUT /team/:id
+     POST /team/:id/invitation
+     DELETE /team/:id/invitation
+     POST /team/:id/deactivate
+     POST /team/:id/activate
+     POST /departments
+     PUT /departments/:id
+     DELETE /departments/:id
+     POST /roles
+     PUT /roles/:id
+     DELETE /roles/:id`,
   ],
   [
     TEAM,
@@ -350,7 +389,12 @@ const EXPECTED = [
   routes
     .trim()
     .split(/\n\s*/)
-    .map((route) => [route, people.split(" ")]),
+    .map((route) => {
+      const names = people.split(" ");
+      const isForBoss = names.includes("boss") || names.includes("stranger") || names.includes("owner");
+      const isOnlyTheirs = PERSONAL.test(route) && !names.includes("stranger");
+      return [route, isForBoss && !isOnlyTheirs ? [...new Set([...names, "boss"])] : names];
+    }),
 );
 
 const nobodysId = "00000000-0000-4000-8000-000000000000";
@@ -473,6 +517,12 @@ const newRecords = async () => {
   });
   const [{ id: resumeId }] = (await get(candidate, "/candidate/resumes")).resumes;
 
+  const newcomer = await newAccount("recruiter");
+  const department = await get(PEOPLE.boss, "/departments", { json: { name: `Department ${unique}` } });
+  const role = await get(PEOPLE.boss, "/roles", {
+    json: { name: `Role ${unique.slice(0, 8)}`, reach: "own", permissions: ["jobs.view"] },
+  });
+
   const isVendor = (name) => VENDORS.includes(name);
   const placementFor = (name) => placementOf(isVendor(name) ? sent : applied);
   const submissionFor = (name) => (isVendor(name) ? sent : applied);
@@ -495,6 +545,9 @@ const newRecords = async () => {
     "/recruiter/jobs": { note: await note(`/recruiter/jobs/${job.id}`) },
     "/recruiter/submissions": { note: await note(`/recruiter/submissions/${applied}`) },
     "/skills": { id: () => skill.skill.id },
+    "/team": { id: () => newcomer.user.id },
+    "/departments": { id: () => department.id },
+    "/roles": { id: () => role.id },
     "/submissions": { id: submissionFor },
   };
   const named = {
@@ -596,7 +649,7 @@ test("everyone a route is for gets in", async () => {
   const isParent = (route) => /^DELETE .(jobs|business-partners|candidate-search|vendor.candidates).:\w+$/.test(route);
   const turn = ([route]) => (isParent(route) ? 3 : route.split(":").length > 2 ? 1 : 2);
   const removals = EXPECTED.filter(isRemoval).sort((a, b) => turn(a) - turn(b));
-  const sets = [records, await newRecords()];
+  const sets = [records, await newRecords(), await newRecords()];
   for (const [route, people] of removals) {
     for (const [index, name] of people.entries()) await tryAs(route, name, sets[index % sets.length]);
   }
@@ -607,10 +660,10 @@ test("nobody reads what isn't meant for them, wherever they look", async () => {
   const readers = (words) => [...new Set(seen.filter(({ text }) => text.includes(words)).map(({ name }) => name))];
   const where = (words, people) =>
     seen.filter(({ name, text }) => !people.includes(name) && text.includes(words)).map((r) => `${r.name} ${r.route}`);
-  assert.deepEqual(where(FOR_THE_TEAM, TEAM.split(" ")), []);
-  assert.deepEqual(where(FOR_THE_INTERVIEWER, `${TEAM} interviewer`.split(" ")), []);
+  assert.deepEqual(where(FOR_THE_TEAM, `${TEAM} boss`.split(" ")), []);
+  assert.deepEqual(where(FOR_THE_INTERVIEWER, `${TEAM} interviewer boss`.split(" ")), []);
   assert.deepEqual(where(FOR_THE_OWNER, ["admin", "owner"]), []);
-  assert.deepEqual(where(ABOUT_THE_CANDIDATE, `${RECRUITERS} candidate`.split(" ")), []);
+  assert.deepEqual(where(ABOUT_THE_CANDIDATE, `${RECRUITERS} boss candidate`.split(" ")), []);
   // Recruiters are a name to everyone else. Only a placement has the address of its recruiter.
   const { user: owner } = await get(recruiter, "/auth/me");
   const team = [owner, colleague.user, interviewer.user, stranger.user];

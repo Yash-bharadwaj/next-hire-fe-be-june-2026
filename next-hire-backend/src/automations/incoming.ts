@@ -1,7 +1,8 @@
 import { UniqueConstraintError } from "sequelize";
-import { RULES } from "../access/rules";
+import { mayUse } from "../access/permissions";
+import { findViewer } from "../access/viewer";
 import { createError } from "../middleware/errorHandler";
-import { AutomationTemplate, FirstMessage, IncomingAddress, IncomingMessage, User } from "../models";
+import { AutomationTemplate, FirstMessage, IncomingAddress, IncomingMessage } from "../models";
 import { sequelize } from "../config/database";
 import { actAs } from "./actor";
 import { bringIn } from "./mappings/importer";
@@ -119,10 +120,9 @@ const openMessage = async (address_id: string, sender_id?: string): Promise<Inco
 
 /** Whether the owner of a mapping may still add the records that it makes. */
 export const mayStillAdd = async ({ module, created_by }: AutomationTemplate): Promise<boolean> => {
-  const owner = await User.findByPk(created_by, { attributes: ["role", "status"] });
+  const owner = await findViewer(created_by);
   const target = findTarget(module);
-  const audience = target && RULES[target.addRule];
-  return owner?.status === "active" && Array.isArray(audience) && audience.includes(owner.role);
+  return !!owner && !!target && mayUse(owner, target.addRule);
 };
 
 const assertMaySend = async (address: IncomingAddress | null): Promise<AutomationTemplate> => {

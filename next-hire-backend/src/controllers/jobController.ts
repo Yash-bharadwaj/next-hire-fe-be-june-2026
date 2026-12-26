@@ -68,7 +68,7 @@ const jobSearchListIncludes = [
 export const getJobs = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { page, limit, offset, order } = parseListQuery(req.query, { fields: JOB_SEARCH_FIELDS, defaultLimit: 10 });
   const whereConditions = buildJobSearch(req.query, {
-    staffId: req.user?.role === "recruiter" ? req.user.userId : undefined,
+    staff: req.user?.role === "recruiter" ? req.user : undefined,
   });
 
   const { count, rows: jobs } = await Job.findAndCountAll({
@@ -114,7 +114,7 @@ export const aiSearchJobs = asyncHandler(async (req: AuthRequest, res: Response)
       experience_min: extracted.experience_min ?? undefined,
       remote_work_allowed: extracted.remote_work_allowed ?? undefined,
     },
-    { staffId: req.user?.userId },
+    { staff: req.user },
   );
 
   const { count, rows: jobs } = await Job.findAndCountAll({
@@ -265,7 +265,6 @@ export const createJob = asyncHandler(async (req: AuthRequest, res: Response) =>
 // Update job (recruiters only)
 export const updateJob = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const userId = req.user?.userId;
 
   const job = await Job.findByPk(id);
   if (!job) {
@@ -302,7 +301,7 @@ export const updateJob = asyncHandler(async (req: AuthRequest, res: Response) =>
     assigned_to,
   } = req.body;
 
-  assertMayAssignJob(job, userId, assigned_to);
+  assertMayAssignJob(job, req.user, assigned_to);
 
   await job.update({
     title: title || job.title,

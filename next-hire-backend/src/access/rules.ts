@@ -1,4 +1,4 @@
-import type { BusinessPartner, CalendarEvent } from "../models";
+import type { BusinessPartner } from "../models";
 import { isJobOwner, isJobStaff } from "../utils/jobPermissions";
 import {
   automation,
@@ -23,14 +23,16 @@ import {
   teamMember,
   ticket,
   type RecordRule,
-  type Role,
 } from "./records";
+import { covers, type Role, type Viewer } from "./viewer";
 
 /**
  * Who may use a route:
  * - "visitor": open to all, and everyone is shown what a visitor is shown.
  * - "anyone": open to all, but a signed-in person may be shown more.
  * - a list of roles: only these, signed in with an active account.
+ * What a recruiter also needs is a permission of their role in the team, see
+ * permissionList.ts.
  * - `on(record, { role: belongs })`: these roles, each only on the records that
  *   belong to them. The record named in the request is looked up and checked
  *   before the route runs.
@@ -43,9 +45,10 @@ const RECRUITER: readonly Role[] = ["recruiter"];
 const CANDIDATE: readonly Role[] = ["candidate"];
 const VENDOR: readonly Role[] = ["vendor"];
 
-const looksAfterClient = (record: BusinessPartner | null | undefined, me: string) =>
-  !!record && [record.created_by, record.assigned_to].includes(me);
-const ownsEvent = (record: CalendarEvent, me: string) => record.created_by === me;
+const looksAfterClient = (record: BusinessPartner | null | undefined, me: Viewer) =>
+  !!record && covers(me, record.created_by, record.assigned_to);
+/** For what stays with one person, whoever they report to: their own calendar, emails and events. */
+const madeIt = (record: { created_by?: string | null }, { userId }: Viewer) => record.created_by === userId;
 
 /**
  * Every rule of the app, in one place. A route names its rule when it is
@@ -54,6 +57,7 @@ const ownsEvent = (record: CalendarEvent, me: string) => record.created_by === m
 export const RULES = {
   // Accounts
   "account.enter": "visitor", // signing up, signing in and resetting a password
+  "account.setUp": "visitor", // the first administrator, whose link holds its own proof
   "account.own": EVERYONE_SIGNED_IN,
   "location.view": "visitor",
   "calendar.read": "visitor", // the calendar of a recruiter, whose address holds its own proof
@@ -75,6 +79,7 @@ export const RULES = {
   "job.search": RECRUITER,
   "job.create": RECRUITER,
   "job.list": RECRUITER,
+  "job.openAsStaff": on(job, { recruiter: isJobStaff }), // with notes, files and figures
   "job.manage": on(job, { recruiter: isJobStaff }),
   "job.manageTeamMember": on(teamMember, { recruiter: (member, me) => isJobStaff(member.job, me) }),
   "job.assign": on(job, { recruiter: isJobOwner }),
@@ -91,86 +96,94 @@ export const RULES = {
   "submission.stats": ["candidate", "recruiter", "vendor"],
   "submission.view": on(submission, {
     recruiter: (record, me) => isJobStaff(record.job, me),
-    candidate: (record, me) => record.candidate?.user_id === me,
-    vendor: (record, me) => record.submitted_by === me,
+    candidate: (record, me) => record.candidate?.user_id === me.userId,
+    vendor: (record, me) => record.submitted_by === me.userId,
   }),
+  "submission.listOfJob": on(job, { recruiter: isJobStaff }),
+  "submission.openAsStaff": on(submission, { recruiter: (record, me) => isJobStaff(record.job, me) }),
   "submission.manage": on(submission, { recruiter: (record, me) => isJobStaff(record.job, me) }),
   "submission.listOwn": CANDIDATE,
-  "submission.withdraw": on(submission, { candidate: (record, me) => record.candidate?.user_id === me }),
+  "submission.withdraw": on(submission, { candidate: (record, me) => record.candidate?.user_id === me.userId }),
   "submission.listSent": VENDOR,
 
   "interview.list": ["candidate", "recruiter"],
   "interview.listOwn": CANDIDATE,
   "interview.schedule": on(submission, { recruiter: (record, me) => isJobStaff(record.job, me) }),
   "interview.view": on(interview, {
-    recruiter: (record, me) => record.interviewer_id === me || isJobStaff(record.submission?.job, me),
-    candidate: (record, me) => record.submission?.candidate?.user_id === me,
+    recruiter: (record, me) => covers(me, record.interviewer_id) || isJobStaff(record.submission?.job, me),
+    candidate: (record, me) => record.submission?.candidate?.user_id === me.userId,
   }),
   "interview.comment": on(interview, {
-    recruiter: (record, me) => record.interviewer_id === me || isJobStaff(record.submission?.job, me),
+    recruiter: (record, me) => covers(me, record.interviewer_id) || isJobStaff(record.submission?.job, me),
   }),
   "interview.edit": on(interview, {
     recruiter: (record, me) => isJobStaff(record.submission?.job, me),
-    candidate: (record, me) => record.submission?.candidate?.user_id === me,
+    candidate: (record, me) => record.submission?.candidate?.user_id === me.userId,
   }),
   "interview.manage": on(interview, { recruiter: (record, me) => isJobStaff(record.submission?.job, me) }),
 
   "placement.list": ["candidate", "recruiter", "vendor"],
   "placement.view": on(placement, {
-    recruiter: (record, me) => record.recruiter_id === me,
-    candidate: (record, me) => record.candidate?.user_id === me,
-    vendor: (record, me) => record.vendor_id === me,
+    recruiter: (record, me) => covers(me, record.recruiter_id),
+    candidate: (record, me) => record.candidate?.user_id === me.userId,
+    vendor: (record, me) => record.vendor_id === me.userId,
   }),
   "placement.create": on(submission, { recruiter: (record, me) => isJobStaff(record.job, me) }),
-  "placement.manage": on(placement, { recruiter: (record, me) => record.recruiter_id === me }),
+  "placement.manage": on(placement, { recruiter: (record, me) => covers(me, record.recruiter_id) }),
 
   // People and clients
   "candidate.ownProfile": CANDIDATE,
   "candidate.view": RECRUITER,
   "candidate.add": RECRUITER,
   "candidate.edit": RECRUITER,
-  "candidate.delete": on(candidate, { recruiter: (record, me) => record.created_by === me }),
+  "candidate.delete": on(candidate, { recruiter: (record, me) => covers(me, record.created_by) }),
   "candidate.manageOwnPool": VENDOR,
-  "candidate.managePooled": on(candidate, { vendor: (record, me) => record.created_by === me }),
-  "candidate.ownSkill": on(skill, { candidate: (record, me) => record.candidate?.user_id === me }),
-  "candidate.ownExperience": on(experience, { candidate: (record, me) => record.candidate?.user_id === me }),
+  "candidate.managePooled": on(candidate, { vendor: madeIt }),
+  "candidate.ownSkill": on(skill, { candidate: (record, me) => record.candidate?.user_id === me.userId }),
+  "candidate.ownExperience": on(experience, { candidate: (record, me) => record.candidate?.user_id === me.userId }),
   "recruiter.ownProfile": RECRUITER,
   "recruiter.viewTeam": RECRUITER,
+  "team.view": RECRUITER, // who is in it and who reports to whom, without private details
+  "team.manage": RECRUITER,
+  "department.manage": RECRUITER,
+  "role.manage": RECRUITER,
   "report.view": RECRUITER,
   "calendarAccount.own": RECRUITER,
   "vendor.ownProfile": VENDOR,
   "client.list": RECRUITER,
   "client.create": RECRUITER,
+  "client.view": on(client, { recruiter: looksAfterClient }),
   "client.manage": on(client, { recruiter: looksAfterClient }),
-  "client.delete": on(client, { recruiter: (record, me) => record.created_by === me }),
+  "client.delete": on(client, { recruiter: (record, me) => covers(me, record.created_by) }),
   "client.contacts": RECRUITER,
+  "client.addContact": RECRUITER,
 
   // Everyday tools
   "task.list": RECRUITER,
   "task.create": RECRUITER,
   "task.manage": on(task, {
     recruiter: (record, me) =>
-      [record.created_by, record.assigned_to].includes(me) ||
+      covers(me, record.created_by, record.assigned_to) ||
       isJobStaff(record.job ?? record.submission?.job, me) ||
       looksAfterClient(record.businessPartner, me),
   }),
   "calendar.own": EVERYONE_SIGNED_IN,
   "calendar.manageEvent": on(calendarEvent, {
-    candidate: ownsEvent,
-    recruiter: ownsEvent,
-    vendor: ownsEvent,
-    admin: ownsEvent,
+    candidate: madeIt,
+    recruiter: madeIt,
+    vendor: madeIt,
+    admin: madeIt,
   }),
   // A new ticket is open to every recruiter until one of them takes it on.
   "ticket.list": EVERYONE_SIGNED_IN,
   "ticket.create": EVERYONE_SIGNED_IN,
   "ticket.assign": STAFF,
   "ticket.manage": on(ticket, {
-    recruiter: (record, me) => !record.assignee_id || [record.reporter_id, record.assignee_id].includes(me),
+    recruiter: (record, me) => !record.assignee_id || [record.reporter_id, record.assignee_id].includes(me.userId),
     admin: () => true,
   }),
   "ticket.delete": on(ticket, {
-    recruiter: (record, me) => [record.reporter_id, record.assignee_id].includes(me),
+    recruiter: (record, me) => [record.reporter_id, record.assignee_id].includes(me.userId),
     admin: () => true,
   }),
   "settings.payRatePrompt": RECRUITER,
@@ -178,24 +191,24 @@ export const RULES = {
   // Emails to candidates. Everyone sees those that went out in their own name.
   "email.list": RECRUITER,
   "email.send": RECRUITER,
-  "email.manage": on(sentEmail, { recruiter: (record, me) => record.owner_id === me }),
+  "email.manage": on(sentEmail, { recruiter: (record, me) => record.owner_id === me.userId }),
 
   // Automations. What one may react to and send follows the rules above, for its owner.
   "automation.use": RECRUITER,
-  "automation.manage": on(automation, { recruiter: (record, me) => record.created_by === me }),
-  "automation.copy": on(automation, { recruiter: (record, me) => record.created_by === me || record.is_shared }),
-  "automation.manageConnection": on(automationConnection, { recruiter: (record, me) => record.created_by === me }),
-  "automation.manageEventType": on(automationEventType, { recruiter: (record, me) => record.created_by === me }),
-  "automation.manageTemplate": on(automationTemplate, { recruiter: (record, me) => record.created_by === me }),
+  "automation.manage": on(automation, { recruiter: madeIt }),
+  "automation.copy": on(automation, { recruiter: (record, me) => madeIt(record, me) || record.is_shared }),
+  "automation.manageConnection": on(automationConnection, { recruiter: madeIt }),
+  "automation.manageEventType": on(automationEventType, { recruiter: madeIt }),
+  "automation.manageTemplate": on(automationTemplate, { recruiter: madeIt }),
   "automation.manageOutput": on(automationOutput, {
-    recruiter: (record, me) => record.run?.automation?.created_by === me,
+    recruiter: (record, me) => record.run?.automation?.created_by === me.userId,
   }),
   // What someone did themselves, and what reached their automations.
   "automationEvent.view": on(automationEvent, {
     recruiter: (record, me) =>
-      record.actor_id === me || !!record.runs?.some(({ automation: by }) => by?.created_by === me),
+      record.actor_id === me.userId || !!record.runs?.some(({ automation: by }) => by?.created_by === me.userId),
   }),
-  "automation.manageRun": on(automationRun, { recruiter: (record, me) => record.automation?.created_by === me }),
+  "automation.manageRun": on(automationRun, { recruiter: (record, me) => record.automation?.created_by === me.userId }),
 } as const satisfies Record<string, Audience>;
 
 export type RuleName = keyof typeof RULES;

@@ -102,7 +102,7 @@ router.get("/candidate/my-applications", "submission.listOwn", paginationValidat
 router.get("/vendor/my-submissions", "submission.listSent", paginationValidation, validate, getVendorSubmissions);
 
 // Get submissions for a specific job (recruiters)
-router.get("/job/:jobId", "job.manage", jobIdValidation, paginationValidation, validate, getJobSubmissions);
+router.get("/job/:jobId", "submission.listOfJob", jobIdValidation, paginationValidation, validate, getJobSubmissions);
 
 // Get single submission details
 router.get("/:id", "submission.view", submissionIdValidation, validate, getSubmissionById);
@@ -110,7 +110,7 @@ router.get("/:id", "submission.view", submissionIdValidation, validate, getSubmi
 // When an interviewer is busy, for choosing the time of an interview
 router.get(
   "/:id/busy-times",
-  "submission.manage",
+  "interview.schedule",
   submissionIdValidation,
   query("interviewer_id").optional().isUUID().withMessage("Valid interviewer is required"),
   query(["from", "to"]).isISO8601().withMessage("Valid dates are required"),

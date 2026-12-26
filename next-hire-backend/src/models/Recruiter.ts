@@ -1,5 +1,7 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
+import { Department } from "./Department";
+import { TeamRole } from "./TeamRole";
 import { User } from "./User";
 
 export interface RecruiterGoals {
@@ -17,9 +19,15 @@ export interface RecruiterAttributes {
   company_name?: string;
   company_website?: string;
   job_title?: string;
-  department?: string;
   bio?: string;
   monthly_goals?: RecruiterGoals | null;
+  role_id?: string | null;
+  department_id?: string | null;
+  /** The account of the person they report to. Nobody: they are at the top. */
+  manager_id?: string | null;
+  /** The secret end of the link in their invitation, hashed. Empty once they have accepted it. */
+  invite_hash?: string | null;
+  invite_expires_at?: Date | null;
   created_at?: Date;
   updated_at?: Date;
 }
@@ -35,9 +43,13 @@ export class Recruiter extends Model<RecruiterAttributes, RecruiterCreationAttri
   public company_name?: string;
   public company_website?: string;
   public job_title?: string;
-  public department?: string;
   public bio?: string;
   public monthly_goals?: RecruiterGoals | null;
+  public role_id?: string | null;
+  public department_id?: string | null;
+  public manager_id?: string | null;
+  public invite_hash?: string | null;
+  public invite_expires_at?: Date | null;
 
   // Timestamps
   public readonly created_at!: Date;
@@ -45,6 +57,8 @@ export class Recruiter extends Model<RecruiterAttributes, RecruiterCreationAttri
 
   // Associations
   public user?: User;
+  public teamRole?: TeamRole | null;
+  public department?: Department | null;
 }
 
 Recruiter.init(
@@ -90,10 +104,6 @@ Recruiter.init(
       type: DataTypes.STRING,
       allowNull: true,
     },
-    department: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
     bio: {
       type: DataTypes.TEXT,
       allowNull: true,
@@ -114,6 +124,16 @@ Recruiter.init(
         this.setDataValue("monthly_goals", (value ? JSON.stringify(value) : null) as never);
       },
     },
+    role_id: { type: DataTypes.UUID, allowNull: true, references: { model: TeamRole, key: "id" } },
+    department_id: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: { model: Department, key: "id" },
+      onDelete: "SET NULL",
+    },
+    manager_id: { type: DataTypes.UUID, allowNull: true, references: { model: User, key: "id" }, onDelete: "SET NULL" },
+    invite_hash: { type: DataTypes.STRING(64), allowNull: true },
+    invite_expires_at: { type: DataTypes.DATE, allowNull: true },
   },
   {
     sequelize,
@@ -127,6 +147,7 @@ Recruiter.init(
       {
         fields: ["company_name"],
       },
+      { fields: ["manager_id"] },
     ],
   },
 );

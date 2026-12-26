@@ -1,162 +1,71 @@
-import { sampleToast } from "@/lib/sampleToast";
-import { useConfirm } from "@/hooks/use-confirm";
-import { PageHeader } from "@/components/shared/PageHeader";
-import { ValueFormDialog } from "@/components/shared/ValueFormDialog";
-import { CheckField } from "@/components/shared/CheckField";
-import type { FormField } from "@/lib/valueForm";
-import { ToneBadge } from "@/components/shared/StatusBadge";
+import { Plus } from "lucide-react";
 import { RowActionsTrigger } from "@/components/ActionsMenuTrigger";
-import { useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { ErrorState } from "@/components/shared/States";
+import { ToneBadge } from "@/components/shared/StatusBadge";
+import { TableSkeleton } from "@/components/Skeletons";
+import { useRoleActions } from "@/components/team/useRoleActions";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { DataGrid, type DataGridColumn } from "@/components/ui/data-grid";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
-import { Plus, Eye, Pencil, Trash2, User, Copy } from "lucide-react";
-import rolesData from "@/data/roles.json";
-import permissionsData from "@/data/permissions.json";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useRoles } from "@/hooks/useTeam";
+import { formatPeople, REACHES } from "@/lib/team";
+import type { Permission, TeamRole } from "@/services/teamService";
 
-type SampleRole = (typeof rolesData.roles)[number];
-
-type RoleDraft = Pick<SampleRole, "name" | "slug" | "permissions" | "isDefault"> & { isNew: boolean };
-
-const EMPTY_ROLE: RoleDraft = { name: "", slug: "", permissions: [], isDefault: false, isNew: true };
-const ROLE_TEMPLATE: RoleDraft = { ...EMPTY_ROLE, permissions: ["jobs.view", "candidates.view"] };
-
-const ROLE_FIELDS: FormField[] = [
-  { name: "name", label: "Role Name", required: true, placeholder: "Enter role name" },
-  { name: "slug", label: "Slug", required: true, placeholder: "Enter role slug" },
-];
-
-const RoleDialog = ({ role, onClose }: { role: RoleDraft; onClose: () => void }) => {
-  const [isDefault, setIsDefault] = useState(role.isDefault);
-  const [granted, setGranted] = useState(role.permissions);
-
-  const togglePermission = (slug: string) =>
-    setGranted((known) => (known.includes(slug) ? known.filter((entry) => entry !== slug) : [...known, slug]));
-
-  return (
-    <ValueFormDialog
-      title={role.isNew ? "Create Role" : "Edit Role"}
-      description="Choose a name and what people with this role can do."
-      confirmText={role.isNew ? "Create Role" : "Update Role"}
-      size="lg"
-      fields={ROLE_FIELDS}
-      record={role}
-      onSave={() => {
-        sampleToast(role.isNew ? "Role created" : "Role updated");
-        onClose();
-      }}
-      onClose={onClose}
-    >
-      <CheckField checked={isDefault} onChange={setIsDefault} label="Set as Default Role" />
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium">Permissions</legend>
-        <div className="max-h-60 space-y-3 overflow-y-auto rounded-lg border p-4">
-          {permissionsData.permissions.map(({ slug, name, description }) => (
-            <CheckField
-              key={slug}
-              checked={granted.includes(slug)}
-              onChange={() => togglePermission(slug)}
-              label={
-                <>
-                  <span className="font-medium text-foreground">{name}</span>
-                  <span className="block text-sm text-muted-foreground">{description}</span>
-                </>
-              }
-            />
-          ))}
-        </div>
-      </fieldset>
-    </ValueFormDialog>
-  );
-};
+const toRow = (role: TeamRole, permissions: Permission[]) => ({
+  id: role.id,
+  name: role.name,
+  description: role.description,
+  reach: REACHES[role.reach].label,
+  people: role.people,
+  allowed: role.permissions.length,
+  labels: permissions
+    .filter(({ key }) => role.permissions.includes(key))
+    .map(({ label }) => label)
+    .join(", "),
+  role,
+});
+type Row = ReturnType<typeof toRow>;
 
 const Roles = () => {
-  const confirm = useConfirm();
-  const { roles } = rolesData;
-  const [editing, setEditing] = useState<RoleDraft | null>(null);
+  const { data, loading, missing, error, refresh } = useRoles();
+  const { menuFor, dialogs, createRole } = useRoleActions();
 
-  const handleDeleteRole = async (role: SampleRole) => {
-    if (
-      !(await confirm({
-        title: `Delete the role ${role.name}?`,
-        description: "This can't be undone.",
-        confirmText: "Delete",
-        variant: "destructive",
-      }))
-    )
-      return;
-    sampleToast(`Role "${role.name}" deleted`);
-  };
-
-  const handleCloneRole = (role: SampleRole) =>
-    setEditing({ ...role, name: `${role.name} Copy`, slug: `${role.slug}-copy`, isDefault: false, isNew: true });
-
-  const columns: DataGridColumn<SampleRole>[] = [
+  const columns: DataGridColumn<Row>[] = [
     {
       field: "name",
       headerName: "Role",
-      width: 200,
-      renderCell: (row) => (
-        <div className="flex items-center gap-3">
-          {row.isDefault && <User className="size-4 text-blue-500" />}
-          <div className="flex flex-col">
-            <span className="text-foreground font-medium text-sm">{row.name}</span>
-            {row.isDefault && <ToneBadge tone="blue">default</ToneBadge>}
-          </div>
-        </div>
+      width: 220,
+      filterable: false,
+      renderCell: ({ role }) => (
+        <span className="flex items-center gap-2 font-medium">
+          {role.name}
+          {role.is_default && <ToneBadge tone="blue">Default</ToneBadge>}
+        </span>
       ),
     },
+    { field: "description", headerName: "Description", width: 340, filterable: false },
+    { field: "reach", headerName: "Whose Work They See", width: 190 },
     {
-      field: "slug",
-      headerName: "Slug",
-      width: 180,
-    },
-    {
-      field: "permissions",
+      field: "allowed",
       headerName: "Permissions",
-      width: 400,
-      renderCell: (row) => (
-        <div className="flex items-center gap-2 flex-wrap">
-          {row.permissions.length === 0 ? (
-            <span className="text-muted-foreground">-</span>
-          ) : (
-            <>
-              {row.permissions.slice(0, 3).map((permission, index) => (
-                <ToneBadge tone="gray" key={index}>
-                  {permission}
-                </ToneBadge>
-              ))}
-              {row.morePermissions > 0 && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <ToneBadge tone="blue" className="cursor-help">
-                      +{row.morePermissions} more
-                    </ToneBadge>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <div className="space-y-1">
-                      <p className="font-medium">Additional permissions:</p>
-                      {row.permissions.slice(3).map((permission, index) => (
-                        <p key={index} className="text-xs">
-                          {permission}
-                        </p>
-                      ))}
-                    </div>
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </>
-          )}
-        </div>
+      width: 130,
+      filterable: false,
+      renderCell: ({ role, allowed, labels }) => (
+        <span title={labels}>
+          {allowed === data?.permissions.length || role.is_administrator
+            ? "Everything"
+            : `${allowed} of ${data?.permissions.length}`}
+        </span>
       ),
+    },
+    {
+      field: "people",
+      headerName: "Users",
+      width: 100,
+      filterable: false,
+      renderCell: ({ people }) => formatPeople(people),
     },
     {
       field: "actions",
@@ -164,34 +73,13 @@ const Roles = () => {
       width: 80,
       sortable: false,
       filterable: false,
-      renderCell: (row) => (
+      sticky: "right",
+      renderCell: ({ role }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <RowActionsTrigger />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setEditing({ ...row, isNew: false })}>
-              <Eye />
-              View Details
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setEditing({ ...row, isNew: false })}>
-              <Pencil />
-              Edit Role
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleCloneRole(row)}>
-              <Copy />
-              Clone Role
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setEditing(ROLE_TEMPLATE)}>
-              <Pencil />
-              Create from Template
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={() => handleDeleteRole(row)}>
-              <Trash2 />
-              Delete Role
-            </DropdownMenuItem>
-          </DropdownMenuContent>
+          <DropdownMenuContent align="end">{menuFor(role)}</DropdownMenuContent>
         </DropdownMenu>
       ),
     },
@@ -199,26 +87,26 @@ const Roles = () => {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
+      {dialogs}
       <PageHeader
         title="Roles"
-        description="What each kind of user can see and do"
+        description="What the people in your team may do, and whose work they see"
         actions={
-          <Button onClick={() => setEditing(EMPTY_ROLE)}>
+          <Button onClick={createRole}>
             <Plus />
             Create Role
           </Button>
         }
       />
-
-      {editing && <RoleDialog role={editing} onClose={() => setEditing(null)} />}
-
-      {/* Data Table */}
-      <Card className="border-border shadow-sm overflow-hidden">
-        <CardContent className="p-0">
-          <DataGrid rows={roles} columns={columns} />
-        </CardContent>
-      </Card>
+      {loading && <TableSkeleton label="Loading roles" />}
+      {missing && <ErrorState title="Couldn't load the roles" message={error} onRetry={refresh} />}
+      {data && (
+        <Card className="overflow-hidden border-border shadow-sm">
+          <CardContent className="p-0">
+            <DataGrid rows={data.roles.map((role) => toRow(role, data.permissions))} columns={columns} />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };

@@ -8,7 +8,7 @@ import { syncInterviewsOf } from "../services/calendar/interviews";
 import { findLink, linkAt, readLink, removeLink, replaceLink } from "../services/calendar/link";
 import { apiAddress } from "../utils/apiAddress";
 import { runInBackground } from "../utils/background";
-import { isJobStaff, JOB_STAFF_FIELDS } from "../utils/jobPermissions";
+import { JOB_STAFF_FIELDS } from "../utils/jobPermissions";
 
 /** A person's own calendar: Google Calendar, or any that reads their private link. */
 
@@ -67,7 +67,7 @@ export const getBusyTimes = asyncHandler(async (req: AuthRequest, res: Response)
     attributes: ["id"],
     include: [{ model: Job, as: "job", attributes: [...JOB_STAFF_FIELDS] }],
   });
-  const mayAskGoogle = interviewer === me || isJobStaff(submission?.job, interviewer);
+  const mayAskGoogle = interviewer === me || JOB_STAFF_FIELDS.some((field) => submission?.job?.[field] === interviewer);
   const busy = await findBusyTimes(interviewer, from, to, req.params.id, mayAskGoogle);
   res.json({ success: true, data: { busy } });
 });

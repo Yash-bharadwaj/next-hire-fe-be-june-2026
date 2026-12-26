@@ -103,7 +103,7 @@ export const senderOf = () => ({
 export const inboxOf = (address: string) => TEST_INBOX || address;
 
 /** The accounts of the demo data have addresses at a domain that belongs to somebody else. */
-const isDemoAddress = (address: string) =>
+export const isDemoAddress = (address: string) =>
   process.env.NODE_ENV === "production" && /_demo@next-hire\.com$/i.test(address);
 
 const ADDRESS = /[^\s<>@,;:]+@[^\s<>@,;:]+/g;

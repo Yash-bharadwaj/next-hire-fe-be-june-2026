@@ -311,7 +311,7 @@ router.post("/jobs", "job.create", newJobRules, validate, createJob);
 router.get("/jobs", "job.list", listJobsValidation, validate, listJobs);
 router.get("/jobs/export", "job.list", listJobsValidation, validate, exportJobsCsv);
 router.get("/jobs/stats", "job.list", getJobStats);
-router.get("/jobs/:jobId", "job.manage", jobDetailsValidation, validate, getJobDetails);
+router.get("/jobs/:jobId", "job.openAsStaff", jobDetailsValidation, validate, getJobDetails);
 router.put("/jobs/:jobId", "job.manage", updateJobValidation, validate, updateJob);
 router.post("/jobs/:jobId/notes", "job.manage", buildAddNoteValidation("job", "jobId"), validate, addJobNote);
 router.put(
@@ -343,7 +343,7 @@ router.delete(
   validate,
   deleteJobAttachment,
 );
-router.get("/jobs/:jobId/profitability", "job.manage", jobDetailsValidation, validate, getJobProfitability);
+router.get("/jobs/:jobId/profitability", "job.openAsStaff", jobDetailsValidation, validate, getJobProfitability);
 router.put("/jobs/:jobId/profitability", "job.manage", jobDetailsValidation, validate, updateJobProfitability);
 router.post(
   "/jobs/:jobId/estimate-pay-rate",
@@ -355,7 +355,7 @@ router.post(
 );
 
 // Job team roster (free-form, beyond the 4 fixed singular roles on Job)
-router.get("/jobs/:jobId/team-members", "job.manage", jobDetailsValidation, validate, listJobTeamMembers);
+router.get("/jobs/:jobId/team-members", "job.openAsStaff", jobDetailsValidation, validate, listJobTeamMembers);
 router.post(
   "/jobs/:jobId/team-members",
   "job.manage",
@@ -402,10 +402,16 @@ router.post(
 );
 
 // Submission management
-router.get("/jobs/:jobId/submissions", "job.manage", getJobSubmissionsValidation, validate, getJobSubmissions);
+router.get(
+  "/jobs/:jobId/submissions",
+  "submission.listOfJob",
+  getJobSubmissionsValidation,
+  validate,
+  getJobSubmissions,
+);
 router.get(
   "/submissions/:submissionId",
-  "submission.manage",
+  "submission.openAsStaff",
   submissionDetailsValidation,
   validate,
   getSubmissionDetails,
@@ -460,7 +466,7 @@ router.post(
 );
 router.get(
   "/submissions/:submissionId/related-jobs",
-  "submission.manage",
+  "submission.openAsStaff",
   submissionDetailsValidation,
   validate,
   getRelatedJobsForSubmission,

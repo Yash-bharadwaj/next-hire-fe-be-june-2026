@@ -2,13 +2,15 @@ import { Request, Response, NextFunction } from "express";
 import type { RecordRule } from "../access/records";
 import { RULES, type Audience, type RuleName } from "../access/rules";
 import { assertRecruiters } from "../access/people";
+import { mayUse } from "../access/permissions";
+import { viewerInclude, viewerOf, type Viewer } from "../access/viewer";
 import { actAs } from "../automations/actor";
 import { User } from "../models";
-import { verifyToken, JWTPayload } from "../utils/jwt";
+import { verifyToken } from "../utils/jwt";
 import { createError } from "./errorHandler";
 
 export interface AuthenticatedRequest extends Request {
-  user?: JWTPayload;
+  user?: Viewer & { email: string };
 }
 
 // Export alias for AuthRequest
@@ -23,6 +25,7 @@ export const findSignedIn = async (token: string, isRefreshToken = false): Promi
   if (!claims) return null;
   const user = await User.findByPk(claims.userId, {
     attributes: ["id", "email", "role", "status", "session_version"],
+    include: [viewerInclude()],
   });
   const isCurrent = user?.status === "active" && user.session_version === (claims.session ?? 0);
   return isCurrent ? user : null;
@@ -48,17 +51,14 @@ export const requireAccess = (rule: RuleName) => {
     try {
       const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
       const user = token ? await findSignedIn(token) : null;
-      if (user) req.user = { userId: user.id, email: user.email, role: user.role };
+      if (user) req.user = { ...(await viewerOf(user)), email: user.email };
 
       // An expired sign-in still gets the visitor's view.
       if (audience === "anyone") return next();
       if (!token) throw createError("Access token required", 401);
-      if (!user) throw createError("Invalid or expired token", 401);
-
-      const isRecordRule = "assertAllowed" in audience;
-      const roles = isRecordRule ? audience.roles : audience;
-      if (!roles.includes(user.role)) throw createError("Insufficient permissions", 403);
-      if (isRecordRule) await audience.assertAllowed({ userId: user.id, role: user.role }, namedRecord(req, audience));
+      if (!user || !req.user) throw createError("Invalid or expired token", 401);
+      if (!mayUse(req.user, rule)) throw createError("Your role doesn't allow this", 403);
+      if ("assertAllowed" in audience) await audience.assertAllowed(req.user, namedRecord(req, audience));
       if (req.method !== "GET") await assertRecruiters(PEOPLE_FIELDS.map((field) => req.body?.[field]));
       actAs({ userId: user.id }, next);
     } catch (error) {

@@ -1,4 +1,5 @@
 import { Op, type WhereOptions } from "sequelize";
+import type { Viewer } from "../access/viewer";
 import type { Conditions } from "../types/records";
 import { jobStaffScope, openJobScope } from "./jobPermissions";
 import { searchAny, type ListFields } from "./listQuery";
@@ -50,20 +51,20 @@ export const asksForSkill = (skills: string[]): Conditions => ({
  * candidates' and vendors' job pages and the recruiters' search, so the same
  * filters find the same jobs everywhere.
  *
- * The internal description is searched only for `staffId`, on the jobs they
+ * The internal description is searched only for `staff`, on the jobs they
  * work on. For anyone else a match on words they can't read would be puzzling,
  * and would give the text away.
  */
 export const buildJobSearch = (
   filters: JobSearchFilters,
-  { staffId, scope = openJobScope() }: { staffId?: string; scope?: WhereOptions } = {},
+  { staff, scope = openJobScope() }: { staff?: Viewer; scope?: WhereOptions } = {},
 ): Conditions => {
   const { search, terms, location, job_type, company_name, remote_work_allowed } = filters;
   const { salary_min, salary_max, experience_min, experience_max } = filters;
   const inText = (matches: (columns: string[]) => WhereOptions): WhereOptions => {
     const open = ["title", "company_name", "external_description"];
-    if (!staffId) return matches(open);
-    return { [Op.or]: [matches(open), { [Op.and]: [jobStaffScope(staffId), matches([...open, "description"])] }] };
+    if (!staff) return matches(open);
+    return { [Op.or]: [matches(open), { [Op.and]: [jobStaffScope(staff), matches([...open, "description"])] }] };
   };
   const skills = (Array.isArray(filters.skills) ? filters.skills : (filters.skills ?? "").split(","))
     .map((skill) => String(skill).trim())

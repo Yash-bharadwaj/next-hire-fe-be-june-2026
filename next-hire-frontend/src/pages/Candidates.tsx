@@ -1,6 +1,7 @@
+import { Allowed } from "@/components/shared/Allowed";
 import { cn } from "@/lib/utils";
 import { isAllowed } from "@/lib/access";
-import { DeleteSelectedButton } from "@/components/shared/AllowedRowsButton";
+import { AllowedRowsButton, DeleteSelectedButton } from "@/components/shared/AllowedRowsButton";
 import { RefreshButton } from "@/components/shared/RefreshButton";
 import { isAxiosError } from "axios";
 import { getErrorMessage } from "@/lib/errors";
@@ -298,7 +299,14 @@ const Candidates = () => {
           >
             {row.name}
           </button>
-          <IconButton label="Edit Candidate" icon={Pencil} size="icon-xs" onClick={() => handleEditCandidate(row.id)} />
+          {isAllowed(row, "candidate.edit") && (
+            <IconButton
+              label="Edit Candidate"
+              icon={Pencil}
+              size="icon-xs"
+              onClick={() => handleEditCandidate(row.id)}
+            />
+          )}
           <IconButton
             label="Delete Candidate"
             icon={Trash2}
@@ -407,25 +415,27 @@ const Candidates = () => {
                 <SoonMenuItem icon={Bot} label="AI Recruiter" />
               </DropdownMenuContent>
             </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button>
-                  <Plus />
-                  Add Candidate
-                  <ChevronDown />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setShowAddDialog(true)}>
-                  <Pencil />
-                  Manual Entry
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setShowParseDialog(true)}>
-                  <Upload />
-                  From a Resume
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Allowed rule="candidate.add">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button>
+                    <Plus />
+                    Add Candidate
+                    <ChevronDown />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setShowAddDialog(true)}>
+                    <Pencil />
+                    Manual Entry
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setShowParseDialog(true)}>
+                    <Upload />
+                    From a Resume
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </Allowed>
           </>
         }
       />
@@ -512,17 +522,17 @@ const Candidates = () => {
                     <Mail />
                     Email
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setSelectedCandidates(selected);
+                  <AllowedRowsButton
+                    rows={selected}
+                    rule="candidate.edit"
+                    onClick={(allowed) => {
+                      setSelectedCandidates(allowed);
                       setShowStatusDialog(true);
                     }}
                   >
                     <CheckCircle />
                     Change Status
-                  </Button>
+                  </AllowedRowsButton>
                   <ExportMenu
                     {...exportOptions}
                     fetchRows={() => candidates.filter(({ id }) => selected.some((row) => row.id === id))}

@@ -1,4 +1,5 @@
 import { Op } from "sequelize";
+import { coveredBy, type Viewer } from "../access/viewer";
 import { BusinessPartner, Interview, Job, Placement, Recruiter, Submission } from "../models";
 import { interviewScope, jobStaffScope } from "../utils/jobPermissions";
 import { dayIn } from "../utils/timeZone";
@@ -44,8 +45,8 @@ type Row = ReturnType<typeof emptyRow>;
 
 const NO_INDUSTRY = "Not Set";
 
-/** The numbers of one recruiter's own jobs and placements, with those of the period before to compare. */
-export const buildReport = async (userId: string, period: ReportPeriod, timeZone = "UTC") => {
+/** The numbers of the jobs and placements this person covers, with those of the period before to compare. */
+export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone = "UTC") => {
   const today = dayIn(new Date(), timeZone);
   const bars = barsOf(period, today);
   const from = bars[0];
@@ -55,16 +56,16 @@ export const buildReport = async (userId: string, period: ReportPeriod, timeZone
 
   const [jobs, submissions, interviews, placements, recruiter] = await Promise.all([
     Job.findAll({
-      where: jobStaffScope(userId),
+      where: jobStaffScope(viewer),
       attributes: ["id", "company_name", "business_partner_id", "status", "created_at"],
     }),
     Submission.findAll({
       where: { submitted_at: since },
       attributes: ["id", "job_id", "status", "submitted_at", "reviewed_at"],
-      include: [{ model: Job, as: "job", attributes: [], where: jobStaffScope(userId) }],
+      include: [{ model: Job, as: "job", attributes: [], where: jobStaffScope(viewer) }],
     }),
     Interview.findAll({
-      where: { [Op.and]: [interviewScope(userId), { status: { [Op.ne]: "cancelled" }, scheduled_at: since }] },
+      where: { [Op.and]: [interviewScope(viewer), { status: { [Op.ne]: "cancelled" }, scheduled_at: since }] },
       attributes: ["id", "submission_id", "scheduled_at"],
       include: [
         { model: Submission, as: "submission", attributes: [], include: [{ model: Job, as: "job", attributes: [] }] },
@@ -72,7 +73,7 @@ export const buildReport = async (userId: string, period: ReportPeriod, timeZone
     }),
     // All of them, to know which clients came back.
     Placement.findAll({
-      where: { recruiter_id: userId, status: { [Op.in]: HIRED_PLACEMENTS } },
+      where: { ...coveredBy(viewer, "recruiter_id"), status: { [Op.in]: HIRED_PLACEMENTS } },
       attributes: [
         "id",
         "job_id",
@@ -87,7 +88,7 @@ export const buildReport = async (userId: string, period: ReportPeriod, timeZone
         { model: Job, as: "job", attributes: ["id", "company_name", "business_partner_id", "status", "created_at"] },
       ],
     }),
-    Recruiter.findOne({ where: { user_id: userId }, attributes: ["id", "monthly_goals"] }),
+    Recruiter.findOne({ where: { user_id: viewer.userId }, attributes: ["id", "monthly_goals"] }),
   ]);
 
   const partnerIds = [...jobs, ...placements.map(({ job }) => job)].flatMap((job) => job?.business_partner_id ?? []);

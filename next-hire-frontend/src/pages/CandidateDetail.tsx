@@ -1,3 +1,5 @@
+import { isAllowed } from "@/lib/access";
+import { Allowed } from "@/components/shared/Allowed";
 import { useGoBack } from "@/hooks/useGoBack";
 import { collectNotes, describeJob, getCandidateEvents } from "@/components/candidate-detail/candidateHistory";
 import { CandidateInterviewsTab, CandidateSubmissionsTab } from "@/components/candidate-detail/CandidateSubmissions";
@@ -132,6 +134,7 @@ const CandidateDetail = () => {
     );
   }
 
+  const mayEdit = isAllowed(candidate, "candidate.edit");
   const candidateEmail = candidate.user?.email || candidate.email;
 
   const events = getCandidateEvents(candidate, submissions, interviews, notes);
@@ -165,15 +168,17 @@ const CandidateDetail = () => {
                 </a>
               </Button>
             )}
-            <Button size="sm" onClick={() => setOpenDialog("submit")}>
-              <Send /> Submit to Job
-            </Button>
+            <Allowed rule="job.manage">
+              <Button size="sm" onClick={() => setOpenDialog("submit")}>
+                <Send /> Submit to Job
+              </Button>
+            </Allowed>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <ActionsMenuTrigger />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => setOpenDialog("edit")}>
+                <DropdownMenuItem disabled={!mayEdit} onClick={() => setOpenDialog("edit")}>
                   <Pencil />
                   Edit Candidate
                 </DropdownMenuItem>
@@ -256,6 +261,7 @@ const CandidateDetail = () => {
         </TabsContent>
         <TabsContent value="documents">
           <DocumentsPanel
+            canEdit={mayEdit}
             title="Candidate Documents"
             documents={(candidate.resumes ?? []).map(toDocument)}
             onUpload={async ({ file }) => {

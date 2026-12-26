@@ -134,7 +134,6 @@ const recruiter: ProfileKind = {
         { name: "company_name", label: "Company Name", placeholder: "Enter company name" },
         WEBSITE,
         { name: "job_title", label: "Job Title", placeholder: "e.g., Senior Technical Recruiter" },
-        { name: "department", label: "Department", placeholder: "e.g., Talent Acquisition" },
       ],
     },
   ],

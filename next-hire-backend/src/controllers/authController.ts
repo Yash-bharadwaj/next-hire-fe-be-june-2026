@@ -3,12 +3,15 @@ import { rulesFor } from "../access/permissions";
 import { createHmac } from "crypto";
 import bcrypt from "bcrypt";
 import { Op } from "sequelize";
-import { User, Candidate, Recruiter, Vendor, sequelize } from "../models";
+import { User, Candidate, Department, Recruiter, TeamRole, Vendor, sequelize } from "../models";
+import { viewerOf } from "../access/viewer";
 import { generateTokens, getJwtSecret } from "../utils/jwt";
 import { generateOTP, generateOTPExpiry, isOTPExpired, generateSecureToken } from "../utils/otp";
 import { sendOTPEmail, sendPasswordResetEmail } from "../utils/email";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { deleteStoredDocument } from "../services/storageService";
+import { assertMaySetUp, setUpAdministrator } from "../services/team/firstAdministrator";
+import { acceptInvitation, readInvitation } from "../services/team/invitations";
 import { runInBackground } from "../utils/background";
 import { logger } from "../utils/logger";
 import { AuthRequest, findSignedIn } from "../middleware/auth";
@@ -37,12 +40,20 @@ const nameOf = (profile: ReturnType<typeof profileOf>) => {
 
 const PROFILES = [
   { model: Candidate, as: "candidateProfile" },
-  { model: Recruiter, as: "recruiterProfile" },
+  {
+    model: Recruiter,
+    as: "recruiterProfile",
+    attributes: { exclude: ["invite_hash", "invite_expires_at"] },
+    include: [
+      { model: TeamRole, as: "teamRole" },
+      { model: Department, as: "department", attributes: ["id", "name"] },
+    ],
+  },
   { model: Vendor, as: "vendorProfile" },
 ];
 
 /** What the app knows about the person who is signed in. Load the user with PROFILES. */
-const signedInUser = (user: User) => ({
+const signedInUser = async (user: User) => ({
   id: user.id,
   email: user.email,
   role: user.role,
@@ -53,7 +64,9 @@ const signedInUser = (user: User) => ({
   created_at: user.created_at,
   updated_at: user.updated_at,
   last_login_at: user.last_login_at,
-  may: rulesFor(user.role),
+  /** Their role in the team, for people who are in it. */
+  team_role: user.recruiterProfile?.teamRole?.name ?? null,
+  may: rulesFor(await viewerOf(user)),
 });
 
 const signIn = (user: User) =>
@@ -95,6 +108,10 @@ const signupToken = (user: User) =>
 const isAddedByOthers = (user: User | null) =>
   !!user?.candidateProfile?.created_by && user.candidateProfile.created_by !== user.id;
 
+/** Whether an administrator asked this person to join and they haven't yet. */
+const isInvited = async (user_id: string) =>
+  (await Recruiter.count({ where: { user_id, invite_hash: { [Op.ne]: null } } })) > 0;
+
 // Sign up with OTP verification
 export const signup = asyncHandler(async (req: Request, res: Response) => {
   const { email, password, role, first_name, last_name, phone, company_name, contact_name } = req.body;
@@ -111,6 +128,10 @@ export const signup = asyncHandler(async (req: Request, res: Response) => {
   // Check if user already exists
   const existingUser = await User.findOne({ where: { email: email.toLowerCase() }, include: PROFILES });
   const addedByOthers = isAddedByOthers(existingUser);
+  // Signing up again would throw away the role and manager they were given.
+  if (existingUser && (await isInvited(existingUser.id))) {
+    throw createError("You've been invited with this address. Open the link in your invitation to join", 409);
+  }
   if (existingUser?.email_verified || (addedByOthers && role !== "candidate")) {
     throw createError("User already exists with this email", 409);
   }
@@ -147,7 +168,8 @@ export const signup = asyncHandler(async (req: Request, res: Response) => {
     if (role === "candidate") {
       await Candidate.create({ ...profile, created_by: created.id, first_name, last_name, phone }, { transaction });
     } else if (role === "recruiter") {
-      await Recruiter.create({ ...profile, first_name, last_name }, { transaction });
+      const usual = await TeamRole.findOne({ where: { is_default: true }, attributes: ["id"], transaction });
+      await Recruiter.create({ ...profile, first_name, last_name, role_id: usual?.id }, { transaction });
     } else if (role === "vendor") {
       await Vendor.create(
         {
@@ -226,10 +248,44 @@ export const verifyOTP = asyncHandler(async (req: Request, res: Response) => {
     success: true,
     message: "Email verified successfully",
     data: {
-      user: signedInUser(user),
+      user: await signedInUser(user),
       ...tokens,
     },
   });
+});
+
+/** Signs someone in who has just set up their account with a link instead of a code. */
+const enterAs = async (res: Response, userId: string, message: string) => {
+  const user = await User.findByPk(userId, { include: PROFILES, rejectOnEmpty: true });
+  res.json({ success: true, message, data: { user: await signedInUser(user), ...signIn(user) } });
+};
+
+export const getInvitation = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: { invitation: await readInvitation(req.body.key) } });
+});
+
+export const joinTeam = asyncHandler(async (req: Request, res: Response) => {
+  const { key, password, first_name, last_name } = req.body;
+  const details = { password: await hashPassword(password), first_name, last_name };
+  await enterAs(res, await acceptInvitation(key, details), "Welcome to the team");
+});
+
+export const checkSetup = asyncHandler(async (req: Request, res: Response) => {
+  await assertMaySetUp(req.body.key);
+  res.json({ success: true });
+});
+
+export const setUp = asyncHandler(async (req: Request, res: Response) => {
+  const { key, email, password, first_name, last_name } = req.body;
+  const userId = await setUpAdministrator({
+    key,
+    email,
+    first_name,
+    last_name,
+    password: await hashPassword(password),
+    opens: (user) => bcrypt.compare(password, user.password),
+  });
+  await enterAs(res, userId, "You are the administrator now");
 });
 
 // Resend OTP
@@ -276,7 +332,7 @@ export const loginWithOTP = asyncHandler(async (req: Request, res: Response) => 
     success: true,
     message: "Login successful",
     data: {
-      user: signedInUser(user),
+      user: await signedInUser(user),
       ...tokens,
     },
   });
@@ -333,7 +389,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     success: true,
     message: "Login successful",
     data: {
-      user: signedInUser(user),
+      user: await signedInUser(user),
       ...tokens,
     },
   });
@@ -499,7 +555,7 @@ export const getCurrentUserProfile = asyncHandler(async (req: AuthRequest, res: 
     success: true,
     message: "Profile fetched successfully",
     data: {
-      user: signedInUser(user),
+      user: await signedInUser(user),
       profile: profileData,
     },
   });

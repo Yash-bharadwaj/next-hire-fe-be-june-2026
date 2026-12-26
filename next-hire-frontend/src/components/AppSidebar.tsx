@@ -186,10 +186,9 @@ export const AppSidebar = () => {
   const accent = ACCENTS[role ?? ""] ?? ACCENTS.recruiter;
   const { mayOpen } = useAccess();
   const menu = sidebarFor(role, pathname);
-  const sections = menu.sections.map((section) => ({
-    ...section,
-    entries: section.entries.filter(({ url }) => mayOpen(url)),
-  }));
+  const sections = menu.sections
+    .map((section) => ({ ...section, entries: section.entries.filter(({ url }) => mayOpen(url)) }))
+    .filter(({ entries }) => entries.length > 0);
   const current = activeUrl(sections, pathname, search);
 
   useEffect(() => {

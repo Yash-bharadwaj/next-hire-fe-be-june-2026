@@ -14,6 +14,8 @@ export interface User {
   created_at: string;
   updated_at: string;
   last_login_at?: string | null;
+  /** The name of their role in the team. */
+  team_role?: string | null;
   /** The rules that let this person in, for menus, pages and buttons. */
   may?: string[];
 }
@@ -28,6 +30,20 @@ export interface SignupRequest {
   phone?: string;
   company_name?: string;
   contact_name?: string;
+}
+
+export interface InvitedPerson {
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+}
+
+/** From a link that holds its own proof. */
+export interface NewAccountRequest {
+  key: string;
+  password: string;
+  first_name: string;
+  last_name: string;
 }
 
 export interface SignupResponse {
@@ -109,6 +125,8 @@ export interface AuthContextType {
 
   // Actions
   signup: (data: SignupRequest) => Promise<SignupResponse>;
+  /** Signs in with an account that was just set up from a link. */
+  enterWith: (signIn: () => Promise<LoginResponse>) => Promise<void>;
   verifyOTP: (data: VerifyOTPRequest) => Promise<LoginResponse>;
   resendOTP: (data: ResendOTPRequest) => Promise<void>;
   login: (data: LoginRequest) => Promise<LoginResponse>;

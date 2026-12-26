@@ -5,6 +5,8 @@ import {
   LoginRequest,
   LoginOTPRequest,
   LoginResponse,
+  InvitedPerson,
+  NewAccountRequest,
   VerifyOTPRequest,
   ResendOTPRequest,
   ForgotPasswordRequest,
@@ -62,6 +64,27 @@ class AuthService {
   async loginWithOTP(data: LoginOTPRequest): Promise<LoginResponse> {
     const response = await apiClient.post<AuthReply>("/auth/login-otp/verify", data);
     return this.storeAuthData(response.data.data);
+  }
+
+  /** Whom an invitation is for. */
+  async readInvitation(key: string): Promise<InvitedPerson> {
+    return (await apiClient.post<{ invitation: InvitedPerson }>("/auth/invitation", { key })).data.data.invitation;
+  }
+
+  /** Opens the account of someone who was invited, and signs them in. */
+  async acceptInvitation(data: NewAccountRequest): Promise<LoginResponse> {
+    return this.storeAuthData((await apiClient.post<AuthReply>("/auth/invitation/accept", data)).data.data);
+  }
+
+  /** Fails when there is an administrator already, or the key is wrong. */
+  async checkSetup(key: string): Promise<true> {
+    await apiClient.post("/auth/set-up/check", { key });
+    return true;
+  }
+
+  /** Makes this account the first administrator, and signs in with it. */
+  async setUp(data: NewAccountRequest & { email: string }): Promise<LoginResponse> {
+    return this.storeAuthData((await apiClient.post<AuthReply>("/auth/set-up", data)).data.data);
   }
 
   /**

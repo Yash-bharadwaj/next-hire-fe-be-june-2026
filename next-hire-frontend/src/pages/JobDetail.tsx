@@ -231,6 +231,7 @@ const JobDetail = () => {
     );
   }
 
+  const mayManage = isAllowed(job, "job.manage");
   const currentJob = getJobView(job);
   const hourlyRate = averageHourlyRate(job);
   const assignedName = currentJob.assignedToName || currentJob.primaryRecruiterName;
@@ -258,7 +259,7 @@ const JobDetail = () => {
                 <ActionsMenuTrigger />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => navigate(`/dashboard/jobs/${job.id}/edit`)}>
+                <DropdownMenuItem disabled={!mayManage} onClick={() => navigate(`/dashboard/jobs/${job.id}/edit`)}>
                   <Pencil />
                   Edit Job
                 </DropdownMenuItem>
@@ -270,7 +271,7 @@ const JobDetail = () => {
                 <SoonMenuItem icon={Bot} label="Assign to AI Agent" />
               </DropdownMenuContent>
             </DropdownMenu>
-            {job.status === "active" && (
+            {job.status === "active" && mayManage && (
               <Button onClick={openManualSearch}>
                 <UserPlus />
                 Add Candidates
@@ -337,13 +338,14 @@ const JobDetail = () => {
           <SourcingFunnel
             submissions={submissions}
             onMove={handleMoveSubmission}
-            onAddCandidates={openManualSearch}
+            onAddCandidates={mayManage ? openManualSearch : undefined}
             onScore={handleScore}
           />
         </TabsContent>
 
         <TabsContent value="notes" className="space-y-6">
           <NotesPanel
+            canEdit={mayManage}
             title="Job Notes & Comments"
             description="Internal notes and feedback about this job"
             notes={normalizedJobNotes}
@@ -367,6 +369,7 @@ const JobDetail = () => {
 
         <TabsContent value="attachments" className="space-y-6">
           <DocumentsPanel
+            canEdit={mayManage}
             title="Job Attachments"
             documents={normalizedJobAttachments}
             onUpload={async (data) => {

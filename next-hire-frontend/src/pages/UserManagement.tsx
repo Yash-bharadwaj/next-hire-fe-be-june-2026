@@ -1,397 +1,211 @@
-import { StatCardGrid } from "@/components/shared/StatCard";
-import { sampleToast } from "@/lib/sampleToast";
-import { UserAvatar } from "@/components/shared/UserAvatar";
-import { useConfirm } from "@/hooks/use-confirm";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Building2, Crown, FileUp, Mail, MailPlus, Network, Plus, Shield, UserCheck, Users, UserX } from "lucide-react";
+import { RowActionsTrigger } from "@/components/ActionsMenuTrigger";
+import { BulkPeopleDialog, type BulkField } from "@/components/team/BulkPeopleDialog";
+import { ImportPeopleDialog } from "@/components/team/ImportPeopleDialog";
+import { PersonName } from "@/components/team/PersonName";
+import { usePersonActions } from "@/components/team/usePersonActions";
 import { ExportMenu } from "@/components/shared/ExportMenu";
-import { formatDate } from "@/lib/format";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { ValueFormDialog } from "@/components/shared/ValueFormDialog";
-import type { FormField } from "@/lib/valueForm";
-import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
-import { RowActionsTrigger, ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
-import { useState } from "react";
-import { emailEveryone } from "@/lib/bulk";
-import { SoonMenuItem } from "@/components/SoonMenuItem";
-import { Card, CardContent } from "@/components/ui/card";
+import { StatCardGrid } from "@/components/shared/StatCard";
+import { ErrorState } from "@/components/shared/States";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { TableSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { DataGrid, type DataGridColumn } from "@/components/ui/data-grid";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
-import {
-  Plus,
-  Users,
-  UserCheck,
-  UserX,
-  Shield,
-  Crown,
-  Eye,
-  Pencil,
-  Trash2,
-  Mail,
-  Import,
-  Bot,
-  RotateCcw,
-  Activity,
-  TrendingUp,
-} from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
-import usersData from "@/data/users.json";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { usePeople } from "@/hooks/useTeam";
+import { emailEveryone } from "@/lib/bulk";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { getStatus } from "@/lib/status";
+import { levelLabel, teamUrls } from "@/lib/team";
+import type { Member } from "@/services/teamService";
 
-type SampleUser = (typeof usersData.users)[number] & { userType?: string; organization?: string };
+/** The table searches, sorts and filters on plain values. */
+const toRow = (person: Member) => ({
+  ...person,
+  role: person.role?.name ?? null,
+  department: person.department?.name ?? null,
+  manager: person.manager?.name ?? null,
+  level: person.level === null ? null : levelLabel(person.level),
+  status: getStatus("user", person.status).label,
+  person,
+});
+type Row = ReturnType<typeof toRow>;
 
-const toOptions = (names: string[]) => names.map((name) => ({ value: name, label: name }));
+/** The cards above the table, each with the filter it sets. */
+const VIEWS = [
+  { id: "all", title: "Total Users", icon: Users, tone: "blue", filters: {} },
+  { id: "active", title: "Active", icon: UserCheck, tone: "green", filters: { status: ["Active"] } },
+  { id: "invited", title: "Invited", icon: MailPlus, tone: "amber", filters: { status: ["Invited"] } },
+  { id: "deactivated", title: "Deactivated", icon: UserX, tone: "gray", filters: { status: ["Deactivated"] } },
+  { id: "administrators", title: "Administrators", icon: Crown, tone: "purple", filters: { role: ["Administrator"] } },
+] as const;
 
-const USER_FIELDS: FormField[] = [
-  { name: "name", label: "Full Name", required: true, placeholder: "Enter full name" },
-  { name: "email", label: "Email Address", type: "email", required: true, placeholder: "Enter email address" },
-  {
-    name: "role",
-    label: "Role",
-    type: "select",
-    required: true,
-    options: toOptions(["Administrator", "HR Manager", "Recruiter", "Account Manager", "Team Lead"]),
-  },
-  { name: "status", label: "Status", type: "select", options: toOptions(["Active", "Inactive"]) },
-  {
-    name: "userType",
-    label: "User Type",
-    type: "select",
-    options: toOptions([
-      "Recruiter",
-      "Hiring Manager/Account manager (Light users)",
-      "Client",
-      "Vendor",
-      "Candidate",
-      "Employee",
-    ]),
-  },
-  {
-    name: "organization",
-    label: "Organization",
-    type: "select",
-    options: toOptions([
-      "Executive Team",
-      "Human Resources",
-      "Engineering",
-      "Sales",
-      "Marketing",
-      "Finance",
-      "Operations",
-    ]),
-  },
+const countIn = (rows: Row[], filters: Record<string, readonly string[]>) =>
+  rows.filter((row) => Object.entries(filters).every(([field, values]) => values.includes(row[field as "status"])))
+    .length;
+
+const EXPORT_COLUMNS = [
+  { header: "First Name", accessor: (row: Row) => row.first_name },
+  { header: "Last Name", accessor: (row: Row) => row.last_name },
+  { header: "Email", accessor: (row: Row) => row.email },
+  { header: "Phone", accessor: (row: Row) => row.phone },
+  { header: "Job Title", accessor: (row: Row) => row.job_title },
+  { header: "Role", accessor: (row: Row) => row.role },
+  { header: "Department", accessor: (row: Row) => row.department },
+  { header: "Reports To", accessor: (row: Row) => row.manager },
+  { header: "Level", accessor: (row: Row) => row.level },
+  { header: "Status", accessor: (row: Row) => row.status },
+  { header: "Last Sign In", accessor: (row: Row) => row.last_login_at && formatDateTime(row.last_login_at) },
+];
+
+const BULK_ACTIONS: { field: BulkField; label: string; icon: typeof Shield }[] = [
+  { field: "role_id", label: "Role", icon: Shield },
+  { field: "department_id", label: "Department", icon: Building2 },
+  { field: "manager_id", label: "Reports To", icon: Network },
 ];
 
 const UserManagement = () => {
-  const confirm = useConfirm();
-  const navigate = useNavigate();
-  const { users } = usersData;
-  const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({});
-  /** The person being edited, or "new" while adding one. */
-  const [editing, setEditing] = useState<SampleUser | "new" | null>(null);
+  const { data, loading, missing, error, refresh } = usePeople();
+  const { menuFor, dialogs, addPerson } = usePersonActions();
+  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("all");
+  const [bulk, setBulk] = useState<{ field: BulkField; people: Member[] } | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  // From a link to everyone with one role.
+  const askedRole = useSearchParams()[0].get("role");
+  const rows = useMemo(() => (data ?? []).map(toRow), [data]);
 
-  const handleDeleteUser = async (user: SampleUser) => {
-    if (
-      !(await confirm({
-        title: `Move ${user.name} to the trash?`,
-        description: "They can no longer sign in.",
-        confirmText: "Move to Trash",
-        variant: "destructive",
-      }))
-    )
-      return;
-    sampleToast(`User "${user.name}" moved to trash`);
-  };
-
-  const exportOptions = {
-    fetchRows: async () => users,
-    columns: [
-      { header: "Name", accessor: (row: SampleUser) => row.name },
-      { header: "Email", accessor: (row: SampleUser) => row.email },
-      { header: "Role", accessor: (row: SampleUser) => row.role },
-      { header: "Status", accessor: (row: SampleUser) => row.status },
-      { header: "Joined", accessor: (row: SampleUser) => row.joinedDate },
-      { header: "Last Sign In", accessor: (row: SampleUser) => row.lastSignIn },
-    ],
-    fileName: "users",
-    name: "Users",
-  };
-
-  const totalUsers = users.length;
-  const activeUsers = users.filter((user) => user.status === "Active").length;
-  const inactiveUsers = users.filter((user) => user.status === "Inactive").length;
-  const administrators = users.filter((user) => user.role === "Administrator").length;
-  const trashedUsers = users.filter((user) => user.trashed).length;
-
-  const handleActiveUsersClick = () => {
-    setActiveFilters({
-      status: ["Active"],
-    });
-  };
-
-  const handleInactiveUsersClick = () => {
-    setActiveFilters({
-      status: ["Inactive"],
-    });
-  };
-
-  const handleAdminsClick = () => {
-    setActiveFilters({
-      role: ["Administrator"],
-    });
-  };
-
-  const handleTrashedClick = () => {
-    setActiveFilters({
-      trashed: ["true"],
-    });
-  };
-
-  const navigationCards = [
+  const columns: DataGridColumn<Row>[] = [
     {
-      title: "Total Users",
-      value: totalUsers.toString(),
-      icon: Users,
-      tone: "blue" as const,
-      onClick: () => setActiveFilters({}),
-    },
-    {
-      title: "Active Users",
-      value: activeUsers.toString(),
-      icon: UserCheck,
-      tone: "green" as const,
-      onClick: handleActiveUsersClick,
-    },
-    {
-      title: "Inactive Users",
-      value: inactiveUsers.toString(),
-      icon: UserX,
-      tone: "amber" as const,
-      onClick: handleInactiveUsersClick,
-    },
-    {
-      title: "Administrators",
-      value: administrators.toString(),
-      icon: Crown,
-      tone: "purple" as const,
-      onClick: handleAdminsClick,
-    },
-    {
-      title: "Trashed",
-      value: trashedUsers.toString(),
-      icon: Trash2,
-      tone: "red" as const,
-      onClick: handleTrashedClick,
-    },
-  ];
-
-  const columns: DataGridColumn<SampleUser>[] = [
-    {
-      field: "id",
-      headerName: "ID",
-      width: 110,
-    },
-    {
-      field: "user",
+      field: "name",
       headerName: "User",
       width: 250,
-      renderCell: (row) => (
-        <div className="flex items-center gap-3">
-          <UserAvatar name={row.name} />
-          <div className="flex flex-col">
-            <Link
-              to={`/dashboard/users/${row.id}`}
-              className="font-medium text-blue-600 hover:text-blue-800 hover:underline"
-            >
-              {row.name}
-            </Link>
-            <span className="text-muted-foreground text-xs">{row.email}</span>
-          </div>
-        </div>
-      ),
+      filterable: false,
+      renderCell: ({ person }) => <PersonName person={person} detail={person.email} />,
     },
+    { field: "email", headerName: "Email", width: 220, hidden: true, filterable: false },
+    { field: "job_title", headerName: "Job Title", width: 180 },
+    { field: "role", headerName: "Role", width: 140 },
+    { field: "department", headerName: "Department", width: 160 },
     {
-      field: "role",
-      headerName: "Role",
-      width: 120,
-      renderCell: (row) => (
-        <ToneBadge
-          tone={
-            row.role === "Administrator" || row.role === "admin" ? "purple" : row.role === "Customer" ? "blue" : "gray"
-          }
-        >
-          {row.role}
-        </ToneBadge>
-      ),
+      field: "manager",
+      headerName: "Reports To",
+      width: 160,
+      link: ({ person }) => (person.manager ? teamUrls.person(person.manager.id) : undefined),
     },
-    {
-      field: "organization",
-      headerName: "Organization",
-      width: 150,
-    },
+    { field: "level", headerName: "Level", width: 80, whole: true },
     {
       field: "status",
       headerName: "Status",
-      width: 100,
-      renderCell: (row) => {
-        if (row.trashed) {
-          return (
-            <div className="flex items-center gap-2">
-              <StatusBadge kind="user" value={"trashed"} />
-            </div>
-          );
-        }
-        return <StatusBadge kind="user" value={row.status} />;
-      },
+      width: 110,
+      renderCell: ({ person }) => <StatusBadge kind="user" value={person.status} />,
     },
     {
-      field: "joinedDate",
-      headerName: "Joined",
-      width: 100,
-      format: (row) => formatDate(row.joinedDate),
-    },
-    {
-      field: "lastSignIn",
+      field: "last_login_at",
       headerName: "Last Sign In",
-      width: 120,
-      format: (row) => row.lastSignIn && formatDate(row.lastSignIn),
+      width: 130,
+      whole: true,
+      filterable: false,
+      format: ({ last_login_at }) => last_login_at && formatDate(last_login_at),
     },
+    { field: "phone", headerName: "Phone", width: 140, hidden: true, filterable: false },
     {
       field: "actions",
       headerName: "Actions",
       width: 80,
       sortable: false,
       filterable: false,
-      renderCell: (row) => (
+      sticky: "right",
+      renderCell: ({ person }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <RowActionsTrigger />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => navigate(`/dashboard/users/${row.id}`)}>
-              <Eye />
-              View Details
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setEditing(row)}>
-              <Pencil />
-              Edit User
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => emailEveryone([row.email])}>
-              <Mail />
-              Send Email
-            </DropdownMenuItem>
-            <SoonMenuItem icon={Shield} label="Permissions" />
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={() => handleDeleteUser(row)}>
-              <Trash2 />
-              {row.trashed ? "Delete Permanently" : "Move to Trash"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
+          <DropdownMenuContent align="end">{menuFor(person)}</DropdownMenuContent>
         </DropdownMenu>
       ),
     },
   ];
 
+  const exportAll = { columns: EXPORT_COLUMNS, fileName: "users", name: "Users" };
+  const filters = (view === "all" && askedRole
+    ? { role: [askedRole] }
+    : VIEWS.find(({ id }) => id === view)!.filters) as unknown as Record<string, string[]>;
+
   return (
     <div className="space-y-4">
-      {/* Header */}
       <PageHeader
-        title="User Management"
+        title="Users"
+        description="Everyone in your team, what they may do and who they report to"
         actions={
           <>
-            <ExportMenu {...exportOptions} />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <ActionsMenuTrigger />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <SoonMenuItem icon={UserCheck} label="Activate Selected" />
-                <SoonMenuItem icon={UserX} label="Deactivate Selected" />
-                <SoonMenuItem icon={Activity} label="Change Role" />
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate("/dashboard/settings?tab=application-usage")}>
-                  <TrendingUp />
-                  Monitor Application Usage
-                </DropdownMenuItem>
-                <SoonMenuItem icon={RotateCcw} label="Mass Changes" />
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button>
-                  <Plus />
-                  <span className="hidden sm:inline">Add User</span>
-                  <span className="sm:hidden">Add</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setEditing("new")}>
-                  <Pencil />
-                  Manual User
-                </DropdownMenuItem>
-                <SoonMenuItem icon={Import} label="Import from CSV" />
-                <SoonMenuItem icon={Bot} label="AI Assistant" />
-                <SoonMenuItem icon={Mail} label="Invite via Email" />
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <ExportMenu {...exportAll} fetchRows={() => rows} />
+            <Button variant="outline" onClick={() => setIsImporting(true)}>
+              <FileUp />
+              Import
+            </Button>
+            <Button onClick={() => addPerson()}>
+              <Plus />
+              Add User
+            </Button>
           </>
         }
       />
 
-      {/* Navigation Cards */}
-      <StatCardGrid cards={navigationCards} />
+      <StatCardGrid
+        activeId={view}
+        loading={loading}
+        missing={missing}
+        cards={VIEWS.map(({ id, title, icon, tone, filters }) => ({
+          id,
+          title,
+          icon,
+          tone,
+          value: countIn(rows, filters),
+          onClick: () => setView(id),
+        }))}
+      />
 
-      {editing && (
-        <ValueFormDialog
-          {...(editing === "new"
-            ? {
-                title: "Add User",
-                description: "They sign in with the email address you enter.",
-                confirmText: "Add User",
-                record: { status: "Active" },
-              }
-            : {
-                title: "Edit User",
-                description: "Change this person's details, role or access.",
-                confirmText: "Update User",
-                record: editing,
-              })}
-          fields={USER_FIELDS}
-          onSave={() => {
-            sampleToast(editing === "new" ? "User created" : "User updated");
-            setEditing(null);
-          }}
-          onClose={() => setEditing(null)}
-        />
+      {dialogs}
+      {bulk && <BulkPeopleDialog {...bulk} onClose={() => setBulk(null)} />}
+      {isImporting && <ImportPeopleDialog onClose={() => setIsImporting(false)} />}
+
+      {loading && <TableSkeleton label="Loading users" />}
+      {missing && <ErrorState title="Couldn't load the users" message={error} onRetry={refresh} />}
+      {data && (
+        <Card className="overflow-hidden border-border shadow-sm">
+          <CardContent className="p-0">
+            <DataGrid
+              rows={rows}
+              columns={columns}
+              initialFilters={filters}
+              bulkActions={(selected) => (
+                <>
+                  {BULK_ACTIONS.map(({ field, label, icon: Icon }) => (
+                    <Button
+                      key={field}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setBulk({ field, people: selected.map(({ person }) => person) })}
+                    >
+                      <Icon />
+                      {label}
+                    </Button>
+                  ))}
+                  <Button variant="outline" size="sm" onClick={() => emailEveryone(selected.map(({ email }) => email))}>
+                    <Mail />
+                    Email
+                  </Button>
+                  <ExportMenu {...exportAll} fetchRows={() => selected} />
+                </>
+              )}
+            />
+          </CardContent>
+        </Card>
       )}
-
-      {/* Data Table */}
-      <Card className="border-border shadow-sm overflow-hidden">
-        <CardContent className="p-0">
-          <DataGrid
-            rows={users}
-            columns={columns}
-            initialFilters={activeFilters}
-            bulkActions={(selected) => (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => emailEveryone(selected.map((person) => person.email))}
-                >
-                  <Mail />
-                  Email
-                </Button>
-                <ExportMenu {...exportOptions} fetchRows={() => selected} />
-              </>
-            )}
-          />
-        </CardContent>
-      </Card>
     </div>
   );
 };

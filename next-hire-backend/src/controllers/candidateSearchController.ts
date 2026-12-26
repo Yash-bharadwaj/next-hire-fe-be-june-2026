@@ -264,7 +264,7 @@ export const getCandidateDetails = asyncHandler(async (req: AuthRequest, res: Re
         model: Job,
         as: "job",
         attributes: ["id", "job_id", "title", "company_name", "status"],
-        where: jobStaffScope(req.user?.userId),
+        where: jobStaffScope(req.user!),
       },
     ],
     order: [["submitted_at", "DESC"]],

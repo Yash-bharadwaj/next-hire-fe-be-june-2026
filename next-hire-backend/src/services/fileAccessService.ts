@@ -1,7 +1,9 @@
 import { Model, ModelStatic, Op, WhereOptions } from "sequelize";
 import { BusinessPartner, Candidate, CandidateResume, Interview, Job, Placement, Submission } from "../models";
-import type { RecordRule, Viewer } from "../access/records";
+import { mayUse } from "../access/permissions";
+import type { RecordRule } from "../access/records";
 import { RULES } from "../access/rules";
+import type { Viewer } from "../access/viewer";
 import { createError } from "../middleware/errorHandler";
 import { isExternalUrl, toStoredKey } from "./storageService";
 import type { StoredAttachment } from "../types/records";
@@ -46,7 +48,7 @@ export const canAccessFile = async (viewer: Viewer, key: string): Promise<boolea
   ];
 
   // The candidate pool, including résumés, is shared by all recruiters.
-  if (role === "recruiter" && candidateIds.length > 0) return true;
+  if (role === "recruiter" && candidateIds.length > 0 && mayUse(viewer, "candidate.view")) return true;
 
   if (role === "candidate" || role === "vendor") {
     const mine = role === "candidate" ? { user_id: userId } : { created_by: userId };
@@ -66,8 +68,8 @@ export const canAccessFile = async (viewer: Viewer, key: string): Promise<boolea
     (await opensOne(RULES["submission.view"], await findByAttachment(Submission, key))) ||
     (await opensOne(RULES["interview.view"], await findByAttachment(Interview, key))) ||
     (await opensOne(RULES["placement.view"], await findByAttachment(Placement, key))) ||
-    (await opensOne(RULES["job.manage"], await findByAttachment(Job, key))) ||
-    (await opensOne(RULES["client.manage"], await findByAttachment(BusinessPartner, key)))
+    (await opensOne(RULES["job.openAsStaff"], await findByAttachment(Job, key))) ||
+    (await opensOne(RULES["client.view"], await findByAttachment(BusinessPartner, key)))
   );
 };
 

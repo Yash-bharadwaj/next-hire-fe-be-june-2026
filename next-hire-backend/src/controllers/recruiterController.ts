@@ -32,6 +32,7 @@ import { runInBackground } from "../utils/background";
 import { editableFields } from "../access/fields";
 import { assertRecruiters } from "../access/people";
 import { RULES } from "../access/rules";
+import { coveredBy } from "../access/viewer";
 import { assertMayAssignJob, jobStaffScope, quietJobScope } from "../utils/jobPermissions";
 import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachments";
 import { createNoteHandlers } from "../utils/noteHandlers";
@@ -133,7 +134,7 @@ export const getProfile = asyncHandler(async (req: AuthenticatedRequest, res: Re
 // Update recruiter profile
 export const updateProfile = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user?.userId;
-  const { first_name, last_name, phone, company_name, company_website, job_title, department, bio } = req.body;
+  const { first_name, last_name, phone, company_name, company_website, job_title, bio } = req.body;
 
   const recruiter = await Recruiter.findOne({ where: { user_id: userId } });
   if (!recruiter) {
@@ -147,7 +148,6 @@ export const updateProfile = asyncHandler(async (req: AuthenticatedRequest, res:
     company_name,
     company_website,
     job_title,
-    department,
     bio,
   });
 
@@ -328,14 +328,13 @@ export const createJob = asyncHandler(async (req: AuthenticatedRequest, res: Res
 // Update a job
 export const updateJob = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const { jobId } = req.params;
-  const userId = req.user?.userId;
 
   const job = await Job.findByPk(jobId);
   if (!job) {
     throw createError("Job not found", 404);
   }
 
-  assertMayAssignJob(job, userId, req.body.assigned_to);
+  assertMayAssignJob(job, req.user, req.body.assigned_to);
   const updateData: Record<string, unknown> = editableFields("job", req.body);
 
   // Keep company_name in sync with the selected client (see createJob).
@@ -389,7 +388,7 @@ const buildJobListWhere = (req: AuthenticatedRequest, filterConditions: Conditio
   // Every condition is a separate AND entry, so a search or filter can only
   // narrow what the person may see, never replace it.
   const conditions: Conditions[] = [
-    created_by_me === "true" ? { created_by: userId } : jobStaffScope(userId),
+    created_by_me === "true" ? { created_by: userId } : jobStaffScope(req.user!),
     ...filterConditions,
   ];
   if (quiet === "true") conditions.push(quietJobScope());
@@ -403,7 +402,7 @@ const buildJobListWhere = (req: AuthenticatedRequest, filterConditions: Conditio
 // List jobs with filters and pagination
 export const listJobs = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   if (req.query.facet) {
-    const options = await getFacetOptions(Job, jobListFields, String(req.query.facet), jobStaffScope(req.user?.userId));
+    const options = await getFacetOptions(Job, jobListFields, String(req.query.facet), jobStaffScope(req.user!));
     res.json({ success: true, data: { options } });
     return;
   }
@@ -437,9 +436,7 @@ export const listJobs = asyncHandler(async (req: AuthenticatedRequest, res: Resp
 // listJobs' default view), not just the current page of results - otherwise
 // these silently undercount once there are more jobs than one page.
 export const getJobStats = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const userId = req.user?.userId;
-
-  const scopeWhere = jobStaffScope(userId);
+  const scopeWhere = jobStaffScope(req.user!);
 
   const [myJobs, activeJobs, onHoldJobs, highPriorityJobs, quietJobs, totalSubmissions] = await Promise.all([
     Job.count({ where: scopeWhere }),
@@ -1157,7 +1154,7 @@ export const listTasks = asyncHandler(async (req: AuthenticatedRequest, res: Res
   } else if (assigned_to_me === "true") {
     whereConditions.assigned_to = userId;
   } else {
-    whereConditions[Op.or] = [{ assigned_to: userId }, { created_by: userId }];
+    Object.assign(whereConditions, coveredBy(req.user!, "assigned_to", "created_by"));
   }
 
   if (status) {

@@ -82,7 +82,7 @@ export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response
   // Role-based filtering
   const andConditions: Conditions[] = [];
   if (userRole === "recruiter") {
-    andConditions.push(interviewScope(userId));
+    andConditions.push(interviewScope(req.user!));
   } else if (userRole === "candidate") {
     // Candidates see their own interviews
     whereConditions["$submission.candidate.user_id$"] = userId;
@@ -695,7 +695,7 @@ export const getInterviewStats = asyncHandler(async (req: AuthRequest, res: Resp
   const include: IncludeOptions = { model: Submission, as: "submission", attributes: [], required: true };
   if (userRole === "recruiter") {
     include.include = [{ model: Job, as: "job", attributes: [], required: true }];
-    where = interviewScope(userId);
+    where = interviewScope(req.user!);
   } else if (userRole === "candidate") {
     include.include = [
       { model: Candidate, as: "candidate", attributes: [], required: true, where: { user_id: userId } },

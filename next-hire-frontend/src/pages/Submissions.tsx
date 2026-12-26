@@ -1,3 +1,4 @@
+import { Allowed } from "@/components/shared/Allowed";
 import { useAccess } from "@/hooks/useAccess";
 import { isAllowed } from "@/lib/access";
 import { CardListSkeleton, Loaded } from "@/components/Skeletons";
@@ -206,10 +207,12 @@ const Submissions = () => {
                     <SoonMenuItem icon={ListChecks} label="Mass Changes" />
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button onClick={() => setNewSubmissionJobId("")}>
-                  <Plus />
-                  Create Submission
-                </Button>
+                <Allowed rule="job.manage">
+                  <Button onClick={() => setNewSubmissionJobId("")}>
+                    <Plus />
+                    Create Submission
+                  </Button>
+                </Allowed>
               </>
             )}
           </>

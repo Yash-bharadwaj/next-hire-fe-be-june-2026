@@ -1,3 +1,4 @@
+import { Allowed } from "@/components/shared/Allowed";
 import { ALL } from "@/components/shared/FilterBar";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { AllowedRowsButton, DeleteSelectedButton } from "@/components/shared/AllowedRowsButton";
@@ -477,13 +478,17 @@ const Jobs = () => {
       sticky: "right",
       renderCell: (row) => (
         <div className="flex items-center gap-1">
-          <IconButton
-            label="Find Matching Candidates"
-            icon={Sparkles}
-            size="icon-xs"
-            onClick={() => handleFindMatches(row.id)}
-          />
-          <IconButton label="Edit" icon={Pencil} size="icon-xs" onClick={() => handleEditJob(row.id)} />
+          {isAllowed(row, "job.manage") && (
+            <IconButton
+              label="Find Matching Candidates"
+              icon={Sparkles}
+              size="icon-xs"
+              onClick={() => handleFindMatches(row.id)}
+            />
+          )}
+          {isAllowed(row, "job.manage") && (
+            <IconButton label="Edit" icon={Pencil} size="icon-xs" onClick={() => handleEditJob(row.id)} />
+          )}
           {isAllowed(row, "job.delete") && (
             <IconButton label="Delete" icon={Trash2} size="icon-xs" danger onClick={() => handleDeleteJob(row.id)} />
           )}
@@ -519,33 +524,35 @@ const Jobs = () => {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button>
-                  <Plus />
-                  <span>Create Job</span>
-                  <ChevronDown />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => navigate("/dashboard/jobs/new")}>
-                  <Pencil />
-                  Manual Job
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setJobImport("file")}>
-                  <Import />
-                  Import From File
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setJobImport("assistant")}>
-                  <Bot />
-                  AI Assistant
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setJobImport("email")}>
-                  <Mail />
-                  From Email
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Allowed rule="job.create">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button>
+                    <Plus />
+                    <span>Create Job</span>
+                    <ChevronDown />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => navigate("/dashboard/jobs/new")}>
+                    <Pencil />
+                    Manual Job
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setJobImport("file")}>
+                    <Import />
+                    Import From File
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setJobImport("assistant")}>
+                    <Bot />
+                    AI Assistant
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setJobImport("email")}>
+                    <Mail />
+                    From Email
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </Allowed>
           </>
         }
       />
@@ -566,9 +573,11 @@ const Jobs = () => {
 
               title="No jobs found"
               action={
-                <Button onClick={() => navigate("/dashboard/jobs/new")} className="mt-3">
-                  Create Job
-                </Button>
+                <Allowed rule="job.create">
+                  <Button onClick={() => navigate("/dashboard/jobs/new")} className="mt-3">
+                    Create Job
+                  </Button>
+                </Allowed>
               }
             />
           ) : (
@@ -582,17 +591,17 @@ const Jobs = () => {
                     <UserCheck />
                     Assign to recruiter
                   </AllowedRowsButton>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setSelectedJobs(jobs);
+                  <AllowedRowsButton
+                    rows={jobs}
+                    rule="job.manage"
+                    onClick={(allowed) => {
+                      setSelectedJobs(allowed);
                       setBulkEdit("status");
                     }}
                   >
                     <Activity />
                     Change Status
-                  </Button>
+                  </AllowedRowsButton>
                   <ExportMenu {...exportOptions} fetchRows={() => jobs} />
                   <DeleteSelectedButton rows={jobs} rule="job.delete" onDelete={handleBulkDelete} />
                 </>

@@ -165,6 +165,8 @@ const BusinessPartnerDetail = () => {
     { label: "Total Contacts", value: String(detailStats?.totalContacts ?? "—") },
   ];
 
+  const mayManage = isAllowed(partner, "client.manage");
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -200,7 +202,7 @@ const BusinessPartnerDetail = () => {
                 <ActionsMenuTrigger />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => setShowEditDialog(true)}>
+                <DropdownMenuItem disabled={!mayManage} onClick={() => setShowEditDialog(true)}>
                   <Pencil />
                   Edit Partner
                 </DropdownMenuItem>
@@ -209,7 +211,7 @@ const BusinessPartnerDetail = () => {
                   <Newspaper />
                   What's New
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setReassigning(true)}>
+                <DropdownMenuItem disabled={!mayManage} onClick={() => setReassigning(true)}>
                   <UserCog />
                   Change Assignment
                 </DropdownMenuItem>
@@ -255,6 +257,7 @@ const BusinessPartnerDetail = () => {
           <PartnerContactsTab
             partnerId={partner.id}
             contacts={contacts}
+            canEdit={mayManage}
             loading={loadingPart.contacts}
             onChanged={() => {
               refreshContacts();
@@ -277,6 +280,7 @@ const BusinessPartnerDetail = () => {
 
         <TabsContent value="documents">
           <DocumentsPanel
+            canEdit={mayManage}
             title="Partner Documents"
             documents={partner.attachments || []}
             onUpload={async (data) => {
@@ -292,6 +296,7 @@ const BusinessPartnerDetail = () => {
 
         <TabsContent value="notes">
           <NotesPanel
+            canEdit={mayManage}
             title="Partner Notes"
             description="Notes and feedback about this business relationship"
             notes={partner.notes_history || []}

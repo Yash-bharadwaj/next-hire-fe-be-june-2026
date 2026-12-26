@@ -1,4 +1,6 @@
-import type { RecordRule, Role, Viewer } from "./records";
+import { permissionFor } from "./permissionList";
+import { hasPermission, type RecordRule } from "./records";
+import type { Viewer } from "./viewer";
 import { RULES, type Audience, type RuleName } from "./rules";
 
 type Sent = Record<string, unknown> & { id: string };
@@ -6,20 +8,29 @@ type NamedRule = [name: RuleName, rule: RecordRule];
 
 const entries = Object.entries(RULES) as [RuleName, Audience][];
 
-/** What a person with this role may do at all. For rules about records it also takes the right record. */
-export const rulesFor = (role: Role): RuleName[] =>
-  entries
-    .filter(([, audience]) => {
-      if (typeof audience === "string") return true;
-      return ("roles" in audience ? audience.roles : audience).includes(role);
-    })
-    .map(([name]) => name);
+entries.forEach(([name, audience]) => {
+  if (typeof audience !== "string" && "roles" in audience) audience.permission = permissionFor(name);
+});
+
+/** Whether a rule admits this person at all. One about records also takes the right record. */
+export const mayUse = (viewer: Viewer, name: RuleName): boolean => {
+  const audience: Audience = RULES[name];
+  if (typeof audience === "string") return true;
+  const roles = "roles" in audience ? audience.roles : audience;
+  return roles.includes(viewer.role) && hasPermission(viewer, permissionFor(name));
+};
+
+export const rulesFor = (viewer: Viewer): RuleName[] =>
+  entries.filter(([name]) => mayUse(viewer, name)).map(([name]) => name);
+
+/** Rules about reading. */
+const READS = /\.(view|openAsStaff|listOfJob)$/;
 
 /** The rules about each kind of record, by the names that kind has in responses. */
 const RULES_BY_NAME = new Map<string, NamedRule[]>();
 entries.forEach(([name, audience]) => {
   // Whoever is sent a record may see it, so there is nothing to tell about that.
-  if (typeof audience === "string" || !("roles" in audience) || name.endsWith(".view")) return;
+  if (typeof audience === "string" || !("roles" in audience) || READS.test(name)) return;
   audience.sentAs.forEach((key) => RULES_BY_NAME.set(key, [...(RULES_BY_NAME.get(key) ?? []), [name, audience]]));
 });
 

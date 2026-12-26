@@ -9,6 +9,7 @@ import {
   AuthContextType,
   SignupRequest,
   LoginRequest,
+  LoginResponse,
   LoginOTPRequest,
   VerifyOTPRequest,
   ResendOTPRequest,
@@ -120,6 +121,22 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       } catch (error) {
         toast.error(getErrorMessage(error, "Couldn't check the code"));
         throw error;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [setUserData],
+  );
+
+  const enterWith = useCallback(
+    async (signIn: () => Promise<LoginResponse>) => {
+      setIsLoading(true);
+      try {
+        const response = await signIn();
+        // Somebody else may have been signed in on this device.
+        queryClient.clear();
+        setUserData(response.user);
+        setToken(response.token);
       } finally {
         setIsLoading(false);
       }
@@ -265,6 +282,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       // Actions
       signup,
+      enterWith,
       verifyOTP,
       resendOTP,
       login,
@@ -284,6 +302,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       user,
       token,
       isLoading,
+      enterWith,
       signup,
       verifyOTP,
       resendOTP,

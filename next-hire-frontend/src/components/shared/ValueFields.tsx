@@ -5,6 +5,7 @@ import { RemovableChip } from "@/components/shared/RemovableChip";
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import { StarRating } from "@/components/shared/StarRating";
 import { TagInput } from "@/components/shared/TagInput";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { FormField, FormValue, FormValues } from "@/lib/valueForm";
@@ -62,6 +63,16 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
             options={field.options ?? []}
           />
         );
+      case "search":
+        return (
+          <Combobox
+            value={value}
+            onChange={change}
+            disabled={disabled}
+            placeholder={`Select ${field.label.toLowerCase()}`}
+            options={field.options ?? []}
+          />
+        );
       case "rating":
         return (
           <StarRating value={Number(value)} onChange={disabled ? undefined : (rating) => change(`${rating || ""}`)} />
@@ -103,7 +114,7 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
   };
 
   const renderField = (field: FormField) => (
-    <Field key={field.name} label={field.label} required={!disabled && field.required}>
+    <Field key={field.name} label={field.label} required={!disabled && field.required} hint={field.hint}>
       {renderControl(field)}
     </Field>
   );

@@ -141,7 +141,7 @@ router.get("/stats", "client.list", getBusinessPartnerStats);
 router.get("/", "client.list", paginationValidation, validate, getBusinessPartners);
 
 // Get a single business partner by ID
-router.get("/:id", "client.manage", businessPartnerIdValidation, validate, getBusinessPartnerById);
+router.get("/:id", "client.view", businessPartnerIdValidation, validate, getBusinessPartnerById);
 
 // Create a new business partner
 router.post("/", "client.create", createBusinessPartnerValidation, validate, createBusinessPartner);
@@ -156,7 +156,7 @@ router.delete("/:id", "client.delete", businessPartnerIdValidation, validate, de
 router.get("/:id/contacts", "client.contacts", businessPartnerIdValidation, validate, getBusinessPartnerContacts);
 
 // Add a contact to a business partner
-router.post("/:id/contacts", "client.contacts", createContactValidation, validate, createBusinessPartnerContact);
+router.post("/:id/contacts", "client.addContact", createContactValidation, validate, createBusinessPartnerContact);
 
 // Edit/delete a contact
 router.put(
@@ -169,16 +169,10 @@ router.put(
 router.delete("/:id/contacts/:contactId", "client.manage", contactIdValidation, validate, deleteBusinessPartnerContact);
 
 // Real per-partner metrics, activity feed, and revenue trend
-router.get("/:id/detail-stats", "client.manage", businessPartnerIdValidation, validate, getBusinessPartnerDetailStats);
-router.get("/:id/activity", "client.manage", businessPartnerIdValidation, validate, getBusinessPartnerActivity);
-router.get(
-  "/:id/revenue-trend",
-  "client.manage",
-  businessPartnerIdValidation,
-  validate,
-  getBusinessPartnerRevenueTrend,
-);
-router.get("/:id/jobs", "client.manage", businessPartnerIdValidation, validate, getBusinessPartnerJobs);
+router.get("/:id/detail-stats", "client.view", businessPartnerIdValidation, validate, getBusinessPartnerDetailStats);
+router.get("/:id/activity", "client.view", businessPartnerIdValidation, validate, getBusinessPartnerActivity);
+router.get("/:id/revenue-trend", "client.view", businessPartnerIdValidation, validate, getBusinessPartnerRevenueTrend);
+router.get("/:id/jobs", "client.view", businessPartnerIdValidation, validate, getBusinessPartnerJobs);
 
 // Notes
 router.post("/:id/notes", "client.manage", addNoteValidation, validate, addBusinessPartnerNote);

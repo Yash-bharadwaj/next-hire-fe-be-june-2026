@@ -137,6 +137,8 @@ export const STATUS = {
   }),
   user: define({
     active: ["Active", "green"],
+    invited: ["Invited", "yellow"],
+    deactivated: ["Deactivated", "gray"],
     pending: ["Pending", "yellow"],
     inactive: ["Inactive", "gray"],
     suspended: ["Suspended", "red"],

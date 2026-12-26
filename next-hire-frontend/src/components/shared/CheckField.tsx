@@ -19,8 +19,13 @@ export const CheckField = ({ label, onChange, error, id, className, ...props }: 
   const controlId = id ?? generated;
   return (
     <div className={className}>
-      <div className="flex items-center gap-2">
-        <Checkbox id={controlId} onCheckedChange={(checked) => onChange?.(checked === true)} {...props} />
+      <div className="flex items-start gap-2">
+        <Checkbox
+          className="mt-0.5"
+          id={controlId}
+          onCheckedChange={(checked) => onChange?.(checked === true)}
+          {...props}
+        />
         <label
           htmlFor={controlId}
           className={cn(

@@ -30,7 +30,7 @@ export function TopNavbar() {
   const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim();
   const displayName = fullName || user?.email?.split("@")[0] || "Team Member";
   const userEmail = user?.email || "user@thenexthire.com";
-  const roleLabel = user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : "Account Manager";
+  const roleLabel = user?.team_role ?? "Recruiter";
   const avatarUrl = user?.profile_image_url ? `${API_BASE_URL}${user.profile_image_url}` : undefined;
 
   const handleLogout = async () => {
@@ -54,10 +54,12 @@ export function TopNavbar() {
               <IconButton label="Settings" icon={Settings} size="icon" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60 bg-white">
-              <DropdownMenuItem className="p-3" onClick={() => navigate("/dashboard/settings?tab=ai-workbench")}>
-                <Bot className="size-4 mr-3" />
-                AI Agent Settings
-              </DropdownMenuItem>
+              {mayOpen("/dashboard/settings?tab=ai-workbench") && (
+                <DropdownMenuItem className="p-3" onClick={() => navigate("/dashboard/settings?tab=ai-workbench")}>
+                  <Bot className="size-4 mr-3" />
+                  AI Agent Settings
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem className="p-3" onClick={() => navigate("/dashboard/settings")}>
                 <MoreHorizontal className="size-4 mr-3" />
                 All Settings

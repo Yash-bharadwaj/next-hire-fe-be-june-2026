@@ -14,6 +14,10 @@ import {
   logout,
   getCurrentUserProfile,
   uploadAvatar,
+  getInvitation,
+  joinTeam,
+  checkSetup,
+  setUp,
 } from "../controllers/authController";
 import { validate } from "../middleware/validation";
 import { avatarUpload } from "../middleware/upload";
@@ -59,6 +63,18 @@ const changePasswordValidation = [
   body("newPassword").isLength({ min: 8 }).withMessage("New password must be at least 8 characters"),
 ];
 
+const keyValidation = body("key").isString().isLength({ min: 20, max: 100 }).withMessage("This link isn't complete");
+const joinValidation = [
+  keyValidation,
+  body("password").isLength({ min: 8 }).withMessage("Password must be at least 8 characters"),
+  body("first_name").isString().trim().isLength({ min: 1, max: 60 }).withMessage("First name is required"),
+  body("last_name").isString().trim().isLength({ min: 1, max: 60 }).withMessage("Last name is required"),
+];
+const setUpValidation = [
+  ...joinValidation,
+  body("email").isEmail().normalizeEmail().withMessage("Valid email is required"),
+];
+
 // Routes
 router.post("/signup", "account.enter", signupValidation, validate, signup);
 router.post("/verify-otp", "account.enter", codeLimiter, verifyOTPValidation, validate, verifyOTP);
@@ -66,6 +82,10 @@ router.post("/resend-otp", "account.enter", emailSendLimiter, resendOTPValidatio
 router.post("/login", "account.enter", loginLimiter, loginValidation, validate, login);
 router.post("/login-otp/request", "account.enter", emailSendLimiter, resendOTPValidation, validate, requestLoginOTP);
 router.post("/login-otp/verify", "account.enter", codeLimiter, verifyOTPValidation, validate, loginWithOTP);
+router.post("/invitation", "account.enter", loginLimiter, keyValidation, validate, getInvitation);
+router.post("/invitation/accept", "account.enter", loginLimiter, joinValidation, validate, joinTeam);
+router.post("/set-up/check", "account.setUp", loginLimiter, keyValidation, validate, checkSetup);
+router.post("/set-up", "account.setUp", loginLimiter, setUpValidation, validate, setUp);
 router.post("/refresh-token", "account.enter", refreshTokenValidation, validate, refreshToken);
 router.post("/forgot-password", "account.enter", emailSendLimiter, forgotPasswordValidation, validate, forgotPassword);
 router.post("/reset-password", "account.enter", loginLimiter, resetPasswordValidation, validate, resetPassword);

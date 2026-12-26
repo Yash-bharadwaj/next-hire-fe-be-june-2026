@@ -9,7 +9,7 @@ import { bringIn, checkFile, readRecord } from "../automations/mappings/importer
 import { suggestImport, suggestKey, suggestMapping } from "../automations/mappings/suggest";
 import { findTarget } from "../automations/mappings/targets";
 import { exampleRecord, readTheirs, type FlatRecord } from "../automations/mappings/theirs";
-import { RULES } from "../access/rules";
+import { mayUse } from "../access/permissions";
 import { layOutEmail } from "../automations/documents/email";
 import { sendDocument } from "../automations/documents/send";
 import { toHtmlDocument, toHtmlEmail } from "../automations/documents/html";
@@ -219,8 +219,7 @@ export const checkImport = asyncHandler(async (req: AuthRequest, res: Response) 
 export const importFile = asyncHandler(async (req: AuthRequest, res: Response) => {
   const template = (await AutomationTemplate.findByPk(req.params.id))!;
   const target = findTarget(template.module);
-  const audience = target && RULES[target.addRule];
-  if (!Array.isArray(audience) || !audience.includes(req.user!.role)) {
+  if (!target || !mayUse(req.user!, target.addRule)) {
     throw createError("You can't add these records", 403);
   }
   res.json({ success: true, data: { rows: await bringIn(template, req.body.text, req.body.replace_edits === true) } });

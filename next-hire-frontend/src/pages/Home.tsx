@@ -10,6 +10,7 @@ import { StatCardGrid } from "@/components/shared/StatCard";
 import { ErrorState } from "@/components/shared/States";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useAccess } from "@/hooks/useAccess";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDashboard } from "@/hooks/useDashboard";
 
@@ -33,7 +34,9 @@ const Home = () => {
   const { user } = useAuth();
   const { stats, loading, error, refresh } = useDashboard();
   const role = user?.role ?? "";
-  const actions = QUICK_ACTIONS[role] ?? [];
+  const { mayOpen } = useAccess();
+  const actions = (QUICK_ACTIONS[role] ?? []).filter(({ to }) => mayOpen(to));
+  const cards = (HOME_CARDS[role]?.(stats ?? {}) ?? []).filter(({ to }) => !to || mayOpen(to));
   const firstName = user?.first_name || user?.email?.split("@")[0] || "there";
 
   return (
@@ -56,7 +59,7 @@ const Home = () => {
           <ErrorState compact title="Couldn't load your numbers" onRetry={refresh} />
         </Card>
       ) : (
-        <StatCardGrid cards={HOME_CARDS[role]?.(stats ?? {}) ?? []} loading={loading} />
+        <StatCardGrid cards={cards} loading={loading} />
       )}
 
       {role === "candidate" && (

@@ -1,5 +1,6 @@
 import { literal, Op } from "sequelize";
 import { sequelize } from "../config/database";
+import { coveredBy, covers, type Viewer } from "../access/viewer";
 import { createError } from "../middleware/errorHandler";
 
 /** The people on a job, all of whom may manage it. */
@@ -12,36 +13,28 @@ interface JobStaffFields {
   account_manager_id?: string | null;
 }
 
-/** Whether this person works on the job, and so may manage it and its submissions. */
-export const isJobStaff = (job: JobStaffFields | null | undefined, userId?: string): boolean => {
-  if (!job || !userId) return false;
-  return JOB_STAFF_FIELDS.some((field) => job[field] === userId);
-};
+/** Whether this person, or someone whose work they cover, works on the job and so may manage it and its submissions. */
+export const isJobStaff = (job: JobStaffFields | null | undefined, viewer?: Viewer): boolean =>
+  !!job && !!viewer && covers(viewer, ...JOB_STAFF_FIELDS.map((field) => job[field]));
 
 /** Who a job belongs to. Only its creator and assignee can delete it or hand it to someone else. */
-export const isJobOwner = (job: JobStaffFields, userId?: string): boolean =>
-  !!userId && [job.created_by, job.assigned_to].includes(userId);
+export const isJobOwner = (job: JobStaffFields, viewer?: Viewer): boolean =>
+  !!viewer && covers(viewer, job.created_by, job.assigned_to);
 
 /** Refuses an edit that hands the job to someone else, unless its owner does it. */
-export const assertMayAssignJob = (job: JobStaffFields, userId: string | undefined, assignedTo?: string | null) => {
+export const assertMayAssignJob = (job: JobStaffFields, viewer: Viewer | undefined, assignedTo?: string | null) => {
   if (assignedTo === undefined || (assignedTo || null) === (job.assigned_to || null)) return;
-  if (!isJobOwner(job, userId)) {
+  if (!isJobOwner(job, viewer)) {
     throw createError("Only the person who created this job or is assigned to it can assign it to someone else", 403);
   }
 };
 
 /** The same rule as isJobStaff, as a query condition for lists and counts. */
-export const jobStaffScope = (userId?: string) => ({
-  [Op.or]: JOB_STAFF_FIELDS.map((field) => ({ [field]: userId })),
-});
+export const jobStaffScope = (viewer: Viewer) => coveredBy(viewer, ...JOB_STAFF_FIELDS);
 
 /** Interviews a recruiter can see: those they hold, and those for their jobs. Needs the submission and its job. */
-export const interviewScope = (userId?: string) => ({
-  [Op.or]: [
-    { interviewer_id: userId },
-    ...JOB_STAFF_FIELDS.map((field) => ({ [`$submission.job.${field}$`]: userId })),
-  ],
-});
+export const interviewScope = (viewer: Viewer) =>
+  coveredBy(viewer, "interviewer_id", ...JOB_STAFF_FIELDS.map((field) => `$submission.job.${field}$`));
 
 // A deadline is a day, stored as its first moment in UTC. That day is over
 // everywhere on earth 36 hours later, so nobody loses part of their last day.

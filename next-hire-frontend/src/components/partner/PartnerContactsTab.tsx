@@ -1,3 +1,4 @@
+import { Allowed } from "@/components/shared/Allowed";
 import { useState } from "react";
 import { Pencil, Trash2, UserPlus, Users } from "lucide-react";
 import { RowActionsTrigger } from "@/components/ActionsMenuTrigger";
@@ -21,11 +22,13 @@ import { ContactDialog } from "./ContactDialog";
 interface PartnerContactsTabProps {
   partnerId: string;
   contacts: BusinessPartnerContact[];
+  /** Whether they can be changed, not only added to. */
+  canEdit: boolean;
   loading: boolean;
   onChanged: () => void;
 }
 
-export const PartnerContactsTab = ({ partnerId, contacts, loading, onChanged }: PartnerContactsTabProps) => {
+export const PartnerContactsTab = ({ partnerId, contacts, canEdit, loading, onChanged }: PartnerContactsTabProps) => {
   const confirm = useConfirm();
   const { runAndConfirm } = useAction();
   const [dialog, setDialog] = useState<{ contact?: BusinessPartnerContact } | null>(null);
@@ -50,16 +53,18 @@ export const PartnerContactsTab = ({ partnerId, contacts, loading, onChanged }: 
       icon={Users}
       title="Contact Directory"
       action={
-        <Button size="sm" onClick={() => setDialog({})}>
-          <UserPlus />
-          Add Contact
-        </Button>
+        <Allowed rule="client.addContact">
+          <Button size="sm" onClick={() => setDialog({})}>
+            <UserPlus />
+            Add Contact
+          </Button>
+        </Allowed>
       }
     >
       {loading ? (
         <RowsSkeleton label="Loading contacts" />
       ) : contacts.length === 0 ? (
-        <EmptyState compact title="No contacts yet. Add the first one." />
+        <EmptyState compact title="No contacts yet" />
       ) : (
         contacts.map((contact) => (
           <div key={contact.id} className="flex items-start justify-between gap-3 rounded-lg border p-4">
@@ -76,21 +81,23 @@ export const PartnerContactsTab = ({ partnerId, contacts, loading, onChanged }: 
               </div>
               {contact.comments && <p className="whitespace-pre-wrap text-muted-foreground">{contact.comments}</p>}
             </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <RowActionsTrigger />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setDialog({ contact })}>
-                  <Pencil />
-                  Edit Contact
-                </DropdownMenuItem>
-                <DropdownMenuItem variant="destructive" onClick={() => handleDelete(contact)}>
-                  <Trash2 />
-                  Delete Contact
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {canEdit && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <RowActionsTrigger />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setDialog({ contact })}>
+                    <Pencil />
+                    Edit Contact
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onClick={() => handleDelete(contact)}>
+                    <Trash2 />
+                    Delete Contact
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         ))
       )}

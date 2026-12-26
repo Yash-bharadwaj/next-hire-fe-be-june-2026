@@ -18,6 +18,7 @@ import calendarEventRoutes from "./calendarEvents";
 import ticketRoutes from "./tickets";
 import locationRoutes from "./locations";
 import emailRoutes from "./emails";
+import { departmentRoutes, roleRoutes, teamRoutes } from "./team";
 import {
   automationRoutes,
   clockRoutes,
@@ -52,6 +53,9 @@ export const API: Record<string, AccessRouter> = {
   "/calendar-account": calendarAccountRoutes,
   "/calendar-feed": calendarFeedRoutes,
   "/calendar-events": calendarEventRoutes,
+  "/departments": departmentRoutes,
+  "/roles": roleRoutes,
+  "/team": teamRoutes,
   "/tickets": ticketRoutes,
   "/locations": locationRoutes,
   "/emails": emailRoutes,

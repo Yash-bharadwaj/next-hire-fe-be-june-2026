@@ -25,7 +25,6 @@ export interface RecruiterProfile {
   industry?: string;
   location?: string;
   job_title?: string;
-  department?: string;
   bio?: string;
   created_at?: string;
   updated_at?: string;
@@ -38,7 +37,6 @@ export interface UpdateRecruiterProfileRequest {
   company_name?: string | null;
   company_website?: string | null;
   job_title?: string | null;
-  department?: string | null;
   bio?: string | null;
 }
 

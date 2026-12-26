@@ -1,3 +1,4 @@
+import { Allowed } from "@/components/shared/Allowed";
 import { DeleteSelectedButton } from "@/components/shared/AllowedRowsButton";
 import { RefreshButton } from "@/components/shared/RefreshButton";
 import { IconButton } from "@/components/shared/IconButton";
@@ -269,12 +270,14 @@ const BusinessPartners = () => {
             </Link>
             <span className="text-xs text-muted-foreground">{row.domain}</span>
           </div>
-          <IconButton
-            label="Edit Business Partner"
-            icon={Pencil}
-            size="icon-xs"
-            onClick={() => navigate(`/dashboard/business-partners/${row.id}?edit=true`)}
-          />
+          <Allowed rule="client.manage" on={row}>
+            <IconButton
+              label="Edit Business Partner"
+              icon={Pencil}
+              size="icon-xs"
+              onClick={() => navigate(`/dashboard/business-partners/${row.id}?edit=true`)}
+            />
+          </Allowed>
         </div>
       ),
     },
@@ -411,23 +414,25 @@ const BusinessPartners = () => {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button>
-                  <Plus />
-                  Add Business Partner
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setShowCreateDialog(true)}>
-                  <Pencil />
-                  Manual Entry
-                </DropdownMenuItem>
-                <SoonMenuItem icon={Import} label="Import from File" />
-                <SoonMenuItem icon={Bot} label="AI Assistant" />
-                <SoonMenuItem icon={Mail} label="From Business Card" />
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Allowed rule="client.create">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button>
+                    <Plus />
+                    Add Business Partner
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setShowCreateDialog(true)}>
+                    <Pencil />
+                    Manual Entry
+                  </DropdownMenuItem>
+                  <SoonMenuItem icon={Import} label="Import from File" />
+                  <SoonMenuItem icon={Bot} label="AI Assistant" />
+                  <SoonMenuItem icon={Mail} label="From Business Card" />
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </Allowed>
           </>
         }
       />
@@ -457,10 +462,12 @@ const BusinessPartners = () => {
 
               description="Get started by adding your first business partner."
               action={
-                <Button onClick={() => setShowCreateDialog(true)}>
-                  <Plus />
-                  Add Business Partner
-                </Button>
+                <Allowed rule="client.create">
+                  <Button onClick={() => setShowCreateDialog(true)}>
+                    <Plus />
+                    Add Business Partner
+                  </Button>
+                </Allowed>
               }
             />
           ) : (

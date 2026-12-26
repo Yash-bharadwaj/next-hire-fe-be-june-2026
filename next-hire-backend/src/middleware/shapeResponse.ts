@@ -112,11 +112,11 @@ const isJob = (record: Record<string, unknown>) => "vendor_eligible" in record |
 const isInterview = (record: Record<string, unknown>) => "interview_type" in record;
 
 /** A job this recruiter doesn't work on. One sent without all its staff can't be judged, so its route has to. */
-const isSomeoneElsesJob = (record: unknown, viewerId?: string) =>
+const isSomeoneElsesJob = (record: unknown, viewer: AuthRequest["user"]) =>
   isPlainObject(record) &&
   isJob(record) &&
   JOB_STAFF_FIELDS.every((field) => field in record) &&
-  !isJobStaff(record, viewerId);
+  !isJobStaff(record, viewer);
 
 /** Leaves out of a response what this person may not see. */
 const withoutInternalFields = (body: unknown, viewer: AuthRequest["user"]): string => {
@@ -128,7 +128,7 @@ const withoutInternalFields = (body: unknown, viewer: AuthRequest["user"]): stri
     if (key === "notes_history" && Array.isArray(value)) {
       value = value.filter((note) => !note?.isPrivate || (!!viewer && note.by === viewer.userId));
     }
-    if (viewer?.role === "recruiter" && !isSomeoneElsesJob(this, viewer.userId)) return value;
+    if (viewer?.role === "recruiter" && !isSomeoneElsesJob(this, viewer)) return value;
     if (INTERNAL_FIELDS.has(key)) return undefined;
     if (isOutsider) {
       if (isPlainObject(this) && isJob(this)) {

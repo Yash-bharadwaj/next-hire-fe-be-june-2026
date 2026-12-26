@@ -17,6 +17,8 @@ export interface FormField {
     | "multiline"
     | "tags"
     | "select"
+    /** A select with a search box, for a long list. */
+    | "search"
     | "rating"
     | "country"
     | "currency"
@@ -27,6 +29,8 @@ export interface FormField {
   max?: number;
   options?: { value: string; label: string }[];
   tone?: Tone;
+  /** Short help under the field. */
+  hint?: string;
   /** Shown for an empty list that can't be changed. */
   empty?: string;
 }

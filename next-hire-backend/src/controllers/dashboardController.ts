@@ -14,6 +14,7 @@ import {
   Placement,
   Task,
 } from "../models";
+import { coveredBy, type Viewer } from "../access/viewer";
 import { sequelize } from "../config/database";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
@@ -33,11 +34,7 @@ import { hoursDiffExpr } from "../utils/dateGrouping";
 /** The numbers of the last week, month, quarter or year, in days as the person knows them. */
 export const getReport = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { period = "month", time_zone } = req.query;
-  const report = await buildReport(
-    req.user!.userId,
-    period as ReportPeriod,
-    isTimeZone(time_zone) ? time_zone : undefined,
-  );
+  const report = await buildReport(req.user!, period as ReportPeriod, isTimeZone(time_zone) ? time_zone : undefined);
   res.json({ success: true, data: { report } });
 });
 
@@ -50,7 +47,7 @@ export const getDashboardStats = asyncHandler(async (req: AuthRequest, res: Resp
 
   switch (userRole) {
     case "recruiter":
-      stats = await getRecruiterStats(userId!);
+      stats = await getRecruiterStats(req.user!);
       break;
     case "candidate":
       stats = await getCandidateStats(userId!);
@@ -74,15 +71,16 @@ const CURRENT_PLACEMENTS = ["active", "completed", "on_hold"];
 
 // A failure here is reported as an error. It used to be swallowed and shown as
 // zeros, which hid a broken query behind a believable-looking dashboard.
-const getRecruiterStats = async (userId: string) => {
+const getRecruiterStats = async (viewer: Viewer) => {
   // Same rule as the Jobs page, so the two always agree.
-  const jobScope = jobStaffScope(userId);
+  const jobScope = jobStaffScope(viewer);
+  const theirPlacements = coveredBy(viewer, "recruiter_id");
   const onMyJobs = [{ model: Job, as: "job", attributes: [], where: jobScope }];
 
   // The same interviews as on the Interviews page.
   const countInterviews = (where: Conditions) =>
     Interview.count({
-      where: { [Op.and]: [interviewScope(userId), where] },
+      where: { [Op.and]: [interviewScope(viewer), where] },
       include: [
         { model: Submission, as: "submission", attributes: [], include: [{ model: Job, as: "job", attributes: [] }] },
       ],
@@ -101,7 +99,7 @@ const getRecruiterStats = async (userId: string) => {
   const revenueForRange = async (from: Date, to: Date) => {
     const rows = await Placement.findAll({
       where: {
-        recruiter_id: userId,
+        ...theirPlacements,
         status: { [Op.in]: HIRED_PLACEMENTS },
         created_at: { [Op.gte]: from, [Op.lt]: to },
       },
@@ -152,8 +150,8 @@ const getRecruiterStats = async (userId: string) => {
       include: onMyJobs,
     }),
     Submission.count({ where: awaitingReviewScope(), include: onMyJobs }),
-    Placement.count({ where: { recruiter_id: userId, status: { [Op.in]: HIRED_PLACEMENTS } } }),
-    Placement.count({ where: { recruiter_id: userId, status: "active" } }),
+    Placement.count({ where: { ...theirPlacements, status: { [Op.in]: HIRED_PLACEMENTS } } }),
+    Placement.count({ where: { ...theirPlacements, status: "active" } }),
     countInterviews({}),
     countInterviews({ status: "scheduled", scheduled_at: { [Op.gte]: now } }),
     countInterviews({ status: "scheduled", scheduled_at: { [Op.between]: [todayStart, todayEnd] } }),
@@ -161,7 +159,7 @@ const getRecruiterStats = async (userId: string) => {
     // The same tasks as on the Task Planner.
     Task.count({
       where: {
-        [Op.or]: [{ assigned_to: userId }, { created_by: userId }],
+        ...coveredBy(viewer, "assigned_to", "created_by"),
         status: { [Op.in]: ["not_started", "in_progress"] },
         due_date: { [Op.lt]: todayStart },
       },
@@ -173,7 +171,7 @@ const getRecruiterStats = async (userId: string) => {
     avgResponseHoursForRange(startOfThisMonth, now),
     avgResponseHoursForRange(startOfLastMonth, startOfThisMonth),
     Placement.findOne({
-      where: { recruiter_id: userId },
+      where: theirPlacements,
       attributes: ["salary_currency"],
       order: [["created_at", "DESC"]],
     }),
@@ -419,7 +417,7 @@ export const getRecentActivity = asyncHandler(async (req: AuthRequest, res: Resp
         {
           model: Job,
           as: "job",
-          where: jobStaffScope(userId),
+          where: jobStaffScope(req.user!),
           attributes: ["id", "job_id", "title"],
         },
         {
