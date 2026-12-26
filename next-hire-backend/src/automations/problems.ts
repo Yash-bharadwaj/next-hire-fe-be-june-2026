@@ -46,8 +46,8 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "Ask the people who run the receiving system to renew its certificate, then retry.",
   },
   refused_key: {
-    title: "The receiver refused our key",
-    advice: "Update the key in the connection, then retry.",
+    title: "The receiver refused our message",
+    advice: "The address may be turned off there, or the key in the connection is wrong. Check both, then retry.",
   },
   not_found: {
     title: "The receiver has nothing at this address",

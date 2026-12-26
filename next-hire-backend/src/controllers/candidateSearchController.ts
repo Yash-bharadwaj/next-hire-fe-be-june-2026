@@ -596,7 +596,7 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
 
   const nameParts = (parsed.name || email.split("@")[0]).trim().split(/\s+/).filter(Boolean);
   const first_name = nameParts[0] || "New";
-  const last_name = nameParts.slice(1).join(" ") || "Candidate";
+  const last_name = nameParts.slice(1).join(" ") || undefined;
 
   // Recruiter-added candidates are activated immediately, same as createCandidate.
   const hashedPassword = await unknownPassword();

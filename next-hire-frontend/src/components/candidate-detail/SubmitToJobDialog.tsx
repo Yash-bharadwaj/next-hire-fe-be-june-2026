@@ -5,7 +5,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/shared/Field";
 import { useAction } from "@/hooks/useAction";
 import { MAX_PAGE_SIZE } from "@/lib/constants";
-import { formatRecordNumber } from "@/lib/format";
+import { formatFullName, formatRecordNumber } from "@/lib/format";
 import type { CandidateProfile, CandidateSubmission } from "@/services/candidateSearchService";
 import { recruiterService } from "@/services/recruiterService";
 
@@ -46,7 +46,7 @@ export const SubmitToJobDialog = ({ candidate, submissions, onClose, onSubmitted
     <FormDialog
       size="sm"
       title="Submit to Job"
-      description={`Add ${candidate.first_name} ${candidate.last_name} to the pipeline of an active job`}
+      description={`Add ${formatFullName(candidate)} to the pipeline of an active job`}
       confirmText="Submit"
       disabled={!jobId}
       busy={busy}

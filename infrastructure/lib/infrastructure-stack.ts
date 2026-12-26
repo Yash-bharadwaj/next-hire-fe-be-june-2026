@@ -30,56 +30,18 @@ export class InfrastructureStack extends cdk.Stack {
     super(scope, id, props);
 
     // ------------------------------------------------------------------
-    // Networking: reuse the account's default VPC. The database only accepts
-    // connections from the backend, which joins the VPC through a connector.
+    // Networking: reuse the account's default VPC. With `privateDatabase` the
+    // database only accepts connections from the backend, which then joins the
+    // VPC through a connector. Without it, a password and TLS protect it.
     // ------------------------------------------------------------------
     const vpc = ec2.Vpc.fromLookup(this, 'DefaultVpc', { isDefault: true });
 
-    // The backend sends all its traffic through the VPC once it is connected,
-    // so its subnets need a NAT gateway to still reach Gemini and SES. This is
-    // the running cost of a private database (about $37 a month).
-    const natAddress = new ec2.CfnEIP(this, 'NatAddress', { domain: 'vpc' });
-    const natGateway = new ec2.CfnNatGateway(this, 'NatGateway', {
-      subnetId: vpc.publicSubnets[0].subnetId,
-      allocationId: natAddress.attrAllocationId,
-    });
-    const backendRouteTable = new ec2.CfnRouteTable(this, 'BackendRouteTable', { vpcId: vpc.vpcId });
-    new ec2.CfnRoute(this, 'BackendInternetRoute', {
-      routeTableId: backendRouteTable.ref,
-      destinationCidrBlock: '0.0.0.0/0',
-      natGatewayId: natGateway.ref,
-    });
-    // App Runner can't use the zone with ID use1-az3. Zone names map to IDs
-    // differently in each account, so change a name here if AWS rejects it.
-    const backendSubnets = [
-      { availabilityZone: 'us-east-1a', cidrBlock: '172.31.96.0/24' },
-      { availabilityZone: 'us-east-1b', cidrBlock: '172.31.97.0/24' },
-    ].map((subnetProps, index) => {
-      const subnet = new ec2.CfnSubnet(this, `BackendSubnet${index + 1}`, { vpcId: vpc.vpcId, ...subnetProps });
-      new ec2.CfnSubnetRouteTableAssociation(this, `BackendSubnetRoute${index + 1}`, {
-        subnetId: subnet.ref,
-        routeTableId: backendRouteTable.ref,
-      });
-      return subnet;
-    });
-    // Free, and keeps document uploads off the NAT gateway.
-    new ec2.CfnVPCEndpoint(this, 'S3Endpoint', {
-      vpcId: vpc.vpcId,
-      serviceName: `com.amazonaws.${this.region}.s3`,
-      vpcEndpointType: 'Gateway',
-      routeTableIds: [backendRouteTable.ref],
-    });
-
-    const backendSecurityGroup = new ec2.SecurityGroup(this, 'BackendSecurityGroup', {
-      vpc,
-      description: 'Next Hire backend (App Runner)',
-      allowAllOutbound: true,
-    });
-    const backendVpcConnector = new apprunner.CfnVpcConnector(this, 'BackendVpcConnector', {
-      vpcConnectorName: 'next-hire-backend',
-      subnets: backendSubnets.map((subnet) => subnet.ref),
-      securityGroups: [backendSecurityGroup.securityGroupId],
-    });
+    // Two later steps, each with a switch in cdk.json. Turning them on changes the
+    // database and the running server, so read "Later steps" in the README first.
+    const isOn = (name: string) => [true, 'true'].includes(this.node.tryGetContext(name));
+    const hasPrivateDatabase = isOn('privateDatabase');
+    const hasSecretsKey = isOn('separateSecretsKey');
+    const network = hasPrivateDatabase ? this.connectBackendToVpc(vpc) : undefined;
 
     const dbSecurityGroup = new ec2.SecurityGroup(this, 'DbSecurityGroup', {
       vpc,
@@ -87,14 +49,18 @@ export class InfrastructureStack extends cdk.Stack {
       description: 'Next Hire RDS Postgres - allows TLS connections from anywhere',
       allowAllOutbound: true,
     });
-    dbSecurityGroup.addIngressRule(
-      backendSecurityGroup,
-      ec2.Port.tcp(5432),
-      'Postgres from the backend (TLS enforced via parameter group)'
-    );
+    if (network) {
+      dbSecurityGroup.addIngressRule(
+        network.securityGroup,
+        ec2.Port.tcp(5432),
+        'Postgres from the backend (TLS enforced via parameter group)'
+      );
+    } else {
+      dbSecurityGroup.addIngressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(5432), 'Postgres (TLS enforced via parameter group)');
+    }
 
     // ------------------------------------------------------------------
-    // RDS PostgreSQL (free-tier eligible db.t4g.micro, no public address)
+    // RDS PostgreSQL (free-tier eligible db.t4g.micro)
     // ------------------------------------------------------------------
     const postgresEngine = rds.DatabaseInstanceEngine.postgres({
       version: rds.PostgresEngineVersion.VER_16,
@@ -114,7 +80,7 @@ export class InfrastructureStack extends cdk.Stack {
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
       securityGroups: [dbSecurityGroup],
-      publiclyAccessible: false,
+      publiclyAccessible: !hasPrivateDatabase,
       databaseName: 'nexthire',
       credentials: rds.Credentials.fromGeneratedSecret('nexthire_admin', {
         secretName: 'nexthire/db-credentials',
@@ -122,7 +88,7 @@ export class InfrastructureStack extends cdk.Stack {
       allocatedStorage: 20,
       storageType: rds.StorageType.GP3,
       parameterGroup: dbParameterGroup,
-      backupRetention: cdk.Duration.days(7),
+      backupRetention: cdk.Duration.days(hasPrivateDatabase ? 7 : 1),
       deleteAutomatedBackups: true,
       removalPolicy: cdk.RemovalPolicy.SNAPSHOT,
     });
@@ -172,10 +138,16 @@ export class InfrastructureStack extends cdk.Stack {
     });
 
     // Encrypts the keys and sign-ins that people store for their connections.
-    const secretsKeySecret = new secretsmanager.Secret(this, 'SecretsKeySecret', {
-      secretName: 'nexthire/secrets-key',
-      generateSecretString: { excludePunctuation: true, passwordLength: 64 },
-    });
+    // Without it they are encrypted with a key that follows from JWT_SECRET.
+    // Whoever loses it has to enter every connection key again, so it stays
+    // even when this stack is deleted.
+    const secretsKeySecret = hasSecretsKey
+      ? new secretsmanager.Secret(this, 'SecretsKeySecret', {
+          secretName: 'nexthire/secrets-key',
+          generateSecretString: { excludePunctuation: true, passwordLength: 64 },
+          removalPolicy: cdk.RemovalPolicy.RETAIN,
+        })
+      : undefined;
 
     // ------------------------------------------------------------------
     // App Runner instance role - lets the running container read secrets
@@ -189,7 +161,7 @@ export class InfrastructureStack extends cdk.Stack {
     resendApiKeySecret.grantRead(appRunnerInstanceRole);
     geminiApiKeySecret.grantRead(appRunnerInstanceRole);
     clockKeySecret.grantRead(appRunnerInstanceRole);
-    secretsKeySecret.grantRead(appRunnerInstanceRole);
+    secretsKeySecret?.grantRead(appRunnerInstanceRole);
 
     // Allow the backend to send OTP / password-reset emails via SES using
     // its instance role - no SMTP credentials to manage.
@@ -273,7 +245,7 @@ export class InfrastructureStack extends cdk.Stack {
                   { name: 'RESEND_API_KEY', value: resendApiKeySecret.secretArn },
                   { name: 'GEMINI_API_KEY', value: geminiApiKeySecret.secretArn },
                   { name: 'AUTOMATION_CLOCK_KEY', value: clockKeySecret.secretArn },
-                  { name: 'SECRETS_KEY', value: secretsKeySecret.secretArn },
+                  ...(secretsKeySecret ? [{ name: 'SECRETS_KEY', value: secretsKeySecret.secretArn }] : []),
                 ],
               },
             },
@@ -284,12 +256,14 @@ export class InfrastructureStack extends cdk.Stack {
           memory: '0.5 GB',
           instanceRoleArn: appRunnerInstanceRole.roleArn,
         },
-        networkConfiguration: {
-          egressConfiguration: {
-            egressType: 'VPC',
-            vpcConnectorArn: backendVpcConnector.attrVpcConnectorArn,
+        ...(network && {
+          networkConfiguration: {
+            egressConfiguration: {
+              egressType: 'VPC',
+              vpcConnectorArn: network.connector.attrVpcConnectorArn,
+            },
           },
-        },
+        }),
         healthCheckConfiguration: {
           protocol: 'HTTP',
           path: '/health',
@@ -299,6 +273,10 @@ export class InfrastructureStack extends cdk.Stack {
           unhealthyThreshold: 5,
         },
       });
+      // A server that starts before it may read its secrets, or before it reaches
+      // the database, fails and takes the whole deployment back.
+      backendService.node.addDependency(appRunnerInstanceRole);
+      if (network) backendService.node.addDependency(network.connector, dbSecurityGroup, ...network.routes);
       backendServiceUrl = `https://${backendService.attrServiceUrl}`;
 
       new cdk.CfnOutput(this, 'BackendServiceUrl', {
@@ -308,9 +286,11 @@ export class InfrastructureStack extends cdk.Stack {
 
       // ----------------------------------------------------------------
       // Clock: App Runner only gives the server computing time while it
-      // answers a request. This calls it every minute, so that automations
+      // answers a request. This calls it every few minutes, so that events
       // about time, waits and retries also run when nobody uses the app.
-      // The answer comes once all that was due is done.
+      // The answer comes once all that was due is done. Each call costs at
+      // least a minute of computing time, so every minute would cost about
+      // five times as much.
       // ----------------------------------------------------------------
       const clock = new lambda.Function(this, 'AutomationClock', {
         runtime: lambda.Runtime.NODEJS_22_X,
@@ -335,10 +315,10 @@ exports.handler = async () => {
 };`),
       });
       clockKeySecret.grantRead(clock);
-      new events.Rule(this, 'EveryMinute', {
-        description: 'Runs the automations that are due',
-        schedule: events.Schedule.rate(cdk.Duration.minutes(1)),
-        // The next minute comes anyway.
+      new events.Rule(this, 'ClockRule', {
+        description: 'Runs the events that are due',
+        schedule: events.Schedule.rate(cdk.Duration.minutes(5)),
+        // The next call comes anyway.
         targets: [new targets.LambdaFunction(clock, { retryAttempts: 0 })],
       });
     }
@@ -412,5 +392,59 @@ exports.handler = async () => {
       value: APP_RUNNER_GITHUB_CONNECTION_ARN,
       description: 'App Runner GitHub connection - must be authorized in the console (PENDING_HANDSHAKE -> AVAILABLE)',
     });
+  }
+
+  /**
+   * The backend sends all its traffic through the VPC once it is connected, so
+   * its subnets need a NAT gateway to still reach Gemini and SES. This is the
+   * running cost of a private database (about $37 a month).
+   */
+  private connectBackendToVpc(vpc: ec2.IVpc) {
+    const natAddress = new ec2.CfnEIP(this, 'NatAddress', { domain: 'vpc' });
+    const natGateway = new ec2.CfnNatGateway(this, 'NatGateway', {
+      subnetId: vpc.publicSubnets[0].subnetId,
+      allocationId: natAddress.attrAllocationId,
+    });
+    const backendRouteTable = new ec2.CfnRouteTable(this, 'BackendRouteTable', { vpcId: vpc.vpcId });
+    const internetRoute = new ec2.CfnRoute(this, 'BackendInternetRoute', {
+      routeTableId: backendRouteTable.ref,
+      destinationCidrBlock: '0.0.0.0/0',
+      natGatewayId: natGateway.ref,
+    });
+    // App Runner can't use the zone with ID use1-az3. Zone names map to IDs
+    // differently in each account, so change a name here if AWS rejects it.
+    const routes: Construct[] = [internetRoute];
+    const backendSubnets = [
+      { availabilityZone: 'us-east-1a', cidrBlock: '172.31.96.0/24' },
+      { availabilityZone: 'us-east-1b', cidrBlock: '172.31.97.0/24' },
+    ].map((subnetProps, index) => {
+      const subnet = new ec2.CfnSubnet(this, `BackendSubnet${index + 1}`, { vpcId: vpc.vpcId, ...subnetProps });
+      routes.push(
+        new ec2.CfnSubnetRouteTableAssociation(this, `BackendSubnetRoute${index + 1}`, {
+          subnetId: subnet.ref,
+          routeTableId: backendRouteTable.ref,
+        })
+      );
+      return subnet;
+    });
+    // Free, and keeps document uploads off the NAT gateway.
+    new ec2.CfnVPCEndpoint(this, 'S3Endpoint', {
+      vpcId: vpc.vpcId,
+      serviceName: `com.amazonaws.${this.region}.s3`,
+      vpcEndpointType: 'Gateway',
+      routeTableIds: [backendRouteTable.ref],
+    });
+
+    const securityGroup = new ec2.SecurityGroup(this, 'BackendSecurityGroup', {
+      vpc,
+      description: 'Next Hire backend (App Runner)',
+      allowAllOutbound: true,
+    });
+    const connector = new apprunner.CfnVpcConnector(this, 'BackendVpcConnector', {
+      vpcConnectorName: 'next-hire-backend',
+      subnets: backendSubnets.map((subnet) => subnet.ref),
+      securityGroups: [securityGroup.securityGroupId],
+    });
+    return { securityGroup, connector, routes };
   }
 }

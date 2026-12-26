@@ -199,7 +199,7 @@ export const ScheduleInterviewDialog = ({ submission, onClose, onDone }: Schedul
       title="Schedule Interview"
       description={
         submission
-          ? `${candidate?.first_name} ${candidate?.last_name} for ${job?.title} at ${job?.company_name}`
+          ? `${formatFullName(candidate)} for ${job?.title} at ${job?.company_name}`
           : "Choose who to interview, and when"
       }
       confirmText="Schedule Interview"

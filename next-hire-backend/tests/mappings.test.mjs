@@ -495,9 +495,12 @@ test("a full name becomes a first and a last name", async () => {
     rows.map(({ label, status }) => [label, status]),
     [
       ["Asha Devi Menon", "new"],
-      ["Cher", "problem"],
+      ["Cher", "new"],
     ],
   );
+  // One name alone is a whole name.
+  const { candidates: single } = await get(recruiter, "/candidate-search/search?search=Cher");
+  assert.deepEqual([single[0].first_name, single[0].last_name || ""], ["Cher", ""]);
   const { candidates } = await get(recruiter, "/candidate-search/search?search=Menon");
   assert.deepEqual([candidates[0].first_name, candidates[0].last_name], ["Asha", "Devi Menon"]);
   // Capitals in an address are no change.

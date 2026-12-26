@@ -142,7 +142,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
     addRule: "candidate.add",
     fields: fieldsFor("candidate", {
       first_name: { isRequired: true, longest: 100 },
-      last_name: { isRequired: true, longest: 100 },
+      last_name: { longest: 100 },
       email: { isRequired: true, longest: 255, hint: "Whoever is here already with this address stays as they are." },
       phone: { longest: 255 },
       location: { longest: 255 },

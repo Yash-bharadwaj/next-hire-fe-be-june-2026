@@ -3,7 +3,7 @@ import type { FormField } from "@/lib/valueForm";
 
 const NAME: FormField[] = [
   { name: "first_name", label: "First Name", required: true },
-  { name: "last_name", label: "Last Name", required: true },
+  { name: "last_name", label: "Last Name" },
 ];
 const EMAIL: FormField = { name: "email", label: "Email", type: "email", required: true };
 const CONTACT: FormField[] = [

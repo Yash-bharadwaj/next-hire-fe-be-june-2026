@@ -114,6 +114,32 @@ test("an email starts from a template or from the AI", async () => {
   assert.equal(mails.filter((mail) => /start/.test(mail)).length, 0);
 });
 
+test("someone with one name is saved, and addressed without a gap", async () => {
+  const { candidate: person } = await get(recruiter, "/candidate-search", {
+    json: { first_name: "Sai", email: "sai@example.com" },
+  });
+  await get(recruiter, `/candidate-search/${person.id}`, {
+    method: "PUT",
+    json: { first_name: "Sai", last_name: "", salary_currency: "INR" },
+  });
+  await get(recruiter, `/recruiter/jobs/${job.id}/source-candidates`, { json: { candidate_ids: [person.id] } });
+  const { submissions } = await get(recruiter, "/submissions?limit=50");
+  const theirs = submissions.find(({ candidate_id }) => candidate_id === person.id);
+  const { template } = await get(recruiter, "/automation-templates", {
+    json: {
+      name: "Hello",
+      kind: "email",
+      module: "submission",
+      title: "For {{candidate.first_name}} {{candidate.last_name}}",
+      content: { blocks: [{ type: "text", text: "Dear {{candidate.first_name}} {{candidate.last_name}}, hello" }] },
+    },
+  });
+  const { draft } = await get(recruiter, "/emails/draft", {
+    json: { template_id: template.id, candidate_id: person.id, submission_id: theirs.id },
+  });
+  assert.deepEqual([draft.subject, draft.text, draft.missing], ["For Sai", "Dear Sai, hello", []]);
+});
+
 test("interview emails are listed, and a candidate can stop what people write in the app", async () => {
   const json = { submission_id, interview_type: "phone", scheduled_at: "2035-03-01T09:30:00.000Z" };
   await get(recruiter, "/interviews", { json });

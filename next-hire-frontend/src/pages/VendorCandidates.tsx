@@ -1,5 +1,5 @@
 import { CardListSkeleton, Loaded } from "@/components/Skeletons";
-import { formatCurrency, formatYears } from "@/lib/format";
+import { formatFullName, formatCurrency, formatYears } from "@/lib/format";
 import { IconLine } from "@/components/shared/Facts";
 import { EmptyState, ErrorState } from "@/components/shared/States";
 import { RefreshButton } from "@/components/shared/RefreshButton";
@@ -75,7 +75,7 @@ const VendorCandidates = () => {
   };
 
   const handleDeleteCandidate = async (candidate: Candidate) => {
-    const name = `${candidate.first_name} ${candidate.last_name}`.trim();
+    const name = formatFullName(candidate);
     if (
       !(await confirm({
         title: `Remove ${name || "this candidate"} from your pool?`,
@@ -163,9 +163,7 @@ const VendorCandidates = () => {
                 <div key={candidate.id} className="border rounded-xl p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 break-words">
-                      <h3 className="text-base font-semibold text-foreground">
-                        {candidate.first_name} {candidate.last_name}
-                      </h3>
+                      <h3 className="text-base font-semibold text-foreground">{formatFullName(candidate)}</h3>
                       <p className="text-sm text-muted-foreground">
                         {candidate.email || candidate.user?.email || "Email not available"}
                       </p>

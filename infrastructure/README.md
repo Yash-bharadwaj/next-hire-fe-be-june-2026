@@ -1,6 +1,21 @@
-# Welcome to your CDK TypeScript project
+# Infrastructure of The Next Hire
 
-This is a blank project for CDK development with TypeScript.
+One stack, `NextHireStack`: the database, the backend on App Runner, the frontend on Amplify, the documents, the secrets,
+and the clock that runs events about time while nobody uses the app.
+
+A push to `main` puts new code of the app live. It changes nothing here: that takes `npx cdk deploy`.
+
+## Later steps
+
+Two switches in `cdk.json` are off, because turning them on changes the database and the running server. Take a snapshot
+of the database before either one, and turn them on one at a time.
+
+* `privateDatabase`: closes the database to the internet, and keeps backups for 7 days instead of 1. Costs about $37 a
+  month for the NAT gateway. AWS says that the longer backups may replace the database, so read a real change set first
+  (`npx cdk deploy --no-execute`): with "Replacement: True" at the database, stop. The server can't reach the database
+  while it moves into the network, for about 5 to 15 minutes.
+* `separateSecretsKey`: encrypts the keys of connections with a key of their own. The server encrypts them again when it
+  starts, and an older version can't read them after that, so there is no way back to one.
 
 The `cdk.json` file tells the CDK Toolkit how to execute your app.
 

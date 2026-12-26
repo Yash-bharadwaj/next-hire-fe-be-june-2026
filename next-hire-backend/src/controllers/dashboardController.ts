@@ -439,7 +439,7 @@ export const getRecentActivity = asyncHandler(async (req: AuthRequest, res: Resp
         submission.status === "submitted"
           ? `Application for ${submission.job?.title}`
           : `${submission.job?.title}: ${STAGES[submission.status] ?? "application updated"}`,
-      candidate: `${submission.candidate?.first_name} ${submission.candidate?.last_name}`,
+      candidate: [submission.candidate?.first_name, submission.candidate?.last_name].filter(Boolean).join(" "),
       job: submission.job?.title,
       status: submission.status,
       is_own: submission.status_history?.at(-1)?.by === userId,
@@ -494,7 +494,7 @@ export const getRecentActivity = asyncHandler(async (req: AuthRequest, res: Resp
       type: "submission",
       submission_id: submission.id,
       action: submission.job?.title ?? "Submission",
-      candidate: `${submission.candidate?.first_name} ${submission.candidate?.last_name}`,
+      candidate: [submission.candidate?.first_name, submission.candidate?.last_name].filter(Boolean).join(" "),
       job: submission.job?.title,
       company: submission.job?.company_name,
       status: submission.status,

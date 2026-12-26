@@ -44,7 +44,7 @@ import {
 import { DocumentsPanel, DocumentRecord } from "@/components/DocumentsPanel";
 import { candidateSearchService, type CandidateSubmission } from "@/services/candidateSearchService";
 import { recruiterService } from "@/services/recruiterService";
-import { formatCompactCurrency, formatYears } from "@/lib/format";
+import { formatFullName, formatCompactCurrency, formatYears } from "@/lib/format";
 import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
 import { NotesPanel } from "@/components/NotesPanel";
 import { DetailSkeleton } from "@/components/Skeletons";
@@ -140,7 +140,7 @@ const CandidateDetail = () => {
     <div className="space-y-4">
       <DetailHeader
         recordId={candidate.candidate_id || candidate.id}
-        title={`${candidate.first_name} ${candidate.last_name}`}
+        title={formatFullName(candidate)}
         description={candidate.experiences?.[0]?.job_title}
         onBack={goBack}
         badges={<StatusBadge kind="availability" value={candidate.availability_status} />}

@@ -11,7 +11,7 @@ import { Calendar as CalendarIcon, Clock, Video, Phone, MapPin, User, Loader2 } 
 import { useInterviewManagement } from "@/hooks/useInterviews";
 import { InterviewType } from "@/services/interviewService";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
-import { formatPersonName, toDayValue, toMoment } from "@/lib/format";
+import { formatFullName, formatPersonName, toDayValue, toMoment } from "@/lib/format";
 
 interface ScheduleInterviewDialogProps {
   isOpen: boolean;
@@ -109,7 +109,7 @@ export const ScheduleInterviewDialog: React.FC<ScheduleInterviewDialogProps> = (
           </DialogTitle>
           <div className="text-sm text-muted-foreground mt-2 space-y-1">
             <p>
-              <strong>Candidate:</strong> {submission.candidate?.first_name} {submission.candidate?.last_name}
+              <strong>Candidate:</strong> {formatFullName(submission.candidate)}
             </p>
             <p>
               <strong>Position:</strong> {submission.job?.title} at {submission.job?.company_name}

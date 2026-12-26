@@ -30,7 +30,6 @@ const FIRST_NAME: FormField = {
 const LAST_NAME: FormField = {
   name: "last_name",
   label: "Last Name",
-  required: true,
   placeholder: "Enter your last name",
 };
 const WEBSITE: FormField = {

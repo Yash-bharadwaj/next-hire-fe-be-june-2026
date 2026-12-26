@@ -81,10 +81,10 @@ export const newCandidateRules = [
     .withMessage("First name is required")
     .isLength({ max: 100 })
     .withMessage("First name must be less than 100 characters"),
+  // Many people have one name only.
   body("last_name")
+    .optional({ values: "falsy" })
     .trim()
-    .notEmpty()
-    .withMessage("Last name is required")
     .isLength({ max: 100 })
     .withMessage("Last name must be less than 100 characters"),
   body("email").isEmail().withMessage("Valid email is required"),

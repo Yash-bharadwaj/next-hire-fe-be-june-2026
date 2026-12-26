@@ -1,3 +1,4 @@
+import { formatFullName } from "@/lib/format";
 import { RowsSkeleton } from "@/components/Skeletons";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -23,9 +24,7 @@ interface NewSubmissionDialogProps {
 
 const CandidateSummary = ({ candidate }: { candidate: CandidateProfile }) => (
   <div className="min-w-0">
-    <p className="truncate text-sm font-medium text-foreground">
-      {candidate.first_name} {candidate.last_name}
-    </p>
+    <p className="truncate text-sm font-medium text-foreground">{formatFullName(candidate)}</p>
     <p className="truncate text-xs text-muted-foreground">{candidate.user?.email}</p>
   </div>
 );

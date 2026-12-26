@@ -47,6 +47,9 @@ const inWords = (path: string, value: unknown, type: string | undefined, timeZon
   }
 };
 
+/** Many people have one name only, so an empty last name isn't a missing detail: it goes, with the space before it. */
+const LAST_NAME = /\s*\{\{\s*candidate\.last_name\s*\}\}/g;
+
 /** The address of the record in the app, which every event brings along. */
 export const RECORD_LINK = "record.link";
 
@@ -68,9 +71,11 @@ export const createFiller = (module: ModuleKey, context: AutomationContext, time
   };
   const words = (path: string) => inWords(path, raw(path), findField(module, path)?.type, timeZone);
 
+  const hasOneName = !!context.candidate?.first_name && !context.candidate.last_name;
+
   return {
     fill: (text: string): string =>
-      fillPlaces(text, (path) => {
+      fillPlaces(hasOneName ? text.replace(LAST_NAME, "") : text, (path) => {
         const value = words(path);
         filled.set(path, value);
         return value;

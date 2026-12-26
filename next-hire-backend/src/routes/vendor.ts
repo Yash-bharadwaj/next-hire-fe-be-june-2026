@@ -82,9 +82,9 @@ const createCandidateValidation = [
     .isLength({ max: 100 })
     .withMessage("First name is required and must be less than 100 characters"),
   body("last_name")
-    .notEmpty()
+    .optional({ values: "falsy" })
     .isLength({ max: 100 })
-    .withMessage("Last name is required and must be less than 100 characters"),
+    .withMessage("Last name must be less than 100 characters"),
   phoneValidation(),
   currencyValidation(),
   body("current_salary").optional().isFloat({ min: 0 }).withMessage("Current salary must be positive"),
@@ -120,8 +120,7 @@ const updateCandidateValidation = [
     .isLength({ max: 100 })
     .withMessage("First name must be less than 100 characters"),
   body("last_name")
-    .optional({ values: "null" })
-    .notEmpty()
+    .optional({ values: "falsy" })
     .isLength({ max: 100 })
     .withMessage("Last name must be less than 100 characters"),
   phoneValidation(),

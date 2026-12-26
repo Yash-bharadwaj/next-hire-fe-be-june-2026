@@ -1,3 +1,4 @@
+import { formatFullName } from "@/lib/format";
 import { AlertCircle, CheckCircle, MessageSquare, Send, User, Video } from "lucide-react";
 import type { NoteRecord } from "@/components/NotesPanel";
 import { shorten, type TimelineEvent } from "@/components/shared/Timeline";
@@ -34,7 +35,7 @@ export const getCandidateEvents = (
   const events: TimelineEvent[] = [
     {
       label: "Profile Created",
-      detail: `${candidate.first_name} ${candidate.last_name} added to the talent pool`,
+      detail: `${formatFullName(candidate)} added to the talent pool`,
       at: candidate.created_at,
       tone: "green",
       icon: User,

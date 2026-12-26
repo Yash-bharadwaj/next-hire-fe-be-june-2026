@@ -3,7 +3,7 @@ import { Label } from "@/components/ui/label";
 import { Field } from "@/components/shared/Field";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { EmptyState, ErrorState } from "@/components/shared/States";
-import { formatDate } from "@/lib/format";
+import { formatFullName, formatDate } from "@/lib/format";
 import { ToneBadge, ScoreBadge } from "@/components/shared/StatusBadge";
 import { useMemo, useState } from "react";
 import { Search, UserPlus, Users } from "lucide-react";
@@ -210,9 +210,7 @@ export const ManualSearchDialog = ({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="font-semibold text-foreground text-sm">
-                            {c.first_name} {c.last_name}
-                          </p>
+                          <p className="font-semibold text-foreground text-sm">{formatFullName(c)}</p>
                           <p className="text-xs text-muted-foreground">
                             {c.location || "—"} • {c.experience_years != null ? `${c.experience_years} yrs exp` : "—"}
                           </p>
