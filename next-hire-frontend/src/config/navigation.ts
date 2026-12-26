@@ -44,8 +44,6 @@ export interface NavSection {
 }
 
 interface RoleNavigation {
-  /** Shown under the logo. */
-  subtitle: string;
   sections: NavSection[];
 }
 
@@ -72,11 +70,9 @@ const RECRUITER_QUICK: NavEntry[] = [
 
 const NAVIGATION: Record<string, RoleNavigation> = {
   recruiter: {
-    subtitle: "Recruitment Platform",
     sections: [{ entries: RECRUITER_MAIN }, { label: "Quick Actions", entries: RECRUITER_QUICK }],
   },
   candidate: {
-    subtitle: "Candidate Portal",
     sections: [
       {
         entries: [
@@ -91,7 +87,6 @@ const NAVIGATION: Record<string, RoleNavigation> = {
     ],
   },
   vendor: {
-    subtitle: "Vendor Portal",
     sections: [
       {
         entries: [
@@ -108,7 +103,6 @@ const NAVIGATION: Record<string, RoleNavigation> = {
 };
 
 const SETTINGS: RoleNavigation = {
-  subtitle: "Settings",
   sections: [
     {
       label: "Settings",

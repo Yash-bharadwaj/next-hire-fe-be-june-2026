@@ -72,7 +72,7 @@ const ACCENTS: Record<string, Accent> = {
 const PAGE_THEMES = ["vendor", "candidate", "client"];
 
 const ITEM_CLASSES =
-  "flex h-9 w-full items-center gap-3 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2";
+  "flex h-9 w-full items-center gap-3 md:h-8 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2";
 
 const AiBadge = () => (
   <span className="ml-auto shrink-0 rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-purple-700">
@@ -143,7 +143,7 @@ const NavGroup = ({ section: { label, entries, collapsible }, current, ...item }
   return (
     <SidebarGroup>
       {label && !collapsed && (
-        <SidebarGroupLabel className={cn("text-xs font-semibold uppercase tracking-wider", accent.label)}>
+        <SidebarGroupLabel className={cn("h-7 px-3 text-xs font-semibold uppercase tracking-wider", accent.label)}>
           {label}
         </SidebarGroupLabel>
       )}
@@ -161,7 +161,7 @@ const NavGroup = ({ section: { label, entries, collapsible }, current, ...item }
           </button>
         )}
         {showEntries && (
-          <SidebarMenu className={cn(collapsible && !collapsed && "mt-1 pl-4")}>
+          <SidebarMenu className={cn("gap-0.5", collapsible && !collapsed && "mt-1 pl-4")}>
             {entries.map((entry) => (
               <NavItem key={entry.url} entry={entry} active={entry.url === current} {...item} />
             ))}
@@ -197,7 +197,11 @@ export const AppSidebar = () => {
   return (
     <Sidebar collapsible="icon" className={cn("border-r-0 bg-gradient-to-b via-white shadow-xl", accent.sidebar)}>
       <SidebarHeader
-        className={cn("border-b bg-gradient-to-r", collapsed ? "items-center px-2 py-4" : "p-4", accent.header)}
+        className={cn(
+          "h-[61px] shrink-0 justify-center border-b bg-gradient-to-r py-0",
+          collapsed ? "items-center px-2" : "px-4",
+          accent.header,
+        )}
       >
         <Link to="/dashboard" className="flex items-center gap-2">
           <span className="sr-only">Home</span>
@@ -211,14 +215,11 @@ export const AppSidebar = () => {
               TNH
             </span>
           ) : (
-            <span>
-              <BrandLogo />
-              <span className={cn("mt-1 block text-xs font-medium", accent.label)}>{menu.subtitle}</span>
-            </span>
+            <BrandLogo className="h-7" />
           )}
         </Link>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="gap-0">
         {sections.map((section, index) => (
           <NavGroup
             key={section.label ?? section.collapsible?.title ?? index}

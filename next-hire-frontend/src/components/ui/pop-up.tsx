@@ -7,6 +7,8 @@ const GAP = 12;
  * The inside of every pop-up. Its heading and its buttons stay where they are
  * while everything between them scrolls, so that nobody loses track of what
  * they are filling in. A line shows where something is hidden behind them.
+ * What holds it needs a height in whole pixels, so none in percent: otherwise
+ * a thin line of the content shines through at its edges.
  */
 export const PopUpBody = ({ className, children }: { className?: string; children: React.ReactNode }) => {
   const scroller = React.useRef<HTMLDivElement>(null);
@@ -49,7 +51,9 @@ export const PopUpBody = ({ className, children }: { className?: string; childre
 
 type Part = React.HTMLAttributes<HTMLDivElement>;
 
-/** The heading of a pop-up. The space at its right is for the button that closes it. */
+/**
+ * The heading of a pop-up. The space at its right is for the button that closes it.
+ */
 export const PopUpHeading = ({ className, ...props }: Part) => (
   <div
     data-pop-up-heading=""
