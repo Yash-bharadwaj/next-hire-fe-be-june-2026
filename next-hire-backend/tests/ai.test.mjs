@@ -658,12 +658,29 @@ test("whoever runs the app sees the companies, lends our key within a limit, and
   const { changes } = await get(owner, "/ai/changes");
   assert.ok(changes.some(({ text }) => text === "allowed the AI of The Next Hire, up to $5 a month"));
 
+  // With a key of its own, also at another provider, a company never uses ours again.
+  await get(boss, `/companies/${id}`, put({ ...edit, our_key_limit: 5 }));
+  await choose(owner, "emails", { model: "google/gemini-3.5-flash-lite", month_cost: 3 });
+  await addKey(owner, "openai", "sk-now-pays-by-itself-01");
+  const { features, manage } = await page(owner);
+  assert.ok(features.every(({ model, problem }) => model.provider === "openai" && !problem));
+  assert.equal(manage.choices.find(({ key }) => key === "emails").month_cost, 3, "its limits stay");
+  assert.equal(manage.providers.find(({ key }) => key === "google").source, null);
+  ai.forget();
+  assert.equal((await readJob(member)).status, 201);
+  assert.ok(ai.questions().every(({ key }) => key === "sk-now-pays-by-itself-01"));
+  assert.match(await refusal(boss, `/companies/${id}`, put({ ...edit, our_key_limit: 5 })), /^409 .*key of its own/);
+  await get(owner, "/ai/keys/openai", remove({ password: PASSWORD }));
+  ai.forget();
+  assert.match(await refusal(member, "/jobs/parse-text", post({ text: POSTING })), /^409 AI isn't set up/);
+  assert.deepEqual(ai.asked, [], "it doesn't come back to ours");
+
   // The owner leaves, and someone else looks after the AI.
   const move = (user_id, to) => refusal(boss, `/companies/${to}/people`, post({ user_id }));
   const other = await newCompany();
   assert.match(await move(ownerId, other.id), /^409 They own Northwind/);
   assert.equal((await call(boss, `/companies/${id}`, put({ ...edit, owner_id: other.ownerId }))).status, 409);
-  await get(boss, `/companies/${id}`, put({ ...edit, owner_id: memberId }));
+  await get(boss, `/companies/${id}`, put({ ...edit, may_use_our_key: false, owner_id: memberId }));
   assert.equal((await call(owner, "/ai/usage")).status, 403);
   assert.equal((await call(member, "/ai/usage")).status, 200);
   assert.match(await move(ownerId, other.id), /^200/);

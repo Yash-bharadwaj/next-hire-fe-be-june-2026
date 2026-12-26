@@ -23,6 +23,8 @@ export const CompanyDialog = ({ company, onDone, onClose }: DialogProps) => {
   const [owner, setOwner] = useState(company.owner?.id ?? "");
   const [mayUse, setMayUse] = useState(company.may_use_our_key);
   const [limit, setLimit] = useState(limitText(company.our_key_limit));
+  // The company that runs the app always has it, and one with its own key never uses it.
+  const canBorrow = !company.is_host && !company.has_own_key;
   const people = company.people.filter(({ is_active, id }) => is_active || id === company.owner?.id);
 
   const handleSave = async () => {
@@ -59,18 +61,18 @@ export const CompanyDialog = ({ company, onDone, onClose }: DialogProps) => {
           placeholder="Choose the owner"
         />
       </Field>
-      {!company.is_host && (
+      {canBorrow && (
         <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
           <span>
             <span className="block font-medium">Allow Our AI Key</span>
             <span className="text-xs text-muted-foreground">
-              Used until the company adds its own key. You pay for what it uses.
+              You pay for what it uses, until the company adds its own key.
             </span>
           </span>
           <Switch checked={mayUse} onCheckedChange={setMayUse} aria-label="Allow Our AI Key" />
         </label>
       )}
-      {!company.is_host && mayUse && (
+      {canBorrow && mayUse && (
         <Field label="Cost per Month ($)" hint="What our key may cost this company.">
           <Input
             type="number"

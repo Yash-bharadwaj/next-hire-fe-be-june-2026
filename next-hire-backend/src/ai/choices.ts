@@ -71,6 +71,19 @@ export const keepUsualChoices = async (setup: Setup) => {
   );
 };
 
+/**
+ * For a company that used our key until it added one of its own: what ours did
+ * goes to a model of theirs. Limits, and what was turned off, stay as they are.
+ */
+export const leaveOurKey = async ({ company, keys, models }: Setup) => {
+  const rows = await AiChoice.findAll({ where: { company_id: company.id } });
+  for (const row of rows.filter(({ model }) => !keys.has(partsOf(model).provider))) {
+    const { model, backup } = usualChoice(row.feature, models, [...keys.keys()]);
+    if (model) await row.update({ model, backup, others: [] });
+    else await row.destroy();
+  }
+};
+
 /** Why this model can't be asked, or nothing when it can. */
 export const problemWith = ({ keys, models }: Setup, model: string | null): AiProblem | undefined => {
   if (keys.size === 0) return "off";

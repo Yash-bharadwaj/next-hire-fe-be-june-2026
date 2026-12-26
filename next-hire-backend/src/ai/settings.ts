@@ -6,7 +6,7 @@ import { createError } from "../utils/appError";
 import { runInBackground } from "../utils/background";
 import { userNames } from "../utils/userNames";
 import { partsOf } from "./catalogue";
-import { keepUsualChoices, mayHaveBackup, problemWith, setupOf, type Setup } from "./choices";
+import { keepUsualChoices, leaveOurKey, mayHaveBackup, problemWith, setupOf, type Setup } from "./choices";
 import { FEATURES, LONGEST_ANSWER, SHORTEST_ANSWER } from "./features";
 import { examineKey } from "./gateway";
 import { sealKey } from "./keys";
@@ -105,9 +105,15 @@ export const saveKey = async (
   await keepModels(company.id, provider, offered);
   // Until someone chooses, days begin where the person is who set this up.
   if (time_zone && company.time_zone === "UTC") await company.update({ time_zone });
-  await keepUsualChoices(await setupOf(company));
+  const isLeavingOurs = company.may_use_our_key && !company.is_host;
+  // For good: when it removes its own key one day, it doesn't come back to ours.
+  if (isLeavingOurs) await company.update({ may_use_our_key: false });
+  const setup = await setupOf(company);
+  if (isLeavingOurs) await leaveOurKey(setup);
+  await keepUsualChoices(setup);
   const what = isNew ? "added a key" : "replaced the key";
   await remember(company.id, viewer, `${what} for ${PROVIDERS[provider].name}, ending in ${fields.hint}`);
+  if (isLeavingOurs) await remember(company.id, viewer, "ended the use of the AI of The Next Hire");
   goOn(manager);
 };
 

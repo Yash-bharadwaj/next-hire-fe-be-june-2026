@@ -35,16 +35,18 @@ const openKey = ({ company_id, provider, secret }: AiKey): string => {
 const ourKeyAt = (provider: ProviderKey) => process.env[PROVIDERS[provider].ourKey]?.trim();
 
 /**
- * Every key that the AI of a company can use. Where it has its own, ours is
- * never used, also not when its own doesn't work: it decides what it pays for.
+ * Every key that the AI of a company can use. A company with a key of its own
+ * never uses ours, at no provider, and also not when its own doesn't work. Only
+ * the company that runs the app has both, because ours is its own as well.
  */
 export const usableKeys = async (company: Company): Promise<Map<ProviderKey, UsableKey>> => {
   const own = await AiKey.findAll({ where: { company_id: company.id } });
+  const mayUseOurs = company.may_use_our_key && (company.is_host || own.length === 0);
   const keys = new Map<ProviderKey, UsableKey>();
   for (const provider of Object.keys(PROVIDERS) as ProviderKey[]) {
     const record = own.find((one) => one.provider === provider);
     if (record) keys.set(provider, { provider, isOurs: false, record, read: () => openKey(record) });
-    else if (company.may_use_our_key && ourKeyAt(provider)) {
+    else if (mayUseOurs && ourKeyAt(provider)) {
       keys.set(provider, { provider, isOurs: true, read: () => ourKeyAt(provider)! });
     }
   }

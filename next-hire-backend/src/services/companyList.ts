@@ -89,6 +89,9 @@ export const changeCompany = async (viewer: Viewer, id: string, edit: CompanyEdi
     const owner = (await peopleIn(id)).find((one) => one.id === edit.owner_id);
     if (!owner?.is_active) throw createError("The owner has to be an active person of this company", 409);
   }
+  if (edit.may_use_our_key && !company.is_host && (await AiKey.count({ where: { company_id: id } })) > 0) {
+    throw createError("This company has an API key of its own, so it doesn't use ours", 409);
+  }
   const before = { ...company.get() };
   await company.update(edit);
   // The company itself can read there what was changed about its AI.
