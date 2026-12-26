@@ -102,9 +102,13 @@ export const senderOf = () => ({
 /** Where an email to someone really goes. */
 export const inboxOf = (address: string) => TEST_INBOX || address;
 
-/** The accounts of the demo data have addresses at a domain that belongs to somebody else. */
-export const isDemoAddress = (address: string) =>
-  process.env.NODE_ENV === "production" && /_demo@next-hire\.com$/i.test(address);
+/**
+ * Addresses nobody reads: the accounts of the demo data, at a domain that belongs to somebody else, and the
+ * names that are kept free for examples (RFC 2606). Sending there would only bounce, and count against us.
+ */
+const NO_MAILBOX = /_demo@next-hire\.com$|[@.]example\.(com|net|org)$|\.(example|invalid|test|localhost)$/i;
+
+export const isDemoAddress = (address: string) => process.env.NODE_ENV === "production" && NO_MAILBOX.test(address);
 
 const ADDRESS = /[^\s<>@,;:]+@[^\s<>@,;:]+/g;
 
@@ -117,7 +121,7 @@ export const deliverEmail = async (given: EmailOptions): Promise<EmailProblem | 
     ? { ...given, to: inboxOf(given.to), subject: `[To ${given.to}] ${given.subject}` }
     : given;
   if (isDemoAddress(options.to)) {
-    logger.warn("Email not sent: demo accounts have no mailbox");
+    logger.warn("Email not sent: this address has no mailbox");
     return "unverified";
   }
   if (!process.env.FROM_EMAIL) {
