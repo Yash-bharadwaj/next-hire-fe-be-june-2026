@@ -98,7 +98,7 @@ const BusinessPartnerDetail = () => {
     if (
       !(await confirm({
         title: `Delete ${partner.name}?`,
-        description: "This action cannot be undone.",
+        description: "Its contacts are deleted too. Its jobs and placements stay. This can't be undone.",
         confirmText: "Delete",
         variant: "destructive",
       }))

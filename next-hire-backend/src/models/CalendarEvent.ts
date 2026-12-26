@@ -1,3 +1,5 @@
+import { keepTrue } from "./fieldRules";
+import { timeColumn } from "../utils/sequelizeFields";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
@@ -69,14 +71,8 @@ CalendarEvent.init(
       type: DataTypes.DATEONLY,
       allowNull: false,
     },
-    start_time: {
-      type: DataTypes.STRING,
-      allowNull: false,
-    },
-    end_time: {
-      type: DataTypes.STRING,
-      allowNull: false,
-    },
+    start_time: timeColumn(),
+    end_time: timeColumn(),
     event_type: {
       type: DataTypes.ENUM("interview", "meeting", "screening", "call", "deadline", "other"),
       allowNull: false,
@@ -108,4 +104,8 @@ CalendarEvent.init(
     tableName: "calendar_events",
     indexes: [{ fields: ["created_by"] }, { fields: ["date"] }],
   },
+);
+
+keepTrue(CalendarEvent, ({ start_time, end_time }) =>
+  start_time >= end_time ? "The end has to be after the start" : undefined,
 );

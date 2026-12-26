@@ -1,5 +1,5 @@
 import { Response } from "express";
-import { Op, UniqueConstraintError } from "sequelize";
+import { Op } from "sequelize";
 import {
   User,
   Candidate,
@@ -13,18 +13,17 @@ import {
   SavedJob,
   Task,
 } from "../models";
+import { applyFor } from "../services/hiring/applying";
 import * as resumeService from "../services/resumeService";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthenticatedRequest } from "../middleware/auth";
-import { logger } from "../utils/logger";
 import { buildPagination, parseListQuery, parsePaging } from "../utils/listQuery";
 import { asksForSkill, buildJobSearch, JOB_SEARCH_FIELDS } from "../utils/jobSearch";
-import { openJobScope, isPastDeadline, knowsJob } from "../utils/jobPermissions";
+import { openJobScope, knowsJob } from "../utils/jobPermissions";
 import { JOB_LIST_ATTRIBUTES } from "../utils/listAttributes";
 import { withSubmissionCounts } from "../utils/submissionCounts";
 import { assertUsableFileReference } from "../services/fileAccessService";
 import type { Conditions } from "../types/records";
-import type { SubmissionCreationAttributes } from "../models/Submission";
 
 // Get candidate profile
 export const getProfile = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -243,135 +242,15 @@ export const getJobDetails = asyncHandler(async (req: AuthenticatedRequest, res:
   });
 });
 
-// Apply to a job
 export const applyToJob = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { jobId } = req.params;
-  const userId = req.user?.userId;
-  const { cover_letter, expected_salary, availability_date } = req.body;
+  const candidate = await Candidate.findOne({ where: { user_id: req.user!.userId } });
+  if (!candidate) throw createError("Candidate profile not found", 404);
 
-  if (!jobId) {
-    throw createError("Job ID is required", 400);
-  }
-
-  if (!userId) {
-    throw createError("User authentication required", 401);
-  }
-
-  // Get candidate profile
-  const candidate = await Candidate.findOne({ where: { user_id: userId } });
-  if (!candidate) {
-    throw createError("Candidate profile not found", 404);
-  }
-
-  // Check if job exists and is active
-  const job = await Job.findByPk(jobId);
-  if (!job || !knowsJob(job, req.user)) {
-    throw createError("Job not found", 404);
-  }
-
-  if (job.status !== "active") {
-    throw createError("Job is not accepting applications", 403);
-  }
-
-  // Check application deadline
-  if (isPastDeadline(job.application_deadline)) {
-    throw createError("Application deadline has passed", 403);
-  }
-
-  // Check if already applied
-  const existingSubmission = await Submission.findOne({
-    where: {
-      job_id: jobId,
-      candidate_id: candidate.id,
-    },
-  });
-
-  if (existingSubmission) {
-    // Idempotent response instead of error
-    return res.status(200).json({
-      success: true,
-      message: "You have already applied to this job",
-      data: {
-        submission_id: existingSubmission.id,
-        status: existingSubmission.status,
-        submitted_at: existingSubmission.submitted_at,
-      },
-    });
-  }
-
-  // Check max submissions limit
-  if (job.max_submissions_allowed) {
-    const submissionCount = await Submission.count({
-      where: { job_id: jobId },
-    });
-
-    if (submissionCount >= job.max_submissions_allowed) {
-      throw createError("Maximum number of applications reached for this job", 403);
-    }
-  }
-
-  // Create submission
-  const submissionData: SubmissionCreationAttributes = {
-    job_id: jobId,
-    candidate_id: candidate.id,
-    submitted_by: userId!,
-    cover_letter,
-    expected_salary,
-    availability_date,
-  };
-
-  if (candidate.resume_url) {
-    submissionData.resume_url = candidate.resume_url;
-  }
-
-  let submission;
-  try {
-    submission = await Submission.create(submissionData);
-  } catch (err) {
-    // If the unique constraint somehow trips, treat as duplicate in an idempotent way
-    if (err instanceof UniqueConstraintError) {
-      logger.warn(
-        `Unique constraint hit while applying to job ${jobId} for candidate ${candidate.id}, treating as already applied`,
-      );
-
-      const duplicate = await Submission.findOne({
-        where: {
-          job_id: jobId,
-          candidate_id: candidate.id,
-        },
-      });
-
-      if (duplicate) {
-        return res.status(200).json({
-          success: true,
-          message: "You have already applied to this job",
-          data: {
-            submission_id: duplicate.id,
-            status: duplicate.status,
-            submitted_at: duplicate.submitted_at,
-          },
-        });
-      }
-
-      // If we can't find the duplicate for some reason, fall back to a generic idempotent response
-      return res.status(200).json({
-        success: true,
-        message: "You have already applied to this job",
-      });
-    }
-    throw err;
-  }
-
-  logger.info(`Candidate ${candidate.id} applied to job ${jobId}`);
-
-  res.status(201).json({
+  const { submission, isNew } = await applyFor(req.params.jobId, candidate, req.body, req.user!);
+  res.status(isNew ? 201 : 200).json({
     success: true,
-    message: "Application submitted successfully",
-    data: {
-      submission_id: submission.id,
-      status: submission.status,
-      submitted_at: submission.submitted_at,
-    },
+    message: isNew ? "Application submitted successfully" : "You have already applied to this job",
+    data: { submission_id: submission.id, status: submission.status, submitted_at: submission.submitted_at },
   });
 });
 

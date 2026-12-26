@@ -113,7 +113,6 @@ const EXPECTED = [
     `GET /interviews
      GET /interviews/stats`,
   ],
-  [`${CANDIDATES} ${VENDORS}`, "POST /submissions"],
   [
     RECRUITERS,
     `GET /dashboard/report
@@ -264,7 +263,6 @@ const EXPECTED = [
      DELETE /recruiter/tasks/:taskId
      GET /submissions/job/:jobId
      GET /submissions/:id/busy-times
-     PUT /submissions/:id/status
      POST /interviews
      DELETE /interviews/:id
      POST /interviews/:id/send-reminder

@@ -110,7 +110,6 @@ export const RULES = {
   "job.submitCandidate": VENDOR,
 
   // Submissions, interviews and placements. "On the job" is explained at isJobStaff.
-  "submission.create": ["candidate", "vendor"],
   "submission.list": RECRUITER,
   "submission.stats": ["candidate", "recruiter", "vendor"],
   "submission.view": on(submission, {

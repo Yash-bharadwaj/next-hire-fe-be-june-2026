@@ -236,8 +236,9 @@ Candidate.init(
   },
 );
 
-keepTrue(Candidate, (candidate) =>
-  !candidate.isNewRecord && candidate.changed("first_name") && !candidate.first_name?.trim()
-    ? "First name is required"
-    : undefined,
-);
+// Somebody who just signed up has no name yet, but nobody can take one away.
+keepTrue(Candidate, (candidate) => {
+  const { first_name } = candidate;
+  const isLeftOut = candidate.isNewRecord && (first_name === undefined || first_name === null);
+  return candidate.changed("first_name") && !isLeftOut && !first_name?.trim() ? "First name is required" : undefined;
+});

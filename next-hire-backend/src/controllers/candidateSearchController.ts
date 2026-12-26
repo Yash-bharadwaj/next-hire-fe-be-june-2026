@@ -552,7 +552,7 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
         if (!exp.employer || !exp.title) continue;
         const isCurrent = !!exp.is_current && !sawCurrentRole;
         const { start_date, end_date } = parsePeriod(exp, isCurrent);
-        if (!start_date) continue;
+        if (!start_date || start_date > new Date()) continue;
         if (isCurrent) sawCurrentRole = true;
 
         await Experience.create(

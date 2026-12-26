@@ -1,14 +1,11 @@
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { getStatusLabel } from "@/lib/status";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { useState } from "react";
 import {
   submissionService,
   Submission,
   SubmissionFilters,
-  CreateSubmissionRequest,
-  UpdateSubmissionStatusRequest,
 } from "@/services/submissionService";
 import { useAccess } from "@/hooks/useAccess";
 
@@ -50,19 +47,7 @@ export const useSubmission = (submissionId: string | undefined) => {
 };
 
 export const useSubmissionManagement = () => {
-  const { busy, run, runAndConfirm } = useAction();
-
-  const applyToJob = (data: CreateSubmissionRequest) =>
-    run(async () => (await submissionService.createSubmission(data)).data.submission, {
-      success: "Application submitted",
-      failure: "Couldn't submit application",
-    });
-
-  const updateSubmissionStatus = (submissionId: string, data: UpdateSubmissionStatusRequest) =>
-    run(async () => (await submissionService.updateSubmissionStatus(submissionId, data)).data.submission, {
-      success: `Status changed to ${getStatusLabel("submission", data.status)}`,
-      failure: "Couldn't update status",
-    });
+  const { busy, runAndConfirm } = useAction();
 
   const withdrawApplication = (submissionId: string) =>
     runAndConfirm(() => submissionService.withdrawSubmission(submissionId), {
@@ -70,5 +55,5 @@ export const useSubmissionManagement = () => {
       failure: "Couldn't withdraw application",
     });
 
-  return { loading: busy, applyToJob, updateSubmissionStatus, withdrawApplication };
+  return { loading: busy, withdrawApplication };
 };

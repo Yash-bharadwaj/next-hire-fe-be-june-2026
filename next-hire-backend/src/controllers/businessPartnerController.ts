@@ -2,7 +2,7 @@ import { Response } from "express";
 import { Op, Sequelize } from "sequelize";
 import { BusinessPartner } from "../models/BusinessPartner";
 import { BusinessPartnerContact } from "../models/BusinessPartnerContact";
-import { User, Recruiter, Job, Placement } from "../models";
+import { User, Recruiter, Job, Placement, sequelize } from "../models";
 import { logger } from "../utils/logger";
 import { AuthenticatedRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
@@ -199,8 +199,9 @@ export const createBusinessPartner = asyncHandler(async (req: AuthenticatedReque
   const {
     name,
     is_lead = false,
-    is_client = false,
     is_vendor = false,
+    // One that nobody said more about.
+    is_client = !is_lead && !is_vendor,
     address1,
     address2,
     city,
@@ -294,7 +295,15 @@ export const updateBusinessPartner = asyncHandler(async (req: AuthenticatedReque
   // Update last activity
   updateData.last_activity_at = new Date();
 
-  await businessPartner.update(updateData);
+  await sequelize.transaction(async (transaction) => {
+    const isRenamed = !!updateData.name && updateData.name !== businessPartner.name;
+    await businessPartner.update(updateData, { transaction });
+    // Every list of jobs shows the name that is kept on the job.
+    if (isRenamed) {
+      const theirs = { business_partner_id: businessPartner.id };
+      await Job.update({ company_name: businessPartner.name }, { where: theirs, transaction });
+    }
+  });
 
   // Fetch updated business partner with associations
   const updatedBusinessPartner = await BusinessPartner.findByPk(id, {

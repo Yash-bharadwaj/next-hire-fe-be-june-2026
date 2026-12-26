@@ -78,6 +78,13 @@ export const currencyColumn = (columnName: string, options: Partial<ModelAttribu
   },
 });
 
+/** A time of day, such as "09:30". */
+export const timeColumn = () => ({
+  type: DataTypes.STRING,
+  allowNull: false,
+  validate: { is: /^([01]\d|2[0-3]):[0-5]\d$/ },
+});
+
 export const phoneColumn = () => ({
   type: DataTypes.STRING,
   allowNull: true,

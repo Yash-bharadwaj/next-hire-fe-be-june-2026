@@ -1,4 +1,4 @@
-import { keepInOrder } from "./fieldRules";
+import { keepInOrder, keepTrue } from "./fieldRules";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { Candidate } from "./Candidate";
@@ -113,3 +113,8 @@ Experience.init(
 );
 
 keepInOrder(Experience, [["start_date", "end_date", "The end date is before the start date"]]);
+keepTrue(Experience, (experience) =>
+  experience.changed("start_date") && new Date(experience.start_date) > new Date()
+    ? "The start date can't be in the future"
+    : undefined,
+);

@@ -46,7 +46,7 @@ export const createExperience = asyncHandler(async (req: AuthRequest, res: Respo
     company_name,
     location,
     start_date: new Date(start_date),
-    end_date: end_date ? new Date(end_date) : undefined,
+    end_date: end_date && !is_current ? new Date(end_date) : undefined,
     is_current: is_current || false,
     description,
     achievements: achievements || [],

@@ -1,6 +1,7 @@
 import { Response } from "express";
 import { Op } from "sequelize";
 import { User, Vendor, Job, Submission, Candidate, sequelize } from "../models";
+import { applyFor } from "../services/hiring/applying";
 import { deleteCandidateRecords } from "../services/candidateDeletion";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthenticatedRequest } from "../middleware/auth";
@@ -12,7 +13,6 @@ import { countSubmissionsBy } from "../utils/submissionCounts";
 import { vendorJobScope, isPastDeadline, knowsJob } from "../utils/jobPermissions";
 import { assertUsableFileReference } from "../services/fileAccessService";
 import type { Conditions } from "../types/records";
-import type { SubmissionCreationAttributes } from "../models/Submission";
 
 // Get vendor profile
 export const getProfile = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -195,81 +195,18 @@ export const getJobDetails = asyncHandler(async (req: AuthenticatedRequest, res:
 
 // Submit a candidate to a job
 export const submitCandidate = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { jobId } = req.params;
-  const userId = req.user?.userId;
-  const { candidate_id, cover_letter, expected_salary, availability_date, notes } = req.body;
-
-  // Check if job exists and is vendor-eligible
-  const job = await Job.findByPk(jobId);
-  if (!job || !knowsJob(job, req.user)) {
-    throw createError("Job not found", 404);
-  }
-
-  if (job.status !== "active" || !job.vendor_eligible) {
-    throw createError("Job is not accepting vendor submissions", 403);
-  }
-
-  // Check application deadline
-  if (isPastDeadline(job.application_deadline)) {
-    throw createError("Application deadline has passed", 403);
-  }
-
   // Vendors can submit only the candidates they added themselves.
-  const candidate = await Candidate.findOne({ where: { id: candidate_id, created_by: userId } });
-  if (!candidate) {
-    throw createError("Candidate not found", 404);
-  }
-
-  // Check if candidate has already been submitted to this job
-  const existingSubmission = await Submission.findOne({
-    where: {
-      job_id: jobId,
-      candidate_id: candidate_id,
-    },
+  const candidate = await Candidate.findOne({
+    where: { id: req.body.candidate_id, created_by: req.user!.userId },
   });
+  if (!candidate) throw createError("Candidate not found", 404);
 
-  if (existingSubmission) {
-    throw createError("This candidate has already been submitted to this job", 409);
-  }
-
-  // Check max submissions limit
-  if (job.max_submissions_allowed) {
-    const submissionCount = await Submission.count({
-      where: { job_id: jobId },
-    });
-
-    if (submissionCount >= job.max_submissions_allowed) {
-      throw createError("Maximum number of submissions reached for this job", 403);
-    }
-  }
-
-  // Create submission
-  const submissionData: SubmissionCreationAttributes = {
-    job_id: jobId!,
-    candidate_id: candidate_id,
-    submitted_by: userId!,
-    cover_letter,
-    expected_salary,
-    availability_date,
-    notes,
-  };
-
-  if (candidate.resume_url) {
-    submissionData.resume_url = candidate.resume_url;
-  }
-
-  const submission = await Submission.create(submissionData);
-
-  logger.info(`Vendor ${userId} submitted candidate ${candidate_id} to job ${jobId}`);
-
+  const { submission, isNew } = await applyFor(req.params.jobId, candidate, req.body, req.user!);
+  if (!isNew) throw createError("This candidate has already been submitted to this job", 409);
   res.status(201).json({
     success: true,
     message: "Candidate submitted successfully",
-    data: {
-      submission_id: submission.id,
-      status: submission.status,
-      submitted_at: submission.submitted_at,
-    },
+    data: { submission_id: submission.id, status: submission.status, submitted_at: submission.submitted_at },
   });
 });
 

@@ -152,6 +152,8 @@ const describeInvalid = ({ path, type, validatorKey, validatorArgs }: Validation
       return `${label} isn't a phone number`;
     case "isKnownCurrency":
       return `${label} isn't a currency, such as INR`;
+    case "is": // a pattern, which only times of day have
+      return `${label} isn't a time, such as 09:30`;
     case "isUrl":
       return `${label} isn't a web address`;
     default:

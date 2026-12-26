@@ -125,7 +125,7 @@ const BusinessPartners = () => {
   const handleBulkDelete = async (partners: BusinessPartner[]) => {
     const confirmed = await confirm({
       title: `Delete ${partners.length} selected business partner${partners.length > 1 ? "s" : ""}?`,
-      description: "This action cannot be undone.",
+      description: "Their contacts are deleted too. Their jobs and placements stay. This can't be undone.",
       confirmText: "Delete",
       variant: "destructive",
     });

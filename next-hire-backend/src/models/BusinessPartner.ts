@@ -1,3 +1,4 @@
+import { keepTrue } from "./fieldRules";
 import { keepWithTeam } from "./people";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
@@ -329,3 +330,8 @@ BusinessPartner.init(
 );
 
 keepWithTeam(BusinessPartner, "assigned_to");
+keepTrue(BusinessPartner, (partner) => {
+  const isAsked = (["is_lead", "is_client", "is_vendor"] as const).some((name) => partner.changed(name));
+  const isSomething = partner.is_lead || partner.is_client || partner.is_vendor;
+  return isAsked && !isSomething ? "Choose whether this is a lead, a client or a vendor" : undefined;
+});

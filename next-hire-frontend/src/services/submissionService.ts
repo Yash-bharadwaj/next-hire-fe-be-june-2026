@@ -160,21 +160,6 @@ export interface Submission extends WithAccess {
   };
 }
 
-export interface CreateSubmissionRequest {
-  job_id: string;
-  candidate_id: string;
-  cover_letter?: string;
-  resume_url?: string;
-  expected_salary?: number;
-  salary_currency?: string;
-  availability_date?: string;
-}
-
-export interface UpdateSubmissionStatusRequest {
-  status: SubmissionStatus;
-  notes?: string;
-}
-
 export interface SubmissionFilters {
   page?: number;
   limit?: number;
@@ -225,12 +210,6 @@ class SubmissionService {
     }
   }
 
-  // Create submission (general)
-  async createSubmission(data: CreateSubmissionRequest): Promise<SingleSubmissionResponse> {
-    const response = await apiClient.post<SingleSubmissionResponse["data"]>(this.baseUrl, data);
-    return response.data;
-  }
-
   /** The submissions on the recruiter's own jobs. */
   async getSubmissions(filters: SubmissionFilters = {}): Promise<SubmissionsResponse> {
     const response = await apiClient.get<SubmissionsResponse["data"]>(this.baseUrl, filters);
@@ -269,12 +248,6 @@ class SubmissionService {
   // Get single submission
   async getSubmissionById(id: string): Promise<SingleSubmissionResponse> {
     const response = await apiClient.get<SingleSubmissionResponse["data"]>(`${this.baseUrl}/${id}`);
-    return response.data;
-  }
-
-  // Update submission status (recruiters)
-  async updateSubmissionStatus(id: string, data: UpdateSubmissionStatusRequest): Promise<SingleSubmissionResponse> {
-    const response = await apiClient.put<SingleSubmissionResponse["data"]>(`${this.baseUrl}/${id}/status`, data);
     return response.data;
   }
 
