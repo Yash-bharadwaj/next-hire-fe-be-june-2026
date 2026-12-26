@@ -19,6 +19,7 @@ import { getHourlyCostOf } from "../services/settingsService";
 import { canSendEmail } from "../utils/email";
 import { CHOICES } from "./choices";
 import { INTEGRATIONS, OWN, takesEvents, type Integration } from "./integrations";
+import { isItsFault } from "./connectionHealth";
 import { explain } from "./problems";
 import { connectionIdOf, type ActionKind, type ProblemCode } from "./types";
 
@@ -90,7 +91,9 @@ const describeAddress = (
   const isTestNewest = !!last_test && (!last_done || new Date(last_test.at) >= last_done);
   // Its owner paused it when there is no reason with it.
   const isOff = !!paused_at && !paused_by;
-  const problem = isOff ? undefined : (paused_by ?? (isTestNewest ? last_test.problem : undefined));
+  // Someone who tries a wrong value learns about the value. The connection worked.
+  const found = isTestNewest && last_test.problem && isItsFault(last_test.problem) ? last_test.problem : undefined;
+  const problem = isOff ? undefined : (paused_by ?? found);
   const state = isOff
     ? "off"
     : problem || failures > 0

@@ -92,6 +92,16 @@ const contact = (name: string, label: string, required?: true): OperationField =
 const NEW_SLACK_ADDRESS =
   "The webhook or its channel was removed in Slack. Add a new webhook there, and put its address in the connection.";
 
+const HUBSPOT_CONTACTS = "/crm/objects/2026-09/contacts";
+const HUBSPOT_FIELDS = [
+  contact("email", "Email", true),
+  contact("firstname", "First name"),
+  contact("lastname", "Last name"),
+  contact("phone", "Phone"),
+  contact("jobtitle", "Job title"),
+  contact("company", "Company"),
+];
+
 /** People sign in to it at Google. */
 export const GOOGLE_CALENDAR = "google-calendar";
 
@@ -325,18 +335,20 @@ export const INTEGRATIONS: Integration[] = [
     sign_in: { type: "bearer", secret_label: "Service Key" },
     operations: [
       {
+        key: "add_or_update",
+        name: "Add or Update a Contact",
+        method: "POST",
+        path: HUBSPOT_CONTACTS,
+        fields: HUBSPOT_FIELDS,
+        if_there: { method: "PATCH", path: `${HUBSPOT_CONTACTS}/{email}`, query: { idProperty: "email" } },
+        answer: ["id"],
+      },
+      {
         key: "contact",
         name: "Create a Contact",
         method: "POST",
-        path: "/crm/objects/2026-09/contacts",
-        fields: [
-          contact("email", "Email", true),
-          contact("firstname", "First name"),
-          contact("lastname", "Last name"),
-          contact("phone", "Phone"),
-          contact("jobtitle", "Job title"),
-          contact("company", "Company"),
-        ],
+        path: HUBSPOT_CONTACTS,
+        fields: HUBSPOT_FIELDS,
         answer: ["id"],
       },
     ],

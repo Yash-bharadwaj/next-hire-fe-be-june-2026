@@ -93,3 +93,11 @@ test("a service that is not set up says so", async () => {
   assert.equal(result.problem.code, "ai_off");
   assert.equal((await call(recruiter, "/integrations/zapier/test", post())).status, 400);
 });
+
+test("a wrong value in a test doesn't make a working connection look broken", async () => {
+  const { connection } = await connect({ integration: "n8n", name: "Values", url: at(400) });
+  const { test: tried } = await get(recruiter, `/automation-connections/${connection.id}/test`, post());
+  assert.equal(tried.problem.code, "rejected");
+  const { state } = (await find("n8n")).accounts.find(({ id }) => id === connection.id);
+  assert.equal(state, "connected");
+});

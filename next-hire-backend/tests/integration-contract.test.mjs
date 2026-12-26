@@ -17,7 +17,8 @@ process.env.AUTOMATION_ALLOW_PRIVATE_ADDRESSES = "true";
 const load = createRequire(import.meta.url);
 load("ts-node").register({ transpileOnly: true });
 const { INTEGRATIONS, OWN, isAddressOf } = load("../src/automations/integrations.ts");
-const { AS_TYPED, inputsOf, nameOfField, prepareCall, sendEvent, shownAddress } = load("../src/automations/calls.ts");
+const { AS_TYPED, inputsOf, nameOfField, prepareCall, sendCall, sendEvent, shownAddress } =
+  load("../src/automations/calls.ts");
 const { explain, PROBLEMS } = load("../src/automations/problems.ts");
 const { TEXT_STYLES } = load("../src/automations/textStyles.ts");
 const { AutomationConnection } = load("../src/models");
@@ -139,4 +140,39 @@ test("a refusal is told in the words of the system that gave it", async () => {
   assert.equal((await ask("webhook", 403)).code, "refused_key");
   assert.equal((await ask("webhook", 403, "", { sign_in: { type: "bearer" } })).code, "not_allowed");
   assert.equal((await ask("webhook", 409)).code, "rejected");
+  // What a system says itself is better than our guess.
+  const wrong = await ask(
+    "hubspot",
+    400,
+    '{"message":"Not valid: [{…}]","errors":[{"message":"Email address a@b is invalid"}]}',
+  );
+  assert.deepEqual([wrong.code, wrong.advice], ["rejected", 'It says: "Email address a@b is invalid"']);
+  assert.match((await ask("webhook", 400, "<html>")).advice, /technical details/);
+});
+
+test("a record that the system has already is changed instead", async () => {
+  const asked = [];
+  const answers = [409, 200];
+  const system = createServer((request, answer) => {
+    let body = "";
+    request.on("data", (part) => (body += part));
+    request.on("end", () => {
+      asked.push([request.method, request.url, JSON.parse(body).properties.phone]);
+      answer.writeHead(answers.shift()).end('{"id":"7"}');
+    });
+  });
+  await new Promise((resolve) => system.listen(0, "127.0.0.1", resolve));
+  after(() => system.close());
+  const url = `http://127.0.0.1:${system.address().port}`;
+  const connection = AutomationConnection.build({ integration: "hubspot", name: "x", url, signing_secret: "x" });
+  const operation = INTEGRATIONS.find(({ key }) => key === "hubspot").operations[0];
+  const values = { email: "a+b@example.com", phone: "+91 98" };
+  const { attempt, cause } = await sendCall(connection, prepareCall(connection, operation, values, AS_TYPED), {
+    id: "1",
+  });
+  assert.deepEqual([attempt.status, attempt.problem, cause], [200, undefined, undefined]);
+  assert.deepEqual(asked, [
+    ["POST", "/crm/objects/2026-09/contacts", "+91 98"],
+    ["PATCH", "/crm/objects/2026-09/contacts/a%2Bb%40example.com?idProperty=email", "+91 98"],
+  ]);
 });

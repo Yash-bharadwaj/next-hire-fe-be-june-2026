@@ -1,6 +1,7 @@
 import { Field } from "@/components/shared/Field";
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import type { SignIn } from "@/services/connectionTypes";
 import type { Integration } from "@/services/integrationService";
 import { emptySignIn, SIGN_INS } from "./signIns";
@@ -52,7 +53,7 @@ export const SignInFields = ({ value, onChange, secret, onSecret, isStored, only
         </Field>
       )}
       {type !== "none" && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={cn("grid gap-4", type !== "bearer" && "sm:grid-cols-2")}>
           {type === "header" && text("name", "Name of the header", { placeholder: "X-Api-Key" })}
           {type === "query" && text("name", "Name in the address", { placeholder: "api_key" })}
           {type === "basic" && text("username", only?.username_label ?? "User name")}

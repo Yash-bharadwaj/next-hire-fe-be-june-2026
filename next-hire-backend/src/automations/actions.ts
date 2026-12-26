@@ -11,6 +11,7 @@ import {
 import { findInterview, invitationOf } from "../services/interviewEmails";
 import { emailCandidate, emailsPerDay, STOP_TEXT, withStopLink } from "../services/candidateEmails";
 import { canSendEmail, deliverEmail, type EmailOptions, type EmailProblem } from "../utils/email";
+import { valueAt } from "../utils/putAt";
 import { mayDo } from "./access";
 import { answersInWords, askAgent, mayRun, readFor } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
@@ -201,20 +202,7 @@ const readAnswer = (answer: string | undefined, keep: KeptDetail[]) => {
     parsed = undefined;
   }
   return Object.fromEntries(
-    keep.map(({ key, path }) => [
-      key,
-      path === WHOLE
-        ? wholeAnswer(answer, parsed)
-        : (path
-            .split(".")
-            .reduce<unknown>(
-              (inside, part) =>
-                typeof inside === "object" && inside !== null && Object.prototype.hasOwnProperty.call(inside, part)
-                  ? (inside as Record<string, unknown>)[part]
-                  : undefined,
-              parsed,
-            ) ?? null),
-    ]),
+    keep.map(({ key, path }) => [key, path === WHOLE ? wholeAnswer(answer, parsed) : (valueAt(parsed, path) ?? null)]),
   );
 };
 

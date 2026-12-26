@@ -16,6 +16,9 @@ const PATIENCE = 24 * 60 * 60_000;
 /** These say something about one message or about our pace, not about the connection. */
 const NOT_ITS_FAULT: ProblemCode[] = ["rejected", "too_many", "already_there", "internal"];
 
+/** Whether it tells something about the connection itself, so that its owner should look at it. */
+export const isItsFault = ({ code }: RunProblem) => !NOT_ITS_FAULT.includes(code);
+
 const isBroken = ({ failures, failing_since }: AutomationConnection, problem: RunProblem) => {
   if (problem.code === "gone") return true;
   if (failures < FAILURES) return false;
@@ -35,7 +38,7 @@ export const noteResult = async (connection: AutomationConnection, problem?: Run
     if (connection.failures) await AutomationConnection.update(IN_ORDER, { where: { id } });
     return;
   }
-  if (NOT_ITS_FAULT.includes(problem.code)) return;
+  if (!isItsFault(problem)) return;
   await AutomationConnection.increment("failures", { where: { id } });
   await AutomationConnection.update({ failing_since: new Date() }, { where: { id, failing_since: { [Op.is]: null } } });
   const now = await AutomationConnection.findByPk(id);

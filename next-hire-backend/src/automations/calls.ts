@@ -1,5 +1,6 @@
 import type { AutomationConnection } from "../models";
 import { putAt } from "../utils/putAt";
+import { wordsIn } from "./answerWords";
 import { applyRules } from "./mappings/changes";
 import { findIntegration, OWN } from "./integrations";
 import { sendRequest, sendWebhook, type SendResult } from "./sendWebhook";
@@ -51,7 +52,9 @@ const readRefusal = (
   );
   if (known) return { code: known.code, advice: known.advice, detail };
   // Whoever signed in is known there. Without that, the address itself was refused.
-  return status === 403 && signIn && signIn.type !== "none" ? { code: "not_allowed", detail } : undefined;
+  if (status === 403) return signIn && signIn.type !== "none" ? { code: "not_allowed", detail } : undefined;
+  const words = problem.code === "rejected" && wordsIn(answer);
+  return words ? { code: "rejected", advice: `It says: "${words}"`, detail } : undefined;
 };
 
 /** The same result, with the refusal in the words of this system. */
@@ -111,7 +114,19 @@ export interface Call {
   body: string;
   headers: Record<string, string>;
   places: FilledPlace[];
+  /** For when the system has the record already. */
+  if_there?: Pick<Call, "method" | "url">;
 }
+
+/** An address of the system: its base, and a path in which the names in braces are filled in. */
+const addressOf = (base: string, path: string, valueOf: (name: string) => string | undefined) => {
+  const url = new URL(base);
+  if (path) {
+    const filled = path.replace(/\{([^{}]+)\}/g, (_whole, name: string) => valueOf(name) ?? "");
+    url.pathname = url.pathname.replace(/\/$/, "") + filled;
+  }
+  return url;
+};
 
 /** A form has names and values only, so a name with dots in it stays as it is. */
 const asForm = (fields: [string, unknown][]) =>
@@ -128,12 +143,13 @@ export const prepareCall = (
   values: Record<string, string>,
   filler: Pick<Filler, "fill" | "valueOf">,
 ): Call | { problem: RunProblem } => {
-  const { method, path, fields, format } = operation;
+  const { method, path, fields, format, if_there: other } = operation;
   const isForm = format === "form";
   const [body, headers]: [Record<string, unknown>, Record<string, string>] = [{}, {}];
   const form: [string, unknown][] = [];
   const query: [string, string][] = [];
   const inPath = new Map<string, string>();
+  const byKey = new Map<string, string>();
   const places: FilledPlace[] = [];
   try {
     for (const field of fields) {
@@ -150,6 +166,7 @@ export const prepareCall = (
       if (field.in === "body" && !isForm && !putAt(body, field.name, sent)) {
         throw new ValueProblem(`"${field.name}" doesn't fit with the other names`);
       }
+      byKey.set(field.key, encodeURIComponent(String(value)));
       if (field.in === "header") headers[field.name] = String(value);
       if (field.in === "query") query.push([field.name, String(value)]);
       if (field.in === "path") {
@@ -162,11 +179,7 @@ export const prepareCall = (
     if (!(error instanceof ValueProblem)) throw error;
     return { problem: { code: "value_missing", detail: error.message } };
   }
-  const url = new URL(connection.url);
-  if (path) {
-    const filled = path.replace(/\{([^{}]+)\}/g, (_whole, name: string) => inPath.get(name) ?? "");
-    url.pathname = url.pathname.replace(/\/$/, "") + filled;
-  }
+  const url = addressOf(connection.url, path, (name) => inPath.get(name));
   query.forEach(([name, value]) => url.searchParams.append(name, value));
 
   const hasBody = method !== "GET" && fields.some((field) => field.in === "body");
@@ -180,6 +193,12 @@ export const prepareCall = (
       ...(hasBody && { "content-type": isForm ? "application/x-www-form-urlencoded" : "application/json" }),
     },
     places,
+    ...(other && {
+      if_there: {
+        method: other.method,
+        url: withQuery(addressOf(connection.url, other.path, (name) => byKey.get(name)).toString(), other.query ?? {}),
+      },
+    }),
   };
 };
 
@@ -198,18 +217,18 @@ const mayHaveArrived = ({ status, problem }: SendResult["attempt"]) =>
  */
 export const sendCall = async (
   connection: AutomationConnection,
-  { method, url, body, headers }: Omit<Call, "places">,
+  { method, url, body, headers, if_there: other }: Omit<Call, "places">,
   { id, ...wanted }: { id: string; needsAnswer?: boolean; longest?: number },
 ): Promise<SendResult & { cause?: RunProblem }> => {
-  const send = async (): Promise<SendResult> => {
+  const send = async (to: Pick<Call, "method" | "url"> = { method, url }): Promise<SendResult> => {
     const pass = await signInAt(connection);
     if ("problem" in pass) return { attempt: { at: new Date().toISOString(), ms: 0, problem: pass.problem } };
     return sendRequest(
-      withQuery(url, pass.query),
+      withQuery(to.url, pass.query),
       {
-        method,
+        method: to.method,
         body: body || undefined,
-        headers: { ...headers, ...(!REPEATABLE.includes(method) && { "idempotency-key": id }), ...pass.headers },
+        headers: { ...headers, ...(!REPEATABLE.includes(to.method) && { "idempotency-key": id }), ...pass.headers },
       },
       wanted,
     );
@@ -218,6 +237,8 @@ export const sendCall = async (
   // Refused, so nothing was done. The pass may have ended before its time.
   if (result.attempt.status === 401 && forgetPass(connection)) result = await send();
 
+  // It has the record already, so nothing was done yet.
+  if (other && result.attempt.status === 409) result = await send(other);
   result = explained(connection, result);
   const { attempt } = result;
   const cause = attempt.problem;

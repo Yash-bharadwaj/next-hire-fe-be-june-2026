@@ -113,6 +113,12 @@ export interface Operation {
   answer?: string[];
   /** It writes to a person outside the team, who should not read what an AI wrote before someone checked it. */
   reaches_person?: true;
+  /**
+   * What to do instead when the system answers 409, because it has the record
+   * already: usually to change that one. The body is the same. The path can
+   * name fields by their key, such as "/contacts/{email}".
+   */
+  if_there?: { method: (typeof METHODS)[number]; path: string; query?: Record<string, string> };
 }
 
 /** Does something in a connected system. */

@@ -21,3 +21,15 @@ export const putAt = (body: Inside, name: string, value: unknown): boolean => {
   }
   return true;
 };
+
+/** Reads what is at such a name, or undefined when there is nothing. */
+export const valueAt = (from: unknown, name: string): unknown =>
+  name
+    .split(".")
+    .reduce<unknown>(
+      (inside, part) =>
+        typeof inside === "object" && inside !== null && Object.prototype.hasOwnProperty.call(inside, part)
+          ? (inside as Inside)[part]
+          : undefined,
+      from,
+    );
