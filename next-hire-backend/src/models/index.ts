@@ -20,16 +20,7 @@ import { CandidateResume } from "./CandidateResume";
 import { BusinessPartner } from "./BusinessPartner";
 import { BusinessPartnerContact } from "./BusinessPartnerContact";
 import { JobProfitability } from "./JobProfitability";
-import {
-  AiChange,
-  AiChoice,
-  AiKey,
-  AiModel,
-  AiSettings,
-  AiUsage,
-  CandidateVector,
-  JobVector,
-} from "./Ai";
+import { AiChange, AiChoice, AiKey, AiModel, AiSettings, AiUsage, CandidateVector, JobVector } from "./Ai";
 import { AppSetting } from "./AppSetting";
 import { CalendarAccount } from "./CalendarAccount";
 import { CalendarEntry } from "./CalendarEntry";

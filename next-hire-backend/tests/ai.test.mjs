@@ -332,26 +332,59 @@ test("limits hold, also for many questions at once", async () => {
   ai.wait = 0;
   assert.equal(statuses.filter((status) => status === 201).length, 4);
   assert.equal(statuses.filter((status) => status === 429).length, 8);
-  // What they really used is far less, so there is room again.
-  assert.equal((await page(owner)).manage.used.month_tokens, 4 * 1200);
+  // What they really used is far less, so there is room again, and nobody is told that there is none.
+  const { used, reached } = (await page(owner)).manage;
+  assert.equal(used.month_tokens, 4 * 1200);
+  assert.deepEqual(reached, []);
   assert.equal((await readJob(member)).status, 201);
 });
 
-test("the managers are told at 80% and at 100%, once for each", async () => {
+test("the managers are told when a limit gets close and when it is reached, once for each", async () => {
   const { id, owner, member } = await newCompany();
   await addKey(owner, "openai", "sk-notices-of-a-company-1");
   await limit(owner, { month_tokens: 100_000 });
-  assert.equal((await readJob(member)).status, 201);
   const told = async (token) =>
     (await get(token, "/dashboard/activity")).activities.flatMap(({ action }) =>
-      /AI limit/.test(action) ? [action] : [],
+      /AI .*limit/.test(action) ? [action] : [],
     );
+  const hears = async (...notices) => {
+    await until(notices[0], async () => (await told(owner)).includes(notices[0]));
+    assert.deepEqual((await told(owner)).sort(), notices.sort());
+  };
+  assert.equal((await readJob(member)).status, 201);
+  const isReached = async () => (await page(owner)).manage.reached;
+
+  const close = "Your company has used 80% of its AI token limit for this month";
   await runSql("UPDATE ai_usage SET input_tokens = 85000 WHERE company_id = ?", [id]);
   assert.equal((await readJob(member)).status, 201);
   assert.equal((await readJob(member)).status, 201);
-  await until("a notice", async () => (await told(owner)).length > 0);
-  assert.deepEqual(await told(owner), ["Your company has used 80% of its AI limit for this month"]);
+  await hears(close);
+  assert.deepEqual(await isReached(), []);
+
+  // 95% is used, and a question may need more than what is left.
+  const reached = "Your company has reached its AI token limit for this month";
+  await runSql("UPDATE ai_usage SET input_tokens = 31500 WHERE company_id = ?", [id]);
+  assert.equal((await readJob(member)).status, 429);
+  assert.equal((await readJob(member)).status, 429);
+  await hears(reached, close);
+  assert.deepEqual(await isReached(), ["month_tokens"]);
   assert.deepEqual(await told(member), [], "someone who can't do anything about it isn't bothered");
+
+  // With a higher limit the work goes on, and that one has its own notices.
+  await limit(owner, { month_tokens: 200_000 });
+  assert.equal((await readJob(member)).status, 201);
+  assert.deepEqual(await isReached(), []);
+
+  // The limit of one use stops only that one.
+  await choose(owner, "jobs", { month_tokens: 5000 });
+  assert.equal((await readJob(member)).status, 429);
+  const ofJobs = '"Read Job Descriptions" has reached its AI token limit for this month';
+  await hears(ofJobs, reached, close);
+  const { choices } = (await page(owner)).manage;
+  assert.deepEqual(
+    choices.filter(({ is_reached }) => is_reached).map(({ key }) => key),
+    ["jobs"],
+  );
 });
 
 test("a use of AI can be turned off, and a model without a price has to get one first", async () => {

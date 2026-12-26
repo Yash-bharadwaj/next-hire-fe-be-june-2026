@@ -25,10 +25,17 @@ export const limitsOf = async (companyId: string): Promise<AiSettings> => {
 
 export type Used = Record<LimitKey, number>;
 
-/** What a company used until now, for each limit. What is still running counts with the most that it can use. */
+interface UsedFor {
+  userId?: string | null;
+  feature?: FeatureKey | null;
+  /** Leaves out what is still running, which counts with the most that it can use otherwise. */
+  isDone?: boolean;
+}
+
+/** What a company used until now, for each limit. */
 export const usedBy = async (
   company: Company,
-  { userId = null, feature = null }: { userId?: string | null; feature?: FeatureKey | null } = {},
+  { userId = null, feature = null, isDone = false }: UsedFor = {},
   transaction?: Transaction,
 ): Promise<Used> => {
   const today = todayFor(company);
@@ -49,7 +56,7 @@ export const usedBy = async (
     `SELECT ${Object.entries(parts)
       .map(([name, part]) => `${part} AS ${name}`)
       .join(", ")}
-     FROM ai_usage WHERE company_id = :companyId AND day >= :month`,
+     FROM ai_usage WHERE company_id = :companyId AND day >= :month ${isDone ? "AND status <> 'running'" : ""}`,
     {
       replacements: { companyId: company.id, month: `${today.slice(0, 7)}-01`, today, userId, feature },
       type: QueryTypes.SELECT,
@@ -73,7 +80,10 @@ const inTurn = <Result>(companyId: string, work: () => Promise<Result>): Promise
 };
 
 /** Holds the limits of a company, so that no other question is counted at the same moment, on any server. */
-const holding = <Result>(companyId: string, work: (transaction?: Transaction) => Promise<Result>): Promise<Result> =>
+export const holding = <Result>(
+  companyId: string,
+  work: (transaction?: Transaction) => Promise<Result>,
+): Promise<Result> =>
   inTurn(companyId, () =>
     sequelize.getDialect() === "postgres"
       ? sequelize.transaction(async (transaction) => {
@@ -84,43 +94,49 @@ const holding = <Result>(companyId: string, work: (transaction?: Transaction) =>
         work(),
   );
 
-export interface Reservation {
-  usage: AiUsage;
-  /** How full the month is once this is through, from 0 to 1. Null without a limit. */
-  fullness: number | null;
-}
+type OwnLimits = Pick<Choice, "month_tokens" | "month_cost">;
+
+/** All limits that hold for a question: those of the company, of what it is for, and of our key. */
+export const limitsFor = async (
+  company: Company,
+  choice: OwnLimits,
+  withOurKey: boolean,
+): Promise<Record<LimitKey, number | null>> => {
+  const { month_tokens, month_cost, day_tokens, day_cost, person_tokens, person_cost } = await limitsOf(company.id);
+  return {
+    month_tokens,
+    month_cost,
+    day_tokens,
+    day_cost,
+    person_tokens,
+    person_cost,
+    feature_tokens: choice.month_tokens,
+    feature_cost: choice.month_cost,
+    our_key: withOurKey ? company.our_key_limit : null,
+  };
+};
 
 /** Sets aside the most that a question can use, or refuses when that is more than a limit leaves. */
 export const reserve = async (
   company: Company,
-  choice: Pick<Choice, "month_tokens" | "month_cost">,
+  choice: OwnLimits,
   question: Pick<AiUsage, "feature" | "model" | "with_our_key" | "input_tokens" | "output_tokens" | "cost"> & {
     user_id: string | null;
   },
-): Promise<Reservation> => {
-  const settings = await limitsOf(company.id);
+): Promise<AiUsage> => {
+  const limits = await limitsFor(company, choice, question.with_our_key);
   return holding(company.id, async (transaction) => {
     const used = await usedBy(company, { userId: question.user_id, feature: question.feature }, transaction);
-    const limits: Record<LimitKey, number | null | undefined> = {
-      ...(settings.get() as AiLimits),
-      feature_tokens: choice.month_tokens,
-      feature_cost: choice.month_cost,
-      our_key: question.with_our_key ? company.our_key_limit : null,
-    };
     const tokens = question.input_tokens + question.output_tokens;
     for (const name of Object.keys(used) as LimitKey[]) {
-      const limit = limits[name] ?? null;
+      const limit = limits[name];
       const more = name.endsWith("tokens") ? tokens : question.cost;
       if (limit !== null && used[name] + more > limit) throw new AiError("limit", { limit: name });
     }
-    const usage = await AiUsage.create(
+    return AiUsage.create(
       { ...question, company_id: company.id, status: "running", day: todayFor(company) },
       { transaction },
     );
-    const shares = (["month_tokens", "month_cost"] as const).flatMap((name) =>
-      settings[name] ? [used[name] / settings[name]] : [],
-    );
-    return { usage, fullness: shares.length ? Math.max(...shares) : null };
   });
 };
 
@@ -140,13 +156,4 @@ export const removeOldUsage = async () => {
   const oldest = new Date();
   oldest.setUTCMonth(oldest.getUTCMonth() - KEEP_MONTHS);
   await AiUsage.destroy({ where: { day: { [Op.lt]: oldest.toISOString().slice(0, 10) } } });
-};
-
-/** Remembers that the managers were told. False: they were already, by this or another server. */
-export const markTold = async (companyId: string, mark: string): Promise<boolean> => {
-  const [count] = await AiSettings.update(
-    { told: mark },
-    { where: { company_id: companyId, [Op.or]: [{ told: null }, { told: { [Op.ne]: mark } }] } },
-  );
-  return count === 1;
 };

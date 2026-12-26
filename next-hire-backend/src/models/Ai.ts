@@ -204,10 +204,12 @@ export interface AiLimits {
   person_cost: number | null;
 }
 
+/** The limits that got close or stopped someone, each in its month ("2026-12") or on its day. See ai/limitWatch.ts. */
+export type Fullness = Record<string, { period: string; state: "close" | "reached" }>;
+
 export interface AiSettingsAttributes extends AiLimits {
   company_id: string;
-  /** The month and how full it was when its managers were last told: "2026-12:80". */
-  told?: string | null;
+  fullness?: Fullness | null;
   updated_at?: Date;
 }
 
@@ -219,7 +221,7 @@ export class AiSettings extends Model<AiSettingsAttributes, Partial<AiSettingsAt
   declare day_cost: number | null;
   declare person_tokens: number | null;
   declare person_cost: number | null;
-  declare told: string | null;
+  declare fullness: Fullness | null;
   declare readonly updated_at: Date;
 }
 
@@ -232,7 +234,7 @@ AiSettings.init(
     day_cost: optional(DataTypes.DOUBLE),
     person_tokens: optional(DataTypes.DOUBLE),
     person_cost: optional(DataTypes.DOUBLE),
-    told: optional(DataTypes.STRING(20)),
+    fullness: optional(DataTypes.JSON),
   },
   { sequelize, modelName: "AiSettings", tableName: "ai_settings", createdAt: false },
 );

@@ -1,14 +1,15 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { companyOf } from "../services/companies";
-import type { Company } from "../models";
+import type { AiUsage, Company } from "../models";
 import { runInBackground } from "../utils/background";
 import { logger } from "../utils/logger";
 import { costOf, isVersionOf, knownModel, knownPrice, mostItCosts, partsOf } from "./catalogue";
 import { modelsToAsk, setupOf, type Setup } from "./choices";
 import { ROOM_TO_THINK, SHORTEST_ANSWER } from "./features";
 import { noteKey } from "./keys";
-import { reserve, type Reservation } from "./limits";
-import { tellAboutKey, tellAboutLimit } from "./notices";
+import { reserve } from "./limits";
+import { watchLimits } from "./limitWatch";
+import { tellAboutKey } from "./notices";
 import { PROVIDERS } from "./providers";
 import { SEARCH_SIZE } from "./providers/searchSize";
 import { HOW_TO_LEAVE_OPEN, readAnswer } from "./shape";
@@ -49,6 +50,8 @@ export interface Work {
   feature: FeatureKey;
   /** Another model that was chosen for this one agent. */
   model?: string | null;
+  /** When the answer has to be there. Several questions for one request share this moment. */
+  until?: number;
   /** Hears what each question used, also when its answer was of no use. */
   onUse?: (use: AiUse) => void;
 }
@@ -65,6 +68,7 @@ export interface AiUse {
 
 /** Everything together has to be done before a browser gives up. */
 const LONGEST_WORK = 58_000;
+export const answerBy = () => Date.now() + LONGEST_WORK;
 /** How long one model gets while there is another one to ask. */
 const LONGEST_TRY = 35_000;
 const PAUSE = process.env.NODE_ENV === "test" ? 10 : 1500;
@@ -88,7 +92,7 @@ type Try<Result> = (provider: Provider, asking: Asking) => Promise<Outcome<Resul
 
 /** Writes down what a question really used, and gives that back. */
 const settle = async (
-  { usage }: Reservation,
+  usage: AiUsage,
   setup: Setup,
   started: number,
   { model, tokens, error }: { model?: string; tokens?: Tokens | null; error?: AiError },
@@ -136,29 +140,38 @@ const tryModel = async <Result>(
   const { provider: at, name } = partsOf(model);
   const key = setup.keys.get(at)!;
   const { price } = setup.models.get(model)!;
-  const reservation = await reserve(setup.company, setup.choices.get(feature)!, {
+  const { company } = setup;
+  const choice = setup.choices.get(feature)!;
+  const watch = (wanted?: { tokens: number; cost: number }) =>
+    runInBackground("watch AI limits", () => watchLimits({ company, choice, withOurKey: key.isOurs }, wanted));
+
+  const cost = mostItCosts(price!, size.input, size.output);
+  const usage = await reserve(company, choice, {
     user_id: userId ?? null,
     feature,
     model,
     with_our_key: key.isOurs,
     input_tokens: size.input,
     output_tokens: size.output,
-    cost: mostItCosts(price!, size.input, size.output),
+    cost,
+  }).catch((error) => {
+    if (error instanceof AiError) watch({ tokens: size.input + size.output, cost });
+    throw error;
   });
-  const { fullness } = reservation;
-  if (fullness !== null) runInBackground("tell about AI limit", () => tellAboutLimit(setup.company, fullness));
 
   const started = Date.now();
   const send = async () => attempt(PROVIDERS[at], { key: key.read(), model: name, signal: AbortSignal.timeout(time) });
   const outcome = await send().catch(toAiError);
   if (outcome instanceof AiError) {
     const { problem, details } = outcome;
-    const use = await settle(reservation, setup, started, { tokens: details.tokens, error: outcome });
+    const use = await settle(usage, setup, started, { tokens: details.tokens, error: outcome });
+    watch();
     if (use.input_tokens + use.output_tokens > 0) onUse?.(use);
-    if (await noteKey(key, problem)) await tellAboutKey(setup.company, at, problem);
+    if (await noteKey(key, problem)) await tellAboutKey(company, at, problem);
     throw outcome;
   }
-  const use = await settle(reservation, setup, started, outcome);
+  const use = await settle(usage, setup, started, outcome);
+  watch();
   onUse?.(use);
   await noteKey(key);
   return outcome.result;
@@ -173,7 +186,7 @@ const ask = async <Result>(
 ): Promise<Result> => {
   const models = modelsToAsk(setup, work.feature, work.model);
   if (!Array.isArray(models)) throw new AiError(models);
-  const end = Date.now() + LONGEST_WORK;
+  const end = work.until ?? answerBy();
   const tries = models.flatMap((model) => [model, model]);
   let first: AiError | undefined;
 
@@ -236,6 +249,8 @@ export const askAi = async (
 
 /** The longest text that is compared. More says little about what someone does. */
 const LONGEST_TEXT = 8000;
+/** Comparing is quick, and what follows needs time as well. */
+const LONGEST_COMPARE = 20_000;
 /** How many texts go in one question. */
 export const TEXTS_AT_ONCE = 50;
 
@@ -254,7 +269,7 @@ export const embedTexts = async (work: Work, texts: string[], isQuestion = false
   const inputs = texts.map((text) => text.trim().slice(0, LONGEST_TEXT));
   return ask(
     setup,
-    { ...work, feature: "search_data" },
+    { ...work, feature: "search_data", until: Math.min(work.until ?? Infinity, Date.now() + LONGEST_COMPARE) },
     () => ({ input: mostTokensIn(...inputs), output: 0 }),
     async (provider, asking) => {
       if (!provider.embed) throw new AiError("no_model");

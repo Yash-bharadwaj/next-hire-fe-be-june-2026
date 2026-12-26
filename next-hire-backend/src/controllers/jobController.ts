@@ -7,6 +7,7 @@ import { AuthRequest } from "../middleware/auth";
 import { logger } from "../utils/logger";
 import { parseJobDescription, type ParsedJobDescription } from "../ai/work/jobs";
 import { parseJobSearch } from "../ai/work/jobSearch";
+import { companyOf } from "../services/companies";
 import { extractText, UnreadableFileError } from "../services/documentText";
 import { deleteStoredDocument, uploadDocument } from "../services/storageService";
 import { buildPagination, parseListQuery, parsePaging } from "../utils/listQuery";
@@ -393,18 +394,13 @@ const createDraftJobFromParsedDescription = async (
   source: "file" | "text",
   file?: { tempFilePath: string; filename: string; originalname: string; mimetype: string },
 ) => {
-  let companyName = parsed.company_name;
-  if (!companyName) {
-    const recruiterProfile = await Recruiter.findOne({ where: { user_id: userId } });
-    companyName = recruiterProfile?.company_name || "Unknown Company";
-  }
-
   const title = parsed.title || "Untitled Position";
 
   const job = await Job.create({
     title,
     description: parsed.description,
-    company_name: companyName,
+    // Without a client in the text, it is a job of their own company.
+    company_name: parsed.company_name ?? (await companyOf(userId))!.name,
     location: parsed.location || "Remote",
     city: parsed.city,
     state: parsed.state,

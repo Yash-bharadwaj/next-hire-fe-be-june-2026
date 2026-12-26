@@ -228,8 +228,7 @@ export const saveLimits = async (
   });
   if (company.time_zone !== time_zone) changed.push(`time zone from ${company.time_zone} to ${time_zone}`);
   if (changed.length === 0) return;
-  // The managers hear again when the new limit fills up.
-  await AiSettings.update({ ...limits, told: null }, { where: { company_id: company.id } });
+  await AiSettings.update(limits, { where: { company_id: company.id } });
   await company.update({ time_zone });
   await remember(company.id, viewer, `limits: ${changed.join(", ")}`);
   goOn(manager);

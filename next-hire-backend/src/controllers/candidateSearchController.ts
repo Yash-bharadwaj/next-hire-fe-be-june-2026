@@ -21,6 +21,7 @@ import { createError, asyncHandler } from "../middleware/errorHandler";
 import { jobStaffScope } from "../utils/jobPermissions";
 import { AuthRequest } from "../middleware/auth";
 import { logger } from "../utils/logger";
+import { answerBy } from "../ai/gateway";
 import { findByText, findForJob, prepareNewCandidate, searcherOf, type Matches } from "../ai/searchData";
 import { AiError } from "../ai/types";
 import { aboutCandidate, aboutJob, skillNamesOf, type CandidateProfile } from "../ai/work/profiles";
@@ -825,6 +826,8 @@ interface Wanted {
   skills?: string[];
   /** Whether it matters where someone lives. For a job it isn't for the AI to judge. */
   withPlace?: boolean;
+  /** When the page needs the list. Whoever isn't judged by then keeps the simple score. */
+  until: number;
 }
 
 /**
@@ -832,7 +835,7 @@ interface Wanted {
  * how alike the texts are and which skills or words they share. The closest few
  * are then judged by the AI, whose score counts more.
  */
-const scoreMatches = async (userId: string, { matches }: Matches, { text, skills = [], withPlace }: Wanted) => {
+const scoreMatches = async (userId: string, { matches }: Matches, { text, skills = [], withPlace, until }: Wanted) => {
   const candidates = await Candidate.findAll({
     where: { id: matches.map(({ id }) => id) },
     include: candidateListIncludes(),
@@ -853,7 +856,7 @@ const scoreMatches = async (userId: string, { matches }: Matches, { text, skills
   await mapLimited(scored.slice(0, JUDGED), JUDGED_AT_ONCE, async (candidate) => {
     if (isOver) return;
     try {
-      const { score, reasoning } = await scoreFit(userId, text, aboutCandidate(candidate, { withPlace }));
+      const { score, reasoning } = await scoreFit(userId, text, aboutCandidate(candidate, { withPlace }), until);
       Object.assign(candidate, { matchScore: score, matchReasoning: reasoning });
     } catch (error) {
       if (!(error instanceof AiError)) throw error;
@@ -872,10 +875,12 @@ export const matchCandidatesForJob = asyncHandler(async (req: AuthRequest, res: 
     throw createError("Job not found", 404);
   }
 
+  const until = answerBy();
   const found = await findForJob(await searcherOf(userId), job, MOST_MATCHES);
   const candidates = await scoreMatches(userId, found, {
     text: aboutJob(job),
     skills: [...(job.required_skills || []), ...(job.preferred_skills || [])],
+    until,
   });
 
   res.json({
@@ -896,8 +901,9 @@ export const matchCandidatesByText = asyncHandler(async (req: AuthRequest, res: 
     throw createError("Search text is required", 400);
   }
 
+  const until = answerBy();
   const found = await findByText(await searcherOf(userId), text.trim(), MOST_MATCHES);
-  const candidates = await scoreMatches(userId, found, { text: text.trim(), withPlace: true });
+  const candidates = await scoreMatches(userId, found, { text: text.trim(), withPlace: true, until });
 
   res.json({
     success: true,

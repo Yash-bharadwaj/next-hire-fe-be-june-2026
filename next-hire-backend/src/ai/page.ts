@@ -7,6 +7,7 @@ import { knownModel, mostItCosts, partsOf } from "./catalogue";
 import { mayHaveBackup, modelsToAsk, problemWith, setupOf, type Setup } from "./choices";
 import { FEATURE_KEYS, FEATURES, LONGEST_ANSWER, SHORTEST_ANSWER } from "./features";
 import { limitsOf, usedBy } from "./limits";
+import { reachedLimits } from "./limitWatch";
 import type { ModelInfo } from "./models";
 import { AI_PROBLEMS } from "./problems";
 import { PROVIDER_KEYS, PROVIDERS } from "./providers";
@@ -54,7 +55,7 @@ const nameOfModel = ({ models }: Setup, id: string) =>
 const forEveryone = async (company: Company, setup: Setup, userId: string) => {
   const [used, limits] = await Promise.all([usedBy(company, { userId }), limitsOf(company.id)]);
   return {
-    company: { name: company.name },
+    company: { name: company.name, is_host: company.is_host },
     providers: PROVIDER_KEYS.filter((key) => setup.keys.has(key)).map((key) => ({
       key,
       name: PROVIDERS[key].name,
@@ -94,7 +95,10 @@ const describeProviders = ({ keys, models }: Setup) =>
   });
 
 const forManagers = async (company: Company, setup: Setup) => {
-  const limits = await limitsOf(company.id);
+  const settings = await limitsOf(company.id);
+  const { month_tokens, month_cost, day_tokens, day_cost, person_tokens, person_cost } = settings;
+  const limits: AiLimits = { month_tokens, month_cost, day_tokens, day_cost, person_tokens, person_cost };
+  const isReached = reachedLimits(company, settings);
   const searching = modelsToAsk(setup, "search_data");
   const [used, perFeature, progress] = await Promise.all([
     usedBy(company),
@@ -111,6 +115,7 @@ const forManagers = async (company: Company, setup: Setup) => {
       longest_answer,
       month_tokens,
       month_cost,
+      is_reached: isReached("feature_tokens", month_tokens, key) || isReached("feature_cost", month_cost, key),
       others,
       used: { tokens, cost },
       unit: FEATURES[key].typical.unit,
@@ -122,15 +127,18 @@ const forManagers = async (company: Company, setup: Setup) => {
       ),
     };
   });
-  const { month_tokens, month_cost, day_tokens, day_cost, person_tokens, person_cost } = limits;
+  const ourLimit = company.may_use_our_key ? company.our_key_limit : null;
   return {
     providers: describeProviders(setup),
     models: [...setup.models.values()],
     choices,
-    limits: { month_tokens, month_cost, day_tokens, day_cost, person_tokens, person_cost } satisfies AiLimits,
+    limits,
+    /** Those that have stopped someone. */
+    reached: (Object.keys(limits) as (keyof AiLimits)[]).filter((name) => isReached(name, limits[name])),
     time_zone: company.time_zone,
     used,
-    our_key_limit: company.may_use_our_key ? company.our_key_limit : null,
+    our_key_limit: ourLimit,
+    is_our_key_used_up: isReached("our_key", ourLimit),
     longest_answer: { least: SHORTEST_ANSWER, most: LONGEST_ANSWER },
     search_data: progress,
   };
