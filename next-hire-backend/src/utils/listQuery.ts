@@ -1,7 +1,7 @@
 import { col, fn, Includeable, Model, ModelStatic, Op, Order, Utils, WhereOptions } from "sequelize";
 import { createError } from "../middleware/errorHandler";
 import type { Conditions } from "../types/records";
-import { likeOp } from "./searchOperators";
+import { containing } from "./searchOperators";
 
 // One contract for every table/list endpoint:
 //   ?page=1&limit=25&sort_by=title&sort_order=ASC&search=react
@@ -63,7 +63,7 @@ export const searchAny = (term: unknown, paths: string[]) => ({
     .filter(Boolean)
     .slice(0, MAX_SEARCH_WORDS)
     .map((word) => ({
-      [Op.or]: paths.map((path) => ({ [whereKey(path)]: { [likeOp]: `%${word}%` } })),
+      [Op.or]: paths.map((path) => ({ [whereKey(path)]: containing(word) })),
     })),
 });
 

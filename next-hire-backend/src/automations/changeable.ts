@@ -1,7 +1,9 @@
 import type { Submission, Task, Placement } from "../models";
 import type { RuleName } from "../access/rules";
 import type { Model } from "sequelize";
-import { withOnboardingStatus, withSubmissionStatus, withTaskStatus } from "../services/statusChanges";
+import type { Transaction } from "sequelize";
+import { moveSubmission } from "../services/hiring/applications";
+import { withOnboardingStatus, withTaskStatus } from "../services/statusChanges";
 import { findField, type ModuleKey } from "./catalogue";
 
 /** A field that an automation may change, by the same rules as a person who does it on a page. */
@@ -17,7 +19,9 @@ interface Changeable {
   /** Whether a record with this value can still be changed. */
   isOpen?: (current: string) => boolean;
   /** What is saved along with the new value. */
-  valuesOf?: (value: string, userId: string, record: Model) => object;
+  valuesOf?: (value: string) => object;
+  /** For a change with consequences beyond the record, which belong to one service. */
+  save?: (record: Model, value: string, userId: string, transaction: Transaction) => Promise<unknown>;
 }
 
 /** An offer and a hire start a placement, and an interview needs a time, so a person does those. */
@@ -28,8 +32,8 @@ export const CHANGEABLE: Changeable[] = [
     options: ["initial_scanning", "first_round", "technical_round", "interviewed", "final_round", "rejected"],
     final: ["rejected"],
     isOpen: (current) => !["hired", "rejected"].includes(current),
-    valuesOf: (value, userId, record) =>
-      withSubmissionStatus(record as Submission, value as Submission["status"], userId),
+    save: (record, value, userId, transaction) =>
+      moveSubmission((record as Submission).id, value as Submission["status"], { userId }, transaction),
   },
   { field: "job.status", rule: "job.manage" },
   { field: "job.priority", rule: "job.manage" },

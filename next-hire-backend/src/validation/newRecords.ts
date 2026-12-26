@@ -92,7 +92,6 @@ export const newCandidateRules = [
     .isLength({ max: 100 })
     .withMessage("Last name must be less than 100 characters"),
   body("email").isEmail().withMessage("Valid email is required"),
-  body("phone").optional({ values: "falsy" }).isString(),
   body("location").optional({ values: "falsy" }).isString(),
   body("experience_years")
     .optional({ values: "falsy" })

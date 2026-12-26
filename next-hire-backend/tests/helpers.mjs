@@ -26,7 +26,7 @@ const runOnPostgres = async (database, sql, values) => {
   const client = new pg.Client({ connectionString: url.href, ssl: { rejectUnauthorized: false } });
   await client.connect();
   try {
-    await client.query(sql, values);
+    return (await client.query(sql, values)).rows;
   } finally {
     await client.end();
   }
@@ -151,7 +151,7 @@ export const startServer = async (settings = {}) => {
     }
     return new Promise((resolve, reject) => {
       const database = new sqlite3.Database(databaseFile);
-      database.run(sql, values, (error) => database.close(() => (error ? reject(error) : resolve())));
+      database.all(sql, values, (error, rows) => database.close(() => (error ? reject(error) : resolve(rows))));
     });
   };
 

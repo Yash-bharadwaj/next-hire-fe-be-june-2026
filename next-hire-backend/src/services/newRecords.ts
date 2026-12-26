@@ -2,8 +2,9 @@ import bcrypt from "bcrypt";
 import crypto from "crypto";
 import type { CreationAttributes, Transaction } from "sequelize";
 import { createError } from "../middleware/errorHandler";
-import { BusinessPartner, Candidate, Job, sequelize, User } from "../models";
+import { Candidate, Job, sequelize, User } from "../models";
 import { DEFAULT_COUNTRY } from "../utils/country";
+import { followClient } from "./jobClient";
 
 /**
  * The one way in which a recruiter's new jobs and candidates are made, from a
@@ -39,15 +40,7 @@ export const createJobFor = async (
 ): Promise<Job> => {
   const given = input as Partial<CreationAttributes<Job>>;
   const details = Object.fromEntries(JOB_DETAILS.map((name) => [name, given[name]])) as typeof given;
-
-  // The Client dropdown sends business_partner_id; company_name (used by
-  // every other job listing/display) is kept in sync from the partner's
-  // name rather than trusted from the client, so the two can never drift.
-  if (given.business_partner_id) {
-    const client = await BusinessPartner.findByPk(given.business_partner_id, { transaction });
-    if (!client) throw createError("Selected client was not found", 400);
-    details.company_name = client.name;
-  }
+  Object.assign(details, await followClient(given, {}, transaction));
 
   return Job.create(
     {

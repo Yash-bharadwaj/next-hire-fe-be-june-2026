@@ -84,3 +84,15 @@ export function parseFlexibleDate(value?: string | null): Date | undefined {
 
   return undefined;
 }
+
+interface WrittenPeriod {
+  start_date?: string | null;
+  end_date?: string | null;
+}
+
+/** From when to when. "Mar 2023 - 2023" has no exact end, so an end that would lie before the start is left out. */
+export const parsePeriod = ({ start_date, end_date }: WrittenPeriod, isCurrent: boolean) => {
+  const start = parseFlexibleDate(start_date);
+  const end = isCurrent ? undefined : parseFlexibleDate(end_date);
+  return { start_date: start, end_date: start && end && end < start ? undefined : end };
+};

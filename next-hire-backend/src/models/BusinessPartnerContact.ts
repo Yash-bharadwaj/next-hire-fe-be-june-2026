@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
+import { phoneColumn } from "../utils/sequelizeFields";
 import { BusinessPartner } from "./BusinessPartner";
 
 export interface BusinessPartnerContactAttributes {
@@ -73,10 +74,7 @@ BusinessPartnerContact.init(
         isEmail: true,
       },
     },
-    phone: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
+    phone: phoneColumn(),
     comments: {
       type: DataTypes.TEXT,
       allowNull: true,

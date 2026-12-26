@@ -1,4 +1,5 @@
 import { body } from "express-validator";
+import { isCurrency } from "../utils/currency";
 
 // Digits with the usual separators, an optional country code and an optional extension:
 // "+1 (415) 555-0100", "020 7946 0958", "415-555-0100 ext. 12".
@@ -14,9 +15,9 @@ export const isPhoneNumber = (value: unknown): boolean => {
 /** For the currency of a salary, such as "INR". */
 export const currencyValidation = () =>
   body("salary_currency")
-    .customSanitizer((value) => value || undefined)
+    .customSanitizer((value) => (typeof value === "string" && value.trim().toUpperCase()) || undefined)
     .optional({ values: "falsy" })
-    .matches(/^[A-Z]{3}$/)
+    .custom(isCurrency)
     .withMessage("The currency needs three letters, such as INR");
 
 export const phoneValidation = () =>

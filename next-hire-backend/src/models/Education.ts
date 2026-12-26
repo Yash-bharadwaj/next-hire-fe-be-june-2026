@@ -1,3 +1,4 @@
+import { keepInOrder } from "./fieldRules";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { Candidate } from "./Candidate";
@@ -106,3 +107,5 @@ Education.init(
     ],
   },
 );
+
+keepInOrder(Education, [["start_date", "end_date", "The end date is before the start date"]]);

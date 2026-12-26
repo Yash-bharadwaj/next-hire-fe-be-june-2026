@@ -15,14 +15,12 @@ import {
 } from "../models";
 import { interviewScope } from "../utils/jobPermissions";
 import { sequelize } from "../config/database";
-import { saveScheduledInterview } from "../services/hiringService";
+import { changeInterview, saveScheduledInterview } from "../services/hiring/interviews";
 import {
   emailInterview,
-  emailInterviewLater,
   findInterview,
   invitationOf,
   isStillPlanned,
-  occasionOf,
 } from "../services/interviewEmails";
 import { inviteTeamLater } from "../services/teamInvitations";
 import { createError, asyncHandler } from "../middleware/errorHandler";
@@ -381,7 +379,7 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
     throw createError("Submission not found", 404);
   }
 
-  const { interview, before } = await saveScheduledInterview(
+  const { interview, isNew } = await saveScheduledInterview(
     submission,
     {
       interviewer_id,
@@ -392,8 +390,8 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
       meeting_link,
       notes,
     },
-    userId!,
-    { replace: req.body.replace === true, timeZone: zoneOf(req) },
+    { userId: userId!, timeZone: zoneOf(req) },
+    { replace: req.body.replace === true },
   );
 
   // Fetch created interview with associations
@@ -430,10 +428,6 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
       },
     ],
   });
-
-  const isNew = !before;
-  emailInterviewLater(interview.id, isNew ? "scheduled" : "moved", zoneOf(req), userId);
-  inviteTeamLater({ before, after: interview }, zoneOf(req), userId);
 
   res.status(isNew ? 201 : 200).json({
     success: true,
@@ -526,8 +520,7 @@ export const updateInterview = asyncHandler(async (req: AuthRequest, res: Respon
     rating,
   } = req.body;
 
-  const before = interview.get({ plain: true }) as Interview;
-  await interview.update({
+  const values = {
     interview_type: interview_type || interview.interview_type,
     scheduled_at: scheduled_at ? new Date(scheduled_at) : interview.scheduled_at,
     duration_minutes: duration_minutes !== undefined ? duration_minutes : interview.duration_minutes,
@@ -538,16 +531,8 @@ export const updateInterview = asyncHandler(async (req: AuthRequest, res: Respon
     status: status || interview.status,
     feedback: feedback !== undefined ? feedback : interview.feedback,
     rating: rating !== undefined ? rating : interview.rating,
-  });
-
-  const occasion = occasionOf(before, interview);
-  if (occasion) emailInterviewLater(interview.id, occasion, zoneOf(req), req.user?.userId);
-  inviteTeamLater({ before, after: interview }, zoneOf(req), req.user?.userId);
-
-  // Update submission status based on interview status
-  if (status === "completed" && interview.submission) {
-    await interview.submission.update({ status: "interviewed" });
-  }
+  };
+  await changeInterview(interview, values, { userId: req.user!.userId, timeZone: zoneOf(req) });
 
   // Fetch updated interview
   const updatedInterview = await Interview.findByPk(interview.id, {

@@ -1,6 +1,7 @@
 // models/index.ts
 import { sequelize } from "../config/database";
 
+import { keepFieldsFitting } from "./fieldRules";
 import { User } from "./User";
 import { Candidate } from "./Candidate";
 import { Recruiter } from "./Recruiter";
@@ -49,6 +50,8 @@ import {
   IncomingMessage,
 } from "./Automation";
 import { Notification } from "./Notification";
+
+keepFieldsFitting(sequelize);
 
 let associationsApplied = false;
 

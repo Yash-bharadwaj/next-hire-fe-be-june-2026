@@ -9,10 +9,9 @@ import {
   Recruiter,
   BusinessPartner,
   BusinessPartnerContact,
-  sequelize,
 } from "../models";
-import { findVendorId, syncAvailability } from "../services/hiringService";
-import { withOnboardingStatus, withSubmissionStatus } from "../services/statusChanges";
+import { changePlacement, recordPlacement, removePlacement } from "../services/hiring/placements";
+import { withOnboardingStatus, withPlacementStatus } from "../services/statusChanges";
 import { AuthenticatedRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachments";
@@ -327,85 +326,19 @@ export const getPlacementById = asyncHandler(async (req: AuthenticatedRequest, r
 
 // Create placement
 export const createPlacement = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const {
-    job_id,
-    candidate_id,
-    submission_id,
-    start_date,
-    end_date,
-    placement_type = "permanent",
-    salary,
-    salary_currency = "USD",
-    billing_rate,
-    commission_amount,
-    commission_percentage,
-    location,
-    work_arrangement = "onsite",
-    reporting_manager,
-    department,
-    notes,
-  } = req.body;
-
-  const userId = req.user?.userId;
-
-  // Validate required fields
+  const { job_id, candidate_id, submission_id, start_date, salary, location } = req.body;
   if (!job_id || !candidate_id || !submission_id || !start_date || !salary || !location) {
     throw createError("Missing required fields", 400);
   }
 
-  // Verify the submission exists and belongs to the job and candidate
-  const submission = await Submission.findOne({
-    where: {
-      id: submission_id,
-      job_id,
-      candidate_id,
-    },
-    include: [
-      {
-        model: Job,
-        as: "job",
-        attributes: ["id", "created_by", "assigned_to", "primary_recruiter_id", "account_manager_id"],
-      },
-    ],
-  });
-
+  // The three have to belong together.
+  const submission = await Submission.findOne({ where: { id: submission_id, job_id, candidate_id } });
   if (!submission) {
     throw createError("Submission not found or invalid", 404);
   }
 
-  const vendor_id = await findVendorId(submission);
-
-  const placement = await sequelize.transaction(async (transaction) => {
-    const created = await Placement.create(
-      {
-        job_id,
-        candidate_id,
-        submission_id,
-        recruiter_id: userId!,
-        vendor_id,
-        start_date: new Date(start_date),
-        end_date: end_date ? new Date(end_date) : undefined,
-        placement_type,
-        salary: Number(salary),
-        salary_currency,
-        billing_rate: billing_rate ? Number(billing_rate) : undefined,
-        commission_amount: commission_amount ? Number(commission_amount) : undefined,
-        commission_percentage: commission_percentage ? Number(commission_percentage) : undefined,
-        location,
-        work_arrangement,
-        reporting_manager,
-        department,
-        notes,
-        status: "active",
-        onboarding_status: "pending",
-        created_by: userId!,
-      },
-      { transaction },
-    );
-    await submission.update(withSubmissionStatus(submission, "hired", userId!), { transaction });
-    await syncAvailability(candidate_id, transaction);
-    return created;
-  });
+  const details = editableFields("placement", req.body) as Parameters<typeof recordPlacement>[1];
+  const placement = await recordPlacement(submission.id, details, req.user!.userId);
 
   // Fetch the created placement with associations
   const createdPlacement = await Placement.findByPk(placement.id, {
@@ -451,10 +384,10 @@ export const updatePlacement = asyncHandler(async (req: AuthenticatedRequest, re
     if (updateData[field]) updateData[field] = new Date(String(updateData[field]));
   }
 
-  const hadStatus = placement.status;
-  await sequelize.transaction(async (transaction) => {
-    await placement.update(updateData, { transaction });
-    if (placement.status !== hadStatus) await syncAvailability(placement.candidate_id, transaction);
+  const { onboarding_status } = updateData as Partial<Placement>;
+  await changePlacement(placement, {
+    ...(onboarding_status && withOnboardingStatus(onboarding_status)),
+    ...updateData,
   });
 
   // Fetch updated placement with associations
@@ -490,10 +423,7 @@ export const deletePlacement = asyncHandler(async (req: AuthenticatedRequest, re
     throw createError("Placement not found", 404);
   }
 
-  await sequelize.transaction(async (transaction) => {
-    await placement.destroy({ transaction });
-    if (placement.status === "active") await syncAvailability(placement.candidate_id, transaction);
-  });
+  await removePlacement(placement);
 
   res.status(200).json({
     success: true,
@@ -609,10 +539,9 @@ export const terminatePlacement = asyncHandler(async (req: AuthenticatedRequest,
     throw createError("Placement not found", 404);
   }
 
-  await placement.update({
-    status: "terminated",
-    termination_reason,
-    termination_date: termination_date ? new Date(termination_date) : new Date(),
+  await changePlacement(placement, {
+    ...withPlacementStatus("terminated", termination_reason),
+    ...(termination_date && { termination_date: new Date(termination_date) }),
   });
 
   res.status(200).json({

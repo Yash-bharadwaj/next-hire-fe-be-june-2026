@@ -1,5 +1,5 @@
 import { createJobFor } from "../services/newRecords";
-import { withSubmissionStatus, withTaskStatus } from "../services/statusChanges";
+import { withTaskStatus } from "../services/statusChanges";
 import { Response } from "express";
 import { literal, Op } from "sequelize";
 import {
@@ -18,12 +18,10 @@ import {
   BusinessPartnerContact,
   JobProfitability,
   JobTeamMember,
-  sequelize,
 } from "../models";
-import { saveScheduledInterview, syncPlacement } from "../services/hiringService";
+import { moveSubmission } from "../services/hiring/applications";
+import { saveScheduledInterview } from "../services/hiring/interviews";
 import { openWorkAsked } from "../services/team/openWork";
-import { emailInterviewLater } from "../services/interviewEmails";
-import { inviteTeamLater } from "../services/teamInvitations";
 import { zoneOf } from "../utils/timeZone";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthenticatedRequest } from "../middleware/auth";
@@ -62,6 +60,7 @@ import {
   parsePaging,
   searchAny,
 } from "../utils/listQuery";
+import { followClient } from "../services/jobClient";
 import { JOB_LIST_ATTRIBUTES } from "../utils/listAttributes";
 import { withSubmissionCounts } from "../utils/submissionCounts";
 import { userNames } from "../utils/userNames";
@@ -353,16 +352,7 @@ export const updateJob = asyncHandler(async (req: AuthenticatedRequest, res: Res
     throw createError("Only the people on this job and administrators can change whether it is confidential", 403);
   }
 
-  // Keep company_name in sync with the selected client (see createJob).
-  if (updateData.business_partner_id) {
-    const client = await BusinessPartner.findByPk(String(updateData.business_partner_id));
-    if (!client) {
-      throw createError("Selected client was not found", 400);
-    }
-    updateData.company_name = client.name;
-  }
-
-  await job.update(updateData);
+  await job.update({ ...updateData, ...(await followClient(updateData, job)) });
 
   const updatedJob = await Job.findByPk(jobId, { include: jobDetailIncludes });
 
@@ -714,6 +704,9 @@ export const updateJobProfitability = asyncHandler(async (req: AuthenticatedRequ
   });
 });
 
+/** Scores of a search come back from the page, so they are looked at again. */
+const isScore = (score: unknown): score is number => typeof score === "number" && score >= 0 && score <= 100;
+
 // Source candidates into a job's sourcing funnel (recruiter-initiated)
 export const sourceCandidates = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const { jobId } = req.params;
@@ -729,6 +722,7 @@ export const sourceCandidates = asyncHandler(async (req: AuthenticatedRequest, r
 
   const job = await Job.findByPk(jobId);
   if (!job) throw createError("Job not found", 404);
+  if (job.status === "closed") throw createError("This job is closed. Open it again to add candidates.", 400);
 
   const results: Submission[] = [];
   const skipped: string[] = [];
@@ -757,7 +751,7 @@ export const sourceCandidates = asyncHandler(async (req: AuthenticatedRequest, r
       submitted_by: userId!,
       status: "new_candidate",
       submitted_at: new Date(),
-      ai_score: typeof score === "number" ? Math.round(score) : undefined,
+      ai_score: isScore(score) ? Math.round(score) : undefined,
     });
 
     results.push(submission);
@@ -1024,23 +1018,14 @@ export const getRelatedJobsForSubmission = asyncHandler(async (req: Authenticate
 // Update submission status
 export const updateSubmissionStatus = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const { submissionId } = req.params;
-  const { status, notes } = req.body;
-  const userId = req.user?.userId;
+  const { status, notes, cancel_interview } = req.body;
+  const userId = req.user!.userId;
 
-  const submission = await Submission.findByPk(submissionId, {
-    include: [{ model: Job, as: "job" }],
-  });
-
-  if (!submission) {
-    throw createError("Submission not found", 404);
-  }
-
-  const updatedSubmission = await sequelize.transaction(async (transaction) => {
-    await submission.update(withSubmissionStatus(submission, status, userId!, notes), { transaction });
-    if (status === "offered" || status === "hired") {
-      await syncPlacement(submission, status, userId!, transaction, zoneOf(req));
-    }
-    return submission;
+  const updatedSubmission = await moveSubmission(submissionId, status, {
+    userId,
+    timeZone: zoneOf(req),
+    notes,
+    mayCancelInterview: cancel_interview === true,
   });
 
   logger.info(`Submission ${submissionId} status updated to ${status} by user ${userId}`);
@@ -1073,7 +1058,7 @@ export const scheduleInterview = asyncHandler(async (req: AuthenticatedRequest, 
     throw createError("Submission not found", 404);
   }
 
-  const { interview, before } = await saveScheduledInterview(
+  const { interview, isNew } = await saveScheduledInterview(
     submission,
     {
       interviewer_id,
@@ -1083,15 +1068,11 @@ export const scheduleInterview = asyncHandler(async (req: AuthenticatedRequest, 
       location,
       meeting_link,
     },
-    userId!,
-    { replace: req.body.replace === true, timeZone: zoneOf(req) },
+    { userId: userId!, timeZone: zoneOf(req) },
+    { replace: req.body.replace === true },
   );
 
   logger.info(`Interview scheduled/updated for submission ${submissionId} by user ${userId}`);
-
-  const isNew = !before;
-  emailInterviewLater(interview.id, isNew ? "scheduled" : "moved", zoneOf(req), userId);
-  inviteTeamLater({ before, after: interview }, zoneOf(req), userId);
 
   res.status(isNew ? 201 : 200).json({
     success: true,

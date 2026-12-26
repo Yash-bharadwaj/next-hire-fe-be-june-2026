@@ -205,3 +205,121 @@ test("a planned interview is only moved by someone who means it", async () => {
   assert.equal(moved.body.data.interview.id, id);
   await get(recruiter, `/interviews/${id}`, { method: "PUT", json: { status: "completed" } });
 });
+
+/** A new candidate in a new job. */
+let count = 0;
+const newApplication = async () => {
+  count += 1;
+  const job = await get(recruiter, "/recruiter/jobs", {
+    json: {
+      title: "Fitter",
+      description: "Text",
+      company_name: "Acme",
+      location: "Pune",
+      job_type: "contract",
+      status: "active",
+    },
+  });
+  const { candidate: person } = await get(recruiter, "/candidate-search", {
+    json: { email: `fitter${count}@example.com`, first_name: "Fitter", last_name: `Number ${count}` },
+  });
+  const { added } = await get(recruiter, `/recruiter/jobs/${job.id}/source-candidates`, {
+    json: { candidate_ids: [person.id] },
+  });
+  const [{ id }] = added;
+  return {
+    id,
+    job,
+    person,
+    move: (json) => call(recruiter, `/recruiter/submissions/${id}/status`, { method: "PUT", json }),
+    plan: (json) =>
+      call(recruiter, "/interviews", {
+        json: { submission_id: id, scheduled_at: inDays(2), interview_type: "video", ...json },
+      }),
+    status: async () => (await get(recruiter, `/recruiter/submissions/${id}`)).submission.status,
+    placements: async () =>
+      (await get(recruiter, "/placements?limit=100")).placements.filter(({ submission_id }) => submission_id === id),
+    availability: async () => (await get(recruiter, `/candidate-search/${person.id}`)).candidate.availability_status,
+  };
+};
+const inDays = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
+test("the placement follows its application: offer, hire, a wrong click, and the end", async () => {
+  const { move, placements, availability } = await newApplication();
+  const steps = [
+    ["offered", "on_hold", "available"],
+    ["hired", "active", "not_available"],
+    ["final_round", "on_hold", "available"],
+    ["hired", "active", "not_available"],
+    ["rejected", "terminated", "available"],
+    ["hired", "active", "not_available"],
+  ];
+  for (const [status, expected, free] of steps) {
+    assert.equal((await move({ status })).status, 200);
+    const [placement, ...others] = await placements();
+    assert.equal(others.length, 0, `one placement after ${status}`);
+    assert.equal(placement.status, expected, status);
+    assert.equal(await availability(), free, status);
+    if (expected !== "terminated") assert.equal(placement.termination_reason, null);
+  }
+});
+
+test("a placement by hand takes over what the offer began, and there is one at a time", async () => {
+  const { id, job, person, move, placements, availability } = await newApplication();
+  await move({ status: "offered" });
+  const placement = {
+    job_id: job.id,
+    candidate_id: person.id,
+    submission_id: id,
+    start_date: inDays(7),
+    salary: 700_000,
+    location: "Pune",
+  };
+  const record = (more) => call(recruiter, "/placements", { json: { ...placement, ...more } });
+  assert.equal((await record({ commission_percentage: 250 })).status, 400);
+  assert.equal((await record({ salary: -5 })).status, 400);
+  assert.equal((await record()).status, 201);
+  assert.equal((await record()).status, 409);
+  const [{ id: placementId, status }, ...others] = await placements();
+  assert.deepEqual([status, others.length], ["active", 0]);
+
+  const end = { method: "PATCH", json: { termination_reason: "Left" } };
+  await get(recruiter, `/placements/${placementId}/terminate`, end);
+  assert.equal(await availability(), "available");
+});
+
+test("an interview that took place only moves an application that waits for it", async () => {
+  const hold = async (application) => {
+    const { interview } = (await application.plan()).body.data;
+    await get(recruiter, `/interviews/${interview.id}`, { method: "PUT", json: { status: "completed" } });
+    return application.status();
+  };
+  assert.equal(await hold(await newApplication()), "interviewed");
+  const inRound = await newApplication();
+  await inRound.move({ status: "technical_round" });
+  assert.equal(await hold(inRound), "technical_round");
+});
+
+test("rejecting someone cancels the planned interview, once that is agreed to", async () => {
+  const { id, move, plan, status } = await newApplication();
+  await plan();
+  const refused = await move({ status: "rejected" });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.message, /there is an interview on/i);
+  assert.equal(await status(), "interview_scheduled");
+
+  assert.equal((await move({ status: "rejected", cancel_interview: true })).status, 200);
+  const { interviews } = await get(recruiter, `/interviews?submission_id=${id}`);
+  assert.deepEqual(
+    interviews.map((interview) => interview.status),
+    ["cancelled"],
+  );
+  assert.equal((await plan()).status, 400);
+});
+
+test("three clicks plan one interview", async () => {
+  const { id, plan } = await newApplication();
+  await Promise.all([plan(), plan(), plan()]);
+  const { interviews } = await get(recruiter, `/interviews?submission_id=${id}`);
+  assert.equal(interviews.length, 1);
+});

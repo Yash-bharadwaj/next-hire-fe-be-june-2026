@@ -16,7 +16,7 @@ import {
   Job,
 } from "../models";
 import { sequelize } from "../config/database";
-import { likeOp } from "../utils/searchOperators";
+import { containing } from "../utils/searchOperators";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { jobStaffScope } from "../utils/jobPermissions";
 import { AuthRequest } from "../middleware/auth";
@@ -28,7 +28,7 @@ import { aboutCandidate, aboutJob, skillNamesOf, type CandidateProfile } from ".
 import { parseResume, type ParsedResume, type SkillCategory } from "../ai/work/resumes";
 import { scoreFit } from "../ai/work/scoring";
 import { extractText, UnreadableFileError } from "../services/documentText";
-import { parseFlexibleDate } from "../utils/flexibleDate";
+import { parsePeriod } from "../utils/flexibleDate";
 import { addResume, deleteResume, listResumes } from "../services/resumeService";
 import { deleteCandidateRecords } from "../services/candidateDeletion";
 import { uploadDocument } from "../services/storageService";
@@ -124,7 +124,7 @@ export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Respo
 
   // Location filter
   if (location) {
-    candidateWhere.location = { [likeOp]: `%${location}%` };
+    candidateWhere.location = containing(String(location));
   }
 
   // Experience filter
@@ -630,10 +630,9 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
       let sawCurrentRole = false;
       for (const exp of parsed.experience) {
         if (!exp.employer || !exp.title) continue;
-        const startDate = parseFlexibleDate(exp.start_date);
-        if (!startDate) continue;
-
         const isCurrent = !!exp.is_current && !sawCurrentRole;
+        const { start_date, end_date } = parsePeriod(exp, isCurrent);
+        if (!start_date) continue;
         if (isCurrent) sawCurrentRole = true;
 
         await Experience.create(
@@ -642,8 +641,8 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
             job_title: exp.title,
             company_name: exp.employer,
             location: exp.location,
-            start_date: startDate,
-            end_date: isCurrent ? undefined : parseFlexibleDate(exp.end_date),
+            start_date,
+            end_date,
             is_current: isCurrent,
             description: exp.description,
             achievements: exp.responsibilities || [],
@@ -669,8 +668,7 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
             institution_name: edu.institution,
             degree: edu.degree,
             field_of_study: edu.field,
-            start_date: parseFlexibleDate(edu.start_date),
-            end_date: isCurrent ? undefined : parseFlexibleDate(edu.end_date),
+            ...parsePeriod(edu, isCurrent),
             is_current: isCurrent,
             grade: edu.grade,
           },

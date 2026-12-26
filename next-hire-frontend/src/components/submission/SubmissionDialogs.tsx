@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { FormDialog, ReassignDialog } from "@/components/shared/FormDialog";
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import { Field } from "@/components/shared/Field";
@@ -15,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/useAction";
+import { useMoveSubmission } from "@/hooks/useMoveSubmission";
 import { getStatusLabel } from "@/lib/status";
 import { jobService } from "@/services/jobService";
 import { recruiterService } from "@/services/recruiterService";
@@ -32,18 +34,17 @@ export const ChangeStatusDialog = ({ submission, onClose, onDone }: SubmissionDi
     DECISION_STATUSES.includes(submission.status) ? submission.status : "",
   );
   const [note, setNote] = useState("");
-  const { busy, runAndConfirm } = useAction();
+  const { busy, run } = useAction();
+  const moveSubmission = useMoveSubmission();
 
   const handleSave = async () => {
     if (!status) return;
-    const saved = await runAndConfirm(
-      () => recruiterService.updateSubmissionStatus(submission.id, { status, notes: note.trim() || undefined }),
-      {
-        success: `Status changed to ${getStatusLabel("submission", status)}`,
-        failure: "Couldn't update the status",
-      },
-    );
-    if (saved) onDone();
+    const outcome = await run(() => moveSubmission(submission.id, { status, notes: note.trim() || undefined }), {
+      failure: "Couldn't update the status",
+    });
+    if (!outcome || outcome === "kept") return;
+    toast.success(`Status changed to ${getStatusLabel("submission", status)}`);
+    onDone();
   };
 
   return (

@@ -5,7 +5,7 @@ import { deleteCandidateRecords } from "../services/candidateDeletion";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthenticatedRequest } from "../middleware/auth";
 import { logger } from "../utils/logger";
-import { likeOp } from "../utils/searchOperators";
+import { containing } from "../utils/searchOperators";
 import { buildPagination, parseListQuery, parsePaging, searchAny } from "../utils/listQuery";
 import { buildJobSearch, JOB_SEARCH_FIELDS } from "../utils/jobSearch";
 import { countSubmissionsBy } from "../utils/submissionCounts";
@@ -478,7 +478,7 @@ export const getMyCandidates = asyncHandler(async (req: AuthenticatedRequest, re
       .map((skill) => String(skill).trim())
       .filter(Boolean);
     conditions.push({
-      [Op.or]: skillsArray.map((skill) => ({ skills: { [likeOp]: `%${skill}%` } })),
+      [Op.or]: skillsArray.map((skill) => ({ skills: containing(skill) })),
     });
   }
 

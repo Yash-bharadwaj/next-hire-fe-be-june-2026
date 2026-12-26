@@ -1,10 +1,11 @@
+import { keepInOrder } from "./fieldRules";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
 import { Job } from "./Job";
 import { Candidate } from "./Candidate";
 import { Submission } from "./Submission";
-import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
+import { currencyColumn, decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
 import type { StoredNote, StoredAttachment } from "../types/records";
 
@@ -31,8 +32,8 @@ export interface PlacementAttributes {
 
   // Status and tracking
   status: "active" | "completed" | "terminated" | "on_hold";
-  termination_reason?: string;
-  termination_date?: Date;
+  termination_reason?: string | null;
+  termination_date?: Date | null;
 
   // Additional details
   location: string;
@@ -43,7 +44,7 @@ export interface PlacementAttributes {
 
   // Onboarding tracking
   onboarding_status: "pending" | "in_progress" | "completed";
-  onboarding_completed_at?: Date;
+  onboarding_completed_at?: Date | null;
 
   // Performance tracking
   performance_rating?: number; // 1-5 scale
@@ -87,8 +88,8 @@ export class Placement extends Model<PlacementAttributes, PlacementCreationAttri
   public commission_percentage?: number;
 
   public status!: "active" | "completed" | "terminated" | "on_hold";
-  public termination_reason?: string;
-  public termination_date?: Date;
+  public termination_reason?: string | null;
+  public termination_date?: Date | null;
 
   public location!: string;
   public work_arrangement!: "onsite" | "remote" | "hybrid";
@@ -97,7 +98,7 @@ export class Placement extends Model<PlacementAttributes, PlacementCreationAttri
   public notes?: string;
 
   public onboarding_status!: "pending" | "in_progress" | "completed";
-  public onboarding_completed_at?: Date;
+  public onboarding_completed_at?: Date | null;
 
   public performance_rating?: number;
   public performance_notes?: string;
@@ -187,14 +188,10 @@ Placement.init(
       defaultValue: "permanent",
     },
     salary: decimalColumn("salary", 12, 2, { allowNull: false }),
-    salary_currency: {
-      type: DataTypes.STRING(3),
-      allowNull: false,
-      defaultValue: "USD",
-    },
+    salary_currency: currencyColumn("salary_currency"),
     billing_rate: decimalColumn("billing_rate", 10, 2),
     commission_amount: decimalColumn("commission_amount", 10, 2),
-    commission_percentage: decimalColumn("commission_percentage", 5, 2),
+    commission_percentage: decimalColumn("commission_percentage", 5, 2, { validate: { min: 0, max: 100 } }),
     status: {
       type: DataTypes.ENUM("active", "completed", "terminated", "on_hold"),
       allowNull: false,
@@ -316,3 +313,5 @@ Placement.init(
     ],
   },
 );
+
+keepInOrder(Placement, [["start_date", "end_date", "The end date is before the start date"]]);

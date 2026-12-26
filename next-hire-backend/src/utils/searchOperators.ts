@@ -7,6 +7,11 @@ import { sequelize } from "../config/database";
 // so search filters work in both dev (SQLite) and production (Postgres).
 export const likeOp = sequelize.getDialect() === "postgres" ? Op.iLike : Op.like;
 
+/** What contains `text`. The signs that LIKE gives a meaning (% and _) stand for themselves. */
+export const containing = (text: string) => ({
+  [likeOp]: `%${sequelize.getDialect() === "postgres" ? text.replace(/[\\%_]/g, "\\$&") : text}%`,
+});
+
 /**
  * Condition matching rows where most of `terms` (more than half) appear in
  * at least one of `columns`. Requiring every term is too strict for

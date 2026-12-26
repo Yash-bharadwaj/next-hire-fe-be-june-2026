@@ -3,7 +3,7 @@ import type { Viewer } from "../access/viewer";
 import type { Conditions } from "../types/records";
 import { jobStaffScope, openJobScope } from "./jobPermissions";
 import { searchAny, type ListFields } from "./listQuery";
-import { likeOp, matchMostTerms } from "./searchOperators";
+import { containing, likeOp, matchMostTerms } from "./searchOperators";
 
 export interface JobSearchFilters {
   /** Typed by hand: every word must appear. */
@@ -30,10 +30,7 @@ export const JOB_SEARCH_FIELDS: ListFields = {
 
 const mentionsAnySkill = (skills: string[]): WhereOptions => ({
   // Skills are stored as JSON text, so match inside it.
-  [Op.or]: skills.flatMap((skill) => [
-    { required_skills: { [likeOp]: `%${skill}%` } },
-    { preferred_skills: { [likeOp]: `%${skill}%` } },
-  ]),
+  [Op.or]: skills.flatMap((skill) => [{ required_skills: containing(skill) }, { preferred_skills: containing(skill) }]),
 });
 
 /** The ways a whole skill can stand in the stored list: alone, or as one word of a longer name such as "React.js". */

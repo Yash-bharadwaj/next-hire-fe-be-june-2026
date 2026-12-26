@@ -1,7 +1,7 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
-import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
+import { decimalColumn, jsonArrayColumn, phoneColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
 import type { StoredNote, StoredAttachment } from "../types/records";
 
@@ -206,10 +206,7 @@ BusinessPartner.init(
         isEmail: true,
       },
     },
-    primary_phone: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
+    primary_phone: phoneColumn(),
     website: {
       type: DataTypes.STRING,
       allowNull: true,

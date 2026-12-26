@@ -1,4 +1,6 @@
 import { DataTypes, type Model, type ModelAttributeColumnOptions } from "sequelize";
+import { isCurrency } from "./currency";
+import { isPhoneNumber } from "../validators/phoneValidator";
 
 interface JsonArrayColumnOptions {
   allowNull?: boolean;
@@ -39,6 +41,53 @@ export const jsonArrayColumn = (columnName: string, options: JsonArrayColumnOpti
   };
 };
 
+/** Each skill once, whatever its capital letters, and nothing that isn't one. */
+const cleanSkills = (given: unknown): string[] => {
+  const skills = new Map<string, string>();
+  for (const one of Array.isArray(given) ? given : []) {
+    const skill = typeof one === "string" ? one.trim() : "";
+    if (skill && !skills.has(skill.toLowerCase())) skills.set(skill.toLowerCase(), skill);
+  }
+  return [...skills.values()];
+};
+
+/** A list of skills, kept clean whichever way it comes in. */
+export const skillsColumn = (columnName: string, options: JsonArrayColumnOptions = {}) => {
+  const column = jsonArrayColumn(columnName, options);
+  return {
+    ...column,
+    set(this: Model, value: unknown[]) {
+      column.set.call(this, cleanSkills(value));
+    },
+  };
+};
+
+/** The currency of an amount, as its three letters: "INR". */
+export const currencyColumn = (columnName: string, options: Partial<ModelAttributeColumnOptions> = {}) => ({
+  type: DataTypes.STRING(3),
+  allowNull: false,
+  defaultValue: "USD",
+  ...options,
+  set(this: Model, value: unknown) {
+    this.setDataValue(columnName, typeof value === "string" ? value.trim().toUpperCase() : value);
+  },
+  validate: {
+    isKnownCurrency(value: string) {
+      if (value && !isCurrency(value)) throw new Error();
+    },
+  },
+});
+
+export const phoneColumn = () => ({
+  type: DataTypes.STRING,
+  allowNull: true,
+  validate: {
+    isPhoneNumber(value: string) {
+      if (value && !isPhoneNumber(value)) throw new Error();
+    },
+  },
+});
+
 // A DECIMAL column that always reads as a number. node-postgres returns
 // DECIMAL as a string (SQLite returns a number), which silently turns "+"
 // into string concatenation and breaks sorting on the frontend.
@@ -50,6 +99,7 @@ export const decimalColumn = (
 ) => ({
   type: DataTypes.DECIMAL(precision, scale),
   allowNull: true,
+  validate: { min: 0 },
   ...options,
   get(this: Model) {
     const value = this.getDataValue(columnName);

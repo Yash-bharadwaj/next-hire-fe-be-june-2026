@@ -1,6 +1,19 @@
 import { askAi } from "../gateway";
 import type { ObjectShape } from "../types";
-import { count, country, currency, line, lines, oneOf, PAY_PERIODS, text, yearly, yearsFrom, yearsTo } from "./answers";
+import {
+  count,
+  country,
+  currency,
+  line,
+  lines,
+  oneOf,
+  PAY_PERIODS,
+  range,
+  text,
+  yearly,
+  yearsFrom,
+  yearsTo,
+} from "./answers";
 
 export const JOB_TYPES = ["full_time", "part_time", "contract", "temporary"] as const;
 export type JobType = (typeof JOB_TYPES)[number];
@@ -72,6 +85,14 @@ export const parseJobDescription = async (userId: string, posting: string): Prom
     { userId, feature: "jobs" },
     { rules: RULES, text: posting.slice(0, LONGEST_TEXT), shape: SHAPE },
   );
+  const [salaryMin, salaryMax] = range(
+    yearly(given.salary_min, given.salary_period),
+    yearly(given.salary_max, given.salary_period),
+  );
+  const [experienceMin, experienceMax] = range(
+    yearsFrom(given.experience_min_years),
+    yearsTo(given.experience_max_years),
+  );
   return {
     title: line(given.title),
     company_name: line(given.company_name),
@@ -80,11 +101,11 @@ export const parseJobDescription = async (userId: string, posting: string): Prom
     state: line(given.state),
     country: country(given.country),
     job_type: oneOf(JOB_TYPES, given.job_type),
-    salary_min: yearly(given.salary_min, given.salary_period),
-    salary_max: yearly(given.salary_max, given.salary_period),
+    salary_min: salaryMin,
+    salary_max: salaryMax,
     salary_currency: currency(given.salary_currency),
-    experience_min_years: yearsFrom(given.experience_min_years),
-    experience_max_years: yearsTo(given.experience_max_years),
+    experience_min_years: experienceMin,
+    experience_max_years: experienceMax,
     required_skills: lines(given.required_skills),
     preferred_skills: lines(given.preferred_skills),
     education_requirements: line(given.education_requirements),

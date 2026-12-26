@@ -1,28 +1,36 @@
 import { Request, Response, NextFunction } from "express";
+import { ForeignKeyConstraintError, UniqueConstraintError, ValidationError } from "sequelize";
 import { toAppError } from "../ai/problems";
 import { AiError } from "../ai/types";
+import { describeInvalid, labelOf } from "../models/fieldRules";
 import { createError, type AppError } from "../utils/appError";
 import { loggedUrl } from "../utils/loggedUrl";
 import { logger } from "../utils/logger";
 
 export const errorHandler = (given: AppError, req: Request, res: Response, _next: NextFunction): void => {
-  const err = given instanceof AiError ? toAppError(given) : given;
+  const err: AppError = given instanceof AiError ? toAppError(given) : given;
   let { statusCode = 500, message } = err;
 
-  // Sequelize validation errors
-  if (err.name === "SequelizeValidationError") {
+  if (err instanceof UniqueConstraintError) {
+    statusCode = 409;
+    const [field, ...others] = Object.keys(err.fields);
+    message = field && others.length === 0 ? `${labelOf(field)} is already in use` : "This already exists";
+  } else if (err instanceof ValidationError) {
     statusCode = 400;
-    message = "Validation error";
+    message = err.errors[0] ? describeInvalid(err.errors[0]) : "Something in it isn't valid";
   }
 
-  // Sequelize unique constraint errors
-  if (err.name === "SequelizeUniqueConstraintError") {
-    statusCode = 409;
-    message = "Resource already exists";
+  // What was chosen is gone, or something else still needs what should go.
+  if (err instanceof ForeignKeyConstraintError) {
+    const isMissing = /insert or update/.test(err.message);
+    statusCode = isMissing ? 400 : 409;
+    message = isMissing
+      ? "Something that was chosen no longer exists. Reload the page and choose again"
+      : "Other records still need this one, so it can't be deleted";
   }
 
   // An ID or number in the address that isn't one. SQLite takes them all, Postgres refuses them.
-  if (err.name === "SequelizeDatabaseError" && err.original?.code === "22P02") {
+  if (given.name === "SequelizeDatabaseError" && (given as AppError).original?.code === "22P02") {
     statusCode = 400;
     message = "The link isn't valid. Open the page from the menu.";
   }

@@ -243,6 +243,8 @@ export type SubmissionStatus =
 export interface UpdateSubmissionStatusRequest {
   status: SubmissionStatus;
   notes?: string;
+  /** Without it, the server refuses to reject someone who has an interview planned. */
+  cancel_interview?: boolean;
 }
 
 // Interview types

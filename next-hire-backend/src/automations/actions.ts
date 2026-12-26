@@ -362,9 +362,11 @@ const changeRecord = async ({ field: path, value }: ChangeAction, work: Work): P
   if (from === value) return { ...notDone("already_so"), request };
   if (changeable.isOpen && !changeable.isOpen(from)) return { ...notDone("not_possible"), request };
   if (needsYes(work)) return { hold: "to_approve", request };
-  const values = changeable.valuesOf?.(value, owner, record) ?? { [name]: value };
+  const store = (transaction: Transaction) =>
+    changeable.save?.(record, value, owner, transaction) ??
+    record.update(changeable.valuesOf?.(value) ?? { [name]: value }, { transaction });
   // A test shows what would change, and leaves the record as it is.
-  return done({ request, ...(!run.is_test && { store: (transaction) => record.update(values, { transaction }) }) });
+  return done({ request, ...(!run.is_test && { store }) });
 };
 
 /** How many actions of this kind this person's automations did in the last 24 hours. */

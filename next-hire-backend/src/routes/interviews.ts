@@ -62,7 +62,7 @@ const createInterviewValidation = [
     .withMessage("Duration must be between 15 and 480 minutes"),
   body("interviewer_id").optional().isUUID().withMessage("Valid interviewer ID required"),
   body("location").optional().isString().withMessage("Location must be a string"),
-  body("meeting_link").optional().isURL().withMessage("Meeting link must be a valid URL"),
+  body("meeting_link").optional({ values: "falsy" }).isURL().withMessage("Meeting link must be a valid URL"),
 ];
 
 const updateInterviewValidation = [
@@ -82,7 +82,7 @@ const updateInterviewValidation = [
     .withMessage("Invalid status"),
   body("rating").optional({ values: "null" }).isInt({ min: 1, max: 5 }).withMessage("Rating must be between 1 and 5"),
   body("location").optional({ values: "null" }).isString().withMessage("Location must be a string"),
-  body("meeting_link").optional({ values: "null" }).isURL().withMessage("Meeting link must be a valid URL"),
+  body("meeting_link").optional({ values: "falsy" }).isURL().withMessage("Meeting link must be a valid URL"),
   body("interviewer_id").optional({ values: "null" }).isUUID().withMessage("Valid interviewer ID is required"),
   body("notes").optional({ values: "null" }).isString().withMessage("Notes must be a string"),
   body("feedback").optional({ values: "null" }).isString().withMessage("Feedback must be a string"),

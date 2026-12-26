@@ -1,7 +1,8 @@
+import { keepTrue } from "./fieldRules";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
-import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
+import { currencyColumn, decimalColumn, jsonArrayColumn, phoneColumn, skillsColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
 import type { CandidateSkill } from "./CandidateSkill";
 import type { Experience } from "./Experience";
@@ -123,17 +124,14 @@ Candidate.init(
       type: DataTypes.STRING,
       allowNull: true,
     },
-    phone: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
+    phone: phoneColumn(),
     location: {
       type: DataTypes.STRING,
       allowNull: true,
     },
     current_salary: decimalColumn("current_salary", 10, 2),
     expected_salary: decimalColumn("expected_salary", 10, 2),
-    salary_currency: { type: DataTypes.STRING(3), allowNull: false, defaultValue: "USD" },
+    salary_currency: currencyColumn("salary_currency"),
     experience_years: {
       type: DataTypes.INTEGER,
       allowNull: true,
@@ -160,7 +158,7 @@ Candidate.init(
         isUrl: true,
       },
     },
-    skills: jsonArrayColumn("skills", { unsafeParse: true }),
+    skills: skillsColumn("skills", { unsafeParse: true }),
     availability_status: {
       type: DataTypes.ENUM("available", "not_available", "interviewing"),
       allowNull: false,
@@ -236,4 +234,10 @@ Candidate.init(
       },
     ],
   },
+);
+
+keepTrue(Candidate, (candidate) =>
+  !candidate.isNewRecord && candidate.changed("first_name") && !candidate.first_name?.trim()
+    ? "First name is required"
+    : undefined,
 );

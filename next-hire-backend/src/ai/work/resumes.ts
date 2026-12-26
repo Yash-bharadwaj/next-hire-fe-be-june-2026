@@ -8,6 +8,7 @@ import {
   number,
   objects,
   oneOf,
+  phone,
   text,
   texts,
   yes,
@@ -210,7 +211,7 @@ export const parseResume = async (userId: string, resume: string): Promise<Parse
   return {
     name: line(given.name),
     email: text(given.email),
-    phone: line(given.phone),
+    phone: phone(given.phone),
     location: line(given.location),
     linkedin_url: link(given.linkedin_url),
     portfolio_url: link(given.portfolio_url),

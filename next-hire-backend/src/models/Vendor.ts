@@ -1,7 +1,7 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
-import { jsonArrayColumn } from "../utils/sequelizeFields";
+import { jsonArrayColumn, phoneColumn } from "../utils/sequelizeFields";
 
 export interface VendorAttributes {
   id: string;
@@ -79,10 +79,7 @@ Vendor.init(
       type: DataTypes.STRING,
       allowNull: true,
     },
-    phone: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
+    phone: phoneColumn(),
     address: {
       type: DataTypes.STRING,
       allowNull: true,

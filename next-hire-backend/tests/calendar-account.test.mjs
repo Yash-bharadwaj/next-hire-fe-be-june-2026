@@ -129,7 +129,8 @@ test("the interview moves to the calendar of a new interviewer", async () => {
 test("a failure at Google never stops the app, and is made up for later", async () => {
   google.failures.push({ status: 503 });
   await change({ scheduled_at: inDays(5) });
-  await sleep(500);
+  const isPutOff = async () => (await runSql("SELECT id FROM calendar_entries WHERE tries > 0")).length > 0;
+  await eventually(isPutOff, "the first try");
   assert.notEqual(eventsOf()[0].start.dateTime, inDays(5));
   await runSql("UPDATE calendar_entries SET try_again_at = '2020-01-01 00:00:00.000 +00:00'");
   await eventually(() => eventsOf()[0].start.dateTime === inDays(5), "the second try");

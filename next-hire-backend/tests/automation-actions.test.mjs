@@ -254,7 +254,11 @@ test("after a time of silence it runs once, but not for what was silent long bef
   await runSql("UPDATE automations SET active_since = ? WHERE id = ?", [daysAgo(1), automation.id]);
   const quiet = await schedule("Quiet", 9 * DAY);
   const closed = await schedule("Closed", 9 * DAY);
-  await get(recruiter, `/recruiter/submissions/${closed.submission.id}/status`, put({ status: "rejected" }));
+  await get(
+    recruiter,
+    `/recruiter/submissions/${closed.submission.id}/status`,
+    put({ status: "rejected", cancel_interview: true }),
+  );
   for (const { submission } of [quiet, closed]) {
     await runSql("UPDATE submissions SET status_changed_at = ? WHERE id = ?", [daysAgo(3.2), submission.id]);
   }
@@ -300,7 +304,12 @@ test("a status keeps its date until it changes", async () => {
 test("a deleted candidate leaves nothing but a number", async () => {
   const automation = await automate("candidate.deleted", [notice("Gone: {{candidate.first_name}}{{candidate.phone}}")]);
   const { candidate: person } = await get(recruiter, "/candidate-search", {
-    json: { email: `gone${Date.now()}@example.com`, first_name: "Vanished", last_name: "Person", phone: "+911" },
+    json: {
+      email: `gone${Date.now()}@example.com`,
+      first_name: "Vanished",
+      last_name: "Person",
+      phone: "+91 98450 12345",
+    },
   });
   await get(recruiter, `/candidate-search/${person.id}`, { method: "DELETE" });
   const run = await automation.run("done");

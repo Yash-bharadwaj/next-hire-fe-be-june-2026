@@ -42,6 +42,7 @@ import { ManualSearchDialog } from "@/components/job-detail/ManualSearchDialog";
 import { SourcingFunnel } from "@/components/job-detail/SourcingFunnel";
 import { TasksPanel } from "@/components/TasksPanel";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { useMoveSubmission } from "@/hooks/useMoveSubmission";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { formatDate, formatFullName, formatPersonName } from "@/lib/format";
 import { MAX_PAGE_SIZE } from "@/lib/constants";
@@ -111,6 +112,8 @@ const JobDetail = () => {
     [submissions],
   );
 
+  const moveSubmission = useMoveSubmission();
+
   // The card moves straight away, and goes back if the server refuses.
   const handleMoveSubmission = async (submissionId: string, stageId: string) => {
     const status = stageId as SubmissionStatus;
@@ -119,10 +122,14 @@ const JobDetail = () => {
       current?.map((submission) => (submission.id === submissionId ? { ...submission, status } : submission)),
     );
     try {
-      await recruiterService.updateSubmissionStatus(submissionId, { status });
+      const outcome = await moveSubmission(submissionId, { status });
+      if (outcome === "kept") {
+        queryClient.setQueryData(submissionsKey, submissions);
+        return;
+      }
       const message = `Moved to ${getStatusLabel("submission", status)}`;
       // Hiring someone also records a placement, which moving the card back would not remove.
-      if (before && before !== status && status !== "hired") {
+      if (before && before !== status && status !== "hired" && outcome === "moved") {
         toastWithUndo(message, () => handleMoveSubmission(submissionId, before));
       } else toast.success(message);
     } catch (err) {

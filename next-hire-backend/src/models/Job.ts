@@ -1,9 +1,10 @@
+import { keepInOrder, keepTrue } from "./fieldRules";
 import { DEFAULT_COUNTRY } from "../utils/country";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { statusChangedAt, trackStatusChanges } from "./statusChangedAt";
 import { User } from "./User";
-import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
+import { currencyColumn, decimalColumn, jsonArrayColumn, skillsColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
 import type { StoredNote, StoredAttachment } from "../types/records";
 import { isPastDeadline } from "../utils/jobPermissions";
@@ -55,7 +56,7 @@ export interface JobAttributes {
   created_by: string; // User ID of recruiter who created this job
   assigned_to?: string; // User ID of recruiter assigned to this job (shown as "Assigned To" in the header)
   business_partner_id?: string; // Client (BusinessPartner with is_client=true) this job is for
-  client_contact_id?: string; // Contact at the client (BusinessPartnerContact)
+  client_contact_id?: string | null; // Contact at the client (BusinessPartnerContact)
   primary_recruiter_id?: string; // User ID of the recruiter who owns sourcing for this job
   account_manager_id?: string; // User ID of the account manager who owns the client relationship
   status_changed_at?: Date | null;
@@ -125,7 +126,7 @@ export class Job extends Model<JobAttributes, JobCreationAttributes> implements 
   public created_by!: string;
   public assigned_to?: string;
   public business_partner_id?: string;
-  public client_contact_id?: string;
+  public client_contact_id?: string | null;
   public primary_recruiter_id?: string;
   public account_manager_id?: string;
 
@@ -204,11 +205,7 @@ Job.init(
     },
     salary_min: decimalColumn("salary_min", 10, 2),
     salary_max: decimalColumn("salary_max", 10, 2),
-    salary_currency: {
-      type: DataTypes.STRING(3),
-      allowNull: false,
-      defaultValue: "USD",
-    },
+    salary_currency: currencyColumn("salary_currency"),
     bill_rate_min: decimalColumn("bill_rate_min", 10, 2),
     bill_rate_max: decimalColumn("bill_rate_max", 10, 2),
     experience_min: {
@@ -227,8 +224,8 @@ Job.init(
         max: 50,
       },
     },
-    required_skills: jsonArrayColumn("required_skills", { allowNull: false }),
-    preferred_skills: jsonArrayColumn("preferred_skills"),
+    required_skills: skillsColumn("required_skills", { allowNull: false }),
+    preferred_skills: skillsColumn("preferred_skills"),
     education_requirements: {
       type: DataTypes.STRING,
       allowNull: true,
@@ -440,3 +437,15 @@ Job.init(
 );
 
 trackStatusChanges(Job);
+
+keepInOrder(Job, [
+  ["salary_min", "salary_max", "The maximum salary is below the minimum"],
+  ["bill_rate_min", "bill_rate_max", "The maximum bill rate is below the minimum"],
+  ["experience_min", "experience_max", "The maximum experience is below the minimum"],
+  ["start_date", "end_date", "The end date is before the start date"],
+]);
+keepTrue(Job, (job) =>
+  job.changed("application_deadline") && job.status === "active" && isPastDeadline(job.application_deadline)
+    ? "The application deadline has to be today or later"
+    : undefined,
+);

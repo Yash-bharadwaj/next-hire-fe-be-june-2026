@@ -6,7 +6,7 @@ import { AuthRequest } from "../middleware/auth";
 import { RULES } from "../access/rules";
 import { awaitingReviewScope, jobStaffScope, isPastDeadline, knowsJob } from "../utils/jobPermissions";
 import { assertUsableFileReference } from "../services/fileAccessService";
-import { withSubmissionStatus } from "../services/statusChanges";
+import { moveSubmission, withdrawSubmission as withdraw } from "../services/hiring/applications";
 import { buildPagination, parsePaging, searchAny } from "../utils/listQuery";
 import type { Conditions, IncludeOptions, CountRow } from "../types/records";
 
@@ -665,7 +665,7 @@ export const updateSubmissionStatus = asyncHandler(async (req: AuthRequest, res:
     throw createError("This application can't move to that status from where it is now", 400);
   }
 
-  await submission.update(withSubmissionStatus(submission, status, userId!, notes));
+  await moveSubmission(submission.id, status, { userId: userId!, notes });
 
   // Fetch updated submission with associations
   const updatedSubmission = await Submission.findByPk(submission.id, {
@@ -692,24 +692,7 @@ export const updateSubmissionStatus = asyncHandler(async (req: AuthRequest, res:
 
 // Withdraw application (candidates only)
 export const withdrawSubmission = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-
-  const submission = await Submission.findByPk(id);
-  if (!submission) {
-    throw createError("Submission not found", 404);
-  }
-
-  // Check if withdrawal is allowed
-  if (["hired", "rejected"].includes(submission.status)) {
-    throw createError("Cannot withdraw application in current status", 400);
-  }
-
-  await submission.update({
-    status: "rejected",
-    status_history: withSubmissionStatus(submission, "rejected", req.user!.userId, "Withdrawn by the candidate")
-      .status_history,
-    notes: (submission.notes || "") + "\n[WITHDRAWN BY CANDIDATE]",
-  });
+  await withdraw(req.params.id, { userId: req.user!.userId });
 
   res.json({
     success: true,

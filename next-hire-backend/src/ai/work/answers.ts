@@ -4,7 +4,9 @@
  */
 
 import { countryOf } from "../../utils/country";
+import { isCurrency } from "../../utils/currency";
 import { normalizeUrl } from "../../utils/normalizeUrl";
+import { isPhoneNumber } from "../../validators/phoneValidator";
 
 export type Given = Record<string, unknown>;
 
@@ -59,9 +61,21 @@ export const objects = (value: unknown): Given[] => (Array.isArray(value) ? (val
 export const oneOf = <Option extends string>(options: readonly Option[], value: unknown): Option | undefined =>
   options.find((option) => option === value);
 
+/** The lower one first, as some texts name them the other way round. */
+export const range = (one: number | undefined, other: number | undefined): [number | undefined, number | undefined] =>
+  one !== undefined && other !== undefined && one > other ? [other, one] : [one, other];
+
 /** A currency as its three letters, such as "INR". */
-export const currency = (value: unknown): string | undefined =>
-  /^[A-Z]{3}$/.exec(text(value)?.toUpperCase() ?? "")?.[0];
+export const currency = (value: unknown): string | undefined => {
+  const letters = text(value)?.toUpperCase();
+  return isCurrency(letters) ? letters : undefined;
+};
+
+/** A phone number as it is written, or nothing when it can't be one. */
+export const phone = (value: unknown): string | undefined => {
+  const written = line(value);
+  return isPhoneNumber(written) ? written : undefined;
+};
 
 /** A country by its name in the forms. Most models give its two letters, as they are asked to. */
 export const country = (value: unknown): string | undefined => countryOf(text(value) ?? "") ?? line(value);

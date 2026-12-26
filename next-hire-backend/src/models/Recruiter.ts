@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
+import { phoneColumn } from "../utils/sequelizeFields";
 import { Company } from "./Company";
 import { Department } from "./Department";
 import { TeamRole } from "./TeamRole";
@@ -90,10 +91,7 @@ Recruiter.init(
       type: DataTypes.STRING,
       allowNull: true,
     },
-    phone: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
+    phone: phoneColumn(),
     company_name: {
       type: DataTypes.STRING,
       allowNull: true,
