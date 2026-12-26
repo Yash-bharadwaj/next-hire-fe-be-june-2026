@@ -305,14 +305,14 @@ test("an agent has a type, a permission and settings of its own", async () => {
     area: "communications",
     type: "analyzer",
     permission: "jobs.delete",
-    parameters: { temperature: 0.7, max_tokens: 1000, minutes_saved: 30 },
+    parameters: { max_tokens: 1000, minutes_saved: 30 },
   };
   const refused = (more) => refusal("/automation-templates", { json: screening({ ...profile, ...more }) });
   assert.match(await refused({ area: "magic" }), /^400 Choose what the agent helps with/);
   assert.match(await refused({ type: "magic" }), /^400 Choose what type/);
   assert.match(await refused({ permission: "tickets.manage" }), /^400 This permission doesn't belong/);
   assert.match(await refused({ parameters: { top: 1 } }), /^400 There is no parameter "top"/);
-  assert.match(await refused({ parameters: { temperature: 3 } }), /^400 "temperature" has to be a number from 0 to 2/);
+  assert.match(await refused({ parameters: { max_tokens: 3 } }), /^400 "max_tokens" has to be a number from 100/);
 
   // Every ready-made one can be turned on as it is.
   const { starters } = await get(recruiter, "/automation-templates");
@@ -322,7 +322,9 @@ test("an agent has a type, a permission and settings of its own", async () => {
   }
 
   say = () => GOOD;
-  const agent = await save(screening(profile));
+  // Agents had a temperature once, which no new model takes any more.
+  const old = { ...profile, parameters: { ...profile.parameters, temperature: 0.7 } };
+  const agent = await save(screening(old));
   assert.deepEqual(Object.fromEntries(Object.keys(profile).map((key) => [key, agent.content[key]])), profile);
   const automation = await automate([{ kind: "agent", agent_id: agent.id }]);
   asked.length = 0;
@@ -330,7 +332,7 @@ test("an agent has a type, a permission and settings of its own", async () => {
   await runOf(automation, "done");
   const { temperature, maxOutputTokens } = asked[0].generationConfig;
   // 1000 for the answer itself, and what a model that thinks first gets on top.
-  assert.deepEqual([temperature, maxOutputTokens], [0.7, 1000 + 4096]);
+  assert.deepEqual([temperature, maxOutputTokens], [undefined, 1000 + 4096]);
 
   const resultsNow = async () =>
     (await get(recruiter, "/automation-templates")).templates.find(({ id }) => id === agent.id).results;

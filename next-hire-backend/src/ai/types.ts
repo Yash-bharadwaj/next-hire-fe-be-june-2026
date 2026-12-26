@@ -38,8 +38,6 @@ export interface Question {
   /** The material, partly written by others. */
   text: string;
   shape: ObjectShape;
-  /** 0 is the most exact, 2 the most free. Only for models that take it. */
-  temperature?: number;
 }
 
 /** What a million tokens cost, in dollars. */

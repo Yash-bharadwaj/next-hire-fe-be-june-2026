@@ -73,8 +73,12 @@ export const usualModels = (kind: ModelKind, models: ReadonlyMap<string, ModelIn
   return null;
 };
 
-/** Keeps the newest list of a provider. Prices that a person entered stay. */
-export const keepModels = async (companyId: string, provider: ProviderKey, offered: OfferedModel[]) => {
+/** Keeps the newest list of a provider, and gives back the names that have gone. Prices that a person entered stay. */
+export const keepModels = async (
+  companyId: string,
+  provider: ProviderKey,
+  offered: OfferedModel[],
+): Promise<string[]> => {
   const where = { company_id: companyId, provider };
   const known = new Map((await AiModel.findAll({ where })).map((row) => [row.name, row]));
   // The same name twice would be refused by the database, and with it the whole list.
@@ -87,4 +91,5 @@ export const keepModels = async (companyId: string, provider: ProviderKey, offer
   }
   const gone = [...known.values()].filter(({ name, is_offered }) => is_offered && !newest.has(name));
   await AiModel.update({ is_offered: false }, { where: { id: gone.map(({ id }) => id) } });
+  return gone.map(({ name }) => name);
 };

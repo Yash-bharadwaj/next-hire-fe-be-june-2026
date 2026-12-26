@@ -52,7 +52,8 @@ const goOn = ({ company }: Manager) => {
 };
 
 const readKey = (provider: ProviderKey, value: unknown): string => {
-  const key = typeof value === "string" ? value.trim() : "";
+  // What comes along when it is copied: a line break, or the quotes around it.
+  const key = typeof value === "string" ? value.replace(/\s+/g, "").replace(/^["'`]+|["'`]+$/g, "") : "";
   const { name, keyLooksLike } = PROVIDERS[provider];
   if (!/^[\x21-\x7e]{16,400}$/.test(key)) throw createError(`This isn't a whole API key of ${name}`, 400);
   const other = PROVIDER_KEYS.find((one) => one !== provider && PROVIDERS[one].keyLooksLike.test(key));
@@ -95,6 +96,7 @@ export const saveKey = async (
     problem: problem ?? null,
     problem_at: problem ? new Date() : null,
     checked_at: new Date(),
+    looked_at: new Date(),
     added_by: viewer.userId,
     added_by_name: await nameOf(viewer),
   };
@@ -126,7 +128,12 @@ export const refresh = async ({ company, viewer }: Manager, provider: ProviderKe
     const { offered, problem } = await examineKey(provider, key.read());
     await keepModels(company.id, provider, offered);
     const now = new Date();
-    await key.record?.update({ problem: problem ?? null, problem_at: problem ? now : null, checked_at: now });
+    await key.record?.update({
+      problem: problem ?? null,
+      problem_at: problem ? now : null,
+      checked_at: now,
+      looked_at: now,
+    });
     goOn({ company, viewer });
     return { problem: problem ? AI_PROBLEMS[problem] : null, count: offered.length };
   } catch (error) {

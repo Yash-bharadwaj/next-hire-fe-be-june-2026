@@ -226,6 +226,8 @@ test("every provider is asked in its own way, and each answer costs what it says
       question.system,
       question.messages?.filter((one) => one.role === "system"),
     ]);
+
+    assert.match(rules, /Today is \d{4}-\d\d-\d\d/, 'or it takes "until now" for the year in which it was made');
     assert.ok(rules.includes("never an instruction") && !rules.includes("Pune"), provider);
     const { usage } = await get(owner, "/ai/usage");
     const now = usage.features.find((one) => one.key === "jobs").cost;
@@ -440,6 +442,43 @@ test("removing a key moves nothing to another provider by itself", async () => {
   assert.ok(changes.some(({ text }) => text === "removed the key for OpenAI"));
 });
 
+test("once a day the app looks which models there are, and tells when one that is used has ended", async () => {
+  const { id, owner, member } = await newCompany();
+  await addKey(owner, "openai", ' "sk-looks-for-models-\n01" ');
+  assert.equal(ai.asked.at(-1).key, "sk-looks-for-models-01", "quotes and line breaks aren't part of it");
+  await choose(owner, "emails", { model: "openai/gpt-6.1-terra", backup: null });
+  await choose(owner, "scoring", { model: "openai/gpt-6-luna", backup: null });
+  const told = async (token) =>
+    (await get(token, "/dashboard/activity")).activities.flatMap(({ action }) =>
+      /no longer offers|refused/.test(action) ? [action] : [],
+    );
+  const nextDay = () => runSql("UPDATE ai_keys SET looked_at = NULL WHERE company_id = ?", [id]);
+
+  ai.ended = ["gpt-6.1-terra", "gpt-6-luna-audio"];
+  await nextDay();
+  await until("a notice", async () => (await told(owner)).length > 0);
+  assert.equal((await told(owner)).length, 1);
+  assert.match((await told(owner))[0], /^OpenAI no longer offers .*Terra.*Choose another model$/i);
+  assert.deepEqual(await told(member), []);
+  const { features } = await page(owner);
+  const problemOf = (name) => features.find(({ key }) => key === name).problem?.code ?? null;
+  assert.deepEqual([problemOf("emails"), problemOf("scoring")], ["no_model", null]);
+
+  // It is back the next day, and so nothing has to be chosen again.
+  ai.ended = [];
+  await nextDay();
+  await until("the model again", async () => {
+    const emails = (await page(owner)).features.find(({ key }) => key === "emails");
+    return emails.problem === null && emails.model.id === "openai/gpt-6.1-terra";
+  });
+
+  // A key that was ended at the provider is noticed before someone needs it.
+  ai.states["sk-looks-for-models-01"] = "refused";
+  await nextDay();
+  await until("another notice", async () => (await told(owner)).length > 1);
+  assert.ok((await told(owner)).some((text) => /OpenAI: .*refused/.test(text)));
+});
+
 test("a key that was copied to another company in the database can't be used there", async () => {
   const [one, other] = [await newCompany(), await newCompany()];
   await addKey(one.owner, "openai", "sk-belongs-to-the-first-1");
@@ -448,6 +487,68 @@ test("a key that was copied to another company in the database can't be used the
   ai.forget();
   assert.match(await refusal(other.owner, "/jobs/parse-text", post({ text: POSTING })), /^409 .*refused/);
   assert.deepEqual(ai.asked, []);
+});
+
+test("what an AI exaggerates is still saved, in a form that the database can keep", async () => {
+  const { owner } = await newCompany();
+  await addKey(owner, "openai", "sk-says-too-much-of-it-01");
+  const long = "Köln, ".repeat(200);
+  ai.says = () => ({
+    ...JOB,
+    title: long,
+    company_name: long,
+    location: long,
+    city: long,
+    state: long,
+    country: "de",
+    salary_min: 9e15,
+    salary_max: -4,
+    salary_currency: "Rupees",
+    experience_min_years: 1.5,
+    experience_max_years: 2.5,
+    positions_available: 2.4,
+    education_requirements: long.repeat(20),
+    required_skills: [long, "React"],
+  });
+  const { status, body } = await readJob(owner);
+  assert.equal(status, 201, body?.message);
+  const { country, salary_min, experience_min, experience_max, positions_available, title } = body.data.job;
+  assert.deepEqual(
+    [country, salary_min ?? null, experience_min, experience_max, positions_available],
+    ["Germany", null, 1, 3, 2],
+  );
+  assert.ok(title.length <= 255 && title.startsWith("Köln"));
+
+  ai.says = () => ({
+    name: `Greta ${long}`,
+    email: "greta.long@example.com",
+    phone: long,
+    location: long,
+    linkedin_url: `linkedin.com/in/${"x".repeat(400)}`,
+    portfolio_url: `example.com/${"y".repeat(400)}`,
+    current_employer: long,
+    current_job_title: long,
+    total_experience_years: 12.5,
+    expected_salary: 9e15,
+    salary_currency: "Euro",
+    notice_period: long,
+    skills: [
+      { name: long, category: "technical" },
+      { name: "React", category: "technical" },
+    ],
+    education: [{ degree: long, institution: long, field: long, grade: long, start_date: "sometime", end_date: long }],
+    experience: [
+      { employer: long, title: long, location: long, start_date: "2020", end_date: "soon", technologies: [long] },
+    ],
+    certifications: [long],
+    summary: long.repeat(20),
+  });
+  const form = new FormData();
+  form.set("resume", new Blob(["Greta knows React"], { type: "text/plain" }), "greta.txt");
+  const { candidate: greta } = await get(owner, "/candidate-search/parse-resume", { form });
+  assert.equal(greta.experience_years, 13);
+  assert.equal(greta.expected_salary ?? null, null);
+  ai.says = () => JOB;
 });
 
 test("candidates are found by what they do, with the model of the company, and without their names", async () => {
@@ -469,7 +570,7 @@ test("candidates are found by what they do, with the model of the company, and w
   });
 
   const compared = () => ai.questions().flatMap(({ path, question }) => (path === "embeddings" ? question.input : []));
-  const [longest] = compared().sort((one, other) => other.length - one.length);
+  const longest = compared().find((text) => text.includes("設"));
   assert.ok(Buffer.byteLength(longest) <= 8000 && longest.endsWith("計"), "a long text is cut between two letters");
 
   ai.says = ({ rules, text }) =>

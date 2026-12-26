@@ -368,7 +368,7 @@ describe("the form of an AI agent", () => {
     expect(agentFormGap(form)).toBeUndefined();
     expect(agentFormGap({ ...form, name: " " })).toBe("Agent name is required");
     expect(agentFormGap({ ...form, content: { ...form.content, instructions: "Short" } })).toMatch(/20 characters/);
-    expect(agentFormGap({ ...form, parameters: "{temperature}" })).toMatch(/as JSON/);
+    expect(agentFormGap({ ...form, parameters: "{max_tokens}" })).toMatch(/as JSON/);
     expect(agentFormGap({ ...form, parameters: '{"hourly_cost": 20}' })).toMatch(/top of the AI Workbench/);
     // One from the editor has no type or permission, and can still be configured.
     expect(agentFormGap({ ...form, isNew: false, content: { instructions: form.content.instructions } })).toBe(
@@ -377,7 +377,7 @@ describe("the form of an AI agent", () => {
   });
 
   it("reads parameters only when they are names with values", () => {
-    expect(readParameters('{"temperature": 0.7}')).toEqual({ temperature: 0.7 });
+    expect(readParameters('{"max_tokens": 1000}')).toEqual({ max_tokens: 1000 });
     expect(readParameters("  ")).toEqual({});
     expect(readParameters("[1]")).toBeUndefined();
   });

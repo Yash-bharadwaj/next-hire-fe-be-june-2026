@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { companyOf } from "../services/companies";
+import { companyOf, todayFor } from "../services/companies";
 import type { AiUsage, Company } from "../models";
 import { runInBackground } from "../utils/background";
 import { logger } from "../utils/logger";
@@ -12,7 +12,7 @@ import { watchLimits } from "./limitWatch";
 import { tellAboutKey } from "./notices";
 import { PROVIDERS } from "./providers";
 import { SEARCH_SIZE } from "./providers/searchSize";
-import { HOW_TO_LEAVE_OPEN, readAnswer } from "./shape";
+import { HOW_TO_ANSWER, readAnswer } from "./shape";
 import {
   AiError,
   type AiProblem,
@@ -225,7 +225,8 @@ export const askAi = async (
   { rules, ...question }: Question,
 ): Promise<Record<string, unknown>> => {
   const setup = await setupFor(work);
-  const whole = { ...question, rules: `${rules}\n${HOW_TO_LEAVE_OPEN}` };
+  // Without the date, a model takes "until now" for the year in which it was made.
+  const whole = { ...question, rules: `${rules}\n${HOW_TO_ANSWER}\nToday is ${todayFor(setup.company)}.` };
   const allowed = setup.choices.get(work.feature)!.longest_answer;
   const longest = Math.min(allowed, work.longest ?? allowed);
   const roomFor = (model: string) => {
@@ -295,6 +296,10 @@ const TINY: Question = {
   shape: { type: "object", fields: { ready: { type: "yes_no" } } },
 };
 
+/** The models that a key can use today. Asking for them costs nothing. */
+export const listOffered = (provider: ProviderKey, key: string): Promise<OfferedModel[]> =>
+  PROVIDERS[provider].listModels(key, AbortSignal.timeout(LONGEST_CHECK));
+
 /**
  * Tries a key: which models it can use, and whether one of them answers. The
  * question is so short that it counts for nothing, and it works when a limit is
@@ -306,8 +311,8 @@ export const examineKey = async (
   provider: ProviderKey,
   key: string,
 ): Promise<{ offered: OfferedModel[]; problem?: AiProblem }> => {
-  const { listModels, answer, usual } = PROVIDERS[provider];
-  const offered = await listModels(key, AbortSignal.timeout(LONGEST_CHECK));
+  const { answer, usual } = PROVIDERS[provider];
+  const offered = await listOffered(provider, key);
   const model = usual.text.find((name) => offered.some((one) => one.name === name));
   if (!model) return { offered };
   try {

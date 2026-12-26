@@ -65,7 +65,7 @@ export const google: Provider = {
   keyLooksLike: /^(AIza|AQ\.)/,
   usual: { text: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"], search: ["gemini-embedding-001"] },
 
-  answer: async ({ key, model, signal }, { rules, text, shape, temperature = 0.1 }, longest) => {
+  answer: async ({ key, model, signal }, { rules, text, shape }, longest) => {
     const reply = await request(`${models()}/${encodeURIComponent(model)}:generateContent`, {
       headers: headers(key),
       signal,
@@ -76,7 +76,6 @@ export const google: Provider = {
         generationConfig: {
           responseMimeType: "application/json",
           responseSchema: toGoogleSchema(shape),
-          temperature,
           maxOutputTokens: longest,
         },
       },

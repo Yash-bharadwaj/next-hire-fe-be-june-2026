@@ -22,6 +22,7 @@ import { canPass, isSkip } from "./problems";
 import type { SampleEvent } from "./sample";
 import { fetchDue } from "./fetching";
 import { closeLostUsage, removeOldUsage } from "../ai/limits";
+import { lookForModels } from "../ai/modelWatch";
 import { prepareDue } from "../ai/searchData";
 import { syncDue } from "../services/calendar/interviews";
 import { forEachDue, type TimedStart } from "./timers";
@@ -450,12 +451,12 @@ const syncCalendars = async () => {
   await syncDue();
 };
 
-/** What the AI needs from time to time: search data of new and changed candidates, and its books in order. */
+/** What the AI needs from time to time: its books in order, search data of new and changed candidates, and the newest models. */
 const lookAfterAi = async () => {
   if (Date.now() - lastCareForAi < LOOK_AT_TIME_EVERY) return;
   lastCareForAi = Date.now();
   await closeLostUsage();
-  await prepareDue();
+  await Promise.all([prepareDue(), lookForModels()]);
 };
 
 const lookForWork = async () => {

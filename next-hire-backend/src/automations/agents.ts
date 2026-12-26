@@ -188,7 +188,6 @@ export const answerFields = async (
       rules: RULES,
       text: `INSTRUCTIONS:\n${instructions}\n\nRECORD:\n${data}`,
       shape: shapeOf(answers),
-      temperature: parameters.temperature,
     },
   );
   const values = Object.fromEntries(Object.entries(given).map(([key, value]) => [key, shorten(value)])) as Values;

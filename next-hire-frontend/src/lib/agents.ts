@@ -35,6 +35,6 @@ export const agentFormGap = ({ name, module, content, parameters, isNew }: Agent
   const settings = readParameters(parameters);
   if (settings && "hourly_cost" in settings) return "Set the cost per hour at the top of the AI Workbench";
   if (settings && "minutes_saved" in settings) return "Enter the minutes in their own field";
-  if (!settings) return 'Write the parameters as JSON, such as {"temperature": 0.7}';
+  if (!settings) return 'Write the parameters as JSON, such as {"max_tokens": 1000}';
   return undefined;
 };

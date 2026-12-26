@@ -44,7 +44,7 @@ const FILLERS = new Set(
 const plainWords = (query: string): ParsedJobSearch => {
   const words = query
     .toLowerCase()
-    .split(/[^a-z0-9+#]+/)
+    .split(/[^\p{L}\p{M}\p{N}+#]+/u)
     .filter((word) => word.length > 2 && !FILLERS.has(word));
   return { keywords: [...new Set(words)], remote_work_allowed: words.includes("remote") || undefined };
 };

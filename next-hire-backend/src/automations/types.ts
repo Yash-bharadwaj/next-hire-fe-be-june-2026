@@ -270,8 +270,6 @@ export interface AgentContent {
 
 /** The fine settings of an agent, which its owner writes as JSON. */
 export interface AgentParameters {
-  /** 0 keeps to the most likely words, 2 is the most free. */
-  temperature?: number;
   /** How long its answers can be. */
   max_tokens?: number;
   /** How long a person takes for the same work. */

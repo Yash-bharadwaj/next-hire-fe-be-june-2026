@@ -1,6 +1,6 @@
 import { askAi } from "../gateway";
 import type { ObjectShape } from "../types";
-import { currency, number, oneOf, text, texts } from "./answers";
+import { count, country, currency, line, lines, oneOf, salary, text, yearsFrom, yearsTo } from "./answers";
 
 export const JOB_TYPES = ["full_time", "part_time", "contract", "temporary"] as const;
 export type JobType = (typeof JOB_TYPES)[number];
@@ -34,8 +34,8 @@ const SHAPE: ObjectShape = {
     company_name: { type: "text" },
     location: { type: "text" },
     city: { type: "text" },
-    state: { type: "text", about: "Its full name. The city tells it too, such as Maharashtra for Pune" },
-    country: { type: "text", about: "Its full English name. The city tells it too, such as India for Pune" },
+    state: { type: "text", about: "In English, such as Maharashtra or Bavaria. The city tells it too" },
+    country: { type: "text", about: "Its two letters, such as IN or DE. The city tells it too" },
     job_type: { type: "choice", options: JOB_TYPES },
     salary_min: { type: "number" },
     salary_max: { type: "number" },
@@ -67,22 +67,22 @@ export const parseJobDescription = async (userId: string, posting: string): Prom
     { rules: RULES, text: posting.slice(0, LONGEST_TEXT), shape: SHAPE },
   );
   return {
-    title: text(given.title),
-    company_name: text(given.company_name),
-    location: text(given.location),
-    city: text(given.city),
-    state: text(given.state),
-    country: text(given.country),
+    title: line(given.title),
+    company_name: line(given.company_name),
+    location: line(given.location),
+    city: line(given.city),
+    state: line(given.state),
+    country: country(given.country),
     job_type: oneOf(JOB_TYPES, given.job_type),
-    salary_min: number(given.salary_min),
-    salary_max: number(given.salary_max),
+    salary_min: salary(given.salary_min),
+    salary_max: salary(given.salary_max),
     salary_currency: currency(given.salary_currency),
-    experience_min_years: number(given.experience_min_years),
-    experience_max_years: number(given.experience_max_years),
-    required_skills: texts(given.required_skills),
-    preferred_skills: texts(given.preferred_skills),
-    education_requirements: text(given.education_requirements),
+    experience_min_years: yearsFrom(given.experience_min_years),
+    experience_max_years: yearsTo(given.experience_max_years),
+    required_skills: lines(given.required_skills),
+    preferred_skills: lines(given.preferred_skills),
+    education_requirements: line(given.education_requirements),
     description: text(given.description) ?? posting.slice(0, LONGEST_DESCRIPTION),
-    positions_available: number(given.positions_available),
+    positions_available: count(given.positions_available),
   };
 };

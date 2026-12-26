@@ -41,6 +41,8 @@ export interface AiKeyAttributes {
   problem?: AiProblem | null;
   problem_at?: Date | null;
   checked_at?: Date | null;
+  /** When its provider was last asked for the list of models, also without an answer. */
+  looked_at?: Date | null;
   used_at?: Date | null;
   added_by?: string | null;
   added_by_name?: string | null;
@@ -57,6 +59,7 @@ export class AiKey extends Model<AiKeyAttributes, Optional<AiKeyAttributes, "id"
   declare problem: AiProblem | null;
   declare problem_at: Date | null;
   declare checked_at: Date | null;
+  declare looked_at: Date | null;
   declare used_at: Date | null;
   declare added_by: string | null;
   declare added_by_name: string | null;
@@ -74,6 +77,7 @@ AiKey.init(
     problem: optional(DataTypes.STRING(30)),
     problem_at: optional(DataTypes.DATE),
     checked_at: optional(DataTypes.DATE),
+    looked_at: optional(DataTypes.DATE),
     used_at: optional(DataTypes.DATE),
     added_by: person(),
     added_by_name: optional(DataTypes.STRING),

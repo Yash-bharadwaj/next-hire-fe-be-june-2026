@@ -216,10 +216,11 @@ const PROVIDERS = { google, openai, anthropic, openrouter };
 /**
  * `says` decides what the models answer: an object, or one of the words
  * "refuses" and "too long". It can be changed between tests, and `asked` keeps
- * every question with the provider and key that it came with.
+ * every question with the provider and key that it came with. `ended` names
+ * models that are no longer offered.
  */
 export const startAiStandIn = async () => {
-  const standIn = { asked: [], says: () => ({}), wait: 0, states: {} };
+  const standIn = { asked: [], says: () => ({}), wait: 0, states: {}, ended: [] };
   const server = createServer((request, reply) => {
     let body = "";
     request.on("data", (part) => (body += part));
@@ -237,7 +238,10 @@ export const startAiStandIn = async () => {
       // A key that is only empty or busy can still tell what it could use.
       if (!key || state === "refused" || (state && !isList)) return send(...refuse[key ? state : "refused"]);
       if (standIn.wait) await new Promise((resolve) => setTimeout(resolve, standIn.wait));
-      send(200, answer(`/${rest.join("/")}`, question, standIn.says));
+      const answered = answer(`/${rest.join("/")}`, question, standIn.says);
+      if (Array.isArray(answered.data) && isList)
+        answered.data = answered.data.filter(({ id }) => !standIn.ended.includes(id));
+      send(200, answered);
     });
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));

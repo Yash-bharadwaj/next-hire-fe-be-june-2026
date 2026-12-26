@@ -5,8 +5,9 @@ type Schema = Record<string, unknown>;
 /** What stands for "I don't know" where a model has to choose one of several words. */
 const NOT_KNOWN = "not known";
 
-/** Added to the rules of every question, because each model may leave a field open in one way only. */
-export const HOW_TO_LEAVE_OPEN = `Fill in every field. Where something is not known, use null, an empty text or "${NOT_KNOWN}", whichever the field allows.`;
+/** Added to the rules of every question: each model may leave a field open in one way only, and small ones get codes wrong. */
+export const HOW_TO_ANSWER = `Fill in every field. Where something is not known, use null, an empty text or "${NOT_KNOWN}", whichever the field allows.
+Write letters such as ö, é or ш as they are, never as a code.`;
 
 /**
  * As JSON Schema, in the strict form: every field is named and none may be

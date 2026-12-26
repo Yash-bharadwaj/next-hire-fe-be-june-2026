@@ -25,7 +25,7 @@ import type { Catalogue } from "@/services/automationService";
 import { templateService, type TemplateContent, type TemplateInput } from "@/services/templateService";
 import { areaOf, savedAgent, type Agent } from "./agentLook";
 
-const EXAMPLE = '{"temperature": 0.7, "max_tokens": 1000}';
+const EXAMPLE = '{"max_tokens": 1000}';
 
 interface AgentDialogProps {
   /** Left out for a new one. */
@@ -45,7 +45,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
   const [module, setModule] = useState(agent?.module ?? "");
   const [content, setContent] = useState<TemplateContent>(agent?.content ?? {});
   // These two have places of their own.
-  const { minutes_saved, hourly_cost: _old, ...others } = agent?.content.parameters ?? {};
+  const { minutes_saved, hourly_cost: _cost, temperature: _temperature, ...others } = agent?.content.parameters ?? {};
   const [minutes, setMinutes] = useState(minutes_saved === undefined ? "" : String(minutes_saved));
   const [parameters, setParameters] = useState(Object.keys(others).length ? JSON.stringify(others) : "");
   const [problem, setProblem] = useState<string>();
@@ -198,10 +198,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
               rows={agent ? 5 : 4}
             />
           </Field>
-          <Field
-            label={agent ? "Parameters (JSON)" : "Parameters (Optional)"}
-            hint="Some models have no temperature, and leave it out."
-          >
+          <Field label={agent ? "Parameters (JSON)" : "Parameters (Optional)"}>
             <Textarea
               value={parameters}
               onChange={({ target }) => setParameters(target.value)}

@@ -614,16 +614,16 @@ const readAnswers = (value: unknown): AgentAnswer[] => {
 };
 
 const PARAMETERS: Record<keyof AgentParameters, { least: number; most: number }> = {
-  temperature: { least: 0, most: 2 },
   max_tokens: { least: 100, most: LONGEST_ANSWER },
   minutes_saved: { least: 0, most: 1440 },
 };
 
 const readParameters = (value: unknown): AgentParameters => {
   if (value === undefined || value === null) return {};
-  if (!isObject(value)) return refuse('Write the parameters like this: {"temperature": 0.7}');
-  // Every agent had its own at first. Now there is one for all of them: see results.ts.
-  const { hourly_cost: _old, ...parameters } = value;
+  if (!isObject(value)) return refuse('Write the parameters like this: {"max_tokens": 1000}');
+  // What agents had at first: a cost of their own (now one for all, see results.ts), and a temperature, which no
+  // new model takes any more.
+  const { hourly_cost: _cost, temperature: _temperature, ...parameters } = value;
   for (const [name, given] of Object.entries(parameters)) {
     const limits = Object.entries(PARAMETERS).find(([known]) => known === name)?.[1];
     if (!limits) return refuse(`There is no parameter "${name}". You can use: ${Object.keys(PARAMETERS).join(", ")}`);
