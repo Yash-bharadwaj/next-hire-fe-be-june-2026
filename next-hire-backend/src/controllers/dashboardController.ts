@@ -29,14 +29,15 @@ import {
   taskScope,
 } from "../utils/jobPermissions";
 import type { Conditions } from "../types/records";
-import { buildReport, HIRED_PLACEMENTS, type ReportPeriod } from "../services/reportService";
-import { isTimeZone } from "../utils/timeZone";
+import { buildReport, type ReportPeriod } from "../services/reportService";
+import { asOneAmount, HIRED_PLACEMENTS, revenueOf } from "../services/revenue";
+import { lastMonths, startOfDay, todayIn, zoneOf } from "../utils/timeZone";
 import { hoursDiffExpr } from "../utils/dateGrouping";
 
 /** The numbers of the last week, month, quarter or year, in days as the person knows them. */
 export const getReport = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { period = "month", time_zone } = req.query;
-  const report = await buildReport(req.user!, period as ReportPeriod, isTimeZone(time_zone) ? time_zone : undefined);
+  const { period = "month" } = req.query;
+  const report = await buildReport(req.user!, period as ReportPeriod, zoneOf(req));
   res.json({ success: true, data: { report } });
 });
 
@@ -49,7 +50,7 @@ export const getDashboardStats = asyncHandler(async (req: AuthRequest, res: Resp
 
   switch (userRole) {
     case "recruiter":
-      stats = await getRecruiterStats(req.user!);
+      stats = await getRecruiterStats(req.user!, zoneOf(req));
       break;
     case "candidate":
       stats = await getCandidateStats(userId!);
@@ -67,13 +68,15 @@ export const getDashboardStats = asyncHandler(async (req: AuthRequest, res: Resp
   });
 });
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 // Get recruiter dashboard statistics
 // Placements that happened. One that was ended early or cancelled is not a success to count.
 const CURRENT_PLACEMENTS = ["active", "completed", "on_hold"];
 
 // A failure here is reported as an error. It used to be swallowed and shown as
 // zeros, which hid a broken query behind a believable-looking dashboard.
-const getRecruiterStats = async (viewer: Viewer) => {
+const getRecruiterStats = async (viewer: Viewer, timeZone?: string) => {
   // Same rule as the Jobs page, so the two always agree.
   const jobScope = jobStaffScope(viewer);
   const theirPlacements = placementScope(viewer);
@@ -88,28 +91,25 @@ const getRecruiterStats = async (viewer: Viewer) => {
       ],
     });
 
+  // Days and months as they are where the person is.
   const now = new Date();
-  const todayStart = new Date(now);
-  todayStart.setHours(0, 0, 0, 0);
-  const todayEnd = new Date(now);
-  todayEnd.setHours(23, 59, 59, 999);
-  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const today = todayIn(timeZone);
+  const tomorrow = new Date(Date.parse(today) + DAY_MS).toISOString().slice(0, 10);
+  const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
+  const [startOfThisMonth, startOfLastMonth] = lastMonths(2, timeZone).map((day) => startOfDay(day, timeZone));
 
   // Revenue = commission on the placements this recruiter made, as on the Reports page.
-  const revenueForRange = async (from: Date, to: Date) => {
-    const rows = await Placement.findAll({
-      where: {
-        ...theirPlacements,
-        status: { [Op.in]: HIRED_PLACEMENTS },
-        created_at: { [Op.gte]: from, [Op.lt]: to },
-      },
-      attributes: ["commission_amount", "salary_currency"],
-      raw: true,
-    });
-    return { total: rows.reduce((sum, r) => sum + (Number(r.commission_amount) || 0), 0), rows };
-  };
+  const revenueForRange = async (from: Date, to: Date) =>
+    revenueOf(
+      await Placement.findAll({
+        where: {
+          ...theirPlacements,
+          status: { [Op.in]: HIRED_PLACEMENTS },
+          created_at: { [Op.gte]: from, [Op.lt]: to },
+        },
+        attributes: ["commission_amount", "salary_currency"],
+      }),
+    );
 
   // Response time = average hours between a submission coming in and the
   // recruiter first reviewing it, for submissions on this recruiter's jobs.
@@ -156,14 +156,18 @@ const getRecruiterStats = async (viewer: Viewer) => {
     Placement.count({ where: { ...theirPlacements, status: "active" } }),
     countInterviews({}),
     countInterviews({ status: "scheduled", scheduled_at: { [Op.gte]: now } }),
-    countInterviews({ status: "scheduled", scheduled_at: { [Op.between]: [todayStart, todayEnd] } }),
+    countInterviews({
+      status: "scheduled",
+      scheduled_at: { [Op.gte]: startOfDay(today, timeZone), [Op.lt]: startOfDay(tomorrow, timeZone) },
+    }),
     Job.count({ where: { [Op.and]: [jobScope, quietJobScope()] } }),
     // The same tasks as on the Task Planner.
     Task.count({
       where: {
         ...taskScope(viewer),
         status: { [Op.in]: ["not_started", "in_progress"] },
-        due_date: { [Op.lt]: todayStart },
+        // A day, stored as its first moment in UTC.
+        due_date: { [Op.lt]: new Date(today) },
       },
     }),
     // The candidate pool is shared, so this isn't limited to one recruiter.
@@ -182,11 +186,10 @@ const getRecruiterStats = async (viewer: Viewer) => {
   const percentChange = (current: number, previous: number) =>
     Math.round(((current - previous) / previous) * 1000) / 10;
 
-  // null when this month's placements span more than one currency - a sum
-  // can't be labeled with a single currency symbol in that case.
-  const revenueCurrencies = new Set(
-    thisMonth.rows.filter((r) => Number(r.commission_amount)).map((r) => r.salary_currency || "USD"),
-  );
+  // Without revenue yet, in the currency this person last hired in.
+  const revenue = asOneAmount(thisMonth, newestPlacement?.salary_currency);
+  const revenueBefore = asOneAmount(lastMonth, revenue.currency ?? undefined);
+  const isComparable = revenueBefore.amount > 0 && revenueBefore.currency === revenue.currency;
 
   return {
     overview: {
@@ -203,11 +206,9 @@ const getRecruiterStats = async (viewer: Viewer) => {
       pendingSubmissions,
       totalPlacements,
       activePlacements,
-      totalRevenue: thisMonth.total,
-      // Without revenue yet, the currency this person last hired in.
-      revenueCurrency:
-        revenueCurrencies.size > 1 ? null : ([...revenueCurrencies][0] ?? newestPlacement?.salary_currency ?? "USD"),
-      revenueChangePercent: lastMonth.total > 0 ? percentChange(thisMonth.total, lastMonth.total) : null,
+      totalRevenue: revenue.amount,
+      revenueCurrency: revenue.currency,
+      revenueChangePercent: isComparable ? percentChange(revenue.amount, revenueBefore.amount) : null,
       avgResponseHours,
       responseTimeChangePercent:
         avgResponseHours !== null && lastMonthAvgResponseHours

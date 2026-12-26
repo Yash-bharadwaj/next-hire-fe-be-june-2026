@@ -194,7 +194,8 @@ test("a job is public until its last day is over, and its recruiters are told wh
     [dayFromNow(-3), false],
     [null, true],
   ]) {
-    await get(recruiter, `/recruiter/jobs/${id}`, { method: "PUT", json: { application_deadline: day } });
+    // Nobody can set a day that is over. It becomes that by itself.
+    await runSql("UPDATE jobs SET application_deadline = ? WHERE id = ?", [day && `${day} 00:00:00.000 +00:00`, id]);
     assert.equal(!!find(await get(null, "/jobs?limit=100")), isOpen, `public list, ${day}`);
     assert.equal(!!find(await get(candidate, "/candidate/jobs?limit=100")), isOpen, `candidates, ${day}`);
     assert.equal(

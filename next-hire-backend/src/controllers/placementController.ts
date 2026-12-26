@@ -11,6 +11,7 @@ import {
   BusinessPartnerContact,
 } from "../models";
 import { changePlacement, recordPlacement, removePlacement } from "../services/hiring/placements";
+import { HIRED_PLACEMENTS } from "../services/revenue";
 import { withOnboardingStatus, withPlacementStatus } from "../services/statusChanges";
 import { AuthenticatedRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
@@ -483,8 +484,9 @@ export const getPlacementStats = asyncHandler(async (req: AuthenticatedRequest, 
       group: [dateFormatFn],
       raw: true,
     }),
+    // The same placements as in Reports.
     Placement.findAll({
-      where: whereConditions,
+      where: { ...whereConditions, status: { [Op.in]: HIRED_PLACEMENTS } },
       attributes: [
         "salary_currency",
         [Sequelize.literal("SUM(commission_amount)"), "totalCommission"],

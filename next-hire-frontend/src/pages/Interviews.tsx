@@ -165,7 +165,7 @@ const Interviews = () => {
     },
     {
       id: "jobs",
-      title: "Active Jobs",
+      title: "Jobs",
       value: (stats?.jobCount ?? 0).toString(),
       icon: Briefcase,
       tone: "green" as const,

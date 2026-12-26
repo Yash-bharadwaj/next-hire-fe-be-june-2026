@@ -147,7 +147,8 @@ export interface CandidateSearchFilters {
   // "placed" = has at least one real Placement record; "active" = everyone
   // else still in the talent pool (no separate archived/inactive flag exists
   // on Candidate, so this is the only real, non-overlapping complement).
-  placement_status?: "placed" | "active";
+  /** Where they stand with us: in a placement, not in one, or with an interview planned. */
+  stage?: "placed" | "active" | "interviewing";
   education_level?: string;
   sort_by?: "name" | "experience" | "salary" | "created_at";
   sort_order?: "ASC" | "DESC";
@@ -181,20 +182,6 @@ export interface CandidateDetailsResponse {
 export interface CandidateStatsResponse {
   success: boolean;
   data: {
-    totalCandidates: number;
-    recentCandidates: number;
-    availabilityStats: Array<{
-      availability_status: string;
-      count: number;
-    }>;
-    experienceStats: Array<{
-      experience_level: string;
-      count: number;
-    }>;
-    topSkills: Array<{
-      skill_name: string;
-      count: number;
-    }>;
     activeCount: number;
     availableCount: number;
     interviewingCount: number;

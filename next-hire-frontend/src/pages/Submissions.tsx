@@ -54,6 +54,8 @@ const LIST_ENDPOINTS: Record<string, string> = {
 
 /** Not a status of its own: everything nobody has looked at yet. */
 const AWAITING_REVIEW = "awaiting_review";
+/** From the first interview that is planned until the last one took place. */
+const IN_INTERVIEWS = ["interview_scheduled", "interviewed"];
 
 const DEFAULT_FILTERS = { search: "", status: ALL, job: ALL, company: ALL };
 
@@ -136,7 +138,7 @@ const Submissions = () => {
       tone: "blue" as const,
     },
     {
-      title: "Active Jobs",
+      title: "Jobs",
       value: stats?.jobCount.toString() ?? "—",
       icon: Briefcase,
       tone: "green" as const,
@@ -149,7 +151,7 @@ const Submissions = () => {
     },
     {
       title: "In Interviews",
-      value: countStatuses((status) => ["interview_scheduled", "interviewed"].includes(status)),
+      value: countStatuses((status) => IN_INTERVIEWS.includes(status)),
       icon: CalendarCheck,
       tone: "purple" as const,
     },
@@ -254,6 +256,7 @@ const Submissions = () => {
             onChange: (status) => setFilters({ status }),
             options: [
               ...(isRecruiter ? [{ value: AWAITING_REVIEW, label: "Waiting for Review" }] : []),
+              { value: IN_INTERVIEWS.join(), label: "In Interviews" },
               ...statusOptions("submission"),
             ],
           },

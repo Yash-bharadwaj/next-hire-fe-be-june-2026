@@ -1,34 +1,23 @@
 import { useState } from "react";
-import { DatePicker } from "@/components/shared/DatePicker";
+import { toast } from "sonner";
 import { Field } from "@/components/shared/Field";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { OptionSelect } from "@/components/shared/OptionSelect";
-import { StarRating } from "@/components/shared/StarRating";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { ValueFields } from "@/components/shared/ValueFields";
+import { useAccess } from "@/hooks/useAccess";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { usePlacementManagement } from "@/hooks/usePlacements";
 import { MAX_PAGE_SIZE } from "@/lib/constants";
 import { formatFullName } from "@/lib/format";
-import { getStatusLabel, statusOptions } from "@/lib/status";
+import { changeTerms, newPlacementFields, placementFields } from "@/lib/placementFields";
+import { getStatusLabel } from "@/lib/status";
+import { findMissing, toFormValues, toServerValues, withoutEmpty, type FormValues } from "@/lib/valueForm";
 import { jobService } from "@/services/jobService";
-import type { Placement, PlacementType, WorkArrangement } from "@/services/placementService";
+import type { CreatePlacementRequest, Placement, UpdatePlacementRequest } from "@/services/placementService";
 import { submissionService } from "@/services/submissionService";
 import { getCandidateName } from "./placementReports";
 
-const NEW_PLACEMENT = {
-  job_id: "",
-  submission_id: "",
-  start_date: "",
-  end_date: "",
-  salary: "",
-  salary_currency: "USD",
-  location: "",
-  placement_type: "permanent" as PlacementType,
-  work_arrangement: "onsite" as WorkArrangement,
-  commission_percentage: "",
-  notes: "",
-};
+const NEW_TERMS = { placement_type: "permanent", work_arrangement: "onsite" };
 
 interface RecordPlacementDialogProps {
   onClose: () => void;
@@ -37,9 +26,11 @@ interface RecordPlacementDialogProps {
 
 /** Turns a candidate's submission into a placement. */
 export const RecordPlacementDialog = ({ onClose, onDone }: RecordPlacementDialogProps) => {
-  const [form, setForm] = useState(NEW_PLACEMENT);
-  const update = (changes: Partial<typeof form>) => setForm((known) => ({ ...known, ...changes }));
+  const [jobId, setJobId] = useState("");
+  const [submissionId, setSubmissionId] = useState("");
+  const [terms, setTerms] = useState(() => toFormValues(newPlacementFields({}), NEW_TERMS));
   const { createPlacement, loading: saving } = usePlacementManagement();
+  const fields = newPlacementFields(terms);
 
   const { data: jobs, loading: jobsLoading } = useApiQuery({
     key: ["jobs", "options"],
@@ -47,17 +38,14 @@ export const RecordPlacementDialog = ({ onClose, onDone }: RecordPlacementDialog
     failureMessage: "Couldn't load jobs",
   });
   const { data: submissions, loading: submissionsLoading } = useApiQuery({
-    key: ["job", form.job_id, "submission-options"],
-    load: async () =>
-      (await submissionService.getJobSubmissions(form.job_id, { limit: MAX_PAGE_SIZE })).data.submissions,
-    enabled: form.job_id !== "",
+    key: ["job", jobId, "submission-options"],
+    load: async () => (await submissionService.getJobSubmissions(jobId, { limit: MAX_PAGE_SIZE })).data.submissions,
+    enabled: jobId !== "",
     failureMessage: "Couldn't load submissions",
   });
+  const submission = submissions?.find(({ id }) => id === submissionId);
 
-  const submission = submissions?.find(({ id }) => id === form.submission_id);
-  const isComplete = submission && form.start_date && form.salary && form.location.trim();
-
-  const candidatePlaceholder = !form.job_id
+  const candidatePlaceholder = !jobId
     ? "Select a job first"
     : submissionsLoading
       ? "Loading submissions..."
@@ -65,18 +53,31 @@ export const RecordPlacementDialog = ({ onClose, onDone }: RecordPlacementDialog
         ? "No submissions for this job"
         : "Select a candidate";
 
+  /** The job says where and in which currency, until someone changes that. */
+  const chooseJob = (id: string) => {
+    const job = jobs?.find((one) => one.id === id);
+    setJobId(id);
+    setSubmissionId("");
+    setTerms((known) => ({
+      ...known,
+      location: known.location || (job?.location ?? ""),
+      salary_currency: job?.salary_currency ?? known.salary_currency,
+    }));
+  };
+
   const handleSave = async () => {
     if (!submission) return;
+    const missing = findMissing(fields, terms);
+    if (missing) {
+      toast.error(`${missing.label} is required`);
+      return;
+    }
     const created = await createPlacement({
-      ...form,
+      job_id: jobId,
+      submission_id: submission.id,
       candidate_id: submission.candidate_id,
-      end_date: form.end_date || undefined,
-      salary: Number(form.salary),
-      salary_currency: form.salary_currency || "USD",
-      location: form.location.trim(),
-      commission_percentage: form.commission_percentage ? Number(form.commission_percentage) : undefined,
-      notes: form.notes.trim() || undefined,
-    });
+      ...withoutEmpty(toServerValues(fields, terms)),
+    } as unknown as CreatePlacementRequest);
     if (created) onDone();
   };
 
@@ -86,22 +87,16 @@ export const RecordPlacementDialog = ({ onClose, onDone }: RecordPlacementDialog
       title="Record Placement"
       description="Convert a candidate's submission into a placement. The submission's status will be updated to “Hired”."
       confirmText="Save Placement"
-      disabled={!isComplete}
+      disabled={!submission}
       busy={saving}
       onConfirm={handleSave}
       onClose={onClose}
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Field label="Job" required>
           <OptionSelect
-            value={form.job_id}
-            onChange={(job_id) =>
-              update({
-                job_id,
-                submission_id: "",
-                location: form.location || jobs?.find(({ id }) => id === job_id)?.location || "",
-              })
-            }
+            value={jobId}
+            onChange={chooseJob}
             disabled={jobsLoading}
             placeholder={jobsLoading ? "Loading jobs..." : "Select a job"}
             options={(jobs ?? []).map((job) => ({ value: job.id, label: `${job.title} (${job.job_id})` }))}
@@ -109,8 +104,8 @@ export const RecordPlacementDialog = ({ onClose, onDone }: RecordPlacementDialog
         </Field>
         <Field label="Candidate" required>
           <OptionSelect
-            value={form.submission_id}
-            onChange={(submission_id) => update({ submission_id })}
+            value={submissionId}
+            onChange={setSubmissionId}
             disabled={!submissions?.length}
             placeholder={candidatePlaceholder}
             options={(submissions ?? []).map(({ id, candidate, status }) => ({
@@ -119,61 +114,12 @@ export const RecordPlacementDialog = ({ onClose, onDone }: RecordPlacementDialog
             }))}
           />
         </Field>
-        <Field label="Start Date" required>
-          <DatePicker value={form.start_date} onChange={(start_date) => update({ start_date })} />
-        </Field>
-        <Field label="End Date">
-          <DatePicker
-            value={form.end_date}
-            min={form.start_date || undefined}
-            onChange={(end_date) => update({ end_date })}
-          />
-        </Field>
-        <Field label="Salary" required>
-          <Input
-            type="number"
-            min="0"
-            value={form.salary}
-            onChange={(event) => update({ salary: event.target.value })}
-          />
-        </Field>
-        <Field label="Currency">
-          <Input
-            value={form.salary_currency}
-            maxLength={3}
-            onChange={(event) => update({ salary_currency: event.target.value.toUpperCase() })}
-          />
-        </Field>
-        <Field label="Location" required className="md:col-span-2">
-          <Input value={form.location} onChange={(event) => update({ location: event.target.value })} />
-        </Field>
-        <Field label="Placement Type">
-          <OptionSelect
-            value={form.placement_type}
-            onChange={(placement_type) => update({ placement_type })}
-            options={statusOptions("placementType")}
-          />
-        </Field>
-        <Field label="Work Arrangement">
-          <OptionSelect
-            value={form.work_arrangement}
-            onChange={(work_arrangement) => update({ work_arrangement })}
-            options={statusOptions("workArrangement")}
-          />
-        </Field>
-        <Field label="Commission %">
-          <Input
-            type="number"
-            min="0"
-            max="100"
-            value={form.commission_percentage}
-            onChange={(event) => update({ commission_percentage: event.target.value })}
-          />
-        </Field>
       </div>
-      <Field label="Notes">
-        <Textarea value={form.notes} onChange={(event) => update({ notes: event.target.value })} rows={3} />
-      </Field>
+      <ValueFields
+        fields={fields}
+        values={terms}
+        onChange={(changes) => setTerms((known) => changeTerms(known, changes))}
+      />
     </FormDialog>
   );
 };
@@ -185,72 +131,38 @@ interface EditPlacementDialogProps {
 }
 
 export const EditPlacementDialog = ({ placement, onClose, onDone }: EditPlacementDialogProps) => {
-  const [form, setForm] = useState({
-    status: placement.status,
-    onboarding_status: placement.onboarding_status,
-    salary: String(placement.salary ?? ""),
-    end_date: placement.end_date?.slice(0, 10) ?? "",
-    rating: placement.performance_rating ?? 0,
-    notes: placement.notes ?? "",
-  });
-  const update = (changes: Partial<typeof form>) => setForm((known) => ({ ...known, ...changes }));
+  const { seesPay } = useAccess();
+  // With every field that a choice can bring up.
+  const [values, setValues] = useState<FormValues>(() =>
+    toFormValues(placementFields({ status: "terminated", placement_type: "contract" }, true), placement),
+  );
+  const fields = placementFields(values, seesPay);
   const { updatePlacement, loading: saving } = usePlacementManagement();
 
   const handleSave = async () => {
-    const saved = await updatePlacement(placement.id, {
-      status: form.status,
-      onboarding_status: form.onboarding_status,
-      salary: Number(form.salary),
-      end_date: form.end_date || null,
-      performance_rating: form.rating || null,
-      notes: form.notes.trim() || null,
-    });
-    if (saved) onDone();
+    const missing = findMissing(fields, values);
+    if (missing) {
+      toast.error(`${missing.label} is required`);
+      return;
+    }
+    if (await updatePlacement(placement.id, toServerValues(fields, values) as UpdatePlacementRequest)) onDone();
   };
 
   return (
     <FormDialog
+      size="lg"
       title="Edit Placement"
       description={`${placement.placement_id}, ${getCandidateName(placement)}`}
       confirmText="Save Changes"
-      disabled={!form.salary}
       busy={saving}
       onConfirm={handleSave}
       onClose={onClose}
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Status">
-          <OptionSelect
-            value={form.status}
-            onChange={(status) => update({ status })}
-            options={statusOptions("placement")}
-          />
-        </Field>
-        <Field label="Onboarding Status">
-          <OptionSelect
-            value={form.onboarding_status}
-            onChange={(onboarding_status) => update({ onboarding_status })}
-            options={statusOptions("onboarding")}
-          />
-        </Field>
-        <Field label={`Salary (${placement.salary_currency || "USD"})`} required>
-          <Input
-            type="number"
-            min="0"
-            value={form.salary}
-            onChange={(event) => update({ salary: event.target.value })}
-          />
-        </Field>
-        <Field label="End Date">
-          <DatePicker value={form.end_date} onChange={(end_date) => update({ end_date })} />
-        </Field>
-        <Field label="Performance Rating">
-          <StarRating value={form.rating} onChange={(rating) => update({ rating })} />
-        </Field>
-      </div>
-      <Field label="Notes">
-        <Textarea value={form.notes} onChange={(event) => update({ notes: event.target.value })} rows={3} />
-      </Field>
+      <ValueFields
+        fields={fields}
+        values={values}
+        onChange={(changes) => setValues((known) => changeTerms(known, changes))}
+      />
     </FormDialog>
   );
 };

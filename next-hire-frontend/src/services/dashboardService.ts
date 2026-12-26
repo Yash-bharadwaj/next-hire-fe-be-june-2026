@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api";
+import { hereAndNow } from "@/lib/here";
 
 export type ProfilePart = "phone" | "location" | "bio" | "skills" | "experience" | "resume";
 
@@ -75,7 +76,7 @@ class DashboardService {
   private baseUrl = "/dashboard";
 
   async getDashboardStats(): Promise<DashboardStatsResponse> {
-    const response = await apiClient.get<DashboardStatsResponse["data"]>(`${this.baseUrl}/stats`);
+    const response = await apiClient.get<DashboardStatsResponse["data"]>(`${this.baseUrl}/stats`, hereAndNow());
     return response.data;
   }
 

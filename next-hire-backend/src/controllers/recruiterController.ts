@@ -60,6 +60,7 @@ import {
   parsePaging,
   searchAny,
 } from "../utils/listQuery";
+import { takeAmounts, takeCosts } from "../services/profitability";
 import { followClient } from "../services/jobClient";
 import { JOB_LIST_ATTRIBUTES } from "../utils/listAttributes";
 import { withSubmissionCounts } from "../utils/submissionCounts";
@@ -661,10 +662,10 @@ export const getJobProfitability = asyncHandler(async (req: AuthenticatedRequest
     throw createError("Job not found", 404);
   }
 
-  let profitability = await JobProfitability.findOne({ where: { job_id: jobId } });
-  if (!profitability) {
-    profitability = await JobProfitability.create({ job_id: jobId, updated_by: userId });
-  }
+  const [profitability] = await JobProfitability.findOrCreate({
+    where: { job_id: jobId },
+    defaults: { job_id: jobId, updated_by: userId },
+  });
 
   res.json({
     success: true,
@@ -684,16 +685,16 @@ export const updateJobProfitability = asyncHandler(async (req: AuthenticatedRequ
     throw createError("Job not found", 404);
   }
 
-  let profitability = await JobProfitability.findOne({ where: { job_id: jobId } });
-  if (!profitability) {
-    profitability = await JobProfitability.create({ job_id: jobId, updated_by: userId });
-  }
+  const [profitability] = await JobProfitability.findOrCreate({
+    where: { job_id: jobId },
+    defaults: { job_id: jobId, updated_by: userId },
+  });
 
   await profitability.update({
-    revenue: revenue !== undefined ? revenue : profitability.revenue,
-    direct_cost: direct_cost !== undefined ? direct_cost : profitability.direct_cost,
-    overheads: overheads !== undefined ? overheads : profitability.overheads,
-    one_time_costs: one_time_costs !== undefined ? one_time_costs : profitability.one_time_costs,
+    revenue: takeAmounts(profitability.revenue, revenue),
+    direct_cost: takeAmounts(profitability.direct_cost, direct_cost),
+    overheads: takeAmounts(profitability.overheads, overheads),
+    one_time_costs: one_time_costs ? takeCosts(one_time_costs) : profitability.one_time_costs,
     updated_by: userId,
   });
 

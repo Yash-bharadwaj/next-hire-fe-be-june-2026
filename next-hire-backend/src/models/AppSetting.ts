@@ -42,6 +42,7 @@ AppSetting.init(
     value: {
       type: DataTypes.TEXT,
       allowNull: false,
+      defaultValue: "",
     },
     updated_by: {
       type: DataTypes.UUID,

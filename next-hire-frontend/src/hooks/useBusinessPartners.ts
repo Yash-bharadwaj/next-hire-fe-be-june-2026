@@ -71,7 +71,7 @@ export const useBusinessPartnerDetails = (id: string | undefined) => {
     source("activity", async (partner) => (await businessPartnerService.getActivity(partner)).data.activity),
   );
   const revenue = useApiQuery(
-    source("revenue", async (partner) => (await businessPartnerService.getRevenueTrend(partner)).data.trend),
+    source("revenue", async (partner) => (await businessPartnerService.getRevenueTrend(partner)).data),
   );
   const jobs = useApiQuery(
     source("jobs", async (partner) => (await businessPartnerService.getJobs(partner)).data.jobs),
@@ -89,7 +89,7 @@ export const useBusinessPartnerDetails = (id: string | undefined) => {
     },
     refreshStats: stats.refresh,
     activity: activity.data ?? NONE,
-    revenueTrend: revenue.data ?? NONE,
+    revenueTrend: revenue.data,
     partnerJobs: jobs.data ?? NONE,
     contacts: contacts.data ?? NONE,
     refreshContacts: contacts.refresh,

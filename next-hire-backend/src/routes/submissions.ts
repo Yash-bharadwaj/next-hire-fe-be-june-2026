@@ -13,6 +13,7 @@ import {
   withdrawSubmission,
 } from "../controllers/submissionController";
 import { getBusyTimes } from "../controllers/calendarAccountController";
+import { SUBMISSION_STATUSES } from "../models/Submission";
 
 const router = accessRouter();
 
@@ -27,24 +28,7 @@ const createSubmissionValidation = [
 
 const updateStatusValidation = [
   param("id").isUUID().withMessage("Valid submission ID is required"),
-  body("status")
-    .isIn([
-      "new_candidate",
-      "initial_scanning",
-      "first_round",
-      "technical_round",
-      "final_round",
-      "hired",
-      "rejected",
-      "sourcing",
-      "submitted",
-      "under_review",
-      "shortlisted",
-      "interview_scheduled",
-      "interviewed",
-      "offered",
-    ])
-    .withMessage("Invalid status"),
+  body("status").isIn(SUBMISSION_STATUSES).withMessage("Invalid status"),
   body("notes")
     .optional({ values: "null" })
     .isLength({ max: 2000 })
@@ -58,24 +42,13 @@ const jobIdValidation = [param("jobId").isUUID().withMessage("Valid job ID is re
 const paginationValidation = [
   query("page").optional().isInt({ min: 1 }).withMessage("Page must be a positive integer"),
   query("limit").optional().isInt({ min: 1, max: 100 }).withMessage("Limit must be between 1 and 100"),
+  // One, or several: "interview_scheduled,interviewed".
   query("status")
     .optional()
-    .isIn([
-      "new_candidate",
-      "initial_scanning",
-      "first_round",
-      "technical_round",
-      "final_round",
-      "hired",
-      "rejected",
-      "sourcing",
-      "submitted",
-      "under_review",
-      "shortlisted",
-      "interview_scheduled",
-      "interviewed",
-      "offered",
-    ])
+    .customSanitizer((value) => String(value).split(","))
+    .custom((statuses: string[]) =>
+      statuses.every((status) => (SUBMISSION_STATUSES as readonly string[]).includes(status)),
+    )
     .withMessage("Invalid status filter"),
 ];
 

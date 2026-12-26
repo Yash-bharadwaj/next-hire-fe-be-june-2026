@@ -29,6 +29,7 @@ import { confidentialJobs } from "./0025-confidential-jobs";
 import { companies } from "./0026-companies";
 import { searchVectors } from "./0027-search-vectors";
 import { fastSearch } from "./0028-fast-search";
+import { commissionAmounts } from "./0029-commission-amounts";
 
 /**
  * Database changes, each applied once per database and in this order.
@@ -79,6 +80,7 @@ const migrations: Migration[] = [
   companies,
   searchVectors,
   fastSearch,
+  commissionAmounts,
 ];
 
 const TABLE = "schema_migrations";

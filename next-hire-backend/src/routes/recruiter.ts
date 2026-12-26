@@ -55,6 +55,7 @@ import {
   buildAttachmentValidation,
   buildAttachmentIdValidation,
 } from "../validators/noteValidators";
+import { SUBMISSION_STATUSES } from "../models/Submission";
 
 const router = accessRouter();
 
@@ -122,28 +123,11 @@ const listJobsValidation = [
 
 const jobDetailsValidation = [param("jobId").isUUID().withMessage("Valid job ID is required")];
 
-const submissionStatusOptions = [
-  "new_candidate",
-  "initial_scanning",
-  "first_round",
-  "technical_round",
-  "final_round",
-  "hired",
-  "rejected",
-  "sourcing",
-  "submitted",
-  "under_review",
-  "shortlisted",
-  "interview_scheduled",
-  "interviewed",
-  "offered",
-];
-
 const getJobSubmissionsValidation = [
   param("jobId").isUUID().withMessage("Valid job ID is required"),
   query("page").optional().isInt({ min: 1 }).withMessage("Page must be a positive integer"),
   query("limit").optional().isInt({ min: 1, max: 100 }).withMessage("Limit must be between 1 and 100"),
-  query("status").optional().isIn(submissionStatusOptions).withMessage("Invalid status"),
+  query("status").optional().isIn(SUBMISSION_STATUSES).withMessage("Invalid status"),
   query("sort_by").optional().isIn(["submitted_at", "ai_score", "status"]).withMessage("Invalid sort field"),
   query("sort_order").optional().isIn(["ASC", "DESC"]).withMessage("Sort order must be ASC or DESC"),
 ];
@@ -185,24 +169,7 @@ const attachmentValidation = [
 
 const updateSubmissionStatusValidation = [
   param("submissionId").isUUID().withMessage("Valid submission ID is required"),
-  body("status")
-    .isIn([
-      "new_candidate",
-      "initial_scanning",
-      "first_round",
-      "technical_round",
-      "final_round",
-      "hired",
-      "rejected",
-      "sourcing",
-      "submitted",
-      "under_review",
-      "shortlisted",
-      "interview_scheduled",
-      "interviewed",
-      "offered",
-    ])
-    .withMessage("Valid status is required"),
+  body("status").isIn(SUBMISSION_STATUSES).withMessage("Valid status is required"),
   body("notes")
     .optional({ values: "null" })
     .isLength({ max: 2000 })

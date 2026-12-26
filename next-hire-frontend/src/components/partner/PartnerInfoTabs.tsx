@@ -17,9 +17,11 @@ import { SimpleTable } from "@/components/shared/SimpleTable";
 import { EmptyState } from "@/components/shared/States";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Timeline, type TimelineEvent } from "@/components/shared/Timeline";
+import { useAccess } from "@/hooks/useAccess";
 import { formatDate, formatDateTime, formatPersonName } from "@/lib/format";
 import { getStatusLabel } from "@/lib/status";
 import {
+  type BusinessPartnerRevenueTrend,
   businessPartnerService,
   type BusinessPartner,
   type BusinessPartnerActivityItem,
@@ -134,14 +136,24 @@ export const PartnerActivityTab = ({ activity, loading }: Pick<PartnerOverviewTa
 );
 
 interface PartnerSnapshotTabProps {
-  trend: { month: string; revenue: number; placements: number }[];
+  revenue: BusinessPartnerRevenueTrend | null;
   loading: boolean;
 }
 
 /** What the placements of the last six months brought in. */
-export const PartnerSnapshotTab = ({ trend, loading }: PartnerSnapshotTabProps) => {
+export const PartnerSnapshotTab = ({ revenue, loading }: PartnerSnapshotTabProps) => {
+  const { seesPay } = useAccess();
+  const { trend = [], currency = null } = revenue ?? {};
+  const inCurrency = {
+    icon: BarChart3,
+    title: currency ? `Revenue Trend (${currency})` : "Revenue Trend",
+    kind: "line",
+    dataKey: "revenue",
+    label: "Revenue",
+    color: "220",
+  } as const;
   const charts = [
-    { icon: BarChart3, title: "Revenue Trend", kind: "line", dataKey: "revenue", label: "Revenue", color: "220" },
+    ...(seesPay ? [inCurrency] : []),
     { icon: Users, title: "Placement Metrics", kind: "bar", dataKey: "placements", label: "Placements", color: "150" },
   ] as const;
   return (

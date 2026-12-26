@@ -71,7 +71,9 @@ const checkFields = (record: Model) => {
       record.setDataValue(name as never, value as never);
     }
     if (value === null && column.allowNull === false) refuse(`${labelOf(name)} is required`);
-    if (isText && column.allowNull === false && typeof value === "string" && !value.trim()) {
+    // One that starts empty may stay so.
+    const isNeeded = column.allowNull === false && column.defaultValue === undefined;
+    if (isText && isNeeded && typeof value === "string" && !value.trim()) {
       refuse(`${labelOf(name)} is required`);
     }
     // An object is a piece of SQL, such as a counter that goes up.

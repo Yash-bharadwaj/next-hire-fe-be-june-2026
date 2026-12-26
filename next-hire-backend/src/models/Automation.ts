@@ -318,7 +318,7 @@ AutomationTemplate.init(
     kind: { type: DataTypes.STRING(20), allowNull: false },
     name: { type: DataTypes.STRING(120), allowNull: false },
     module: { type: DataTypes.STRING(40), allowNull: false },
-    title: { type: DataTypes.STRING(250), allowNull: false },
+    title: { type: DataTypes.STRING(250), allowNull: false, defaultValue: "" },
     content: { type: DataTypes.JSON, allowNull: false },
     is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     version,

@@ -315,3 +315,14 @@ Placement.init(
 );
 
 keepInOrder(Placement, [["start_date", "end_date", "The end date is before the start date"]]);
+
+/** The percentage decides the amount, so that the two never tell different things. */
+Placement.addHook("beforeSave", (placement: Placement) => {
+  const { salary, commission_percentage: percentage } = placement;
+  const isTouched = (["salary", "commission_percentage", "commission_amount"] as const).some((name) =>
+    placement.changed(name),
+  );
+  if (isTouched && percentage !== null && percentage !== undefined) {
+    placement.commission_amount = Math.round(Number(salary) * Number(percentage)) / 100;
+  }
+});

@@ -8,27 +8,31 @@ import { decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
 import type { StoredNote, StoredAttachment, StatusChange } from "../types/records";
 
+export const SUBMISSION_STATUSES = [
+  "new_candidate",
+  "initial_scanning",
+  "first_round",
+  "technical_round",
+  "final_round",
+  "hired",
+  "rejected",
+  "sourcing",
+  "submitted",
+  "under_review",
+  "shortlisted",
+  "interview_scheduled",
+  "interviewed",
+  "offered",
+] as const;
+export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
+
 export interface SubmissionAttributes {
   id: string;
   submission_id: string; // Human readable ID like SUB-0001
   job_id: string;
   candidate_id: string;
   submitted_by: string; // User ID who submitted (candidate or vendor)
-  status:
-    | "new_candidate"
-    | "initial_scanning"
-    | "first_round"
-    | "technical_round"
-    | "final_round"
-    | "hired"
-    | "rejected"
-    | "sourcing"
-    | "submitted"
-    | "under_review"
-    | "shortlisted"
-    | "interview_scheduled"
-    | "interviewed"
-    | "offered";
+  status: SubmissionStatus;
   ai_score?: number; // AI matching score 0-100
   ai_reasoning?: string; // AI Agent's narrative reasoning behind ai_score
   notes?: string; // Internal notes from recruiters
@@ -61,21 +65,7 @@ export class Submission
   public job_id!: string;
   public candidate_id!: string;
   public submitted_by!: string;
-  public status!:
-    | "new_candidate"
-    | "initial_scanning"
-    | "first_round"
-    | "technical_round"
-    | "final_round"
-    | "hired"
-    | "rejected"
-    | "sourcing"
-    | "submitted"
-    | "under_review"
-    | "shortlisted"
-    | "interview_scheduled"
-    | "interviewed"
-    | "offered";
+  public status!: SubmissionStatus;
   public ai_score?: number;
   public ai_reasoning?: string;
   public notes?: string;
@@ -141,22 +131,7 @@ Submission.init(
       },
     },
     status: {
-      type: DataTypes.ENUM(
-        "new_candidate",
-        "initial_scanning",
-        "first_round",
-        "technical_round",
-        "final_round",
-        "hired",
-        "rejected",
-        "sourcing",
-        "submitted",
-        "under_review",
-        "shortlisted",
-        "interview_scheduled",
-        "interviewed",
-        "offered",
-      ),
+      type: DataTypes.ENUM(...SUBMISSION_STATUSES),
       allowNull: false,
       defaultValue: "new_candidate",
     },

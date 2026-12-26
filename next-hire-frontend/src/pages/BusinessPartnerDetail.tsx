@@ -322,7 +322,7 @@ const BusinessPartnerDetail = () => {
         </TabsContent>
 
         <TabsContent value="snapshot">
-          <PartnerSnapshotTab trend={revenueTrend} loading={loadingPart.revenue} />
+          <PartnerSnapshotTab revenue={revenueTrend} loading={loadingPart.revenue} />
         </TabsContent>
 
         <TabsContent value="whats-new">

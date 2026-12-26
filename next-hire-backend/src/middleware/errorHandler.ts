@@ -30,9 +30,14 @@ export const errorHandler = (given: AppError, req: Request, res: Response, _next
   }
 
   // An ID or number in the address that isn't one. SQLite takes them all, Postgres refuses them.
-  if (given.name === "SequelizeDatabaseError" && (given as AppError).original?.code === "22P02") {
+  const databaseCode = given.name === "SequelizeDatabaseError" && (given as AppError).original?.code;
+  if (databaseCode === "22P02") {
     statusCode = 400;
     message = "The link isn't valid. Open the page from the menu.";
+  } else if (databaseCode === "22001" || databaseCode === "22003") {
+    // The record's own rules say this better (see models/fieldRules.ts). This is for what is worked out from them.
+    statusCode = 400;
+    message = databaseCode === "22001" ? "One of the texts is too long" : "One of the numbers is too large";
   }
 
   // JWT errors

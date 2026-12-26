@@ -70,7 +70,7 @@ const submission = await source(job.id);
 const openSubmission = await source(open.id);
 const interviewed = { submission_id: submission.id, scheduled_at: tomorrow, interviewer_id: interviewer.id };
 const { interview } = await get(main.token, "/interviews", post(interviewed));
-await get(main.token, `/recruiter/submissions/${submission.id}/status`, put({ status: "offered" }));
+await get(main.token, `/recruiter/submissions/${submission.id}/status`, put({ status: "hired" }));
 const { placements } = await get(main.token, "/placements?limit=100");
 const placement = placements.find(({ submission_id }) => submission_id === submission.id);
 const task = await get(main.token, "/recruiter/tasks", post({ title: `Call about ${NAME}`, job_id: job.id }));

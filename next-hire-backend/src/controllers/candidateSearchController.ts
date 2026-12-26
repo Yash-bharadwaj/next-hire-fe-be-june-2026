@@ -1,6 +1,6 @@
 import { mapLimited } from "../utils/mapLimited";
 import { Response } from "express";
-import { Includeable, Op, QueryTypes, literal } from "sequelize";
+import { Includeable, Op, literal } from "sequelize";
 import { createCandidateFor, unknownPassword } from "../services/newRecords";
 import fs from "fs/promises";
 import {
@@ -12,7 +12,6 @@ import {
   CandidateSkill,
   CandidateResume,
   Submission,
-  Placement,
   Job,
 } from "../models";
 import { sequelize } from "../config/database";
@@ -37,8 +36,8 @@ import { CANDIDATE_LIST_ATTRIBUTES } from "../utils/listAttributes";
 import { runInBackground } from "../utils/background";
 import { normalizeNotesHistory } from "../utils/notesAndAttachments";
 import { countSubmissionsBy } from "../utils/submissionCounts";
-import type { Conditions, CountRow } from "../types/records";
-import { knownTo } from "../access/viewer";
+import type { Conditions } from "../types/records";
+import { knownTo, type Viewer } from "../access/viewer";
 import { listFieldsFor, maySeePay } from "../access/payFields";
 
 const candidateListFields: ListFields = {
@@ -95,9 +94,30 @@ const candidateListIncludes = (): Includeable[] => [
   },
 ];
 
+/** Where candidates stand with us now. The cards and the list behind them both follow from here. */
+const STAGES = ["active", "interviewing", "placed"] as const;
+type Stage = (typeof STAGES)[number];
+const isStage = (value: unknown): value is Stage => STAGES.includes(value as Stage);
+
+const inStage = async (stage: Stage, viewer: Viewer): Promise<Conditions> => {
+  if (stage === "interviewing") {
+    const planned = await Interview.findAll({
+      where: { status: "scheduled", scheduled_at: { [Op.gte]: new Date() } },
+      attributes: ["id"],
+      include: [
+        { model: Submission, as: "submission", attributes: ["candidate_id"], where: knownTo(viewer, "job_id") },
+      ],
+    });
+    return { id: { [Op.in]: planned.map(({ submission }) => submission!.candidate_id) } };
+  }
+  // Whoever works in a placement of ours. An offer isn't one yet, and one that ended isn't one any more.
+  const working = literal(`(SELECT "candidate_id" FROM "placements" WHERE "status" = 'active')`);
+  return { id: { [stage === "placed" ? Op.in : Op.notIn]: working } };
+};
+
 // Search candidates (for recruiters)
 export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { search, location, skills, experience_min, experience_max, availability_status, placement_status } = req.query;
+  const { search, location, skills, experience_min, experience_max, availability_status, stage } = req.query;
 
   const { salary_min, salary_max } = maySeePay(req.user!) ? req.query : {};
 
@@ -148,13 +168,7 @@ export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Respo
     candidateWhere.availability_status = availability_status;
   }
 
-  // Placement status filter - "placed" has no field on Candidate itself,
-  // so it's derived from having at least one real Placement row; "active"
-  // is everyone still in the talent pool who hasn't been placed yet.
-  if (placement_status === "placed" || placement_status === "active") {
-    const placedIds = literal('(SELECT "candidate_id" FROM "placements")');
-    conditions.push({ id: { [placement_status === "placed" ? Op.in : Op.notIn]: placedIds } });
-  }
+  if (isStage(stage)) conditions.push(await inStage(stage, req.user!));
 
   // Skills filter. A subquery rather than a join, so the candidate still comes
   // back with all their skills and is counted once.
@@ -336,123 +350,29 @@ export const updateCandidateByRecruiter = asyncHandler(async (req: AuthRequest, 
   });
 });
 
-// Get candidate statistics (for dashboard)
+/** The cards above the list of candidates. Each one opens the list it counts. */
 export const getCandidateStats = asyncHandler(async (req: AuthRequest, res: Response) => {
-  // Get total candidates
-  const totalCandidates = await Candidate.count({
-    include: [
-      {
-        model: User,
-        as: "user",
-        where: { email_verified: true },
-      },
-    ],
-  });
+  const count = (where: Conditions) =>
+    Candidate.count({ where, include: [{ model: User, as: "user", attributes: [], where: VERIFIED_CANDIDATE }] });
 
-  // Get candidates by availability status
-  const availabilityStats = await Candidate.findAll({
-    attributes: ["availability_status", [sequelize.fn("COUNT", sequelize.col("Candidate.id")), "count"]],
-    include: [
-      {
-        model: User,
-        as: "user",
-        where: { email_verified: true },
-        attributes: [],
-      },
-    ],
-    group: ["availability_status"],
-    raw: true,
-  });
-
-  // Get candidates by experience level
-  const experienceStats = await sequelize.query(
-    `
-    SELECT 
-      CASE 
-        WHEN experience_years <= 2 THEN 'Entry Level'
-        WHEN experience_years <= 5 THEN 'Mid Level'
-        WHEN experience_years <= 10 THEN 'Senior Level'
-        ELSE 'Executive Level'
-      END as experience_level,
-      COUNT(*) as count
-    FROM candidates c
-    INNER JOIN users u ON c.user_id = u.id
-    WHERE u.email_verified = true
-    GROUP BY experience_level
-  `,
-    { type: QueryTypes.SELECT },
-  );
-
-  // Get recent candidates (last 30 days)
-  const recentCandidates = await Candidate.count({
-    include: [
-      {
-        model: User,
-        as: "user",
-        where: {
-          email_verified: true,
-          created_at: {
-            [Op.gte]: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
-          },
-        },
-      },
-    ],
-  });
-
-  // Get top skills
-  const topSkills = await CandidateSkill.findAll({
-    attributes: ["skill_name", [sequelize.fn("COUNT", sequelize.col("skill_name")), "count"]],
-    group: ["skill_name"],
-    order: [[sequelize.fn("COUNT", sequelize.col("skill_name")), "DESC"]],
-    limit: 10,
-    raw: true,
-  });
-
-  // KPI cards for the Candidates list page. "Available"/"Interviewing" come
-  // straight from availabilityStats above; "Placed" has no field on
-  // Candidate itself, so it's derived from having at least one real
-  // Placement row. "Active" is the complement of Placed - everyone still in
-  // the talent pool who hasn't been placed yet (there's no separate
-  // archived/inactive flag on Candidate, so "all candidates" minus "placed"
-  // is the only real, non-overlapping definition available).
-  const availabilityCountMap: Record<string, number> = {};
-  for (const row of availabilityStats as unknown as CountRow<"availability_status">[]) {
-    availabilityCountMap[row.availability_status] = Number(row.count);
-  }
-  const availableCount = availabilityCountMap.available || 0;
-  const interviewingCount = availabilityCountMap.interviewing || 0;
-
-  const placedCandidateIds = await Placement.findAll({
-    attributes: [[sequelize.fn("DISTINCT", sequelize.col("candidate_id")), "candidate_id"]],
-    raw: true,
-  });
-  const placedCount = placedCandidateIds.length;
-  const activeCount = Math.max(0, totalCandidates - placedCount);
-
-  const totalSubmissions = await Submission.count({ where: knownTo(req.user!, "job_id") });
-
-  const ratingResult = (await Candidate.findOne({
-    attributes: [[sequelize.fn("AVG", sequelize.col("rating")), "avgRating"]],
-    where: { rating: { [Op.ne]: null } },
-    raw: true,
-  })) as unknown as { avgRating: number | string | null } | null;
-  const avgRating = ratingResult?.avgRating != null ? Number(ratingResult.avgRating) : null;
+  const [activeCount, placedCount, interviewingCount, availableCount, totalSubmissions, rated] = await Promise.all([
+    count(await inStage("active", req.user!)),
+    count(await inStage("placed", req.user!)),
+    count(await inStage("interviewing", req.user!)),
+    count({ availability_status: "available" }),
+    // The same as on the Submissions page.
+    Submission.count({ include: [{ model: Job, as: "job", attributes: [], where: jobStaffScope(req.user!) }] }),
+    Candidate.findOne({
+      attributes: [[sequelize.fn("AVG", sequelize.col("rating")), "average"]],
+      where: { rating: { [Op.ne]: null } },
+      raw: true,
+    }) as unknown as Promise<{ average: number | string | null } | null>,
+  ]);
+  const avgRating = rated?.average != null ? Number(rated.average) : null;
 
   res.json({
     success: true,
-    data: {
-      totalCandidates,
-      recentCandidates,
-      availabilityStats,
-      experienceStats,
-      topSkills,
-      activeCount,
-      availableCount,
-      interviewingCount,
-      placedCount,
-      totalSubmissions,
-      avgRating,
-    },
+    data: { activeCount, placedCount, interviewingCount, availableCount, totalSubmissions, avgRating },
   });
 });
 

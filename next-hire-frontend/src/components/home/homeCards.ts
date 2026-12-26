@@ -67,7 +67,7 @@ export const HOME_CARDS: Record<string, Cards> = {
       hint: overview.offers ? `${overview.offers} with an offer` : undefined,
       icon: CalendarCheck,
       tone: "blue",
-      to: "/dashboard/vendor/submissions?status=interview_scheduled",
+      to: "/dashboard/vendor/submissions?status=interview_scheduled,interviewed",
     },
     {
       title: "Placements",

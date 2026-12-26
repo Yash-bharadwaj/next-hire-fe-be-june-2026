@@ -93,7 +93,7 @@ const loadCandidates = async (request: SearchRequest<CandidateFilters>) => {
       ...toSearchParams(filters),
       ...SORT_PARAMS[filters.sort],
       availability_status: filters.availability === "any" ? undefined : filters.availability,
-      placement_status: filters.placement === "any" ? undefined : filters.placement,
+      stage: filters.placement === "any" ? undefined : filters.placement,
       page,
       limit: DEFAULT_PAGE_SIZE,
     });

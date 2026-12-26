@@ -16,17 +16,12 @@ import {
 import { interviewScope } from "../utils/jobPermissions";
 import { sequelize } from "../config/database";
 import { changeInterview, saveScheduledInterview } from "../services/hiring/interviews";
-import {
-  emailInterview,
-  findInterview,
-  invitationOf,
-  isStillPlanned,
-} from "../services/interviewEmails";
+import { emailInterview, findInterview, invitationOf, isStillPlanned } from "../services/interviewEmails";
 import { inviteTeamLater } from "../services/teamInvitations";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
 import { runInBackground } from "../utils/background";
-import { isTimeZone, zoneOf } from "../utils/timeZone";
+import { zoneOf } from "../utils/timeZone";
 import { findTeamMember } from "../automations/people";
 import { aboutCandidate, aboutJob } from "../ai/work/profiles";
 import { scoreFit } from "../ai/work/scoring";
@@ -176,10 +171,6 @@ export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response
   // The page groups interviews under their job. A job's interviews can span
   // several pages, so its totals are counted here rather than from the rows.
   const jobIds = [...new Set(interviews.map((interview) => interview.submission?.job_id).filter(Boolean))];
-  const countWhere: Conditions = { "$submission.job_id$": { [Op.in]: jobIds } };
-  if (status) countWhere.status = status;
-  if (interview_type) countWhere.interview_type = interview_type;
-  if (userRole === "candidate") countWhere["$submission.candidate.user_id$"] = userId;
   const countRows = (jobIds.length
     ? await Interview.findAll({
         attributes: [
@@ -187,13 +178,22 @@ export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response
           [sequelize.col("submission.job_id"), "job_id"],
           [sequelize.fn("COUNT", sequelize.col("Interview.id")), "count"],
         ],
-        where: countWhere,
+        // What was searched for, and what this person may not see, counts here too.
+        where: { [Op.and]: [whereConditions, { "$submission.job_id$": { [Op.in]: jobIds } }] },
         include: [
           {
             model: Submission,
             as: "submission",
             attributes: [],
-            include: [{ model: Candidate, as: "candidate", attributes: [] }],
+            include: [
+              { model: Job, as: "job", attributes: [] },
+              {
+                model: Candidate,
+                as: "candidate",
+                attributes: [],
+                include: [{ model: User, as: "user", attributes: [] }],
+              },
+            ],
           },
         ],
         group: ["Interview.status", "submission.job_id"],
@@ -458,7 +458,7 @@ export const sendInterviewReminder = asyncHandler(async (req: AuthRequest, res: 
 /** The interview as a file for the person's own calendar. */
 export const getInterviewCalendar = asyncHandler(async (req: AuthRequest, res: Response) => {
   const interview = await findInterview(req.params.id);
-  const timeZone = isTimeZone(req.query.time_zone) ? req.query.time_zone : undefined;
+  const timeZone = zoneOf(req);
   const file = interview && invitationOf(interview, { isCancelled: false, isForGuest: false, timeZone });
   if (!file) throw createError("Only a planned interview can go into a calendar", 409);
   res

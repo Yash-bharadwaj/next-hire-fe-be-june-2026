@@ -38,10 +38,8 @@ const getFigures = (placement: Placement, canManage: boolean, seesPay: boolean) 
       { label: "Performance", value: performance_rating != null ? `${performance_rating} / 5` : "—" },
     );
     if (placement.placement_type !== "permanent") {
-      figures.push(
-        { label: "Bill Rate", value: money(placement.job?.bill_rate_min, "/hr") },
-        { label: "Pay Rate", value: money(placement.billing_rate, "/hr") },
-      );
+      const rate = placement.billing_rate ?? placement.job?.bill_rate_min;
+      figures.push({ label: "Billing Rate", value: money(rate, "/hr") });
     }
   }
   return [...figures, { label: "Onboarding", value: getStatusLabel("onboarding", placement.onboarding_status) }];

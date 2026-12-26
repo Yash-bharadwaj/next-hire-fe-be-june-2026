@@ -346,9 +346,19 @@ export const getAllSubmissions = asyncHandler(async (req: AuthRequest, res: Resp
   const jobIds = [...new Set(submissions.map((submission) => submission.job_id))];
   const countRows = (jobIds.length
     ? await Submission.findAll({
-        attributes: ["job_id", "status", [fn("COUNT", col("id")), "count"]],
-        where: { job_id: { [Op.in]: jobIds }, ...statusScope },
-        group: ["job_id", "status"],
+        attributes: ["job_id", "status", [fn("COUNT", col("Submission.id")), "count"]],
+        // What was searched for counts here too.
+        where: { [Op.and]: [whereConditions, { job_id: { [Op.in]: jobIds } }] },
+        include: [
+          { model: Job, as: "job", attributes: [], where: jobStaffScope(req.user!) },
+          {
+            model: Candidate,
+            as: "candidate",
+            attributes: [],
+            include: [{ model: User, as: "user", attributes: [] }],
+          },
+        ],
+        group: ["Submission.job_id", "Submission.status"],
         raw: true,
       })
     : []) as unknown as CountRow<"job_id" | "status">[];

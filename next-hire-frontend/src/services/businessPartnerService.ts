@@ -1,6 +1,7 @@
 import type { WithAccess } from "@/lib/access";
 import { type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
 import { MAX_PAGE_SIZE } from "@/lib/constants";
+import { hereAndNow } from "@/lib/here";
 
 export type BusinessPartnerStatus = "active" | "prospect" | "inactive" | "on_hold";
 export type BusinessPartnerSource =
@@ -57,6 +58,12 @@ export interface BusinessPartnerRevenueTrendPoint {
   month: string;
   placements: number;
   revenue: number;
+}
+
+export interface BusinessPartnerRevenueTrend {
+  trend: BusinessPartnerRevenueTrendPoint[];
+  /** The one most of it came in. Amounts in others are left out. */
+  currency: string | null;
 }
 
 export interface BusinessPartnerJob {
@@ -326,9 +333,10 @@ class BusinessPartnerService {
 
   async getRevenueTrend(
     id: string,
-  ): Promise<{ success: boolean; data: { trend: BusinessPartnerRevenueTrendPoint[] } }> {
-    const response = await apiClient.get<{ trend: BusinessPartnerRevenueTrendPoint[] }>(
+  ): Promise<{ success: boolean; data: BusinessPartnerRevenueTrend }> {
+    const response = await apiClient.get<BusinessPartnerRevenueTrend>(
       `${this.baseUrl}/${id}/revenue-trend`,
+      hereAndNow(),
     );
     return response.data;
   }

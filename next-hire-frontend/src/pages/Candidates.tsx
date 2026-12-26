@@ -78,10 +78,10 @@ type CardFilter = "active" | "available" | "interviewing" | "placed";
 
 // What each summary card shows in the table when clicked.
 const CARD_FILTERS: Record<CardFilter, Record<string, string>> = {
-  active: { placement_status: "active" },
+  active: { stage: "active" },
   available: { availability_status: "available" },
-  interviewing: { availability_status: "interviewing" },
-  placed: { placement_status: "placed" },
+  interviewing: { stage: "interviewing" },
+  placed: { stage: "placed" },
 };
 
 const AVAILABILITY_OPTIONS = [

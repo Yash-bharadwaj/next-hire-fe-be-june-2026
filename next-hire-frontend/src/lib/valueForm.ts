@@ -14,6 +14,7 @@ export interface FormField {
     | "email"
     | "url"
     | "number"
+    | "date"
     | "multiline"
     | "tags"
     | "select"
@@ -29,6 +30,10 @@ export interface FormField {
   max?: number;
   options?: { value: string; label: string }[];
   tone?: Tone;
+  /** For a day: the name of the one it can't lie before. */
+  notBefore?: string;
+  /** Shown, but decided by another field. */
+  locked?: boolean;
   /** Short help under the field. */
   hint?: string;
   /** Shown for an empty list that can't be changed. */
@@ -43,7 +48,8 @@ export const toFormValues = (fields: FormField[], record: object = {}): FormValu
       name,
       type === "tags"
         ? ((stored[name] as string[] | null) ?? [])
-        : String(stored[name] ?? (type === "currency" ? "USD" : "")),
+        : // A day comes with a time.
+          String(stored[name] ?? (type === "currency" ? "USD" : "")).slice(0, type === "date" ? 10 : undefined),
     ]),
   );
 };

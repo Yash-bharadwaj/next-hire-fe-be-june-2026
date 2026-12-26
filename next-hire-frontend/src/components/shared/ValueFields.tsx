@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CitySelect, CountrySelect, CurrencySelect, StateSelect } from "@/components/location-fields";
+import { DatePicker } from "@/components/shared/DatePicker";
 import { Field } from "@/components/shared/Field";
 import { RemovableChip } from "@/components/shared/RemovableChip";
 import { OptionSelect } from "@/components/shared/OptionSelect";
@@ -24,7 +25,7 @@ const isWide = ({ type }: FormField) => type === "multiline" || type === "tags";
 /** A simple form from a list of fields: short ones in two columns, long ones below. */
 export const ValueFields = ({ fields, values, onChange, disabled = false, extra }: ValueFieldsProps) => {
   const renderControl = (field: FormField) => {
-    const { name, type = "text", placeholder } = field;
+    const { name, type = "text", placeholder, notBefore } = field;
     const value = values[name];
     const change = (next: FormValue) => onChange({ [name]: next });
 
@@ -77,6 +78,16 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
         return (
           <StarRating value={Number(value)} onChange={disabled ? undefined : (rating) => change(`${rating || ""}`)} />
         );
+      case "date":
+        return (
+          <DatePicker
+            value={value}
+            min={notBefore ? String(values[notBefore] ?? "") || undefined : undefined}
+            onChange={change}
+            required={field.required}
+            disabled={disabled}
+          />
+        );
       case "country":
         return (
           <CountrySelect
@@ -106,7 +117,7 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
             max={field.max}
             value={value}
             onChange={(event) => change(event.target.value)}
-            disabled={disabled}
+            disabled={disabled || field.locked}
             placeholder={placeholder}
           />
         );

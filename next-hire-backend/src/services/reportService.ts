@@ -3,9 +3,7 @@ import { type Viewer } from "../access/viewer";
 import { BusinessPartner, Interview, Job, Placement, Recruiter, Submission } from "../models";
 import { interviewScope, jobStaffScope, placementScope } from "../utils/jobPermissions";
 import { dayIn } from "../utils/timeZone";
-
-/** Placements that happened. An offer that isn't accepted yet is on hold, and one that ended early is no success. */
-export const HIRED_PLACEMENTS = ["active", "completed"];
+import { addAmount, HIRED_PLACEMENTS, type Amounts } from "./revenue";
 
 export const REPORT_PERIODS = ["week", "month", "quarter", "year"] as const;
 export type ReportPeriod = (typeof REPORT_PERIODS)[number];
@@ -29,10 +27,6 @@ const barsOf = (period: ReportPeriod, today: string): string[] => {
   return Array.from({ length: DAYS[period] / step }, (_, bar) => addDays(first, bar * step));
 };
 
-type Amounts = Record<string, number>;
-const add = (amounts: Amounts, currency: string, amount: number) => {
-  amounts[currency] = (amounts[currency] ?? 0) + amount;
-};
 const average = (values: number[]) =>
   values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 const present = (values: (number | string | null | undefined)[]) =>
@@ -163,7 +157,7 @@ export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone
   placedNow.forEach(({ created_at, salary_currency, commission_amount }) => {
     const bar = series[barOf(created_at)];
     bar.placements++;
-    add(bar.revenue, salary_currency, Number(commission_amount) || 0);
+    addAmount(bar.revenue, salary_currency, Number(commission_amount) || 0);
   });
 
   const clients = new Map<string, Row & { id: string | null; name: string; industry: string; hires: number }>();
@@ -189,7 +183,7 @@ export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone
     client.hires++;
     if (!isNow(created_at)) return;
     client.placements++;
-    add(client.revenue, salary_currency, Number(commission_amount) || 0);
+    addAmount(client.revenue, salary_currency, Number(commission_amount) || 0);
   });
 
   const industries = new Map<string, Row & { name: string; clients: number }>();
@@ -199,7 +193,7 @@ export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone
     row.active_jobs += active_jobs;
     row.applications += applications;
     row.placements += hired;
-    Object.entries(revenue).forEach(([currency, amount]) => add(row.revenue, currency, amount));
+    Object.entries(revenue).forEach(([currency, amount]) => addAmount(row.revenue, currency, amount));
     industries.set(industry, row);
   });
 

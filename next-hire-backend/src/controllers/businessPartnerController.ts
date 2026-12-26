@@ -10,7 +10,8 @@ import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachme
 import { editableFields } from "../access/fields";
 import { coveredBy, knownTo } from "../access/viewer";
 import { createNoteHandlers } from "../utils/noteHandlers";
-import { monthGroupExpr } from "../utils/dateGrouping";
+import { dayIn, lastMonths, zoneOf } from "../utils/timeZone";
+import { asOneAmount, HIRED_PLACEMENTS, revenueOf } from "../services/revenue";
 import { buildPagination, getFacetOptions, ListFields, parseListQuery, searchAny } from "../utils/listQuery";
 import type { Conditions } from "../types/records";
 import { openWorkAsked } from "../services/team/openWork";
@@ -485,6 +486,15 @@ const theirJobs = (req: AuthenticatedRequest, clientId: string) => ({
   ...knownTo(req.user!, "id"),
 });
 
+/** The placements at this client that happened, as in Reports, the newest first. */
+const findPlacements = (req: AuthenticatedRequest, clientId: string) =>
+  Placement.findAll({
+    where: { status: { [Op.in]: HIRED_PLACEMENTS } },
+    include: [{ model: Job, as: "job", where: theirJobs(req, clientId), attributes: [] }],
+    attributes: ["id", "commission_amount", "salary_currency", "created_at"],
+    order: [["created_at", "DESC"]],
+  });
+
 // Recent job postings raised by this client - the real equivalent of the
 // reference UI's fabricated "What's New" news feed.
 export const getBusinessPartnerJobs = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -509,25 +519,20 @@ export const getBusinessPartnerDetailStats = asyncHandler(async (req: Authentica
     Job.count({ where: { ...theirJobs(req, id), status: "active" } }),
     Job.count({ where: theirJobs(req, id) }),
     BusinessPartnerContact.count({ where: { business_partner_id: id } }),
-    Placement.findAll({
-      include: [{ model: Job, as: "job", where: theirJobs(req, id), attributes: [] }],
-      attributes: ["id", "salary", "commission_amount", "salary_currency"],
-    }),
+    findPlacements(req, id),
   ]);
-
-  const totalPlacements = placements.length;
-  const revenueGenerated = placements.reduce(
-    (sum, p) => sum + (Number(p.commission_amount) || Number(p.salary) || 0),
-    0,
-  );
-  // A sum only means something if every placement is in the same currency -
-  // adding INR and USD amounts together would produce a meaningless total.
-  const currencies = new Set(placements.map((p) => p.salary_currency || "USD"));
-  const revenueCurrency = currencies.size > 1 ? null : ([...currencies][0] ?? "USD");
+  const { amount, currency } = asOneAmount(revenueOf(placements), placements[0]?.salary_currency);
 
   res.status(200).json({
     success: true,
-    data: { activeJobs, totalJobs, totalPlacements, totalContacts, revenueGenerated, revenueCurrency },
+    data: {
+      activeJobs,
+      totalJobs,
+      totalPlacements: placements.length,
+      totalContacts,
+      revenueGenerated: amount,
+      revenueCurrency: currency,
+    },
   });
 });
 
@@ -583,46 +588,25 @@ export const getBusinessPartnerActivity = asyncHandler(async (req: Authenticated
   res.status(200).json({ success: true, data: { activity } });
 });
 
-// Real monthly placement/revenue trend for this partner's jobs (last 6 months),
-// replacing the reference UI's hardcoded chart data.
+const TREND_MONTHS = 6;
+
+/** What this client brought in each of the last months, in the currency most of it came in. */
 export const getBusinessPartnerRevenueTrend = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const timeZone = zoneOf(req);
+  const placements = await findPlacements(req, req.params.id);
+  const [currency] = Object.entries(revenueOf(placements)).sort(([, a], [, b]) => b - a)[0] ?? [];
 
-  const sixMonthsAgo = new Date();
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
-  sixMonthsAgo.setDate(1);
-  sixMonthsAgo.setHours(0, 0, 0, 0);
+  const trend = lastMonths(TREND_MONTHS, timeZone)
+    .reverse()
+    .map((day) => {
+      const month = day.slice(0, 7);
+      const made = placements.filter(({ created_at }) => dayIn(created_at, timeZone ?? "UTC").startsWith(month));
+      return { month, placements: made.length, revenue: (currency && revenueOf(made)[currency]) || 0 };
+    });
 
-  const monthExpr = monthGroupExpr("Placement.created_at");
-
-  const placements = await Placement.findAll({
-    include: [{ model: Job, as: "job", where: theirJobs(req, id), attributes: [] }],
-    attributes: [
-      [monthExpr, "month"],
-      [Sequelize.literal("COUNT(*)"), "placements"],
-      [Sequelize.literal('SUM(COALESCE("commission_amount", "salary", 0))'), "revenue"],
-    ],
-    where: { created_at: { [Op.gte]: sixMonthsAgo } },
-    group: [monthExpr],
-    order: [[monthExpr, "ASC"]],
-    raw: true,
-  });
-
-  const trend = (
-    placements as unknown as { month: string; placements: number | string; revenue: number | string }[]
-  ).map((row) => ({
-    month: row.month,
-    placements: Number(row.placements) || 0,
-    revenue: Number(row.revenue) || 0,
-  }));
-
-  res.status(200).json({ success: true, data: { trend } });
+  res.status(200).json({ success: true, data: { trend: placements.length ? trend : [], currency: currency ?? null } });
 });
 
-// Add a note to a business partner
-// Note/attachment CRUD for business partners - the creator or assigned
-// account manager may manage these; add operations also bump
-// last_activity_at, which edits/deletes don't.
 const businessPartnerNoteHandlers = createNoteHandlers<BusinessPartner>({
   entityLabel: "business partner",
   findRecord: (id) => BusinessPartner.findByPk(id),
