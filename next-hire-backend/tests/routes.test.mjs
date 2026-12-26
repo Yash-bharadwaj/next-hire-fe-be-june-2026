@@ -23,13 +23,16 @@ const [colleague, interviewer, stranger, otherCandidate, otherVendor, admin, bos
 await runSql("UPDATE users SET role = 'admin' WHERE id = ?", [admin.user.id]);
 
 await runSql(
-  "UPDATE recruiters SET role_id = (SELECT id FROM team_roles WHERE name = 'Administrator') WHERE user_id = ?",
+  `UPDATE recruiters SET role_id = (SELECT id FROM team_roles WHERE name = 'Administrator'),
+   company_id = (SELECT id FROM companies WHERE is_host) WHERE user_id = ?`,
   [boss.user.id],
 );
 
 /**
  * Everyone who might knock on the door. The colleague and the interviewer work
- * on the owner's records. The boss is an administrator of the team.
+ * on the owner's records. The boss is an administrator of the company that runs
+ * the app, to which the owner belongs too. The other three recruiters signed up
+ * by themselves, so each has a company of their own.
  */
 const PEOPLE = {
   visitor: null,
@@ -46,6 +49,8 @@ const PEOPLE = {
 };
 
 const TEAM = "colleague owner";
+/** Whoever looks after the AI of their own company. */
+const AI_MANAGERS = "boss colleague interviewer stranger";
 const RECRUITERS = `${TEAM} interviewer stranger`;
 /** What stays with one person, also for the boss: their events, emails, calendar and tickets, and changing their notes. */
 const PERSONAL = /^\w+ .(automation|emails|calendar-events|tickets).|:noteId$/;
@@ -187,9 +192,25 @@ const EXPECTED = [
      GET /departments
      GET /roles`,
   ],
+  [RECRUITERS, "GET /ai"],
+  [
+    AI_MANAGERS,
+    `GET /ai/usage
+     GET /ai/changes
+     PUT /ai/keys/:provider
+     DELETE /ai/keys/:provider
+     POST /ai/keys/:provider/models
+     PUT /ai/prices
+     PUT /ai/features/:feature
+     POST /ai/features/:feature/try
+     PUT /ai/limits`,
+  ],
   [
     "boss",
-    `POST /team
+    `GET /companies
+     PUT /companies/:id
+     POST /companies/:id/people
+     POST /team
      PUT /team
      POST /team/import
      PUT /team/:id
@@ -518,6 +539,7 @@ const newRecords = async () => {
   const [{ id: resumeId }] = (await get(candidate, "/candidate/resumes")).resumes;
 
   const newcomer = await newAccount("recruiter");
+  const { companies } = await get(PEOPLE.boss, "/companies");
   const department = await get(PEOPLE.boss, "/departments", { json: { name: `Department ${unique}` } });
   const role = await get(PEOPLE.boss, "/roles", {
     json: { name: `Role ${unique.slice(0, 8)}`, reach: "own", permissions: ["jobs.view"] },
@@ -537,6 +559,7 @@ const newRecords = async () => {
     "/automations": { id: () => automation.id },
     "/business-partners": { id: () => client.id, note: await note(`/business-partners/${client.id}`) },
     "/candidate-search": { id: () => added.id },
+    "/companies": { id: () => companies[0].id },
     "/candidate/resumes": { id: () => resumeId },
     "/experience": { id: () => experience.experience.id },
     "/interviews": { id: () => interview.id, note: await note(`/interviews/${interview.id}`) },
@@ -565,6 +588,8 @@ const newRecords = async () => {
     key: () => open.url.split("/").at(-1),
     file: () => calendar.split("/").at(-1),
     token: () => stopLinkOf(pooled.candidate_id),
+    provider: () => "google",
+    feature: () => "jobs",
   };
   return {
     clientId: client.id,

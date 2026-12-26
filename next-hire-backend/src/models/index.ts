@@ -20,11 +20,22 @@ import { CandidateResume } from "./CandidateResume";
 import { BusinessPartner } from "./BusinessPartner";
 import { BusinessPartnerContact } from "./BusinessPartnerContact";
 import { JobProfitability } from "./JobProfitability";
+import {
+  AiChange,
+  AiChoice,
+  AiKey,
+  AiModel,
+  AiSettings,
+  AiUsage,
+  CandidateVector,
+  JobVector,
+} from "./Ai";
 import { AppSetting } from "./AppSetting";
 import { CalendarAccount } from "./CalendarAccount";
 import { CalendarEntry } from "./CalendarEntry";
 import { CalendarLink } from "./CalendarLink";
 import { CalendarEvent } from "./CalendarEvent";
+import { Company } from "./Company";
 import { Department } from "./Department";
 import { TeamChange } from "./TeamChange";
 import { TeamRole } from "./TeamRole";
@@ -70,6 +81,8 @@ export function applyAssociations() {
   // The team
   Recruiter.belongsTo(TeamRole, { foreignKey: "role_id", as: "teamRole" });
   Recruiter.belongsTo(Department, { foreignKey: "department_id", as: "department" });
+  Recruiter.belongsTo(Company, { foreignKey: "company_id", as: "company" });
+  AiUsage.belongsTo(User, { foreignKey: "user_id", as: "user" });
   Vendor.belongsTo(User, { foreignKey: "user_id", as: "user" });
 
   // Jobs
@@ -233,11 +246,19 @@ export {
   BusinessPartner,
   BusinessPartnerContact,
   JobProfitability,
+  AiChange,
+  AiChoice,
+  AiKey,
+  AiModel,
+  AiSettings,
+  AiUsage,
   AppSetting,
   CalendarAccount,
   CalendarEntry,
   CalendarEvent,
   CalendarLink,
+  CandidateVector,
+  Company,
   Department,
   TeamChange,
   TeamRole,
@@ -257,6 +278,7 @@ export {
   FirstMessage,
   IncomingAddress,
   IncomingMessage,
+  JobVector,
   Notification,
   sequelize,
 };

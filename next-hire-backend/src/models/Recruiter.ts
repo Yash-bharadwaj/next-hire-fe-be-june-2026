@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
+import { Company } from "./Company";
 import { Department } from "./Department";
 import { TeamRole } from "./TeamRole";
 import { User } from "./User";
@@ -22,6 +23,8 @@ export interface RecruiterAttributes {
   bio?: string;
   monthly_goals?: RecruiterGoals | null;
   role_id?: string | null;
+  /** Whose AI they use. Empty until they first come in: see services/companies.ts. */
+  company_id?: string | null;
   department_id?: string | null;
   /** The account of the person they report to. Nobody: they are at the top. */
   manager_id?: string | null;
@@ -46,6 +49,7 @@ export class Recruiter extends Model<RecruiterAttributes, RecruiterCreationAttri
   public bio?: string;
   public monthly_goals?: RecruiterGoals | null;
   public role_id?: string | null;
+  public company_id?: string | null;
   public department_id?: string | null;
   public manager_id?: string | null;
   public invite_hash?: string | null;
@@ -58,6 +62,7 @@ export class Recruiter extends Model<RecruiterAttributes, RecruiterCreationAttri
   // Associations
   public user?: User;
   public teamRole?: TeamRole | null;
+  public company?: Company | null;
   public department?: Department | null;
 }
 
@@ -125,6 +130,12 @@ Recruiter.init(
       },
     },
     role_id: { type: DataTypes.UUID, allowNull: true, references: { model: TeamRole, key: "id" } },
+    company_id: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: { model: Company, key: "id" },
+      onDelete: "SET NULL",
+    },
     department_id: {
       type: DataTypes.UUID,
       allowNull: true,

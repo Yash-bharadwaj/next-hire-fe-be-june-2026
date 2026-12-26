@@ -1,0 +1,134 @@
+import { toGoogleSchema } from "../shape";
+import { AiError, type OfferedModel, type Provider, type Tokens } from "../types";
+import { addressOf, countOf, listOf, objectOf, request, textOf, type ReadRefusal } from "./request";
+import { SEARCH_SIZE } from "./searchSize";
+
+/*
+ * Google Gemini. From https://ai.google.dev/api, read on 26 December 2026.
+ */
+
+const models = () => addressOf("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/models");
+const headers = (key: string) => ({ "x-goog-api-key": key });
+
+const read: ReadRefusal = (error, status) => {
+  const details = listOf(error.details);
+  const codes = [textOf(error.status), ...details.map(({ reason }) => textOf(reason))].filter(Boolean);
+  const message = textOf(error.message);
+  const delay = /^([\d.]+)s$/.exec(textOf(details.find(({ retryDelay }) => retryDelay)?.retryDelay));
+  // Google answers 400 to a key that it doesn't know.
+  const isKey = codes.some((code) => code.startsWith("API_KEY_")) || /api key/i.test(message);
+  const isBilling = status === 400 && codes.includes("FAILED_PRECONDITION");
+  return {
+    codes,
+    ...(delay && { waitMs: Number(delay[1]) * 1000 }),
+    ...(status === 400 && isKey && { problem: "key_refused" as const }),
+    ...((isBilling || (status === 429 && /credits|billing cap|spend/i.test(message))) && {
+      problem: "no_credit" as const,
+    }),
+    ...(status === 400 && /token count|too long/i.test(message) && { problem: "too_long" as const }),
+  };
+};
+
+const tokensOf = (value: unknown): Tokens | null => {
+  if (!value) return null;
+  const usage = objectOf(value);
+  return {
+    input: countOf(usage.promptTokenCount),
+    cached: countOf(usage.cachedContentTokenCount),
+    written: 0,
+    // What the model thinks is charged like what it says.
+    output: countOf(usage.candidatesTokenCount) + countOf(usage.thoughtsTokenCount),
+  };
+};
+
+const ENDED_WELL = new Set(["", "STOP", "FINISH_REASON_UNSPECIFIED"]);
+
+/**
+ * Models for pictures, sound, research and moving a computer are in the same list,
+ * and so are names that stand for another model from one day to the next.
+ */
+const OTHER_WORK =
+  /image|imagen|veo|tts|audio|live|lyria|transcribe|omni|robotics|computer-use|customtools|aqa|banana|antigravity|deep-research|-latest$/;
+
+/** The newer model wants to be told in words what a text is for. */
+const asTask = (model: string, text: string, isQuestion: boolean) => {
+  if (!model.startsWith("gemini-embedding-2")) return text;
+  return isQuestion ? `task: search result | query: ${text}` : `title: none | text: ${text}`;
+};
+
+export const google: Provider = {
+  key: "google",
+  name: "Google Gemini",
+  keyPage: "https://aistudio.google.com/api-keys",
+  pricePage: "https://ai.google.dev/gemini-api/docs/pricing",
+  ourKey: "GEMINI_API_KEY",
+  keyLooksLike: /^(AIza|AQ\.)/,
+  usual: { text: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"], search: ["gemini-embedding-001"] },
+
+  answer: async ({ key, model, signal }, { rules, text, shape, temperature = 0.1 }, longest) => {
+    const reply = await request(`${models()}/${encodeURIComponent(model)}:generateContent`, {
+      headers: headers(key),
+      signal,
+      read,
+      body: {
+        systemInstruction: { parts: [{ text: rules }] },
+        contents: [{ role: "user", parts: [{ text }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: toGoogleSchema(shape),
+          temperature,
+          maxOutputTokens: longest,
+        },
+      },
+    });
+    const tokens = tokensOf(reply.usageMetadata);
+    const [candidate] = listOf(reply.candidates);
+    if (!candidate) throw new AiError(reply.promptFeedback ? "refused" : "unusable", { tokens });
+    const reason = textOf(candidate.finishReason);
+    if (reason === "MAX_TOKENS") throw new AiError("cut_off", { tokens });
+    if (!ENDED_WELL.has(reason)) throw new AiError("refused", { tokens });
+    const said = listOf(objectOf(candidate.content).parts).filter(({ thought }) => !thought);
+    return {
+      model: textOf(reply.modelVersion) || model,
+      text: said.map((part) => textOf(part.text)).join(""),
+      tokens,
+    };
+  },
+
+  embed: async ({ key, model, signal }, texts, isQuestion) => {
+    const reply = await request(`${models()}/${encodeURIComponent(model)}:batchEmbedContents`, {
+      headers: headers(key),
+      signal,
+      read,
+      body: {
+        requests: texts.map((text) => ({
+          model: `models/${model}`,
+          content: { parts: [{ text: asTask(model, text, isQuestion) }] },
+          outputDimensionality: SEARCH_SIZE,
+        })),
+      },
+    });
+    const vectors = listOf(reply.embeddings).map(({ values }) => values as number[]);
+    return { vectors, tokens: tokensOf(reply.usageMetadata) };
+  },
+
+  listModels: async (key, signal) => {
+    const offered: OfferedModel[] = [];
+    let page = "";
+    // Never more pages than there can be, whatever the answer says.
+    for (let turn = 0; turn < 10; turn++) {
+      const next = page && `&pageToken=${encodeURIComponent(page)}`;
+      const reply = await request(`${models()}?pageSize=1000${next}`, { headers: headers(key), signal, read });
+      for (const { name: path, displayName, supportedGenerationMethods: does } of listOf(reply.models)) {
+        const name = textOf(path).replace(/^models\//, "");
+        const can = (what: string) => Array.isArray(does) && does.includes(what);
+        const kind = can("generateContent") ? "text" : can("embedContent") ? "search" : null;
+        if (!kind || OTHER_WORK.test(name)) continue;
+        offered.push({ name, kind, label: textOf(displayName) || undefined });
+      }
+      page = textOf(reply.nextPageToken);
+      if (!page) break;
+    }
+    return offered;
+  },
+};

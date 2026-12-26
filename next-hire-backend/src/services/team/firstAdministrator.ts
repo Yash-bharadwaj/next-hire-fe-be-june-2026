@@ -5,6 +5,7 @@ import { appUrl } from "../../utils/appUrl";
 import { isDemoAddress } from "../../utils/email";
 import { getJwtSecret } from "../../utils/jwt";
 import { logger } from "../../utils/logger";
+import { hostCompany } from "../companies";
 import { remember } from "./changes";
 import { sameText } from "./invitations";
 import { changeTeam, loadTeam, statusOf } from "./members";
@@ -70,13 +71,23 @@ export const setUpAdministrator = async ({ key, email, opens, ...details }: Firs
     } else {
       await user.update({ ...isOpen, ...(!user.email_verified && { password }) }, { transaction });
     }
-    const profile = { first_name, last_name, role_id: role.id, invite_hash: null, invite_expires_at: null };
+    // Whoever runs the server can open the link, so they belong to the company that runs the app.
+    const host = await hostCompany(transaction);
+    const profile = {
+      first_name,
+      last_name,
+      role_id: role.id,
+      company_id: host.id,
+      invite_hash: null,
+      invite_expires_at: null,
+    };
     const [person, isNew] = await Recruiter.findOrCreate({
       where: { user_id: user.id },
       defaults: { user_id: user.id, ...profile },
       transaction,
     });
     if (!isNew) await person.update(profile, { transaction });
+    if (!host.owner_id) await host.update({ owner_id: user.id }, { transaction });
     await remember(user.id, [{ kind: "role", new_value: role.name }], undefined, transaction);
     return user.id;
   });

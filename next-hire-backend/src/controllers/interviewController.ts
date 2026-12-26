@@ -30,8 +30,8 @@ import { AuthRequest } from "../middleware/auth";
 import { runInBackground } from "../utils/background";
 import { isTimeZone, zoneOf } from "../utils/timeZone";
 import { findTeamMember } from "../automations/people";
-import { scoreJobFit } from "../services/aiParsingService";
-import { buildCandidateProfileText, buildJobEmbeddingText } from "./candidateSearchController";
+import { aboutCandidate, aboutJob } from "../ai/work/profiles";
+import { scoreFit } from "../ai/work/scoring";
 import {
   normalizeNotesHistory,
   normalizeAttachments,
@@ -602,10 +602,9 @@ export const updateInterviewNote = interviewNoteHandlers.updateNote;
 export const deleteInterviewNote = interviewNoteHandlers.deleteNote;
 export const addInterviewAttachment = interviewNoteHandlers.addAttachment;
 
-// "Assign to AI Agent" - have Gemini (re-)evaluate this candidate against the
-// job and persist the result as the submission's real ai_score, the same
-// scoring path Manual Search uses (buildJobEmbeddingText/buildCandidateProfileText
-// + scoreJobFit), so this is never a fabricated number.
+// "Assign to AI Agent" - have the AI (re-)evaluate this candidate against the
+// job and persist the result as the submission's real ai_score, the same way
+// as in a search, so this is never a fabricated number.
 export const assignInterviewAiAgent = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
 
@@ -640,17 +639,14 @@ export const assignInterviewAiAgent = asyncHandler(async (req: AuthRequest, res:
     throw createError("Job or candidate information is missing for this interview", 400);
   }
 
-  const result = await scoreJobFit(buildJobEmbeddingText(job), buildCandidateProfileText(candidate.toJSON()));
-  if (!result) {
-    throw createError("AI scoring is temporarily unavailable. Please try again later.", 503);
-  }
+  const result = await scoreFit(req.user!.userId, aboutJob(job), aboutCandidate(candidate.toJSON()));
 
-  await interview.submission!.update({ ai_score: Math.round(result.score) });
+  await interview.submission!.update({ ai_score: result.score });
 
   res.json({
     success: true,
-    message: `AI agent scored this candidate at ${Math.round(result.score)}%`,
-    data: { ai_score: Math.round(result.score), reasoning: result.reasoning },
+    message: `AI agent scored this candidate at ${result.score}%`,
+    data: { ai_score: result.score, reasoning: result.reasoning },
   });
 });
 

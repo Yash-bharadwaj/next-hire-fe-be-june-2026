@@ -1,0 +1,306 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import { companyOf } from "../services/companies";
+import type { Company } from "../models";
+import { runInBackground } from "../utils/background";
+import { logger } from "../utils/logger";
+import { costOf, isVersionOf, knownModel, knownPrice, mostItCosts, partsOf } from "./catalogue";
+import { modelsToAsk, setupOf, type Setup } from "./choices";
+import { ROOM_TO_THINK, SHORTEST_ANSWER } from "./features";
+import { noteKey } from "./keys";
+import { reserve, type Reservation } from "./limits";
+import { tellAboutKey, tellAboutLimit } from "./notices";
+import { PROVIDERS } from "./providers";
+import { SEARCH_SIZE } from "./providers/searchSize";
+import { HOW_TO_LEAVE_OPEN, readAnswer } from "./shape";
+import {
+  AiError,
+  type AiProblem,
+  type Asking,
+  type FeatureKey,
+  type OfferedModel,
+  type Provider,
+  type ProviderKey,
+  type Question,
+  type Tokens,
+} from "./types";
+
+/*
+ * The only way from the app to an AI. Everything that a company decided is
+ * applied here, for every use alike: which model works, with whose key, and how
+ * much. No other file calls a provider, which tests/ai.test.mjs makes sure of.
+ *
+ * 1. `setupOf` brings together the keys, models and choices of the company of
+ *    the person for whom the work is done. A company's own key that fails is
+ *    never replaced by ours.
+ * 2. `reserve` sets aside the most that the question can cost, and refuses when
+ *    that is more than a limit leaves.
+ * 3. The provider's file in providers/ asks, and `settle` replaces the estimate
+ *    by what was really used.
+ * 4. A model that is busy is asked once more. After that comes the backup, if
+ *    the company chose one, and nothing else.
+ */
+
+/** For whom the AI works, and at what. */
+export interface Work {
+  /** The person who asked for it, or whose event did. */
+  userId?: string;
+  /** Who pays when nobody asked for it, such as for search data that is made at night. */
+  company?: Company;
+  feature: FeatureKey;
+  /** Another model that was chosen for this one agent. */
+  model?: string | null;
+  /** Hears what each question used, also when its answer was of no use. */
+  onUse?: (use: AiUse) => void;
+}
+
+/** What one question used, as it is kept with the work it was for. */
+export interface AiUse {
+  /** "google/gemini-3.5-flash-lite" */
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  /** In dollars. Null when the price of the model isn't known. */
+  cost: number | null;
+}
+
+/** Everything together has to be done before a browser gives up. */
+const LONGEST_WORK = 58_000;
+/** How long one model gets while there is another one to ask. */
+const LONGEST_TRY = 35_000;
+const PAUSE = process.env.NODE_ENV === "test" ? 10 : 1500;
+const LONGEST_PAUSE = 8000;
+
+/** What another try at the same model can solve, and nothing else. */
+const CAN_PASS: ReadonlySet<string> = new Set(["busy", "unreachable", "unusable"]);
+
+/** More than any text has, whatever its language: three bytes make at least one token. */
+const mostTokensIn = (...texts: string[]) =>
+  Math.ceil(texts.reduce((sum, text) => sum + Buffer.byteLength(text, "utf8"), 0) / 3) + 100;
+
+/** What a try brings back: the result, the model that gave it, and what that used. */
+interface Outcome<Result> {
+  result: Result;
+  model: string;
+  tokens: Tokens | null;
+}
+
+type Try<Result> = (provider: Provider, asking: Asking) => Promise<Outcome<Result>>;
+
+/** Writes down what a question really used, and gives that back. */
+const settle = async (
+  { usage }: Reservation,
+  setup: Setup,
+  started: number,
+  { model, tokens, error }: { model?: string; tokens?: Tokens | null; error?: AiError },
+): Promise<AiUse> => {
+  const { provider, name } = partsOf(usage.model);
+  // Without an answer nothing is charged, unless we were the ones who stopped waiting.
+  const isUnknown = !tokens && (!error || !!error.details.timedOut);
+  const used = tokens ?? (isUnknown ? null : { input: 0, cached: 0, written: 0, output: 0 });
+  const isOther = !!model && !isVersionOf(model, name) && !isVersionOf(name, model);
+  if (isOther) logger.warn(`AI: ${usage.model} was asked, and ${model} answered`);
+  const price = setup.models.get(usage.model)!.price!;
+  const cost = used ? costOf(price, used) : usage.cost;
+  await usage.update({
+    status: error ? "failed" : "done",
+    problem: error?.problem ?? null,
+    ...(used && { input_tokens: used.input, output_tokens: used.output, cost }),
+    is_estimate: isUnknown || isOther,
+    ms: Date.now() - started,
+  });
+  return {
+    model: isOther ? `${provider}/${model}` : usage.model,
+    input_tokens: usage.input_tokens,
+    output_tokens: usage.output_tokens,
+    // What another model charges is a guess, unless the app knows that one too.
+    cost: isOther && !knownPrice(`${provider}/${model}`) ? null : cost,
+  };
+};
+
+/** An answer in a form that nobody expected is of no use either. */
+const toAiError = (error: unknown): AiError => {
+  if (error instanceof AiError) return error;
+  logger.error("AI: an answer could not be read", error);
+  return new AiError("unusable");
+};
+
+/** Asks one model once: with its key, within the limits, and with everything written down. */
+const tryModel = async <Result>(
+  setup: Setup,
+  { userId, feature, onUse }: Work,
+  model: string,
+  size: { input: number; output: number },
+  time: number,
+  attempt: Try<Result>,
+): Promise<Result> => {
+  const { provider: at, name } = partsOf(model);
+  const key = setup.keys.get(at)!;
+  const { price } = setup.models.get(model)!;
+  const reservation = await reserve(setup.company, setup.choices.get(feature)!, {
+    user_id: userId ?? null,
+    feature,
+    model,
+    with_our_key: key.isOurs,
+    input_tokens: size.input,
+    output_tokens: size.output,
+    cost: mostItCosts(price!, size.input, size.output),
+  });
+  const { fullness } = reservation;
+  if (fullness !== null) runInBackground("tell about AI limit", () => tellAboutLimit(setup.company, fullness));
+
+  const started = Date.now();
+  const asking = { key: key.read(), model: name, signal: AbortSignal.timeout(time) };
+  const outcome = await attempt(PROVIDERS[at], asking).catch(toAiError);
+  if (outcome instanceof AiError) {
+    const { problem, details } = outcome;
+    const use = await settle(reservation, setup, started, { tokens: details.tokens, error: outcome });
+    if (use.input_tokens + use.output_tokens > 0) onUse?.(use);
+    if (await noteKey(key, problem)) await tellAboutKey(setup.company, at, problem);
+    throw outcome;
+  }
+  onUse?.(await settle(reservation, setup, started, outcome));
+  await noteKey(key);
+  return outcome.result;
+};
+
+/** Asks the chosen model, that one again if it was only busy, and then the backup. */
+const ask = async <Result>(
+  setup: Setup,
+  work: Work,
+  sizeFor: (model: string) => { input: number; output: number },
+  attempt: Try<Result>,
+): Promise<Result> => {
+  const models = modelsToAsk(setup, work.feature, work.model);
+  if (!Array.isArray(models)) throw new AiError(models);
+  const end = Date.now() + LONGEST_WORK;
+  const tries = models.flatMap((model) => [model, model]);
+  let first: AiError | undefined;
+
+  for (let index = 0; index < tries.length; index++) {
+    const model = tries[index];
+    const left = end - Date.now();
+    if (left < PAUSE) break;
+    const isAlone = model === models.at(-1);
+    const time = isAlone ? left : Math.min(left, LONGEST_TRY);
+    try {
+      return await tryModel(setup, work, model, sizeFor(model), time, attempt);
+    } catch (error) {
+      // A limit is what the company wants, so nothing gets around it. Anything else is a mistake of our own.
+      if (!(error instanceof AiError) || error.problem === "limit") throw error;
+      first ??= error;
+      const { timedOut, waitMs = PAUSE } = error.details;
+      const mayRepeat = CAN_PASS.has(error.problem) && !timedOut && waitMs <= LONGEST_PAUSE;
+      const isRepeat = tries[index + 1] === model;
+      if (isRepeat && !mayRepeat) index += 1;
+      else if (isRepeat) await sleep(error.problem === "unusable" ? 0 : waitMs);
+    }
+  }
+  // What was wrong with the model that they chose says more than what was wrong with its backup.
+  throw first ?? new AiError("busy");
+};
+
+const setupFor = async ({ userId, company }: Work): Promise<Setup> => {
+  const payer = company ?? (userId ? await companyOf(userId) : null);
+  if (!payer) throw new AiError("off");
+  return setupOf(payer);
+};
+
+/** An answer in the shape that was asked for. Throws an AiError when there is none. */
+export const askAi = async (
+  work: Work & { longest?: number },
+  { rules, ...question }: Question,
+): Promise<Record<string, unknown>> => {
+  const setup = await setupFor(work);
+  const whole = { ...question, rules: `${rules}\n${HOW_TO_LEAVE_OPEN}` };
+  const allowed = setup.choices.get(work.feature)!.longest_answer;
+  const longest = Math.min(allowed, work.longest ?? allowed);
+  const roomFor = (model: string) => {
+    const known = knownModel(model);
+    return known && !known.thinks ? longest : longest + ROOM_TO_THINK;
+  };
+  const input = mostTokensIn(whole.rules, whole.text, JSON.stringify(whole.shape));
+
+  return ask(
+    setup,
+    work,
+    (model) => ({ input, output: roomFor(model) }),
+    async (provider, asking) => {
+      const { text, model, tokens } = await provider.answer(asking, whole, roomFor(`${provider.key}/${asking.model}`));
+      const result = readAnswer(whole.shape, text);
+      if (!result) throw new AiError("unusable", { tokens });
+      return { result, model, tokens };
+    },
+  );
+};
+
+/** The longest text that is compared. More says little about what someone does. */
+const LONGEST_TEXT = 8000;
+/** How many texts go in one question. */
+export const TEXTS_AT_ONCE = 50;
+
+export interface Compared {
+  /** Whose numbers these are. Only those of the same model can be compared. */
+  model: string;
+  vectors: number[][];
+}
+
+/**
+ * Turns texts into numbers that say what they are about. A question ("who knows
+ * React?") and what is searched can have their own.
+ */
+export const embedTexts = async (work: Work, texts: string[], isQuestion = false): Promise<Compared> => {
+  const setup = await setupFor(work);
+  const inputs = texts.map((text) => text.trim().slice(0, LONGEST_TEXT));
+  return ask(
+    setup,
+    { ...work, feature: "search_data" },
+    () => ({ input: mostTokensIn(...inputs), output: 0 }),
+    async (provider, asking) => {
+      if (!provider.embed) throw new AiError("no_model");
+      const { vectors, tokens } = await provider.embed(asking, inputs, isQuestion);
+      const isWhole = vectors.length === inputs.length && vectors.every((one) => one?.length === SEARCH_SIZE);
+      if (!isWhole) throw new AiError("unusable", { tokens });
+      const model = `${provider.key}/${asking.model}`;
+      return { result: { model, vectors }, model: asking.model, tokens };
+    },
+  );
+};
+
+/** How long a provider may take to tell about a key. */
+const LONGEST_CHECK = 20_000;
+const TINY: Question = {
+  rules: "Answer yes.",
+  text: "Are you there?",
+  shape: { type: "object", fields: { ready: { type: "yes_no" } } },
+};
+
+/**
+ * Tries a key: which models it can use, and whether one of them answers. The
+ * question is so short that it counts for nothing, and it works when a limit is
+ * reached, or nobody could add a better key then. Throws when the key is
+ * refused; an account without credit is told as a problem, because it can be
+ * filled later.
+ */
+export const examineKey = async (
+  provider: ProviderKey,
+  key: string,
+): Promise<{ offered: OfferedModel[]; problem?: AiProblem }> => {
+  const { listModels, answer, usual } = PROVIDERS[provider];
+  const offered = await listModels(key, AbortSignal.timeout(LONGEST_CHECK));
+  const model = usual.text.find((name) => offered.some((one) => one.name === name));
+  if (!model) return { offered };
+  try {
+    await answer({ key, model, signal: AbortSignal.timeout(LONGEST_CHECK) }, TINY, SHORTEST_ANSWER + ROOM_TO_THINK);
+  } catch (error) {
+    if (!(error instanceof AiError)) throw error;
+    if (error.problem === "key_refused") throw error;
+    if (error.problem === "no_credit") return { offered, problem: error.problem };
+  }
+  return { offered };
+};
+
+/** Which model a company searches with, or null when it can't. */
+export const searchModelOf = async (company: Company): Promise<string | null> => {
+  const models = modelsToAsk(await setupOf(company), "search_data");
+  return Array.isArray(models) ? models[0] : null;
+};

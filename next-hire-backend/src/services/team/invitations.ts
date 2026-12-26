@@ -79,7 +79,11 @@ export const addPerson = async (
     { email, password: `!${randomBytes(24).toString("hex")}`, role: "recruiter", status: "inactive" },
     { transaction },
   );
-  const person = (await Recruiter.create({ user_id: user.id, role_id, ...fields }, { transaction })) as TeamRecord;
+  const { company_id } = actor.self;
+  const person = (await Recruiter.create(
+    { user_id: user.id, role_id, company_id, ...fields },
+    { transaction },
+  )) as TeamRecord;
   person.user = user;
   person.teamRole = role;
   team.push(person);

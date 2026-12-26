@@ -33,7 +33,12 @@ const signupValidation = [
   body("first_name").optional().isString().trim().withMessage("First name must be a string"),
   body("last_name").optional().isString().trim().withMessage("Last name must be a string"),
   body("phone").optional().isString().trim().withMessage("Phone must be a string"),
-  body("company_name").optional().isString().trim().withMessage("Company name must be a string"),
+  body("company_name")
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ max: 120 })
+    .withMessage("Company name can have up to 120 characters"),
   body("contact_name").optional().isString().trim().withMessage("Contact name must be a string"),
 ];
 

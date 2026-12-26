@@ -1,4 +1,4 @@
-import type { AiUse } from "../services/aiPrices";
+import type { AiUse } from "../ai/gateway";
 import type { TextStyleName } from "./textStyles";
 
 /** `{ status: { from: "active", to: "closed" } }` */
@@ -263,6 +263,8 @@ export interface AgentContent {
   type?: string;
   /** What its owner has to be allowed for it to run. See PERMISSIONS in agents.ts. */
   permission?: string;
+  /** Another AI model than the one the company uses for agents. Counts for as long as the company allows it. */
+  model?: string;
   parameters?: AgentParameters;
 }
 
@@ -420,8 +422,13 @@ export type ProblemCode =
   | "not_possible"
   | "paused"
   | "ai_off"
+  | "ai_key"
+  | "ai_credit"
+  | "ai_model"
+  | "ai_busy"
   | "ai_failed"
   | "ai_limit"
+  | "ai_budget"
   | "internal";
 
 export interface RunProblem {
@@ -439,7 +446,7 @@ export interface StepAttempt {
   /** The receiver's answer, if there was one. */
   status?: number;
   answer?: string;
-  /** What the AI used for it: more than one entry when a second model had to help. */
+  /** What the AI used for it: more than one entry when it had to be asked again. */
   ai?: AiUse[];
   problem?: RunProblem;
 }

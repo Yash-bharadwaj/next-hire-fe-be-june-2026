@@ -1,7 +1,7 @@
 import type { RuleName } from "../access/rules";
+import { askAi, type AiUse, type Work } from "../ai/gateway";
+import { AiError, type AiProblem, type ObjectShape, type Shape } from "../ai/types";
 import { Candidate, Education, Experience, Job, Ticket } from "../models";
-import type { AiUse } from "../services/aiPrices";
-import { AI_IS_SET_UP, AIParsingError, askForJson, type JsonSchema } from "../services/aiParsingService";
 import { mayDo } from "./access";
 import { modulesOf, type ModuleKey } from "./catalogue";
 import { withoutPrivate } from "./context";
@@ -142,72 +142,69 @@ Judge people by their skills and experience for the job alone, never by age, gen
 Where you are asked for several points or questions, put each on a line of its own.
 Write plain text without markdown, in the language of the INSTRUCTIONS.`;
 
-export const MOST_TOKENS = 8192;
-
-const TYPES: Record<AgentAnswer["type"], JsonSchema> = {
-  text: { type: "STRING" },
-  number: { type: "NUMBER" },
-  yes_no: { type: "BOOLEAN" },
-  choice: { type: "STRING" },
-};
-
-const schemaOf = (answers: AgentAnswer[]): JsonSchema => ({
-  type: "OBJECT",
-  properties: Object.fromEntries(
-    answers.map(({ key, label, type, options, hint }) => [
-      key,
-      {
-        ...TYPES[type],
-        nullable: true,
-        description: [label, hint].filter(Boolean).join(": "),
-        ...(type === "choice" && { format: "enum", enum: options }),
-      },
-    ]),
+/** What an agent has to say, as the shape of its answer. */
+const shapeOf = (answers: AgentAnswer[]): ObjectShape => ({
+  type: "object",
+  fields: Object.fromEntries(
+    answers.map(({ key, label, type, options = [], hint }): [string, Shape] => {
+      const about = [label, hint].filter(Boolean).join(": ");
+      return [key, type === "choice" ? { type, options, about } : { type, about }];
+    }),
   ),
-  required: answers.map(({ key }) => key),
-  propertyOrdering: answers.map(({ key }) => key),
 });
 
-/** An answer as its field has it, or nothing when the AI gave something else. */
-const tidy = ({ type, options }: AgentAnswer, given: unknown): string | number | boolean | null => {
-  if (given === null || given === undefined || typeof given === "object") return null;
-  switch (type) {
-    case "number":
-      return String(given).trim() !== "" && Number.isFinite(Number(given)) ? Number(given) : null;
-    case "yes_no":
-      return typeof given === "boolean" ? given : null;
-    case "choice":
-      return options?.find((option) => option.toLowerCase() === String(given).trim().toLowerCase()) ?? null;
-    default:
-      return String(given).trim().slice(0, LONGEST_ANSWER) || null;
-  }
+const shorten = (value: unknown) => (typeof value === "string" ? value.slice(0, LONGEST_ANSWER) : value);
+
+/** What each problem means for the event that waits for the answer. */
+const PROBLEM_CODES: Partial<Record<AiProblem, ProblemCode>> = {
+  off: "ai_off",
+  feature_off: "ai_off",
+  no_key: "ai_off",
+  key_refused: "ai_key",
+  no_credit: "ai_credit",
+  no_model: "ai_model",
+  no_price: "ai_model",
+  busy: "ai_busy",
+  unreachable: "ai_busy",
+  limit: "ai_budget",
 };
 
-export type AgentReply = ({ values: Record<string, string | number | boolean | null> } | { problem: ProblemCode }) & {
+type Values = Record<string, string | number | boolean | null>;
+
+export type AgentReply = ({ values: Values } | { problem: ProblemCode }) & {
   /** What the AI used, also when it was of no use. */
   ai: AiUse[];
 };
 
-/** Lets the AI answer. Nothing it says does anything by itself. */
-export const askAgent = async (
-  { instructions, answers, parameters = {} }: AgentContent,
+/** Answers in the fields that are asked for, or throws an AiError. Nothing it says does anything by itself. */
+export const answerFields = async (
+  work: Pick<Work, "userId" | "feature" | "onUse">,
+  { instructions, answers, model, parameters = {} }: AgentContent,
   data: string,
-): Promise<AgentReply> => {
-  if (!AI_IS_SET_UP) return { problem: "ai_off", ai: [] };
+): Promise<Values> => {
+  const given = await askAi(
+    { ...work, model, longest: parameters.max_tokens },
+    {
+      rules: RULES,
+      text: `INSTRUCTIONS:\n${instructions}\n\nRECORD:\n${data}`,
+      shape: shapeOf(answers),
+      temperature: parameters.temperature,
+    },
+  );
+  const values = Object.fromEntries(Object.entries(given).map(([key, value]) => [key, shorten(value)])) as Values;
+  // An answer without anything in it is of no use to what comes after.
+  if (Object.values(values).every((value) => value === null)) throw new AiError("unusable");
+  return values;
+};
+
+/** Lets an agent of this person answer, for an event that goes on with it. */
+export const askAgent = async (userId: string, content: AgentContent, data: string): Promise<AgentReply> => {
   const ai: AiUse[] = [];
   try {
-    const given = await askForJson(`INSTRUCTIONS:\n${instructions}\n\nRECORD:\n${data}`, {
-      rules: RULES,
-      schema: schemaOf(answers),
-      onUse: (use) => ai.push(use),
-      maxOutputTokens: parameters.max_tokens ?? MOST_TOKENS,
-      temperature: parameters.temperature,
-    });
-    const values = Object.fromEntries(answers.map((answer) => [answer.key, tidy(answer, given[answer.key])]));
-    // An answer without anything in it is of no use to what comes after.
-    return Object.values(values).some((value) => value !== null) ? { values, ai } : { problem: "ai_failed", ai };
+    const values = await answerFields({ userId, feature: "agents", onUse: (use) => ai.push(use) }, content, data);
+    return { values, ai };
   } catch (error) {
-    if (error instanceof AIParsingError) return { problem: "ai_failed", ai };
+    if (error instanceof AiError) return { problem: PROBLEM_CODES[error.problem] ?? "ai_failed", ai };
     throw error;
   }
 };

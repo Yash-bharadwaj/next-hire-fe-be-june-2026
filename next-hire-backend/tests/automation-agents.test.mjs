@@ -12,8 +12,9 @@ const ai = createServer((request, reply) => {
   request.on("data", (part) => (body += part));
   request.on("end", () => {
     const question = JSON.parse(body);
-    // The app also asks it about new jobs, which is not what is tested here.
-    if (!question.systemInstruction) return reply.writeHead(404).end();
+    // The app also asks it about new jobs and candidates, which is not what is tested here.
+    const isAgent = question.systemInstruction?.parts[0].text.startsWith("You work for a recruiter");
+    if (!isAgent) return reply.writeHead(404).end();
     asked.push(question);
     const answer = say(question);
     if (!answer) return reply.writeHead(400).end("no");
@@ -182,7 +183,7 @@ test("an answer that is no answer is tried again, then left for a person", async
   let tries = 0;
   say = () => {
     tries += 1;
-    return { fit: "Perhaps", score: "many", summary: "", invite: "yes" };
+    return { fit: "Perhaps", score: "many", summary: "", invite: "perhaps" };
   };
   const agent = await save(screening());
   const automation = await automate([
@@ -328,7 +329,8 @@ test("an agent has a type, a permission and settings of its own", async () => {
   await apply("With settings");
   await runOf(automation, "done");
   const { temperature, maxOutputTokens } = asked[0].generationConfig;
-  assert.deepEqual([temperature, maxOutputTokens], [0.7, 1000]);
+  // 1000 for the answer itself, and what a model that thinks first gets on top.
+  assert.deepEqual([temperature, maxOutputTokens], [0.7, 1000 + 4096]);
 
   const resultsNow = async () =>
     (await get(recruiter, "/automation-templates")).templates.find(({ id }) => id === agent.id).results;

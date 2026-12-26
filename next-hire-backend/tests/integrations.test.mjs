@@ -88,9 +88,10 @@ test("the address has to belong to the integration", async () => {
 });
 
 test("a service that is not set up says so", async () => {
-  assert.equal((await find("gemini")).accounts[0].state, "off");
-  const { test: result } = await get(recruiter, "/integrations/gemini/test", post());
-  assert.equal(result.problem.code, "ai_off");
+  assert.equal((await find("email")).accounts[0].state, "off");
+  const { test: result } = await get(recruiter, "/integrations/email/test", post());
+  assert.equal(result.problem.code, "email_off");
+  assert.equal(await find("gemini"), undefined, "AI has a page of its own");
   assert.equal((await call(recruiter, "/integrations/zapier/test", post())).status, 400);
 });
 

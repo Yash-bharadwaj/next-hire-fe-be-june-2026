@@ -3,14 +3,14 @@ import type { StopLink } from "../automations/documents/html";
 import { layOutEmail } from "../automations/documents/email";
 import { toPlainText } from "../automations/documents/text";
 import { maySee, contextFor } from "../automations/access";
-import { askAgent, readFor } from "../automations/agents";
+import { answerFields, readFor } from "../automations/agents";
 import { buildContext } from "../automations/context";
 import { labelOf, MODULES, plainFields, type ModuleKey } from "../automations/catalogue";
 import { findTeamMember } from "../automations/people";
 import { explain } from "../automations/problems";
 import { stopUrl } from "../automations/stopEmails";
 import { fillTemplate, findTemplate } from "../automations/templates";
-import type { AgentContent, FilledDocument, TemplateContent } from "../automations/types";
+import type { FilledDocument, TemplateContent } from "../automations/types";
 import { createError } from "../middleware/errorHandler";
 import { Candidate, Interview, Job, Placement, SentEmail, Submission, User } from "../models";
 import type { EmailSource } from "../models/SentEmail";
@@ -166,7 +166,23 @@ WISH says what the recruiter wants to say. It decides the content and the langua
 Keep it short, friendly and professional. Begin with a greeting that uses the first name.
 End with a polite closing and the name of the recruiter, if you know it. Leave no placeholders such as [Name].`;
 
-/** Lets the AI write a first version from a few words. The recruiter reads it before it goes anywhere. */
+/** The first version of an email, from a few words. `record` is what the AI may know, as `readFor` tells it. */
+export const writeEmail = async (userId: string, sender: string | undefined, wish: string, record: string) => {
+  const { subject, text } = await answerFields(
+    { userId, feature: "emails" },
+    {
+      instructions: `${WRITER}\n\nRECRUITER: ${sender ?? "not known"}\nWISH: ${wish}`,
+      answers: [
+        { key: "subject", label: "Subject", type: "text", hint: "At most 10 words" },
+        { key: "text", label: "Text of the email", type: "text", hint: "With an empty line between paragraphs" },
+      ],
+    },
+    record,
+  );
+  return { subject: String(subject ?? ""), text: String(text ?? "") };
+};
+
+/** Lets the AI write to a candidate. The recruiter reads it before it goes anywhere. */
 export const writeWithAi = async (userId: string, about: Subject, wish: string) => {
   await checkSubmission(userId, about);
   const module = about.submissionId ? "submission" : "candidate";
@@ -176,17 +192,7 @@ export const writeWithAi = async (userId: string, about: Subject, wish: string) 
   const snapshot = plainFields(module, (name) => record.get(name));
   const context = await contextFor(userId, await buildContext(module, recordId, snapshot, {}));
   const sender = await findTeamMember(userId);
-  const content: AgentContent = {
-    instructions: `${WRITER}\n\nRECRUITER: ${sender?.name ?? "not known"}\nWISH: ${wish}`,
-    answers: [
-      { key: "subject", label: "Subject", type: "text", hint: "At most 10 words" },
-      { key: "text", label: "Text of the email", type: "text", hint: "With an empty line between paragraphs" },
-    ],
-  };
-  const reply = await askAgent(content, await readFor(content, module, context));
-  if ("problem" in reply)
-    throw createError(explain({ code: reply.problem })!.title, reply.problem === "ai_off" ? 409 : 502);
-  return { subject: String(reply.values.subject ?? ""), text: String(reply.values.text ?? "") };
+  return writeEmail(userId, sender?.name, wish, await readFor({ instructions: "", answers: [] }, module, context));
 };
 
 const writtenToday = (ownerId: string) =>

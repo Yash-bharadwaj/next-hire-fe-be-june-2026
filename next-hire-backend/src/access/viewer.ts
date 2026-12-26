@@ -1,5 +1,6 @@
 import { Op, QueryTypes } from "sequelize";
-import { Recruiter, sequelize, TeamRole, User } from "../models";
+import { Company, Recruiter, sequelize, TeamRole, User } from "../models";
+import { companyFor } from "../services/companies";
 import { PERMISSION_KEYS, type PermissionKey } from "./permissionList";
 
 export type Role = User["role"];
@@ -12,6 +13,8 @@ export interface Viewer {
   permissions: ReadonlySet<PermissionKey>;
   /** The role that always allows everything. */
   isAdministrator: boolean;
+  /** The company they belong to. Null for everyone outside the team. */
+  company: Pick<Company, "id" | "name" | "is_host"> | null;
   /** The people whose work is theirs too, themselves included. Null: everyone's. */
   team: readonly string[] | null;
   /** Confidential jobs that others are working on. To this person they don't exist. */
@@ -24,8 +27,11 @@ export interface Viewer {
 export const viewerInclude = () => ({
   model: Recruiter,
   as: "recruiterProfile",
-  attributes: ["id", "role_id"],
-  include: [{ model: TeamRole, as: "teamRole" }],
+  attributes: ["id", "user_id", "role_id", "company_id", "company_name", "first_name", "last_name"],
+  include: [
+    { model: TeamRole, as: "teamRole" },
+    { model: Company, as: "company" },
+  ],
 });
 
 /** Someone and everybody below them, however far down. */
@@ -66,6 +72,21 @@ const findHiddenJobs = async (userId: string, role: Role): Promise<Set<string>> 
 const findJoinedJobs = (team: readonly string[]) =>
   findIds("SELECT DISTINCT job_id AS id FROM job_team_members WHERE user_id IN (:team)", { team });
 
+/**
+ * What someone's role allows, and what follows from their company: whoever
+ * signed it up looks after its AI, and only the company that runs the app sees
+ * the others.
+ */
+const permissionsOf = (userId: string, role: TeamRole | null, company: Company | null): Set<PermissionKey> => {
+  // An administrator also has those that came with an update after the role was made.
+  const permissions = new Set(
+    role?.is_administrator ? PERMISSION_KEYS : ((role?.permissions ?? []) as PermissionKey[]),
+  );
+  if (company && !company.is_host && company.owner_id === userId) permissions.add("ai.manage");
+  if (!company?.is_host) permissions.delete("companies.manage");
+  return permissions;
+};
+
 /** Load the account with viewerInclude. */
 export const viewerOf = async (user: User): Promise<Viewer> => {
   const { id: userId, role } = user;
@@ -74,6 +95,7 @@ export const viewerOf = async (user: User): Promise<Viewer> => {
       ? (user.recruiterProfile?.teamRole ?? (await TeamRole.findOne({ where: { is_default: true } })))
       : null;
   const team = teamRole?.reach === "all" ? null : teamRole?.reach === "team" ? await teamBelow(userId) : [userId];
+  const company = role === "recruiter" && user.recruiterProfile ? await companyFor(user.recruiterProfile) : null;
   const [hiddenJobs, joinedJobs] = await Promise.all([
     teamRole?.is_administrator ? new Set<string>() : findHiddenJobs(userId, role),
     // Whoever sees everyone's work sees these anyway.
@@ -83,10 +105,8 @@ export const viewerOf = async (user: User): Promise<Viewer> => {
     userId,
     role,
     isAdministrator: !!teamRole?.is_administrator,
-    // Also those that came with an update after the role was made.
-    permissions: new Set(
-      teamRole?.is_administrator ? PERMISSION_KEYS : ((teamRole?.permissions ?? []) as PermissionKey[]),
-    ),
+    permissions: permissionsOf(userId, teamRole, company),
+    company,
     team,
     hiddenJobs,
     joinedJobs,

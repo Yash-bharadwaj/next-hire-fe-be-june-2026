@@ -11,7 +11,6 @@ import {
   IncomingMessage,
   Interview,
 } from "../models";
-import { AI_IS_SET_UP } from "../services/aiParsingService";
 import { findAccount, isSignedIn } from "../services/calendar/accounts";
 import { isGoogleSetUp } from "../services/calendar/google";
 import { findLink } from "../services/calendar/link";
@@ -208,7 +207,6 @@ const describeAccount = (
 });
 
 export const SERVICES: Record<string, { isSetUp: () => boolean; kind: ActionKind }> = {
-  gemini: { isSetUp: () => AI_IS_SET_UP, kind: "agent" },
   email: { isSetUp: canSendEmail, kind: "email" },
 };
 

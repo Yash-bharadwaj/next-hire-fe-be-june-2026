@@ -1,4 +1,4 @@
-import { AutomationConnection, CalendarAccount, CalendarLink, IncomingAddress } from "../models";
+import { AiKey, AutomationConnection, CalendarAccount, CalendarLink, IncomingAddress } from "../models";
 import { logger } from "../utils/logger";
 import { encrypt, isOldAddress, openAddress, readOldSecret } from "./secrets";
 
@@ -41,6 +41,10 @@ export const renewSecrets = async () => {
   for (const account of await CalendarAccount.findAll()) {
     const refresh_token = account.refresh_token ? renew(account.refresh_token) : undefined;
     if (refresh_token) await account.update({ refresh_token });
+  }
+  for (const aiKey of await AiKey.findAll()) {
+    const secret = renew(aiKey.secret);
+    if (secret) await aiKey.update({ secret });
   }
   if (count) logger.info(`Encrypted ${count} stored secrets again`);
 };

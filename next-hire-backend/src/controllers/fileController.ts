@@ -3,7 +3,7 @@ import { asyncHandler, createError } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
 import { getFileUrl, isExternalUrl, readDocumentBuffer, toStoredKey } from "../services/storageService";
 import { canAccessFile } from "../services/fileAccessService";
-import { extractTextFromBuffer, UnreadableFileError } from "../services/aiParsingService";
+import { extractTextFromBuffer, UnreadableFileError } from "../services/documentText";
 
 // Stored document keys/paths can go stale (S3 presigned URLs expire after an
 // hour; old code paths also sometimes stored a bare relative path). Rather

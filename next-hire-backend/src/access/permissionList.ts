@@ -34,7 +34,9 @@ export type PermissionKey =
   | "reports.view"
   | "events.use"
   | "users.manage"
-  | "roles.manage";
+  | "roles.manage"
+  | "ai.manage"
+  | "companies.manage";
 
 /**
  * Everything a role can allow, in the order in which it is shown. Each entry is
@@ -195,6 +197,18 @@ export const PERMISSIONS: Record<PermissionKey, Permission> = {
     description: "Create roles and choose what they allow",
     rules: ["role.manage"],
   },
+  "ai.manage": {
+    group: "Administration",
+    label: "Manage AI Models",
+    description: "Add API keys, choose which AI model does what, set limits and see what it costs",
+    rules: ["ai.manage"],
+  },
+  "companies.manage": {
+    group: "Administration",
+    label: "Manage Companies",
+    description: "See which companies use the app, who owns them and whether they may use our AI key",
+    rules: ["company.manage"],
+  },
 };
 
 export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as PermissionKey[];
@@ -225,7 +239,7 @@ interface ReadyRole {
   is_administrator?: boolean;
 }
 
-/** The rights over people and roles, which nobody can give who doesn't hold them. */
+/** The rights over people, roles, companies and what AI costs, which nobody can give who doesn't hold them. */
 export const ADMINISTRATION = PERMISSION_KEYS.filter((key) => PERMISSIONS[key].group === "Administration");
 const RECRUITING = PERMISSION_KEYS.filter((key) => !ADMINISTRATION.includes(key));
 

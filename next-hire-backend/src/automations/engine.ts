@@ -21,6 +21,8 @@ import { buildContext, checkConditions, withTiming } from "./context";
 import { canPass, isSkip } from "./problems";
 import type { SampleEvent } from "./sample";
 import { fetchDue } from "./fetching";
+import { closeLostUsage, removeOldUsage } from "../ai/limits";
+import { prepareDue } from "../ai/searchData";
 import { syncDue } from "../services/calendar/interviews";
 import { forEachDue, type TimedStart } from "./timers";
 import { awaitsAnswer, connectionIdOf, TIME_UNITS, type Action, type AutomationContext } from "./types";
@@ -424,6 +426,7 @@ const removeOld = async () => {
   await AutomationEvent.destroy({ where: { ...old, id: { [Op.notIn]: inUse } } });
   await IncomingMessage.destroy({ where: old });
   await Notification.destroy({ where: old });
+  await removeOldUsage();
 };
 
 let isStarted = false;
@@ -433,6 +436,7 @@ let lookTimer: NodeJS.Timeout | undefined;
 let lastCleanUp = 0;
 let lastLookAtTime = 0;
 let lastCalendarSync = 0;
+let lastCareForAi = 0;
 
 const workUntilDone = async () => {
   do isWokenAgain = false;
@@ -446,6 +450,14 @@ const syncCalendars = async () => {
   await syncDue();
 };
 
+/** What the AI needs from time to time: search data of new and changed candidates, and its books in order. */
+const lookAfterAi = async () => {
+  if (Date.now() - lastCareForAi < LOOK_AT_TIME_EVERY) return;
+  lastCareForAi = Date.now();
+  await closeLostUsage();
+  await prepareDue();
+};
+
 const lookForWork = async () => {
   try {
     if (Date.now() - lastLookAtTime > LOOK_AT_TIME_EVERY) {
@@ -453,7 +465,7 @@ const lookForWork = async () => {
       await forEachDue(startTimed);
     }
     // The others don't wait for a slow system. What it brings starts automations too.
-    const fetching = Promise.all([fetchDue(), syncCalendars()]);
+    const fetching = Promise.all([fetchDue(), syncCalendars(), lookAfterAi()]);
     await workUntilDone();
     await fetching;
     await workUntilDone();

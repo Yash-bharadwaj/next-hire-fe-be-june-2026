@@ -169,7 +169,11 @@ export const signup = asyncHandler(async (req: Request, res: Response) => {
       await Candidate.create({ ...profile, created_by: created.id, first_name, last_name, phone }, { transaction });
     } else if (role === "recruiter") {
       const usual = await TeamRole.findOne({ where: { is_default: true }, attributes: ["id"], transaction });
-      await Recruiter.create({ ...profile, first_name, last_name, role_id: usual?.id }, { transaction });
+      // Their company itself is made when they first come in, once the address is known to be theirs.
+      await Recruiter.create(
+        { ...profile, first_name, last_name, company_name: company_name || undefined, role_id: usual?.id },
+        { transaction },
+      );
     } else if (role === "vendor") {
       await Vendor.create(
         {

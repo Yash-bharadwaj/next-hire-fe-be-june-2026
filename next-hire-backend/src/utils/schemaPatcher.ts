@@ -1,7 +1,7 @@
 import { DataType, DataTypes, Model, ModelStatic, QueryTypes } from "sequelize";
 import { CandidateSkill, sequelize, Submission } from "../models";
 import { logger } from "./logger";
-import { EMBEDDING_DIMENSIONS } from "../services/aiParsingService";
+import { SEARCH_SIZE } from "../ai/providers/searchSize";
 
 /**
  * Used only by the migrations in src/migrations. Don't add to this file: write
@@ -199,9 +199,7 @@ export const ensurePgVectorSupport = async () => {
     await sequelize.query("CREATE EXTENSION IF NOT EXISTS vector");
 
     for (const table of ["candidates", "jobs"]) {
-      await sequelize.query(
-        `ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS embedding_vector vector(${EMBEDDING_DIMENSIONS})`,
-      );
+      await sequelize.query(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS embedding_vector vector(${SEARCH_SIZE})`);
       await sequelize.query(
         `CREATE INDEX IF NOT EXISTS ${table}_embedding_idx ON ${table} USING hnsw (embedding_vector vector_cosine_ops)`,
       );

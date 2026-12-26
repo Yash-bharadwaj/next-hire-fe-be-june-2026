@@ -233,7 +233,7 @@ const tryAgent = async (req: AuthRequest, module: ModuleKey, content: AgentConte
   if (!(await mayUseAi(req.user!.userId))) {
     throw createError("That's a lot of AI requests at once. Please wait 15 minutes and try again.", 429);
   }
-  const reply = await askAgent(content, data);
+  const reply = await askAgent(req.user!.userId, content, data);
   return {
     record: labelOf(module, context),
     data,

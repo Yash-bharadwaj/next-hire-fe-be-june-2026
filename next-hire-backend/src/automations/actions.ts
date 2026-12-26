@@ -500,7 +500,7 @@ const startAgent = async (action: AgentAction, work: Work): Promise<Done | PutOf
   if (needsYes(work)) return { hold: "to_approve", request };
   if ((await doneToday(owner, "agent")) >= answersPerDay()) return { ...notDone("ai_limit"), request };
   const start = Date.now();
-  const reply = await askAgent(content, data);
+  const reply = await askAgent(owner, content, data);
   const attempt = { at: new Date(start).toISOString(), ms: Date.now() - start, ai: reply.ai };
   if ("problem" in reply) return { attempt: { ...attempt, problem: { code: reply.problem } }, request };
   const answers = answersInWords(content.answers, reply.values);

@@ -61,7 +61,8 @@ test("another recruiter sees nothing of the demo recruiter's work", async () => 
   assert.equal((await get(other, "/submissions")).pagination.totalItems, 0);
   assert.equal((await get(other, "/dashboard/stats")).overview.totalJobs, 0);
   assert.equal((await call(other, `/candidate-search/match/${job.id}`)).status, 403);
-  assert.equal((await call(recruiter, `/candidate-search/match/${job.id}`)).status, 200);
+  // Allowed, and only stopped by the missing AI key.
+  assert.equal((await call(recruiter, `/candidate-search/match/${job.id}`)).status, 409);
 });
 
 test("a candidate can change the notes of their own interview only", async () => {

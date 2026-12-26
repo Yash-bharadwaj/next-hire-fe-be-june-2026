@@ -1,3 +1,5 @@
+import { modelsForAgents } from "../ai/choices";
+import { companyOf } from "../services/companies";
 import { connectionStates } from "../automations/integrationStates";
 import { isDeepStrictEqual } from "node:util";
 import { Response } from "express";
@@ -24,7 +26,6 @@ import { createWithVersion, deleteWithVersions, updateWithVersion, versionsOf } 
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { Automation, AutomationConnection, AutomationEventType, AutomationRun } from "../models";
-import { AI_IS_SET_UP } from "../services/aiParsingService";
 import { canSendEmail } from "../utils/email";
 import { userNames } from "../utils/userNames";
 import { loadRun } from "./automationRunController";
@@ -35,6 +36,7 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
     where: { created_by: req.user!.userId },
     order: [["created_at", "ASC"]],
   });
+  const agentModels = await modelsForAgents(await companyOf(req.user!.userId));
   res.json({
     success: true,
     data: {
@@ -51,7 +53,9 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
         can_email_candidate: canEmailCandidate(event.module),
       })),
       can_send_email: canSendEmail(),
-      can_use_ai: AI_IS_SET_UP,
+      can_use_ai: agentModels.length > 0,
+      /** The model that agents use, first, and those that their owners may choose instead. */
+      agent_models: agentModels,
       /** Longer texts that an AI agent can be allowed to read. */
       readings: READINGS.map(({ key, module, label }) => ({ key, module, label })),
       /** What an AI agent can ask of its owner before it runs. */

@@ -1,5 +1,6 @@
 import { Automation, AutomationRun, AutomationStep } from "../models";
-import { AI_IS_SET_UP } from "../services/aiParsingService";
+import { isReady } from "../ai/choices";
+import { companyOf } from "../services/companies";
 import { canSendEmail } from "../utils/email";
 import { keptBy, namesOf, perform, type Work } from "./actions";
 import { eventsIn, findEvent, labelOf } from "./catalogue";
@@ -52,7 +53,9 @@ const simulateAction = async (action: Action, position: number, work: Omit<Work,
   const { request } = result;
   const isOff =
     (action.kind === "email" && !canSendEmail() && ("email_off" as const)) ||
-    (action.kind === "agent" && !AI_IS_SET_UP && ("ai_off" as const));
+    (action.kind === "agent" &&
+      !(await isReady(await companyOf(work.automation.created_by), "agents")) &&
+      ("ai_off" as const));
   const problem = "attempt" in result ? result.attempt.problem : isOff ? { code: isOff } : undefined;
   const statusOf = (code?: ProblemCode) => (code ? (isSkip({ code }) ? "skipped" : "failed") : "planned");
   return {

@@ -4,6 +4,7 @@ dotenv.config();
 import bcrypt from "bcrypt";
 import { User, Candidate, Recruiter, Vendor, Job, Submission, Interview, Placement, TeamRole } from "../models";
 import { runMigrations } from "../migrations";
+import { hostCompany } from "../services/companies";
 import { logger } from "../utils/logger";
 
 const DEFAULT_PASSWORD = "Password@123";
@@ -35,10 +36,12 @@ async function main() {
   const vendorUser = await upsertUser("vendor_demo@next-hire.com", "vendor");
 
   const usual = await TeamRole.findOne({ where: { is_default: true }, rejectOnEmpty: true });
+  const { id: company_id } = await hostCompany();
   await Recruiter.findOrCreate({
     where: { user_id: recruiterUser.id },
     defaults: {
       role_id: usual.id,
+      company_id,
       user_id: recruiterUser.id,
       first_name: "Rita",
       last_name: "Recruiter",
@@ -52,7 +55,7 @@ async function main() {
     const { id: user_id } = await upsertUser("administrator_demo@next-hire.com", "recruiter");
     await Recruiter.findOrCreate({
       where: { user_id },
-      defaults: { user_id, role_id: administrator.id, first_name: "Asha", last_name: "Administrator" },
+      defaults: { user_id, company_id, role_id: administrator.id, first_name: "Asha", last_name: "Administrator" },
     });
   }
 

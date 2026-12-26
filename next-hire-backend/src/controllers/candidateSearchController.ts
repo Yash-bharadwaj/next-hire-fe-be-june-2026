@@ -1,6 +1,6 @@
 import { mapLimited } from "../utils/mapLimited";
 import { Response } from "express";
-import { Includeable, Op, QueryTypes, WhereOptions, literal } from "sequelize";
+import { Includeable, Op, QueryTypes, literal } from "sequelize";
 import { createCandidateFor, unknownPassword } from "../services/newRecords";
 import fs from "fs/promises";
 import {
@@ -21,18 +21,13 @@ import { createError, asyncHandler } from "../middleware/errorHandler";
 import { jobStaffScope } from "../utils/jobPermissions";
 import { AuthRequest } from "../middleware/auth";
 import { logger } from "../utils/logger";
-import {
-  extractText,
-  getEmbedding,
-  parseResume,
-  parseFlexibleDate,
-  ParsedResume,
-  SkillCategory,
-  UnreadableFileError,
-  AIParsingError,
-  scoreJobFit,
-} from "../services/aiParsingService";
-import { persistEmbedding, findTopMatches, MatchResult } from "../services/embeddingService";
+import { findByText, findForJob, prepareNewCandidate, searcherOf, type Matches } from "../ai/searchData";
+import { AiError } from "../ai/types";
+import { aboutCandidate, aboutJob, skillNamesOf, type CandidateProfile } from "../ai/work/profiles";
+import { parseResume, type ParsedResume, type SkillCategory } from "../ai/work/resumes";
+import { scoreFit } from "../ai/work/scoring";
+import { extractText, UnreadableFileError } from "../services/documentText";
+import { parseFlexibleDate } from "../utils/flexibleDate";
 import { addResume, deleteResume, listResumes } from "../services/resumeService";
 import { deleteCandidateRecords } from "../services/candidateDeletion";
 import { uploadDocument } from "../services/storageService";
@@ -42,7 +37,6 @@ import { runInBackground } from "../utils/background";
 import { normalizeNotesHistory } from "../utils/notesAndAttachments";
 import { countSubmissionsBy } from "../utils/submissionCounts";
 import type { Conditions, CountRow } from "../types/records";
-import type { CandidateAttributes } from "../models/Candidate";
 import { knownTo } from "../access/viewer";
 import { listFieldsFor, maySeePay } from "../access/payFields";
 
@@ -464,7 +458,7 @@ export const getCandidateStats = asyncHandler(async (req: AuthRequest, res: Resp
 // Create a new candidate profile (by recruiter)
 export const createCandidate = asyncHandler(async (req: AuthRequest, res: Response) => {
   const candidate = await createCandidateFor(req.user!.userId, req.body);
-  runInBackground("prepare candidate for AI search", () => embedCandidates({ id: candidate.id }));
+  runInBackground("prepare candidate for AI search", () => prepareNewCandidate(req.user!.userId, candidate.id));
 
   const created = await Candidate.findByPk(candidate.id, {
     include: [{ model: User, as: "user", attributes: ["id", "email", "status", "created_at"] }],
@@ -498,32 +492,6 @@ export const deleteCandidate = asyncHandler(async (req: AuthRequest, res: Respon
   });
 });
 
-const buildCandidateEmbeddingText = (parsed: ParsedResume): string => {
-  const experienceText = parsed.experience
-    .map((exp) => [exp.title, exp.employer].filter(Boolean).join(" at "))
-    .filter((s) => s.length > 0)
-    .join(", ");
-
-  const educationText = parsed.education
-    .map((edu) => [edu.degree, edu.field, edu.institution].filter(Boolean).join(" "))
-    .filter((s) => s.length > 0)
-    .join(", ");
-
-  return [
-    parsed.name,
-    parsed.current_job_title,
-    parsed.current_employer,
-    parsed.location,
-    parsed.summary,
-    parsed.skills.map((s) => s.name).join(", "),
-    parsed.certifications.join(", "),
-    experienceText,
-    educationText,
-  ]
-    .filter((part): part is string => !!part && part.trim().length > 0)
-    .join(". ");
-};
-
 // Upload + AI-parse a resume and create a full candidate record from it (recruiter-only)
 export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthRequest, res: Response) => {
   if (!req.file) {
@@ -546,12 +514,9 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
 
   let parsed: ParsedResume;
   try {
-    parsed = await parseResume(text);
+    parsed = await parseResume(req.user!.userId, text);
   } catch (error) {
     await cleanupTempFile();
-    if (error instanceof AIParsingError) {
-      throw createError(error.message, 502);
-    }
     throw error;
   }
 
@@ -754,10 +719,7 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
   });
 
   logger.info(`Recruiter ${req.user?.userId} created candidate ${email} via resume parsing`);
-  runInBackground("prepare candidate for AI search", async () => {
-    const embedding = await getEmbedding(buildCandidateEmbeddingText(parsed));
-    if (created) await persistEmbedding(created, "candidates", embedding);
-  });
+  runInBackground("prepare candidate for AI search", () => prepareNewCandidate(req.user!.userId, candidateId));
 
   res.status(201).json({
     success: true,
@@ -769,21 +731,6 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
     },
   });
 });
-
-// Gemini's text embeddings have a high "noise floor": two completely
-// unrelated profiles (e.g. a hotel GM vs. a Full Stack AI Engineer role)
-// still land around cosine similarity ~0.45-0.55, while genuinely close
-// profiles land around ~0.8-0.9. Showing the raw cosine value as a "% match"
-// makes unrelated candidates look like a coin-flip match. Rescale the
-// observed range onto 0-100% so the floor reads as ~0% and only profiles
-// that are actually semantically close score highly.
-const SEMANTIC_SIMILARITY_FLOOR = 0.5;
-const SEMANTIC_SIMILARITY_CEIL = 0.9;
-
-const rescaleSemanticScore = (cosineSimilarity: number): number => {
-  const clamped = Math.min(Math.max(cosineSimilarity, SEMANTIC_SIMILARITY_FLOOR), SEMANTIC_SIMILARITY_CEIL);
-  return (clamped - SEMANTIC_SIMILARITY_FLOOR) / (SEMANTIC_SIMILARITY_CEIL - SEMANTIC_SIMILARITY_FLOOR);
-};
 
 // Fraction of the job's required+preferred skills the candidate actually
 // lists (case-insensitive exact match). Grounds the score in concrete,
@@ -860,186 +807,75 @@ const keywordOverlapScore = (queryText: string, profileText: string): number => 
   return matched / keywords.length;
 };
 
-/** What the scoring reads of a candidate, as a record or as plain data. */
-export type CandidateProfile = Partial<CandidateAttributes> &
-  Pick<Candidate, "candidateSkills" | "experiences" | "education">;
-
-/** Skills kept as records, or the plain list of older profiles. */
-export const skillNamesOf = (candidate?: CandidateProfile | null): string[] =>
-  candidate?.candidateSkills?.length
-    ? candidate.candidateSkills.map((skill) => skill.skill_name)
-    : candidate?.skills || [];
-
 type ScoredCandidate = CandidateProfile & { matchScore: number; matchReasoning?: string };
 
-// Build a compact natural-language summary of a scored candidate's profile
-// for the LLM fit-scoring prompt.
-export const buildCandidateProfileText = (json: CandidateProfile): string => {
-  const skills = skillNamesOf(json);
-  const latestExperience = json.experiences?.[0];
-  const latestEducation = json.education?.[0];
+/** How many of the closest candidates an AI judges, one question each. The others keep the simple score. */
+const JUDGED = 8;
+/** More at once makes the AI service refuse some of them. */
+const JUDGED_AT_ONCE = 4;
+const MOST_MATCHES = 50;
 
-  return [
-    [json.first_name, json.last_name].filter(Boolean).join(" "),
-    latestExperience ? [latestExperience.job_title, latestExperience.company_name].filter(Boolean).join(" at ") : null,
-    json.experience_years ? `${json.experience_years} years of professional experience` : null,
-    json.bio,
-    skills.length ? `Skills: ${skills.join(", ")}` : null,
-    latestEducation ? [latestEducation.degree, latestEducation.field_of_study].filter(Boolean).join(" in ") : null,
-    json.location,
-  ]
-    .filter((part): part is string => !!part && String(part).trim().length > 0)
-    .join(". ");
-};
+/** Said where the AI could not judge someone, so that a low number isn't taken for its opinion. */
+const NOT_JUDGED = "Not judged by AI. This score only compares the words and skills of the profile.";
 
-// Only the top few embedding-ranked candidates are re-scored by the LLM
-// (one Gemini call each, run in parallel) - this keeps latency/cost bounded
-// while still giving the final ranking real AI judgment for the candidates
-// that matter most.
-const AI_RERANK_LIMIT = 8;
-// More at once makes the AI service refuse some of them.
-const AI_PARALLEL_REQUESTS = 4;
+interface Wanted {
+  /** What the AI compares each candidate with. */
+  text: string;
+  /** For a job: the skills that it asks for. */
+  skills?: string[];
+  /** Whether it matters where someone lives. For a job it isn't for the AI to judge. */
+  withPlace?: boolean;
+}
 
-// Load Candidate+User (+experience/education/skills) records for matched IDs,
-// preserving the score-sorted order from findTopMatches and attaching
-// matchScore (+ matchReasoning when AI reranking ran).
-//
-// Scoring is two-stage:
-// 1. A fast, deterministic score blends rescaled embedding similarity with
-//    concrete skill overlap (when `jobSkills` is given) - used to pick which
-//    candidates are worth an AI call, and as the fallback if AI is
-//    unavailable.
-// 2. The top `AI_RERANK_LIMIT` candidates are re-scored by Gemini
-//    (`scoreJobFit`), which reasons over the actual job/query text and the
-//    candidate's profile - this becomes the final matchScore shown to
-//    recruiters.
-const loadScoredCandidates = async (
-  matches: MatchResult[],
-  options: { jobSkills?: string[]; queryText?: string } = {},
-) => {
-  const { jobSkills, queryText } = options;
-  if (matches.length === 0) return [];
-
+/**
+ * The candidates with a score, the best first. Everyone gets a simple one, from
+ * how alike the texts are and which skills or words they share. The closest few
+ * are then judged by the AI, whose score counts more.
+ */
+const scoreMatches = async (userId: string, { matches }: Matches, { text, skills = [], withPlace }: Wanted) => {
   const candidates = await Candidate.findAll({
-    where: { id: { [Op.in]: matches.map((m) => m.id) } },
+    where: { id: matches.map(({ id }) => id) },
     include: candidateListIncludes(),
   });
+  const likeness = new Map(matches.map((match) => [match.id, match.likeness]));
+  const scored = candidates.map((candidate) => {
+    const profile: CandidateProfile = candidate.toJSON();
+    const alike = likeness.get(candidate.id) ?? 0;
+    const simple = skills.length
+      ? 0.7 * alike + 0.3 * skillOverlapScore(skills, skillNamesOf(profile))
+      : 0.4 * alike + 0.6 * keywordOverlapScore(text, aboutCandidate(profile, { withPlace }));
+    return { ...profile, matchScore: Math.round(simple * 100), matchReasoning: NOT_JUDGED } as ScoredCandidate;
+  });
+  const byScore = (one: ScoredCandidate, other: ScoredCandidate) => other.matchScore - one.matchScore;
+  scored.sort(byScore);
 
-  const candidateMap = new Map(candidates.map((c) => [c.id, c]));
-  const scoreMap = new Map(matches.map((m) => [m.id, m.score]));
-
-  const scored = matches
-    .map((m) => candidateMap.get(m.id))
-    .filter((c): c is Candidate => !!c)
-    .map((c) => {
-      const json: CandidateProfile = c.toJSON();
-      const semanticScore = rescaleSemanticScore(scoreMap.get(c.id) || 0);
-
-      let combinedScore = semanticScore;
-      if (jobSkills && jobSkills.length > 0) {
-        const overlapScore = skillOverlapScore(jobSkills, skillNamesOf(json));
-        combinedScore = 0.7 * semanticScore + 0.3 * overlapScore;
-      } else if (queryText) {
-        const overlapScore = keywordOverlapScore(queryText, buildCandidateProfileText(json));
-        combinedScore = 0.4 * semanticScore + 0.6 * overlapScore;
-      }
-
-      return { ...json, matchScore: Math.round(combinedScore * 100) } as ScoredCandidate;
-    })
-    .sort((a, b) => b.matchScore - a.matchScore);
-
-  if (queryText) {
-    const toRerank = scored.slice(0, AI_RERANK_LIMIT);
-    const aiScores = await mapLimited(toRerank, AI_PARALLEL_REQUESTS, (json) =>
-      scoreJobFit(queryText, buildCandidateProfileText(json)),
-    );
-
-    toRerank.forEach((json, i) => {
-      const ai = aiScores[i];
-      if (ai) {
-        json.matchScore = ai.score;
-        json.matchReasoning = ai.reasoning;
-      } else {
-        json.matchReasoning =
-          "AI reasoning is temporarily unavailable - this score reflects keyword and profile similarity only.";
-      }
-    });
-
-    scored.sort((a, b) => b.matchScore - a.matchScore);
-  }
-
-  return scored;
+  let isOver = false;
+  await mapLimited(scored.slice(0, JUDGED), JUDGED_AT_ONCE, async (candidate) => {
+    if (isOver) return;
+    try {
+      const { score, reasoning } = await scoreFit(userId, text, aboutCandidate(candidate, { withPlace }));
+      Object.assign(candidate, { matchScore: score, matchReasoning: reasoning });
+    } catch (error) {
+      if (!(error instanceof AiError)) throw error;
+      // The next one would be refused for the same reason.
+      isOver = !["refused", "unusable", "cut_off"].includes(error.problem);
+    }
+  });
+  return scored.sort(byScore);
 };
-
-const embedCandidates = async (where: WhereOptions, limit?: number): Promise<void> => {
-  const candidates = await Candidate.findAll({ where, include: candidateListIncludes(), limit });
-  await Promise.all(
-    candidates.map(async (candidate) => {
-      const text = buildCandidateProfileText(candidate.toJSON());
-      if (!text.trim()) return;
-      const vector = await getEmbedding(text);
-      if (vector) await persistEmbedding(candidate, "candidates", vector);
-    }),
-  );
-};
-
-// AI search can't find a candidate without a vector: those added before vectors
-// existed, or while the AI service was unavailable. Each AI search prepares a
-// few more of them for the next one, so nobody waits for it.
-const EMBEDDING_BACKFILL_LIMIT = 5;
-
-const backfillEmbeddingsInBackground = () =>
-  runInBackground("prepare candidates for AI search", () =>
-    embedCandidates({ embedding: null }, EMBEDDING_BACKFILL_LIMIT),
-  );
-
-export const buildJobEmbeddingText = (job: Job): string =>
-  [
-    job.title,
-    job.company_name,
-    job.location,
-    job.description,
-    (job.required_skills || []).join(", "),
-    (job.preferred_skills || []).join(", "),
-  ]
-    .filter((part): part is string => !!part && part.trim().length > 0)
-    .join(". ");
 
 // Rank candidates by semantic similarity to a job (recruiter-only)
 export const matchCandidatesForJob = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { jobId } = req.params;
-  const job = await Job.unscoped().findByPk(jobId);
+  const { userId } = req.user!;
+  const job = await Job.findByPk(req.params.jobId);
   if (!job) {
     throw createError("Job not found", 404);
   }
 
-  let queryVector = job.embedding ?? null;
-  if (!queryVector) {
-    queryVector = await getEmbedding(buildJobEmbeddingText(job));
-    if (queryVector) {
-      await persistEmbedding(job, "jobs", queryVector);
-    }
-  }
-
-  if (!queryVector) {
-    res.json({
-      success: true,
-      message: "AI matching is temporarily unavailable for this job.",
-      data: {
-        job: { id: job.id, job_id: job.job_id, title: job.title },
-        candidates: [],
-        skipped_count: 0,
-      },
-    });
-    return;
-  }
-
-  backfillEmbeddingsInBackground();
-  const { matches, skippedCount } = await findTopMatches("candidates", queryVector, 50);
-  const jobSkills = [...(job.required_skills || []), ...(job.preferred_skills || [])];
-  const candidates = await loadScoredCandidates(matches, {
-    jobSkills,
-    queryText: buildJobEmbeddingText(job),
+  const found = await findForJob(await searcherOf(userId), job, MOST_MATCHES);
+  const candidates = await scoreMatches(userId, found, {
+    text: aboutJob(job),
+    skills: [...(job.required_skills || []), ...(job.preferred_skills || [])],
   });
 
   res.json({
@@ -1047,30 +883,25 @@ export const matchCandidatesForJob = asyncHandler(async (req: AuthRequest, res: 
     data: {
       job: { id: job.id, job_id: job.job_id, title: job.title },
       candidates,
-      skipped_count: skippedCount,
+      skipped_count: found.skippedCount,
     },
   });
 });
 
 // Rank candidates by semantic similarity to free-form text (AI-prompt search box, recruiter-only)
 export const matchCandidatesByText = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { userId } = req.user!;
   const { text } = req.body;
   if (!text || typeof text !== "string" || !text.trim()) {
     throw createError("Search text is required", 400);
   }
 
-  const queryVector = await getEmbedding(text.trim());
-  if (!queryVector) {
-    throw createError("AI matching is temporarily unavailable. Please try again later.", 502);
-  }
-
-  backfillEmbeddingsInBackground();
-  const { matches, skippedCount } = await findTopMatches("candidates", queryVector, 50);
-  const candidates = await loadScoredCandidates(matches, { queryText: text.trim() });
+  const found = await findByText(await searcherOf(userId), text.trim(), MOST_MATCHES);
+  const candidates = await scoreMatches(userId, found, { text: text.trim(), withPlace: true });
 
   res.json({
     success: true,
-    data: { candidates, skipped_count: skippedCount },
+    data: { candidates, skipped_count: found.skippedCount },
   });
 });
 

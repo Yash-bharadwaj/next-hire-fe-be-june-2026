@@ -504,17 +504,6 @@ export const INTEGRATIONS: Integration[] = [
     ],
   },
   {
-    key: "gemini",
-    name: "Google Gemini",
-    category: "service",
-    icon: "sparkles",
-    tone: "blue",
-    description: "The AI behind the agents, the matching and the reading of resumes.",
-    by: "server",
-    steps: ["Whoever runs the app sets its key on the server."],
-    test: "Asks the AI one very short question.",
-  },
-  {
     key: "email",
     name: "Email",
     category: "service",

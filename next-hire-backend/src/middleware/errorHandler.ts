@@ -1,15 +1,12 @@
 import { Request, Response, NextFunction } from "express";
+import { toAppError } from "../ai/problems";
+import { AiError } from "../ai/types";
+import { createError, type AppError } from "../utils/appError";
 import { loggedUrl } from "../utils/loggedUrl";
 import { logger } from "../utils/logger";
 
-export interface AppError extends Error {
-  statusCode?: number;
-  isOperational?: boolean;
-  /** What the database itself said. */
-  original?: { code?: string };
-}
-
-export const errorHandler = (err: AppError, req: Request, res: Response, _next: NextFunction): void => {
+export const errorHandler = (given: AppError, req: Request, res: Response, _next: NextFunction): void => {
+  const err = given instanceof AiError ? toAppError(given) : given;
   let { statusCode = 500, message } = err;
 
   // Sequelize validation errors
@@ -67,12 +64,7 @@ export const errorHandler = (err: AppError, req: Request, res: Response, _next: 
   res.status(statusCode).json(response);
 };
 
-export const createError = (message: string, statusCode: number = 500): AppError => {
-  const error = new Error(message) as AppError;
-  error.statusCode = statusCode;
-  error.isOperational = true;
-  return error;
-};
+export { createError, type AppError };
 
 /** Passes anything a handler throws to `errorHandler`, so every error answer looks the same. */
 export const asyncHandler = <Req extends Request = Request>(

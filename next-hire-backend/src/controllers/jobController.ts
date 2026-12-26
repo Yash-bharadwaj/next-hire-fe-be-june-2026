@@ -5,20 +5,12 @@ import { Job, User, Recruiter, Submission } from "../models";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
 import { logger } from "../utils/logger";
-import {
-  extractText,
-  getEmbedding,
-  parseJobDescription,
-  parseJobSearchQuery,
-  ParsedJobDescription,
-  UnreadableFileError,
-  AIParsingError,
-} from "../services/aiParsingService";
-import { persistEmbedding } from "../services/embeddingService";
+import { parseJobDescription, type ParsedJobDescription } from "../ai/work/jobs";
+import { parseJobSearch } from "../ai/work/jobSearch";
+import { extractText, UnreadableFileError } from "../services/documentText";
 import { deleteStoredDocument, uploadDocument } from "../services/storageService";
 import { buildPagination, parseListQuery, parsePaging } from "../utils/listQuery";
 import { buildJobSearch, JOB_SEARCH_FIELDS } from "../utils/jobSearch";
-import { runInBackground } from "../utils/background";
 import { JOB_LIST_ATTRIBUTES } from "../utils/listAttributes";
 import { withSubmissionCounts } from "../utils/submissionCounts";
 import { assertMayAssignJob } from "../utils/jobPermissions";
@@ -91,7 +83,7 @@ export const getJobs = asyncHandler(async (req: AuthRequest, res: Response) => {
 
 // AI-powered job search: extracts structured filters (keywords, location,
 // job type, remote, experience, salary) from a recruiter's free-text query
-// via Gemini, then runs the exact same query/ranking buildJobSearch
+// with AI, then runs the exact same query/ranking buildJobSearch
 // uses for manual search - so results behave identically, just with AI
 // filling in the filter form instead of the recruiter typing it by hand.
 export const aiSearchJobs = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -103,7 +95,7 @@ export const aiSearchJobs = asyncHandler(async (req: AuthRequest, res: Response)
 
   const { page, limit, offset } = parsePaging(req.body, 10);
 
-  const extracted = await parseJobSearchQuery(query);
+  const extracted = await parseJobSearch(req.user!.userId, query);
 
   const whereConditions = buildJobSearch(
     {
@@ -392,21 +384,9 @@ export const deleteJob = asyncHandler(async (req: AuthRequest, res: Response) =>
   });
 });
 
-const buildParsedJobEmbeddingText = (parsed: ParsedJobDescription, title: string, companyName: string): string =>
-  [
-    title,
-    companyName,
-    parsed.location,
-    parsed.description,
-    parsed.required_skills.join(", "),
-    parsed.preferred_skills.join(", "),
-  ]
-    .filter((part): part is string => !!part && part.trim().length > 0)
-    .join(". ");
-
 // Shared by the file-upload and free-text job parsing entry points (Import
 // From File / AI Assistant / From Email all funnel into this) - builds the
-// draft job, its embedding, and (when a file was involved) its attachment.
+// draft job and (when a file was involved) its attachment.
 const createDraftJobFromParsedDescription = async (
   parsed: ParsedJobDescription,
   userId: string,
@@ -461,12 +441,6 @@ const createDraftJobFromParsedDescription = async (
     });
   }
 
-  // Candidate matching prepares this itself if it is missing by then.
-  runInBackground("prepare job for AI matching", async () => {
-    const embedding = await getEmbedding(buildParsedJobEmbeddingText(parsed, title, companyName));
-    await persistEmbedding(job, "jobs", embedding);
-  });
-
   const created = await Job.findByPk(job.id, {
     include: [
       {
@@ -512,12 +486,9 @@ export const parseJobDescriptionAndCreateJob = asyncHandler(async (req: AuthRequ
 
   let parsed: ParsedJobDescription;
   try {
-    parsed = await parseJobDescription(text);
+    parsed = await parseJobDescription(userId!, text);
   } catch (error) {
     await cleanupTempFile();
-    if (error instanceof AIParsingError) {
-      throw createError(error.message, 502);
-    }
     throw error;
   }
 
@@ -547,16 +518,7 @@ export const parseJobTextAndCreateJob = asyncHandler(async (req: AuthRequest, re
     throw createError("Job description text is required", 400);
   }
 
-  let parsed: ParsedJobDescription;
-  try {
-    parsed = await parseJobDescription(text);
-  } catch (error) {
-    if (error instanceof AIParsingError) {
-      throw createError(error.message, 502);
-    }
-    throw error;
-  }
-
+  const parsed = await parseJobDescription(userId!, text);
   const created = await createDraftJobFromParsedDescription(parsed, userId!, "text");
 
   res.status(201).json({

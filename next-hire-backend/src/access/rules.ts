@@ -165,6 +165,9 @@ export const RULES = {
   "department.manage": RECRUITER,
   "role.manage": RECRUITER,
   "report.view": RECRUITER,
+  "ai.view": RECRUITER, // which AI does what for their company, and what they used of it themselves
+  "ai.manage": RECRUITER, // the keys, models and limits of their own company, never of another one
+  "company.manage": RECRUITER, // which companies there are, for whoever runs the app
   "calendarAccount.own": RECRUITER,
   "vendor.ownProfile": VENDOR,
   "client.list": RECRUITER,

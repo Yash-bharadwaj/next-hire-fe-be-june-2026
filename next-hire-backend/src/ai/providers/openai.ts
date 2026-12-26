@@ -1,0 +1,72 @@
+import { knownModel } from "../catalogue";
+import { toJsonSchema } from "../shape";
+import { AiError, type OfferedModel, type Provider } from "../types";
+import { embedLikeOpenAi, readRefusal, tokensOf } from "./openaiStyle";
+import { addressOf, listOf, objectOf, request, textOf } from "./request";
+
+/*
+ * OpenAI. From https://developers.openai.com/api, read on 26 December 2026.
+ */
+
+const address = (path: string) => `${addressOf("OPENAI_BASE_URL", "https://api.openai.com/v1")}/${path}`;
+const headers = (key: string) => ({ authorization: `Bearer ${key}` });
+
+/** The list has everything OpenAI makes, without saying what each can do. */
+const ANSWERS_TEXT = /^(gpt-|o\d)/;
+const OTHER_WORK = /audio|realtime|image|tts|transcribe|instruct|search|moderation|live|codex|-latest$/;
+const COMPARES_TEXT = /^text-embedding-3/;
+
+export const openai: Provider = {
+  key: "openai",
+  name: "OpenAI",
+  keyPage: "https://platform.openai.com/api-keys",
+  pricePage: "https://developers.openai.com/api/docs/pricing",
+  ourKey: "OPENAI_API_KEY",
+  keyLooksLike: /^sk-(?!ant-|or-)/,
+  usual: { text: ["gpt-6-luna"], search: ["text-embedding-3-small"] },
+
+  answer: async ({ key, model, signal }, { rules, text, shape }, longest) => {
+    const reply = await request(address("responses"), {
+      headers: headers(key),
+      signal,
+      read: readRefusal,
+      body: {
+        model,
+        instructions: rules,
+        input: text,
+        max_output_tokens: longest,
+        // Nothing we send stays there to be read again later.
+        store: false,
+        ...(knownModel(`openai/${model}`)?.thinks && { reasoning: { effort: "low" } }),
+        text: { format: { type: "json_schema", name: "answer", schema: toJsonSchema(shape), strict: true } },
+      },
+    });
+    const tokens = tokensOf(reply.usage);
+    const parts = listOf(reply.output)
+      .filter(({ type }) => type === "message")
+      .flatMap(({ content }) => listOf(content));
+    if (parts.some(({ type }) => type === "refusal")) throw new AiError("refused", { tokens });
+    if (reply.status === "incomplete") {
+      const { reason } = objectOf(reply.incomplete_details);
+      throw new AiError(reason === "content_filter" ? "refused" : "cut_off", { tokens });
+    }
+    if (reply.status === "failed") throw new AiError("busy", { tokens });
+    const said = parts.filter(({ type }) => type === "output_text").map((part) => textOf(part.text));
+    return { model: textOf(reply.model) || model, text: said.join(""), tokens };
+  },
+
+  embed: ({ key, model, signal }, texts) =>
+    embedLikeOpenAi(address("embeddings"), headers(key), readRefusal, { model, input: texts }, signal),
+
+  listModels: async (key, signal) => {
+    const reply = await request(address("models"), { headers: headers(key), signal, read: readRefusal });
+    const today = new Date().toISOString().slice(0, 10);
+    return listOf(reply.data)
+      .filter(({ shutdown_date: end }) => !(typeof end === "string" && end.slice(0, 10) <= today))
+      .flatMap(({ id }): OfferedModel[] => {
+        const name = textOf(id);
+        if (COMPARES_TEXT.test(name)) return [{ name, kind: "search" }];
+        return ANSWERS_TEXT.test(name) && !OTHER_WORK.test(name) ? [{ name, kind: "text" }] : [];
+      });
+  },
+};

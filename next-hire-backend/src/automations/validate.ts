@@ -3,7 +3,8 @@ import { isUuid } from "../utils/uuid";
 import { AutomationConnection, AutomationEventType, AutomationPicture } from "../models";
 import { TEMPLATE_KINDS, type AutomationTemplateAttributes } from "../models/Automation";
 import { canEmailCandidate, keptBy } from "./actions";
-import { keptOf, MOST_TOKENS, permissionsFor, readingsFor } from "./agents";
+import { LONGEST_ANSWER } from "../ai/features";
+import { keptOf, permissionsFor, readingsFor } from "./agents";
 import {
   findEvent,
   findField,
@@ -614,7 +615,7 @@ const readAnswers = (value: unknown): AgentAnswer[] => {
 
 const PARAMETERS: Record<keyof AgentParameters, { least: number; most: number }> = {
   temperature: { least: 0, most: 2 },
-  max_tokens: { least: 100, most: MOST_TOKENS },
+  max_tokens: { least: 100, most: LONGEST_ANSWER },
   minutes_saved: { least: 0, most: 1440 },
 };
 
@@ -636,7 +637,7 @@ const readParameters = (value: unknown): AgentParameters => {
 /** What the agent is for, and what its owner has to be allowed. All of it can be left out. */
 const readAgentProfile = (
   module: ModuleKey,
-  { description, area, type, permission, parameters }: Partial<AgentContent>,
+  { description, area, type, permission, model, parameters }: Partial<AgentContent>,
 ) => {
   const about = typeof description === "string" ? description.trim() : "";
   if (about.length > 1000) refuse("The description can have up to 1000 characters");
@@ -645,12 +646,15 @@ const readAgentProfile = (
   if (permission && !permissionsFor(module).some(({ key }) => key === permission)) {
     refuse("This permission doesn't belong to what the agent is about");
   }
+  // Whether the company still allows it is decided each time the agent works.
+  if (model && (typeof model !== "string" || model.length > 150)) refuse("Choose an AI model from the list");
   const settings = readParameters(parameters);
   return {
     ...(about && { description: about }),
     ...(area && { area }),
     ...(type && { type }),
     ...(permission && { permission }),
+    ...(model && { model }),
     ...(Object.keys(settings).length > 0 && { parameters: settings }),
   };
 };

@@ -44,9 +44,10 @@ import {
 } from "../utils/jobPermissions";
 import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachments";
 import { createNoteHandlers } from "../utils/noteHandlers";
-import { scoreJobFit } from "../services/aiParsingService";
-import { buildCandidateProfileText, skillNamesOf, buildJobEmbeddingText } from "./candidateSearchController";
-import { estimatePayRate } from "../services/aiParsingService";
+import { AiError } from "../ai/types";
+import { estimatePay } from "../ai/work/payRates";
+import { aboutCandidate, aboutJob, skillNamesOf } from "../ai/work/profiles";
+import { scoreFit } from "../ai/work/scoring";
 import {
   getPayRatePromptOf,
   savePayRatePromptOf,
@@ -245,11 +246,10 @@ const formatExperienceLevel = (min?: number, max?: number): string => {
   return "Not specified";
 };
 
-// Estimates a market pay/bill rate range for a job via Gemini, using the
-// recruiter's own prompt template, and persists it on the job. Non-fatal:
-// if AI estimation fails or is unavailable, the job is left without an
-// estimate rather than blocking the caller.
-export async function triggerPayRateEstimation(jobId: string, userId: string): Promise<void> {
+// Estimates a market pay/bill rate range for a job with AI, using the
+// recruiter's own prompt template, and persists it on the job. Throws an
+// AiError when there is no estimate.
+async function estimatePayRateOf(jobId: string, userId: string): Promise<void> {
   const job = await Job.findByPk(jobId);
   if (!job) return;
 
@@ -265,8 +265,7 @@ export async function triggerPayRateEstimation(jobId: string, userId: string): P
     job_description: (job.description || "").slice(0, 3000),
   });
 
-  const estimate = await estimatePayRate(instructions, currency);
-  if (!estimate) return;
+  const estimate = await estimatePay(userId, instructions, currency);
 
   await job.update({
     ai_estimated_pay_min: estimate.min,
@@ -299,7 +298,7 @@ export const reestimateJobPayRate = asyncHandler(async (req: AuthenticatedReques
     throw createError("Job not found", 404);
   }
 
-  await triggerPayRateEstimation(jobId, req.user!.userId);
+  await estimatePayRateOf(jobId, req.user!.userId);
   const updatedJob = await Job.findByPk(jobId);
 
   res.json({
@@ -330,7 +329,11 @@ export const createJob = asyncHandler(async (req: AuthenticatedRequest, res: Res
 
   // Fire-and-forget: don't make job creation wait on the AI call.
   runInBackground("pay rate estimate", async () => {
-    if (await mayUseAi(userId)) await triggerPayRateEstimation(job.id, userId);
+    if (!(await mayUseAi(userId))) return;
+    // Nobody asked for it, so a job without an estimate is fine.
+    await estimatePayRateOf(job.id, userId).catch((error) => {
+      if (!(error instanceof AiError)) throw error;
+    });
   });
 });
 
@@ -916,10 +919,9 @@ export const updateSubmissionNote = submissionNoteHandlers.updateNote;
 export const deleteSubmissionNote = submissionNoteHandlers.deleteNote;
 export const addSubmissionAttachment = submissionNoteHandlers.addAttachment;
 
-// "Assign to AI Agent" - have Gemini (re-)evaluate this candidate against the
-// job and persist the result as ai_score/ai_reasoning, reusing the exact same
-// scoring path Manual Search uses (buildJobEmbeddingText/buildCandidateProfileText
-// + scoreJobFit), so this is never a fabricated number or narrative.
+// "Assign to AI Agent" - have the AI (re-)evaluate this candidate against the
+// job and persist the result as ai_score/ai_reasoning, the same way as in a
+// search, so this is never a fabricated number or narrative.
 export const assignSubmissionAiAgent = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const { submissionId } = req.params;
 
@@ -945,20 +947,17 @@ export const assignSubmissionAiAgent = asyncHandler(async (req: AuthenticatedReq
   const job = submission.job!;
   const candidate = submission.candidate!;
 
-  const result = await scoreJobFit(buildJobEmbeddingText(job), buildCandidateProfileText(candidate));
-  if (!result) {
-    throw createError("AI scoring is temporarily unavailable. Please try again later.", 503);
-  }
+  const result = await scoreFit(req.user!.userId, aboutJob(job), aboutCandidate(candidate));
 
   await submission.update({
-    ai_score: Math.round(result.score),
+    ai_score: result.score,
     ai_reasoning: result.reasoning,
   });
 
   res.json({
     success: true,
-    message: `AI agent scored this candidate at ${Math.round(result.score)}%`,
-    data: { ai_score: Math.round(result.score), ai_reasoning: result.reasoning },
+    message: `AI agent scored this candidate at ${result.score}%`,
+    data: { ai_score: result.score, ai_reasoning: result.reasoning },
   });
 });
 

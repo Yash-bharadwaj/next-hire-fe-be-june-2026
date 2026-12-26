@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import type { AutomationConnection } from "../models";
-import { AIParsingError, askForJson } from "../services/aiParsingService";
 import { findAccount, isSignedIn, withCalendar } from "../services/calendar/accounts";
 import { askWhenBusy } from "../services/calendar/google";
 import { deliverEmail } from "../utils/email";
@@ -27,7 +26,7 @@ const CHECKS: { key: string; label: string; stops: ProblemCode[] }[] = [
   {
     key: "reached",
     label: "System reached",
-    stops: ["unsafe_address", "unknown_address", "unreachable", "timeout", "bad_certificate", "ai_off", "email_off"],
+    stops: ["unsafe_address", "unknown_address", "unreachable", "timeout", "bad_certificate", "email_off"],
   },
   {
     key: "accepted",
@@ -144,15 +143,6 @@ const EMAIL_PROBLEMS = { failed: "email_failed", unverified: "email_unverified" 
 
 /** The services of the app itself and the calendar of the person, by the key of their integration. */
 const SERVICE_TESTS: Record<string, (userId: string) => Promise<Partial<StepAttempt>>> = {
-  gemini: async () => {
-    try {
-      const answer = await askForJson('Answer with {"ready": true}.', { maxOutputTokens: 200 });
-      return { answer: JSON.stringify(answer) };
-    } catch (error) {
-      if (!(error instanceof AIParsingError)) throw error;
-      return { problem: { code: "ai_failed" } };
-    }
-  },
   [GOOGLE_CALENDAR]: async (userId) => {
     const account = await findAccount(userId);
     if (!isSignedIn(account)) return { problem: { code: "calendar_signed_out" } };
@@ -177,8 +167,4 @@ const SERVICE_TESTS: Record<string, (userId: string) => Promise<Partial<StepAtte
 };
 
 export const testService = async (key: string, userId: string, isSetUp: boolean) =>
-  describeTest(
-    await timed(async () =>
-      isSetUp ? SERVICE_TESTS[key](userId) : { problem: { code: key === "email" ? "email_off" : "ai_off" } },
-    ),
-  );
+  describeTest(await timed(async () => (isSetUp ? SERVICE_TESTS[key](userId) : { problem: { code: "email_off" } })));

@@ -189,8 +189,30 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "The receiving system refused or missed too many messages. Fix the connection and turn it on again.",
   },
   ai_off: {
-    title: "The AI is not set up yet",
-    advice: "Ask an administrator to add the app's AI key, then retry.",
+    title: "AI agents are not set up for your company",
+    advice: "Whoever manages AI Models in Settings can add an API key or turn agents on, then retry.",
+  },
+  ai_key: {
+    title: "The AI provider refused your company's API key",
+    advice: "Whoever manages AI Models in Settings can replace it, then retry.",
+  },
+  ai_credit: {
+    title: "Your company's account at the AI provider has no credit left",
+    advice: "Whoever manages AI Models can add credit at the provider, then retry.",
+  },
+  ai_model: {
+    title: "The AI model of this agent can't be used any more",
+    advice: "Choose another model for the agent, or ask whoever manages AI Models in Settings, then retry.",
+  },
+  ai_busy: {
+    title: "The AI provider is too busy or can't be reached",
+    advice: "Nothing to do yet. We ask again.",
+    passes: true,
+  },
+  ai_budget: {
+    title: "The AI limit of your company is reached",
+    advice: "We ask again when there is room. Whoever manages AI Models in Settings can raise the limit.",
+    passes: true,
   },
   ai_failed: {
     title: "The AI gave no answer",

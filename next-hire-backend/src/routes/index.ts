@@ -1,4 +1,5 @@
 import type { AccessRouter } from "../access/accessRouter";
+import aiRoutes, { companyRoutes } from "./ai";
 import authRoutes from "./auth";
 import candidateRoutes from "./candidate";
 import recruiterRoutes from "./recruiter";
@@ -37,6 +38,8 @@ import {
 /** The whole API. Only routers that name a rule for every route fit in here. */
 export const API: Record<string, AccessRouter> = {
   "/auth": authRoutes,
+  "/ai": aiRoutes,
+  "/companies": companyRoutes,
   "/candidate": candidateRoutes,
   "/recruiter": recruiterRoutes,
   "/vendor": vendorRoutes,
