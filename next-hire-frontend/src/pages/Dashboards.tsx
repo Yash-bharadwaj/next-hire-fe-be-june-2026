@@ -37,8 +37,10 @@ import { recruiterService, RecruiterGoals } from "@/services/recruiterService";
 import { downloadCsv } from "@/utils/csv";
 import { formatCurrency, formatElapsed } from "@/lib/format";
 import { RowsSkeleton } from "@/components/Skeletons";
+import { useAccess } from "@/hooks/useAccess";
 
 const Dashboards = () => {
+  const { mayOpen, seesPay } = useAccess();
   const navigate = useNavigate();
   const { stats, loading, error, refresh } = useDashboard();
 
@@ -103,7 +105,7 @@ const Dashboards = () => {
     const changeTone = (change: string | null, increaseIsGood: boolean): "good" | "bad" =>
       change?.startsWith("+") === increaseIsGood ? "good" : "bad";
 
-    return [
+    const revenue = [
       {
         title: "Total Revenue",
         value: overview.revenueCurrency
@@ -116,6 +118,9 @@ const Dashboards = () => {
         icon: Banknote,
         tone: "green" as const,
       },
+    ];
+    return [
+      ...(seesPay ? revenue : []),
       {
         title: "Active Placements",
         value: overview.activePlacements?.toString() || "0",
@@ -216,41 +221,45 @@ const Dashboards = () => {
 
       {/* Dashboard Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {dashboardCards.map((dashboard, index) => {
-          const IconComponent = dashboard.icon;
-          return (
-            <Card
-              key={index}
-              className="relative overflow-hidden border-0 shadow-md hover:shadow-lg transition-all duration-500 hover:-translate-y-1 group cursor-pointer backdrop-blur-xl bg-white/30"
-            >
-              <div className={`absolute inset-0 bg-gradient-to-br ${dashboard.color}`}></div>
-              <div className="absolute inset-0 bg-gradient-to-br from-white/50 via-white/30 to-transparent"></div>
-              <CardHeader className="relative pb-4">
-                <div className="flex items-start justify-between mb-2">
-                  <div className="p-3 rounded-xl bg-white/40 backdrop-blur-sm shadow-sm group-hover:bg-white/50 transition-all border border-white/30">
-                    <IconComponent className="size-6 text-foreground/80" />
-                  </div>
-                </div>
-                <CardTitle className="mb-2">{dashboard.title}</CardTitle>
-                <p className="text-sm text-muted-foreground leading-relaxed">{dashboard.description}</p>
-              </CardHeader>
-              <CardContent className="relative pt-0">
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-foreground/80 mb-2 uppercase tracking-wide">What You See</p>
-                  {dashboard.features.map((feature, featureIndex) => (
-                    <div key={featureIndex} className="flex items-center gap-2">
-                      <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
-                      <span className="text-xs text-muted-foreground">{feature}</span>
+        {dashboardCards
+          .filter(({ route }) => mayOpen(route))
+          .map((dashboard, index) => {
+            const IconComponent = dashboard.icon;
+            return (
+              <Card
+                key={index}
+                className="relative overflow-hidden border-0 shadow-md hover:shadow-lg transition-all duration-500 hover:-translate-y-1 group cursor-pointer backdrop-blur-xl bg-white/30"
+              >
+                <div className={`absolute inset-0 bg-gradient-to-br ${dashboard.color}`}></div>
+                <div className="absolute inset-0 bg-gradient-to-br from-white/50 via-white/30 to-transparent"></div>
+                <CardHeader className="relative pb-4">
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="p-3 rounded-xl bg-white/40 backdrop-blur-sm shadow-sm group-hover:bg-white/50 transition-all border border-white/30">
+                      <IconComponent className="size-6 text-foreground/80" />
                     </div>
-                  ))}
-                </div>
-                <Button className="w-full mt-4" size="sm" onClick={() => navigate(dashboard.route)}>
-                  Open Dashboard
-                </Button>
-              </CardContent>
-            </Card>
-          );
-        })}
+                  </div>
+                  <CardTitle className="mb-2">{dashboard.title}</CardTitle>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{dashboard.description}</p>
+                </CardHeader>
+                <CardContent className="relative pt-0">
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-foreground/80 mb-2 uppercase tracking-wide">
+                      What You See
+                    </p>
+                    {dashboard.features.map((feature, featureIndex) => (
+                      <div key={featureIndex} className="flex items-center gap-2">
+                        <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
+                        <span className="text-xs text-muted-foreground">{feature}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <Button className="w-full mt-4" size="sm" onClick={() => navigate(dashboard.route)}>
+                    Open Dashboard
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
       </div>
 
       {/* Quick Actions */}
@@ -260,22 +269,26 @@ const Dashboards = () => {
         </CardHeader>
         <CardContent className="pt-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-            <Button
-              variant="outline"
-              className="justify-start border-white/30 hover:bg-white/20 backdrop-blur-sm"
-              onClick={() => navigate("/dashboard/reports")}
-            >
-              <BarChart3 />
-              Generate Report
-            </Button>
-            <Button
-              variant="outline"
-              className="justify-start border-white/30 hover:bg-white/20 backdrop-blur-sm"
-              onClick={() => navigate("/dashboard/reports?period=year")}
-            >
-              <TrendingUp />
-              View Trends
-            </Button>
+            {mayOpen("/dashboard/reports") && (
+              <>
+                <Button
+                  variant="outline"
+                  className="justify-start border-white/30 hover:bg-white/20 backdrop-blur-sm"
+                  onClick={() => navigate("/dashboard/reports")}
+                >
+                  <BarChart3 />
+                  Generate Report
+                </Button>
+                <Button
+                  variant="outline"
+                  className="justify-start border-white/30 hover:bg-white/20 backdrop-blur-sm"
+                  onClick={() => navigate("/dashboard/reports?period=year")}
+                >
+                  <TrendingUp />
+                  View Trends
+                </Button>
+              </>
+            )}
             <Button
               variant="outline"
               className="justify-start border-white/30 hover:bg-white/20 backdrop-blur-sm"

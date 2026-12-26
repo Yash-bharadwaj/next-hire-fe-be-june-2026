@@ -36,6 +36,7 @@ export interface Job extends WithAccess {
   is_saved?: boolean;
   has_applied?: boolean;
   vendor_eligible: boolean;
+  is_confidential: boolean;
   remote_work_allowed: boolean;
   start_date?: string;
   end_date?: string;

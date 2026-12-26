@@ -7,7 +7,7 @@ import { isAxiosError } from "axios";
 import { getErrorMessage } from "@/lib/errors";
 import { AiImportDialog } from "@/components/shared/AiImportDialog";
 import { ValueFormDialog } from "@/components/shared/ValueFormDialog";
-import { NEW_CANDIDATE_FIELDS } from "@/lib/candidateFields";
+import { NEW_CANDIDATE_FIELDS, fieldsFor } from "@/lib/candidateFields";
 import { withoutEmpty } from "@/lib/valueForm";
 import { useAction } from "@/hooks/useAction";
 import { IconButton } from "@/components/shared/IconButton";
@@ -62,6 +62,7 @@ import { emailEveryone, runBulk } from "@/lib/bulk";
 import { EmptyState, ErrorState } from "@/components/shared/States";
 import { useConfirm } from "@/hooks/use-confirm";
 import { TableSkeleton } from "@/components/Skeletons";
+import { useAccess } from "@/hooks/useAccess";
 
 // Animated step messages shown while the AI parses a resume. Purely
 // presentational - the backend does this in one request, so progress is
@@ -113,6 +114,7 @@ type CandidateRow = ReturnType<typeof toCandidateRow>;
 const candidatePage = (candidate: { id: string }) => `/dashboard/candidates/${candidate.id}`;
 
 const Candidates = () => {
+  const { seesPay } = useAccess();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const { stats, loading: statsLoading, missing: noStats, refresh: refreshStats } = useCandidateStats();
@@ -223,11 +225,15 @@ const Candidates = () => {
       header: "Experience (Yrs)",
       accessor: (c) => c.experience_years ?? "",
     },
-    {
-      header: "Expected Salary",
-      accessor: (c) => c.expected_salary ?? "",
-    },
-    { header: "Salary Currency", accessor: (c) => (c.expected_salary ? c.salary_currency : "") },
+    ...(seesPay
+      ? [
+          { header: "Expected Salary", accessor: (c: CandidateProfile) => c.expected_salary ?? "" },
+          {
+            header: "Salary Currency",
+            accessor: (c: CandidateProfile) => (c.expected_salary ? c.salary_currency : ""),
+          },
+        ]
+      : []),
   ];
   const exportOptions = { name: "Candidates", fileName: "candidates", columns: exportColumns };
 
@@ -347,21 +353,25 @@ const Candidates = () => {
       width: 110,
       renderCell: (row) => <StatusBadge kind="availability" value={row.status_raw} />,
     },
-    {
-      field: "currentSalary",
-      hidden: true,
-      serverField: "current_salary",
-      filterable: false,
-      headerName: "Current Salary",
-      width: 130,
-    },
-    {
-      field: "expectedSalary",
-      serverField: "salary",
-      filterable: false,
-      headerName: "Expected Salary",
-      width: 140,
-    },
+    ...(seesPay
+      ? [
+          {
+            field: "currentSalary",
+            hidden: true,
+            serverField: "current_salary",
+            filterable: false,
+            headerName: "Current Salary",
+            width: 130,
+          },
+          {
+            field: "expectedSalary",
+            serverField: "salary",
+            filterable: false,
+            headerName: "Expected Salary",
+            width: 140,
+          },
+        ]
+      : []),
     {
       field: "submissions",
       filterable: false,
@@ -562,7 +572,7 @@ const Candidates = () => {
           description="Create a new candidate profile. They'll appear in your candidate pool immediately."
           confirmText="Save Candidate"
           size="lg"
-          fields={NEW_CANDIDATE_FIELDS}
+          fields={fieldsFor(NEW_CANDIDATE_FIELDS, seesPay)}
           record={{ availability_status: "available" }}
           busy={creating}
           onSave={handleCreateCandidate}

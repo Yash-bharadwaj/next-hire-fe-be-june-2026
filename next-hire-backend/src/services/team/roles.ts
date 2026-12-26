@@ -20,7 +20,7 @@ export interface RoleEdit {
 /** Everything a role can allow, for the pages where that is chosen. */
 export const PERMISSION_CATALOGUE = PERMISSION_KEYS.map((key) => {
   const { group, label, description, needs } = PERMISSIONS[key];
-  return { key, group, label, description, needs: needs ?? null };
+  return { key, group, label, description, needs: needs ?? [] };
 });
 
 /** How many people each role has. Who left doesn't count, but does keep the role for when they return. */

@@ -106,7 +106,8 @@ interface SearchPanelProps<F extends SearchFilters> {
   chips: FilterChip<F>[];
   keywordsPlaceholder: string;
   skillsHint?: string;
-  salaryLabel: string;
+  /** Left out: not to be searched by. */
+  salaryLabel?: string;
   /** The filters only this search has. */
   children: ReactNode;
   searching: boolean;
@@ -210,15 +211,17 @@ export const SearchPanel = <F extends SearchFilters>({
                   onChange={({ min, max }) => update({ experienceMin: min, experienceMax: max })}
                   onEnter={search}
                 />
-                <RangeField
-                  label={salaryLabel}
-                  min={filters.salaryMin}
-                  max={filters.salaryMax}
-                  step={1000}
-                  wrong={wrong.salary}
-                  onChange={({ min, max }) => update({ salaryMin: min, salaryMax: max })}
-                  onEnter={search}
-                />
+                {salaryLabel && (
+                  <RangeField
+                    label={salaryLabel}
+                    min={filters.salaryMin}
+                    max={filters.salaryMax}
+                    step={1000}
+                    wrong={wrong.salary}
+                    onChange={({ min, max }) => update({ salaryMin: min, salaryMax: max })}
+                    onEnter={search}
+                  />
+                )}
                 {children}
               </div>
 

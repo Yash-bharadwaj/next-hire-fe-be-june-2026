@@ -25,6 +25,7 @@ import { getMatchLevelLabel, type summarizeSkillMatrix } from "@/lib/skillMatchi
 import { getStatusLabel, humanize } from "@/lib/status";
 import type { Submission } from "@/services/submissionService";
 import { describeSubmitter } from "./submissionView";
+import { useAccess } from "@/hooks/useAccess";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -125,6 +126,7 @@ interface SubmissionOverviewTabProps {
 
 /** The job, the candidate, the client and what was sent in. */
 export const SubmissionOverviewTab = ({ submission, skills, canManage, openTaskCount }: SubmissionOverviewTabProps) => {
+  const { seesPay } = useAccess();
   const { submitter } = submission;
   const daysActive = Math.max(0, Math.round((Date.now() - new Date(submission.submitted_at).getTime()) / MS_PER_DAY));
   return (
@@ -151,9 +153,11 @@ export const SubmissionOverviewTab = ({ submission, skills, canManage, openTaskC
       <IconCard icon={CheckSquare} title="Application Details">
         <FactGrid>
           <Fact label="Submitted">{formatDateTime(submission.submitted_at)}</Fact>
-          <Fact label="Expected Salary">
-            {formatCompactCurrency(submission.expected_salary, submission.job?.salary_currency)}
-          </Fact>
+          {seesPay && (
+            <Fact label="Expected Salary">
+              {formatCompactCurrency(submission.expected_salary, submission.job?.salary_currency)}
+            </Fact>
+          )}
           {submission.availability_date && <Fact label="Availability">{formatDay(submission.availability_date)}</Fact>}
           <Fact label="Submitted By">
             {submitter && `${describeSubmitter(submitter)} (${humanize(submitter.role)})`}

@@ -1,5 +1,5 @@
 import { Op, type Transaction, type WhereOptions } from "sequelize";
-import type { Viewer } from "../../access/viewer";
+import { knownTo, type Viewer } from "../../access/viewer";
 import { createError } from "../../middleware/errorHandler";
 import {
   Automation,
@@ -12,7 +12,7 @@ import {
   Submission,
   Task,
 } from "../../models";
-import { JOB_STAFF_FIELDS } from "../../utils/jobPermissions";
+import { JOB_STAFF_FIELDS, knownTasks, knowsJob } from "../../utils/jobPermissions";
 import { applyEdit, remember } from "./changes";
 import { changeTeam, loadTeam, nameOf, statusOf } from "./members";
 import { actorIn, assertMayChange, assertStillAdministered, findIn } from "./rules";
@@ -20,7 +20,7 @@ import { actorIn, assertMayChange, assertStillAdministered, findIn } from "./rul
 const theirs = (id: string, ...columns: string[]) => ({ [Op.or]: columns.map((column) => ({ [column]: id })) });
 
 /** What someone still has to do, as conditions on each kind of record. */
-const openWork = (id: string) => ({
+const allOpenWork = (id: string) => ({
   jobs: { status: { [Op.ne]: "closed" }, ...theirs(id, ...JOB_STAFF_FIELDS) } as WhereOptions,
   clients: theirs(id, "created_by", "assigned_to") as WhereOptions,
   tasks: { assigned_to: id, status: { [Op.notIn]: ["completed", "cancelled", "not_applicable"] } } as WhereOptions,
@@ -29,10 +29,22 @@ const openWork = (id: string) => ({
   events: { created_by: id, is_active: true } as WhereOptions,
 });
 
+/** The same, without what belongs to confidential jobs the viewer may not know of. */
+const openWork = (viewer: Viewer, id: string) => {
+  const work = allOpenWork(id);
+  const both = (...conditions: WhereOptions[]): WhereOptions => ({ [Op.and]: conditions });
+  return {
+    ...work,
+    jobs: both(work.jobs, knownTo(viewer, "id")),
+    placements: both(work.placements, knownTo(viewer, "job_id")),
+    tasks: both(work.tasks, knownTasks(viewer)),
+  };
+};
+
 /** What someone still has to do, for their page and before they are deactivated. */
-export const countOpenWork = async (id: string) => {
-  const where = openWork(id);
-  const [jobs, clients, tasks, placements, interviews, events] = await Promise.all([
+export const countOpenWork = async (viewer: Viewer, id: string) => {
+  const where = openWork(viewer, id);
+  const [jobs, clients, tasks, placements, allInterviews, events, allJobs] = await Promise.all([
     Job.count({ where: where.jobs }),
     BusinessPartner.count({ where: where.clients }),
     Task.count({ where: where.tasks }),
@@ -46,7 +58,7 @@ export const countOpenWork = async (id: string) => {
           as: "submission",
           attributes: ["id"],
           include: [
-            { model: Job, as: "job", attributes: ["title"] },
+            { model: Job, as: "job", attributes: ["id", "title"] },
             { model: Candidate, as: "candidate", attributes: ["first_name", "last_name"] },
           ],
         },
@@ -55,9 +67,13 @@ export const countOpenWork = async (id: string) => {
       limit: 50,
     }),
     Automation.count({ where: where.events }),
+    Job.count({ where: allOpenWork(id).jobs }),
   ]);
+  const interviews = allInterviews.filter(({ submission }) => !submission?.job || knowsJob(submission.job, viewer));
   return {
     jobs,
+    /** Confidential jobs, which only an administrator or someone on them can pass on. */
+    hidden_jobs: allJobs - jobs,
     clients,
     tasks,
     placements,
@@ -76,8 +92,14 @@ export const countOpenWork = async (id: string) => {
  * Gives someone's open work to a colleague. Who made a record stays as it was;
  * the colleague is put on it where otherwise nobody would be left to look after it.
  */
-const handOver = async (from: string, to: string, withPlacements: boolean, transaction: Transaction) => {
-  const where = openWork(from);
+const handOver = async (
+  viewer: Viewer,
+  from: string,
+  to: string,
+  withPlacements: boolean,
+  transaction: Transaction,
+) => {
+  const where = openWork(viewer, from);
   const [jobs, clients, tasks] = await Promise.all([
     Job.findAll({ where: where.jobs, transaction }),
     BusinessPartner.findAll({ where: where.clients, transaction }),
@@ -134,7 +156,7 @@ export const deactivate = (viewer: Viewer, id: string, { reports_to, work_to, wi
       if (heir === person || statusOf(heir) !== "active") {
         throw createError("The work can only go to someone who is active", 409);
       }
-      await handOver(id, work_to, !!with_placements, transaction);
+      await handOver(viewer, id, work_to, !!with_placements, transaction);
     }
 
     await Department.update({ head_id: null }, { where: { head_id: id }, transaction });

@@ -75,6 +75,10 @@ const updateProfileValidation = [
 
 const updateJobValidation = [
   param("jobId").isUUID().withMessage("Valid job ID is required"),
+  body("is_confidential")
+    .optional({ values: "null" })
+    .isBoolean({ strict: true })
+    .withMessage("Confidential must be true or false"),
   body("title")
     .optional({ values: "null" })
     .isLength({ max: 200 })
@@ -343,7 +347,7 @@ router.delete(
   validate,
   deleteJobAttachment,
 );
-router.get("/jobs/:jobId/profitability", "job.openAsStaff", jobDetailsValidation, validate, getJobProfitability);
+router.get("/jobs/:jobId/profitability", "job.viewFigures", jobDetailsValidation, validate, getJobProfitability);
 router.put("/jobs/:jobId/profitability", "job.manage", jobDetailsValidation, validate, updateJobProfitability);
 router.post(
   "/jobs/:jobId/estimate-pay-rate",

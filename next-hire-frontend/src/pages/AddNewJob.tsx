@@ -23,7 +23,7 @@ import { recruiterService, type Job } from "@/services/recruiterService";
 const STEPS: {
   title: string;
   icon: typeof Briefcase;
-  content: (props: { isExisting: boolean }) => JSX.Element;
+  content: (props: { job?: Job }) => JSX.Element;
   fields: (keyof JobForm)[];
 }[] = [
   {
@@ -116,7 +116,7 @@ const JobFormPage = ({ job }: { job?: Job }) => {
             <CardTitle>{step.title}</CardTitle>
           </CardHeader>
           <CardContent className="pt-6">
-            <step.content isExisting={!!job} />
+            <step.content job={job} />
           </CardContent>
         </Card>
 

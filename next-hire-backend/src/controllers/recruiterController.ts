@@ -32,8 +32,15 @@ import { runInBackground } from "../utils/background";
 import { editableFields } from "../access/fields";
 import { assertRecruiters } from "../access/people";
 import { RULES } from "../access/rules";
-import { coveredBy } from "../access/viewer";
-import { assertMayAssignJob, jobStaffScope, quietJobScope } from "../utils/jobPermissions";
+import { knownTo } from "../access/viewer";
+import {
+  assertMayAssignJob,
+  jobStaffScope,
+  quietJobScope,
+  knownTasks,
+  taskScope,
+  mayHideJob,
+} from "../utils/jobPermissions";
 import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachments";
 import { createNoteHandlers } from "../utils/noteHandlers";
 import { scoreJobFit } from "../services/aiParsingService";
@@ -57,6 +64,7 @@ import { JOB_LIST_ATTRIBUTES } from "../utils/listAttributes";
 import { withSubmissionCounts } from "../utils/submissionCounts";
 import { userNames } from "../utils/userNames";
 import type { Conditions } from "../types/records";
+import { maySeePay } from "../access/payFields";
 
 // Shared `include` for resolving Job's people/client references to
 // human-readable data instead of raw UUIDs.
@@ -336,6 +344,10 @@ export const updateJob = asyncHandler(async (req: AuthenticatedRequest, res: Res
 
   assertMayAssignJob(job, req.user, req.body.assigned_to);
   const updateData: Record<string, unknown> = editableFields("job", req.body);
+  if (updateData.is_confidential === null) delete updateData.is_confidential;
+  if ((updateData.is_confidential ?? job.is_confidential) !== job.is_confidential && !mayHideJob(job, req.user!)) {
+    throw createError("Only the people on this job and administrators can change whether it is confidential", 403);
+  }
 
   // Keep company_name in sync with the selected client (see createJob).
   if (updateData.business_partner_id) {
@@ -668,6 +680,7 @@ export const getJobProfitability = asyncHandler(async (req: AuthenticatedRequest
 
 // Create or update a job's profitability breakdown
 export const updateJobProfitability = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  if (!maySeePay(req.user!)) throw createError("Your role doesn't allow this", 403);
   const { jobId } = req.params;
   const userId = req.user?.userId;
   const { revenue, direct_cost, overheads, one_time_costs } = req.body;
@@ -974,7 +987,7 @@ export const getRelatedJobsForSubmission = asyncHandler(async (req: Authenticate
   const candidateSkills = new Set(candidateSkillNames.map((s) => s.toLowerCase()));
 
   const otherJobs = await Job.findAll({
-    where: { status: "active", id: { [Op.ne]: submission.job_id } },
+    where: { status: "active", id: { [Op.ne]: submission.job_id }, ...knownTo(req.user!, "id") },
     attributes: [
       "id",
       "job_id",
@@ -1150,11 +1163,11 @@ export const listTasks = asyncHandler(async (req: AuthenticatedRequest, res: Res
     await assertMayUseTaskSubject(req);
     if (job_id) whereConditions.job_id = job_id;
     else if (submission_id) whereConditions.submission_id = submission_id;
-    else whereConditions.business_partner_id = business_partner_id;
+    else Object.assign(whereConditions, { business_partner_id }, knownTasks(req.user!));
   } else if (assigned_to_me === "true") {
     whereConditions.assigned_to = userId;
   } else {
-    Object.assign(whereConditions, coveredBy(req.user!, "assigned_to", "created_by"));
+    Object.assign(whereConditions, taskScope(req.user!));
   }
 
   if (status) {

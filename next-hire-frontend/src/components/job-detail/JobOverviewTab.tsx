@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCompactRange, formatDay, formatDateTime, formatPay } from "@/lib/format";
 import { recruiterService, type Job } from "@/services/recruiterService";
 import type { JobView } from "./jobView";
+import { useAccess } from "@/hooks/useAccess";
 
 interface JobOverviewTabProps {
   job: Job;
@@ -27,6 +28,7 @@ interface JobOverviewTabProps {
 
 /** Description, skills, people and key facts of a job. */
 export const JobOverviewTab = ({ job, view, hiredCount, onChanged }: JobOverviewTabProps) => {
+  const { seesPay } = useAccess();
   const [reestimatingPayRate, setReestimatingPayRate] = useState(false);
   const closing = useAction();
   const handleClose = async () => {
@@ -93,7 +95,7 @@ export const JobOverviewTab = ({ job, view, hiredCount, onChanged }: JobOverview
               />
             </div>
           )}
-          {!publicDescription(job) && (
+          {!publicDescription(job) && !job.is_confidential && (
             <Banner title="Candidates and vendors can't see a description yet" className="mt-4">
               <p>
                 This one is internal.{" "}
@@ -143,42 +145,44 @@ export const JobOverviewTab = ({ job, view, hiredCount, onChanged }: JobOverview
       </div>
 
       {/* AI Estimated Pay Rate */}
-      <Card className="card-gradient border-indigo-200/50 shadow-lg">
-        <CardHeader>
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <CardTitle className="flex items-center gap-2">
-              <Bot className="size-5 text-indigo-600" />
-              AI Estimated Pay Rate
-            </CardTitle>
-            <Button size="sm" variant="outline" onClick={handleReestimatePayRate} loading={reestimatingPayRate}>
-              <Sparkles />
-              Re-estimate
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {job.ai_estimated_pay_min != null && job.ai_estimated_pay_max != null ? (
-            <div className="space-y-2">
-              <p className="text-xl font-semibold text-indigo-700">
-                {formatCompactRange(job.ai_estimated_pay_min, job.ai_estimated_pay_max, {
-                  suffix: job.ai_estimated_pay_basis === "hourly" ? "/hr" : "/yr",
-                  currency: job.ai_estimated_pay_currency || "USD",
-                })}
-              </p>
-              {job.ai_estimated_pay_rationale && (
-                <p className="text-sm text-muted-foreground">{job.ai_estimated_pay_rationale}</p>
-              )}
-              {job.ai_estimated_pay_at && (
-                <p className="text-xs text-muted-foreground">Estimated {formatDateTime(job.ai_estimated_pay_at)}</p>
-              )}
+      {seesPay && (
+        <Card className="card-gradient border-indigo-200/50 shadow-lg">
+          <CardHeader>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <CardTitle className="flex items-center gap-2">
+                <Bot className="size-5 text-indigo-600" />
+                AI Estimated Pay Rate
+              </CardTitle>
+              <Button size="sm" variant="outline" onClick={handleReestimatePayRate} loading={reestimatingPayRate}>
+                <Sparkles />
+                Re-estimate
+              </Button>
             </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              No AI estimate yet. New jobs get one automatically - click "Re-estimate" to generate one now.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent>
+            {job.ai_estimated_pay_min != null && job.ai_estimated_pay_max != null ? (
+              <div className="space-y-2">
+                <p className="text-xl font-semibold text-indigo-700">
+                  {formatCompactRange(job.ai_estimated_pay_min, job.ai_estimated_pay_max, {
+                    suffix: job.ai_estimated_pay_basis === "hourly" ? "/hr" : "/yr",
+                    currency: job.ai_estimated_pay_currency || "USD",
+                  })}
+                </p>
+                {job.ai_estimated_pay_rationale && (
+                  <p className="text-sm text-muted-foreground">{job.ai_estimated_pay_rationale}</p>
+                )}
+                {job.ai_estimated_pay_at && (
+                  <p className="text-xs text-muted-foreground">Estimated {formatDateTime(job.ai_estimated_pay_at)}</p>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No AI estimate yet. New jobs get one automatically - click "Re-estimate" to generate one now.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Skills Required */}
       <Card className="card-gradient border-blue-200/50 shadow-lg">

@@ -1,5 +1,5 @@
-import type { BusinessPartner } from "../models";
-import { isJobOwner, isJobStaff } from "../utils/jobPermissions";
+import type { BusinessPartner, Interview, Placement, Task } from "../models";
+import { isJobOwner, isJobStaff, knowsJob, mayHideJob } from "../utils/jobPermissions";
 import {
   automation,
   automationConnection,
@@ -47,6 +47,23 @@ const VENDOR: readonly Role[] = ["vendor"];
 
 const looksAfterClient = (record: BusinessPartner | null | undefined, me: Viewer) =>
   !!record && covers(me, record.created_by, record.assigned_to);
+/** Their own interviews, those of the people they cover, and those for their jobs. */
+const followsInterview = ({ interviewer_id, submission: about }: Interview, me: Viewer) =>
+  interviewer_id === me.userId ||
+  isJobStaff(about?.job, me) ||
+  (covers(me, interviewer_id) && !!about?.job && knowsJob(about.job, me));
+const madePlacement = ({ recruiter_id, job_id }: Placement, me: Viewer) =>
+  recruiter_id === me.userId || (covers(me, recruiter_id) && knowsJob({ id: job_id }, me));
+const mayHandleTask = (record: Task, me: Viewer) => {
+  const about = record.job ?? record.submission?.job;
+  if ([record.created_by, record.assigned_to].includes(me.userId)) return true;
+  if (about && !knowsJob(about, me)) return false;
+  return (
+    covers(me, record.created_by, record.assigned_to) ||
+    isJobStaff(about, me) ||
+    looksAfterClient(record.businessPartner, me)
+  );
+};
 /** For what stays with one person, whoever they report to: their own calendar, emails and events. */
 const madeIt = (record: { created_by?: string | null }, { userId }: Viewer) => record.created_by === userId;
 
@@ -72,8 +89,8 @@ export const RULES = {
   "job.viewPublicPage": "visitor",
   "job.view": on(job, {
     recruiter: isJobStaff,
-    candidate: () => true,
-    vendor: () => true,
+    candidate: knowsJob,
+    vendor: knowsJob,
     admin: () => true,
   }),
   "job.search": RECRUITER,
@@ -81,7 +98,9 @@ export const RULES = {
   "job.list": RECRUITER,
   "job.openAsStaff": on(job, { recruiter: isJobStaff }), // with notes, files and figures
   "job.manage": on(job, { recruiter: isJobStaff }),
+  "job.viewFigures": on(job, { recruiter: isJobStaff }), // what it earns and costs
   "job.manageTeamMember": on(teamMember, { recruiter: (member, me) => isJobStaff(member.job, me) }),
+  "job.hide": on(job, { recruiter: mayHideJob }), // to make it confidential, or open it again
   "job.assign": on(job, { recruiter: isJobOwner }),
   "job.delete": on(job, { recruiter: isJobOwner }),
   "job.apply": CANDIDATE,
@@ -110,12 +129,10 @@ export const RULES = {
   "interview.listOwn": CANDIDATE,
   "interview.schedule": on(submission, { recruiter: (record, me) => isJobStaff(record.job, me) }),
   "interview.view": on(interview, {
-    recruiter: (record, me) => covers(me, record.interviewer_id) || isJobStaff(record.submission?.job, me),
+    recruiter: followsInterview,
     candidate: (record, me) => record.submission?.candidate?.user_id === me.userId,
   }),
-  "interview.comment": on(interview, {
-    recruiter: (record, me) => covers(me, record.interviewer_id) || isJobStaff(record.submission?.job, me),
-  }),
+  "interview.comment": on(interview, { recruiter: followsInterview }),
   "interview.edit": on(interview, {
     recruiter: (record, me) => isJobStaff(record.submission?.job, me),
     candidate: (record, me) => record.submission?.candidate?.user_id === me.userId,
@@ -124,12 +141,12 @@ export const RULES = {
 
   "placement.list": ["candidate", "recruiter", "vendor"],
   "placement.view": on(placement, {
-    recruiter: (record, me) => covers(me, record.recruiter_id),
+    recruiter: madePlacement,
     candidate: (record, me) => record.candidate?.user_id === me.userId,
     vendor: (record, me) => record.vendor_id === me.userId,
   }),
   "placement.create": on(submission, { recruiter: (record, me) => isJobStaff(record.job, me) }),
-  "placement.manage": on(placement, { recruiter: (record, me) => covers(me, record.recruiter_id) }),
+  "placement.manage": on(placement, { recruiter: madePlacement }),
 
   // People and clients
   "candidate.ownProfile": CANDIDATE,
@@ -161,12 +178,7 @@ export const RULES = {
   // Everyday tools
   "task.list": RECRUITER,
   "task.create": RECRUITER,
-  "task.manage": on(task, {
-    recruiter: (record, me) =>
-      covers(me, record.created_by, record.assigned_to) ||
-      isJobStaff(record.job ?? record.submission?.job, me) ||
-      looksAfterClient(record.businessPartner, me),
-  }),
+  "task.manage": on(task, { recruiter: mayHandleTask }),
   "calendar.own": EVERYONE_SIGNED_IN,
   "calendar.manageEvent": on(calendarEvent, {
     candidate: madeIt,

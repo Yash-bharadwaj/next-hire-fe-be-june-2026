@@ -4,7 +4,7 @@ import { Submission, Job, Candidate, User, Recruiter, Vendor, Interview } from "
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
 import { RULES } from "../access/rules";
-import { awaitingReviewScope, jobStaffScope, isPastDeadline } from "../utils/jobPermissions";
+import { awaitingReviewScope, jobStaffScope, isPastDeadline, knowsJob } from "../utils/jobPermissions";
 import { assertUsableFileReference } from "../services/fileAccessService";
 import { withSubmissionStatus } from "../services/statusChanges";
 import { buildPagination, parsePaging, searchAny } from "../utils/listQuery";
@@ -32,7 +32,7 @@ export const createSubmission = asyncHandler(async (req: AuthRequest, res: Respo
 
   // Verify job exists and is active
   const job = await Job.findByPk(job_id);
-  if (!job) {
+  if (!job || !knowsJob(job, req.user)) {
     throw createError("Job not found", 404);
   }
 

@@ -8,6 +8,7 @@ import { actAs } from "../automations/actor";
 import { User } from "../models";
 import { verifyToken } from "../utils/jwt";
 import { createError } from "./errorHandler";
+import { dropPayFields, maySeePay } from "../access/payFields";
 
 export interface AuthenticatedRequest extends Request {
   user?: Viewer & { email: string };
@@ -59,6 +60,7 @@ export const requireAccess = (rule: RuleName) => {
       if (!user || !req.user) throw createError("Invalid or expired token", 401);
       if (!mayUse(req.user, rule)) throw createError("Your role doesn't allow this", 403);
       if ("assertAllowed" in audience) await audience.assertAllowed(req.user, namedRecord(req, audience));
+      if (req.method !== "POST" && !maySeePay(req.user)) dropPayFields(req.body);
       if (req.method !== "GET") await assertRecruiters(PEOPLE_FIELDS.map((field) => req.body?.[field]));
       actAs({ userId: user.id }, next);
     } catch (error) {

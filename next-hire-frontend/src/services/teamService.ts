@@ -35,6 +35,8 @@ export interface Member {
 /** What someone still has to do. */
 export interface OpenWork {
   jobs: number;
+  /** Confidential jobs that this person can't pass on. */
+  hidden_jobs: number;
   clients: number;
   tasks: number;
   placements: number;
@@ -144,7 +146,7 @@ export interface Permission {
   label: string;
   description: string;
   /** Another one that always comes along. */
-  needs: string | null;
+  needs: string[];
 }
 
 export type RoleEdit = Pick<TeamRole, "name" | "description" | "reach" | "is_default" | "permissions"> & {

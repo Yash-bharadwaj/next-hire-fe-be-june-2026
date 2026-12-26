@@ -58,11 +58,13 @@ test("signing in tells the app what this kind of person may do", async () => {
 
 test("a record comes with what this person may do with it", async () => {
   const path = `/recruiter/jobs/${job.id}`;
-  assert.deepEqual(await mayOf(owner, path, "job"), ["job.assign", "job.delete", "job.manage"]);
-  assert.deepEqual(await mayOf(colleague, path, "job"), ["job.manage"]);
+  const shared = ["job.hide", "job.manage", "job.viewFigures"];
+  const own = ["job.assign", "job.delete", ...shared];
+  assert.deepEqual(await mayOf(owner, path, "job"), own);
+  assert.deepEqual(await mayOf(colleague, path, "job"), shared);
   const jobs = "/recruiter/jobs?limit=100";
-  assert.deepEqual(await mayInList(owner, jobs, "jobs", job.id), ["job.assign", "job.delete", "job.manage"]);
-  assert.deepEqual(await mayInList(colleague, jobs, "jobs", job.id), ["job.manage"]);
+  assert.deepEqual(await mayInList(owner, jobs, "jobs", job.id), own);
+  assert.deepEqual(await mayInList(colleague, jobs, "jobs", job.id), shared);
 
   const people = "/candidate-search/search?limit=100";
   assert.deepEqual(await mayInList(owner, people, "candidates", person.id), ["candidate.delete"]);
@@ -76,7 +78,7 @@ test("a record comes with what this person may do with it", async () => {
 
   // The job of a submission has buttons on the submission's page.
   const { submission } = await get(colleague, submissionPath);
-  assert.deepEqual(submission.job.may, ["job.manage"]);
+  assert.deepEqual(submission.job.may.toSorted(), shared);
   assert(submission.may.includes("submission.manage"));
 });
 

@@ -427,7 +427,7 @@ const newRecords = async () => {
     },
   });
   const { teamMember } = await get(recruiter, `/recruiter/jobs/${job.id}/team-members`, {
-    json: { user_id: stranger.user.id, role: "other" },
+    json: { user_id: colleague.user.id, role: "other" },
   });
   const { contact } = await get(recruiter, `/business-partners/${client.id}/contacts`, { json: { name: "Contact" } });
   const { candidate: added } = await get(recruiter, "/candidate-search", {

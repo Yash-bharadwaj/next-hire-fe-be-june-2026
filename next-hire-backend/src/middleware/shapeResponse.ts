@@ -4,6 +4,7 @@ import { sequelize } from "../config/database";
 import { User } from "../models";
 import { addPermissions } from "../access/permissions";
 import { AuthRequest } from "./auth";
+import { maySeePay, PAY_FIELDS } from "../access/payFields";
 
 /** What the agency earns, thinks or charges. Only recruiters may see these, on a job only those working on it. */
 const INTERNAL_FIELDS = new Set([
@@ -123,11 +124,13 @@ const withoutInternalFields = (body: unknown, viewer: AuthRequest["user"]): stri
   const isOutsider = !viewer || viewer.role === "candidate" || viewer.role === "vendor";
   const isViewer = (id: unknown) => !!viewer && id === viewer.userId;
   const accounts = accountNames();
+  const hidesPay = !!viewer && !maySeePay(viewer);
   return JSON.stringify(body, function (this: unknown, key, value) {
     // A private note is for whoever wrote it, also among colleagues.
     if (key === "notes_history" && Array.isArray(value)) {
       value = value.filter((note) => !note?.isPrivate || (!!viewer && note.by === viewer.userId));
     }
+    if (hidesPay && PAY_FIELDS.has(key)) return undefined;
     if (viewer?.role === "recruiter" && !isSomeoneElsesJob(this, viewer)) return value;
     if (INTERNAL_FIELDS.has(key)) return undefined;
     if (isOutsider) {

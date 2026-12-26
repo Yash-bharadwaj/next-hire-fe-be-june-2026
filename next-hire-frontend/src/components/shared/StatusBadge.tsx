@@ -1,4 +1,5 @@
 import { forwardRef, type ReactNode } from "react";
+import { Lock } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { getStatus, scoreTone, TONE_CLASSES, type StatusKind, type Tone } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,14 @@ export const StatusBadge = forwardRef<HTMLDivElement, StatusBadgeProps>(({ kind,
   );
 });
 StatusBadge.displayName = "StatusBadge";
+
+/** Says why colleagues don't find this job. */
+export const ConfidentialBadge = () => (
+  <ToneBadge tone="purple" title="Only the people on this job and administrators can see it">
+    <Lock className="mr-1 size-3" aria-hidden />
+    Confidential
+  </ToneBadge>
+);
 
 interface ScoreBadgeProps extends Omit<ToneBadgeProps, "tone"> {
   score: number;

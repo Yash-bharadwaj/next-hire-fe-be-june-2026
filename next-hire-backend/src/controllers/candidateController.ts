@@ -19,7 +19,7 @@ import { AuthenticatedRequest } from "../middleware/auth";
 import { logger } from "../utils/logger";
 import { buildPagination, parseListQuery, parsePaging } from "../utils/listQuery";
 import { asksForSkill, buildJobSearch, JOB_SEARCH_FIELDS } from "../utils/jobSearch";
-import { openJobScope, isPastDeadline } from "../utils/jobPermissions";
+import { openJobScope, isPastDeadline, knowsJob } from "../utils/jobPermissions";
 import { JOB_LIST_ATTRIBUTES } from "../utils/listAttributes";
 import { withSubmissionCounts } from "../utils/submissionCounts";
 import { assertUsableFileReference } from "../services/fileAccessService";
@@ -212,7 +212,7 @@ export const getJobDetails = asyncHandler(async (req: AuthenticatedRequest, res:
     ],
   });
 
-  if (!job) {
+  if (!job || !knowsJob(job, req.user)) {
     throw createError("Job not found", 404);
   }
 
@@ -265,7 +265,7 @@ export const applyToJob = asyncHandler(async (req: AuthenticatedRequest, res: Re
 
   // Check if job exists and is active
   const job = await Job.findByPk(jobId);
-  if (!job) {
+  if (!job || !knowsJob(job, req.user)) {
     throw createError("Job not found", 404);
   }
 

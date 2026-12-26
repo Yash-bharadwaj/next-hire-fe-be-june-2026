@@ -37,8 +37,10 @@ import { formatCurrency } from "@/lib/format";
 import { ActionsMenuTrigger, RowActionsTrigger } from "@/components/ActionsMenuTrigger";
 import { DetailSkeleton } from "@/components/Skeletons";
 import { TasksPanel } from "@/components/TasksPanel";
+import { useAccess } from "@/hooks/useAccess";
 
 const BusinessPartnerDetail = () => {
+  const { seesPay } = useAccess();
   const { id } = useParams();
   const navigate = useNavigate();
   const goBack = useGoBack("/dashboard/business-partners");
@@ -154,14 +156,18 @@ const BusinessPartnerDetail = () => {
   const partnerStats = [
     { label: "Active Jobs", value: String(detailStats?.activeJobs ?? "—") },
     { label: "Total Placements", value: String(detailStats?.totalPlacements ?? "—") },
-    {
-      label: "Revenue Generated",
-      value: !detailStats
-        ? "—"
-        : detailStats.revenueCurrency
-          ? formatCurrency(detailStats.revenueGenerated, detailStats.revenueCurrency)
-          : "Mixed",
-    },
+    ...(seesPay
+      ? [
+          {
+            label: "Revenue Generated",
+            value: !detailStats
+              ? "—"
+              : detailStats.revenueCurrency
+                ? formatCurrency(detailStats.revenueGenerated, detailStats.revenueCurrency)
+                : "Mixed",
+          },
+        ]
+      : []),
     { label: "Total Contacts", value: String(detailStats?.totalContacts ?? "—") },
   ];
 

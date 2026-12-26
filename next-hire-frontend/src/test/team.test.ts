@@ -87,9 +87,10 @@ describe("a file with people", () => {
 
 describe("the permissions of a role", () => {
   const permissions = [
-    { key: "jobs.view", needs: null },
-    { key: "jobs.edit", needs: "jobs.view" },
-    { key: "reports.view", needs: null },
+    { key: "jobs.view", needs: [] },
+    { key: "jobs.edit", needs: ["jobs.view"] },
+    { key: "reports.view", needs: [] },
+    { key: "jobs.delete", needs: ["jobs.edit"] },
   ] as Permission[];
 
   it("brings along what a permission needs", () => {

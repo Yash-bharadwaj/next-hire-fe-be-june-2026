@@ -110,7 +110,7 @@ const RECRUITER_COLUMNS: DataGridColumn<PlacementRow>[] = [
 
 const Placements = () => {
   const navigate = useNavigate();
-  const { may } = useAccess();
+  const { may, seesPay } = useAccess();
   const confirm = useConfirm();
 
   const canRecord = may("placement.create");
@@ -251,7 +251,7 @@ const Placements = () => {
             ),
         },
       ]
-    : COLUMNS;
+    : COLUMNS.filter(({ field }) => seesPay || field !== "salary");
 
   const hasFilters = isFiltered || statusFilter !== "";
   const showGrid = totalItems > 0 || loading || hasFilters;
@@ -261,7 +261,13 @@ const Placements = () => {
       {/* Header */}
       <PageHeader
         title={isCandidate ? "My Placements" : "Placements"}
-        description={isCandidate ? "View your successful placements" : "Track successful placements and revenue"}
+        description={
+          isCandidate
+            ? "View your successful placements"
+            : seesPay
+              ? "Track successful placements and revenue"
+              : "Track successful placements"
+        }
         badges={
           statusFilter && <RemovableChip label={getStatusLabel("placement", statusFilter)} onRemove={clearFilter} />
         }

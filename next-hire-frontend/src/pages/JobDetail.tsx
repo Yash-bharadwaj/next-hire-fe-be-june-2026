@@ -6,7 +6,7 @@ import { FindById } from "@/components/shared/FindById";
 import { DetailHeader } from "@/components/shared/DetailHeader";
 import { RecordError } from "@/components/shared/States";
 import { getStatusLabel } from "@/lib/status";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { StatusBadge, ConfidentialBadge } from "@/components/shared/StatusBadge";
 import { useEffect, useMemo, useState } from "react";
 import { BulkUpdateDialog } from "@/components/BulkUpdateDialog";
 import { SoonMenuItem } from "@/components/SoonMenuItem";
@@ -96,7 +96,7 @@ const JobDetail = () => {
     enabled: !!id,
     failureMessage: "Couldn't fetch job",
   });
-  const profitabilityState = useJobProfitability(job?.id);
+  const profitabilityState = useJobProfitability(isAllowed(job, "job.viewFigures") ? job?.id : undefined);
 
   const submissionsKey = ["job-submissions", id];
   const { data: loadedSubmissions, refresh: refreshSubmissions } = useApiQuery({
@@ -232,6 +232,7 @@ const JobDetail = () => {
   }
 
   const mayManage = isAllowed(job, "job.manage");
+  const seesFigures = isAllowed(job, "job.viewFigures");
   const currentJob = getJobView(job);
   const hourlyRate = averageHourlyRate(job);
   const assignedName = currentJob.assignedToName || currentJob.primaryRecruiterName;
@@ -249,6 +250,7 @@ const JobDetail = () => {
             <StatusBadge kind="priority" value={job.priority}>
               {getStatusLabel("priority", job.priority)} Priority
             </StatusBadge>
+            {job.is_confidential && <ConfidentialBadge />}
           </>
         }
         actions={
@@ -284,7 +286,10 @@ const JobDetail = () => {
           {
             icon: Brain,
             label: "Estimated Billing Rate",
-            value: currentJob.estimatedBilling && `${currentJob.estimatedBilling} estimated billing`,
+            value:
+              seesFigures && currentJob.estimatedBilling
+                ? `${currentJob.estimatedBilling} estimated billing`
+                : undefined,
           },
           { icon: MapPin, label: "Location", value: currentJob.state || job.location || job.city || "Remote" },
           { icon: Calendar, label: "Posted", value: `Posted ${formatDate(currentJob.createdOn)}` },
@@ -299,22 +304,26 @@ const JobDetail = () => {
           { label: "Sourcing Funnel", value: sourcingFunnelCandidates },
           { label: "Hired", value: hiredCandidates },
           { label: "Rejected", value: rejectedCandidates },
-          {
-            label: job.job_type === "contract" ? "Bill Rate" : "Estimated Pay Rate",
-            value: hourlyRate && `${hourlyRate}/hr`,
-          },
-          {
-            label: "Gross Margin",
-            value: profitabilityState.loading
-              ? "…"
-              : formatPct(profitabilityState.totals.grossMargin, profitabilityState.totals.totalRevenue),
-          },
-          {
-            label: "Net Margin",
-            value: profitabilityState.loading
-              ? "…"
-              : formatPct(profitabilityState.totals.netMargin, profitabilityState.totals.totalRevenue),
-          },
+          ...(seesFigures
+            ? [
+                {
+                  label: job.job_type === "contract" ? "Bill Rate" : "Estimated Pay Rate",
+                  value: hourlyRate && `${hourlyRate}/hr`,
+                },
+                {
+                  label: "Gross Margin",
+                  value: profitabilityState.loading
+                    ? "…"
+                    : formatPct(profitabilityState.totals.grossMargin, profitabilityState.totals.totalRevenue),
+                },
+                {
+                  label: "Net Margin",
+                  value: profitabilityState.loading
+                    ? "…"
+                    : formatPct(profitabilityState.totals.netMargin, profitabilityState.totals.totalRevenue),
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -328,7 +337,7 @@ const JobDetail = () => {
           <TabsTrigger value="team">Team</TabsTrigger>
           <TabsTrigger value="timeline">Timeline</TabsTrigger>
           <TabsTrigger value="stats">Stats</TabsTrigger>
-          <TabsTrigger value="profitability">Profitability</TabsTrigger>
+          {seesFigures && <TabsTrigger value="profitability">Profitability</TabsTrigger>}
         </TabsList>
         <TabsContent value="overview" className="space-y-6">
           <JobOverviewTab job={job} view={currentJob} hiredCount={hiredCandidates} onChanged={refresh} />

@@ -96,6 +96,8 @@ export interface Job extends WithAccess {
   positions_available: number;
   max_submissions_allowed?: number;
   vendor_eligible: boolean;
+  /** Only the people on it and administrators know of it. */
+  is_confidential: boolean;
   remote_work_allowed: boolean;
   start_date?: string;
   end_date?: string;
@@ -167,6 +169,7 @@ export interface CreateJobRequest {
   positions_available?: number;
   max_submissions_allowed?: number | null;
   vendor_eligible?: boolean;
+  is_confidential?: boolean;
   remote_work_allowed?: boolean;
   start_date?: string | null;
   end_date?: string | null;

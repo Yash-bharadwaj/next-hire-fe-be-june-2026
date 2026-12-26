@@ -125,7 +125,8 @@ const SubmissionDetail = () => {
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
 
   const canManage = isAllowed(submission, "submission.manage");
-  const profitability = useJobProfitability(canManage ? submission?.job_id : undefined);
+  const canSeeFigures = isAllowed(submission?.job, "job.viewFigures");
+  const profitability = useJobProfitability(canSeeFigures ? submission?.job_id : undefined);
   const { tasks } = useTasks({ submission_id: submission?.id }, canManage);
 
   if (loading) return <DetailSkeleton label="Loading submission" />;
@@ -247,7 +248,7 @@ const SubmissionDetail = () => {
           {canManage && <TabsTrigger value="tasks">Tasks</TabsTrigger>}
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="timeline">Timeline</TabsTrigger>
-          {canManage && <TabsTrigger value="profitability">Profitability</TabsTrigger>}
+          {canSeeFigures && <TabsTrigger value="profitability">Profitability</TabsTrigger>}
           {canManage && <TabsTrigger value="pitch">Pitch</TabsTrigger>}
         </TabsList>
 

@@ -17,12 +17,14 @@ import { AuthenticatedRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachments";
 import { editableFields } from "../access/fields";
-import { coveredBy, type Viewer } from "../access/viewer";
+import { type Viewer } from "../access/viewer";
 import { createNoteHandlers } from "../utils/noteHandlers";
 import { monthGroupExpr } from "../utils/dateGrouping";
 import { buildPagination, getFacetOptions, ListFields, parseListQuery, searchAny } from "../utils/listQuery";
 import { userNames } from "../utils/userNames";
 import type { Conditions } from "../types/records";
+import { placementScope } from "../utils/jobPermissions";
+import { listFieldsFor } from "../access/payFields";
 
 // Get placements with filters and pagination
 const placementListFields: ListFields = {
@@ -49,9 +51,9 @@ const placementListFields: ListFields = {
 };
 
 /** The placements a person may see, or null when they can't see any. */
-const placementScope = async (viewer: Viewer): Promise<WhereOptions | null> => {
+const visiblePlacements = async (viewer: Viewer): Promise<WhereOptions | null> => {
   const { userId, role } = viewer;
-  if (role === "recruiter") return coveredBy(viewer, "recruiter_id");
+  if (role === "recruiter") return placementScope(viewer);
   if (role === "vendor") return { vendor_id: userId };
   if (role !== "candidate") return null;
   const candidate = await Candidate.findOne({ where: { user_id: userId }, attributes: ["id"] });
@@ -69,9 +71,9 @@ export const getPlacements = asyncHandler(async (req: AuthenticatedRequest, res:
   }
 
   const { page, limit, offset, order, filterConditions } = parseListQuery(req.query, {
-    fields: placementListFields,
+    fields: listFieldsFor(req.user!, placementListFields),
   });
-  const roleScope = await placementScope(req.user!);
+  const roleScope = await visiblePlacements(req.user!);
   if (!roleScope) {
     return res.status(200).json({
       success: true,
@@ -500,7 +502,7 @@ export const getPlacementStats = asyncHandler(async (req: AuthenticatedRequest, 
   const userId = req.user?.userId;
   const userRole = req.user?.role;
 
-  const whereConditions = userId ? await placementScope(req.user!) : null;
+  const whereConditions = userId ? await visiblePlacements(req.user!) : null;
   if (!whereConditions) {
     throw createError("You don't have any placements to view", 403);
   }

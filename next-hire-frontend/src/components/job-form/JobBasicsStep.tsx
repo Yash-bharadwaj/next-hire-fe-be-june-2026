@@ -4,21 +4,26 @@ import { Plus } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFormContext, useWatch } from "react-hook-form";
 import { Link } from "react-router-dom";
-import { JobField, SelectField, TextField } from "@/components/job-form/fields";
+import { JobField, SelectField, SwitchField, TextField } from "@/components/job-form/fields";
 import type { JobForm } from "@/components/job-form/jobForm";
 import { CitySelect, CountrySelect, CurrencySelect, StateSelect } from "@/components/location-fields";
 import { Combobox } from "@/components/ui/combobox";
 import { SelectItem } from "@/components/ui/select";
+import { useAccess } from "@/hooks/useAccess";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
+import { isAllowed } from "@/lib/access";
 import { formatPersonName } from "@/lib/format";
 import { getCountries } from "@/lib/location-data";
 import { JOB_TYPE_OPTIONS, PRIORITY_OPTIONS, statusOptions } from "@/lib/status";
 import { businessPartnerService, type BusinessPartnerContact } from "@/services/businessPartnerService";
+import type { Job } from "@/services/recruiterService";
 
 const STATUSES = statusOptions("job");
 const ADD_CONTACT = "add";
 
-export const JobBasicsStep = ({ isExisting }: { isExisting: boolean }) => {
+export const JobBasicsStep = ({ job }: { job?: Job }) => {
+  const { seesPay } = useAccess();
+  const mayHide = !job || isAllowed(job, "job.hide");
   const { control, setValue, getValues, formState } = useFormContext<JobForm>();
   const { dirtyFields } = formState;
   const [clientId, otherCompany, jobType, country, state] = useWatch({
@@ -55,7 +60,7 @@ export const JobBasicsStep = ({ isExisting }: { isExisting: boolean }) => {
 
   /** "Hyderabad, India", as long as nobody wrote a location of their own. */
   const suggestLocation = (city: string) => {
-    if (!dirtyFields.location && !(isExisting && getValues("location"))) {
+    if (!dirtyFields.location && !(job && getValues("location"))) {
       setValue("location", [city, country].filter(Boolean).join(", "), { shouldValidate: true });
     }
   };
@@ -95,7 +100,7 @@ export const JobBasicsStep = ({ isExisting }: { isExisting: boolean }) => {
               onChange={(value) => {
                 field.onChange(value);
                 setValue("clientContactId", "");
-                if (!isExisting) void suggestPlace(clients.data?.find(({ id }) => id === value)?.country);
+                if (!job) void suggestPlace(clients.data?.find(({ id }) => id === value)?.country);
               }}
               placeholder="Select client"
               searchPlaceholder="Search client..."
@@ -139,6 +144,18 @@ export const JobBasicsStep = ({ isExisting }: { isExisting: boolean }) => {
           clearable
           options={team}
         />
+        <div className="md:col-span-2">
+          <SwitchField
+            name="isConfidential"
+            label="Confidential"
+            hint={
+              mayHide
+                ? "Only the people on this job and administrators can see it. Team leads, candidates and vendors can't find it."
+                : "Only the people on this job and administrators can change this."
+            }
+            disabled={!mayHide}
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-4">
@@ -193,10 +210,12 @@ export const JobBasicsStep = ({ isExisting }: { isExisting: boolean }) => {
           )}
         </JobField>
         {isContract ? (
-          <>
-            <TextField name="billRateMin" label="Min Bill Rate (per Hour)" type="number" placeholder="e.g. 80" />
-            <TextField name="billRateMax" label="Max Bill Rate (per Hour)" type="number" placeholder="e.g. 120" />
-          </>
+          seesPay && (
+            <>
+              <TextField name="billRateMin" label="Min Bill Rate (per Hour)" type="number" placeholder="e.g. 80" />
+              <TextField name="billRateMax" label="Max Bill Rate (per Hour)" type="number" placeholder="e.g. 120" />
+            </>
+          )
         ) : (
           <>
             <TextField name="salaryMin" label="Min Salary" type="number" placeholder="e.g. 120000" />

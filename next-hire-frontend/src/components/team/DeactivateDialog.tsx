@@ -84,6 +84,12 @@ export const DeactivateDialog = ({ person, onClose }: { person: Member; onClose:
           label={`Also hand over ${formatCount(work.placements, "running placement")}. Their commission then counts for the new person.`}
         />
       )}
+      {!!work?.hidden_jobs && (
+        <Banner tone="warning" title={`${formatCount(work.hidden_jobs, "confidential job")} not included`}>
+          Only an administrator or someone on {work.hidden_jobs === 1 ? "that job" : "those jobs"} can give them to
+          somebody else.
+        </Banner>
+      )}
       {!!work?.interviews.length && (
         <Banner tone="warning" title={`${formatCount(work.interviews.length, "planned interview")} to pass on`}>
           <p>Open each one to choose another interviewer.</p>

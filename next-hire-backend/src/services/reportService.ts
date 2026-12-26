@@ -1,7 +1,7 @@
 import { Op } from "sequelize";
-import { coveredBy, type Viewer } from "../access/viewer";
+import { type Viewer } from "../access/viewer";
 import { BusinessPartner, Interview, Job, Placement, Recruiter, Submission } from "../models";
-import { interviewScope, jobStaffScope } from "../utils/jobPermissions";
+import { interviewScope, jobStaffScope, placementScope } from "../utils/jobPermissions";
 import { dayIn } from "../utils/timeZone";
 
 /** Placements that happened. An offer that isn't accepted yet is on hold, and one that ended early is no success. */
@@ -73,7 +73,7 @@ export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone
     }),
     // All of them, to know which clients came back.
     Placement.findAll({
-      where: { ...coveredBy(viewer, "recruiter_id"), status: { [Op.in]: HIRED_PLACEMENTS } },
+      where: { ...placementScope(viewer), status: { [Op.in]: HIRED_PLACEMENTS } },
       attributes: [
         "id",
         "job_id",

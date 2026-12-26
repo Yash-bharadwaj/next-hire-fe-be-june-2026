@@ -9,7 +9,7 @@ import { likeOp } from "../utils/searchOperators";
 import { buildPagination, parseListQuery, parsePaging, searchAny } from "../utils/listQuery";
 import { buildJobSearch, JOB_SEARCH_FIELDS } from "../utils/jobSearch";
 import { countSubmissionsBy } from "../utils/submissionCounts";
-import { vendorJobScope, isPastDeadline } from "../utils/jobPermissions";
+import { vendorJobScope, isPastDeadline, knowsJob } from "../utils/jobPermissions";
 import { assertUsableFileReference } from "../services/fileAccessService";
 import type { Conditions } from "../types/records";
 import type { SubmissionCreationAttributes } from "../models/Submission";
@@ -150,7 +150,7 @@ export const getJobDetails = asyncHandler(async (req: AuthenticatedRequest, res:
 
   const job = await Job.findByPk(jobId);
 
-  if (!job) {
+  if (!job || !knowsJob(job, req.user)) {
     throw createError("Job not found", 404);
   }
 
@@ -201,7 +201,7 @@ export const submitCandidate = asyncHandler(async (req: AuthenticatedRequest, re
 
   // Check if job exists and is vendor-eligible
   const job = await Job.findByPk(jobId);
-  if (!job) {
+  if (!job || !knowsJob(job, req.user)) {
     throw createError("Job not found", 404);
   }
 

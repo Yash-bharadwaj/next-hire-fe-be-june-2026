@@ -12,7 +12,7 @@ import {
 } from "../models";
 import type { AutomationEventAttributes, RunStatus } from "../models/Automation";
 import { logger } from "../utils/logger";
-import { maySee } from "./access";
+import { maySee, contextFor } from "./access";
 import { namesOf, notDone, perform, type Done, type PutOff } from "./actions";
 import { actAs } from "./actor";
 import { IN_ORDER } from "./connectionHealth";
@@ -145,7 +145,11 @@ const startRuns = async (event: AutomationEvent) => {
   const context = isModule(module) ? await buildContext(module, record_id, event.snapshot, event.changes) : undefined;
   const plans =
     context && isModule(module)
-      ? await Promise.all(allowed.map((automation) => planRun(automation, { module, record_id }, context)))
+      ? await Promise.all(
+          allowed.map(async (automation) =>
+            planRun(automation, { module, record_id }, await contextFor(automation.created_by, context)),
+          ),
+        )
       : [];
 
   await sequelize.transaction(async (transaction) => {
@@ -190,7 +194,8 @@ const addEvent = async (
 
 const startTimed = async ({ automation, event, take }: TimedStart) => {
   const { module, record_id, snapshot, changes } = event;
-  const context = await buildContext(module, record_id, snapshot, changes, automation.timing);
+  const all = await buildContext(module, record_id, snapshot, changes, automation.timing);
+  const context = await contextFor(automation.created_by, all);
   const save = await planRun(automation, event, context);
   await sequelize.transaction(async (transaction) => {
     if (!(await take(transaction))) return;

@@ -161,7 +161,10 @@ export const getJobById = asyncHandler(async (req: AuthRequest, res: Response) =
     throw createError("Job not found", 404);
   }
 
-  // Only show active jobs to non-recruiters
+  // From outside only published jobs can be opened, and confidential ones by whoever is part of them already.
+  if (!req.user && job.is_confidential) {
+    throw createError("Job not found", 404);
+  }
   if (req.user?.role !== "recruiter" && job.status !== "active") {
     throw createError("Job not found", 404);
   }

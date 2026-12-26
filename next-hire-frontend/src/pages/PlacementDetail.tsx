@@ -23,12 +23,13 @@ import { useJobProfitability } from "@/hooks/useJobProfitability";
 import { usePlacementDetail } from "@/hooks/usePlacements";
 import { getStatusLabel } from "@/lib/status";
 import { placementService, type Placement } from "@/services/placementService";
+import { useAccess } from "@/hooks/useAccess";
 
 /** The numbers under the title. What the agency earns is for recruiters only. */
-const getFigures = (placement: Placement, canManage: boolean) => {
+const getFigures = (placement: Placement, canManage: boolean, seesPay: boolean) => {
   const money = (amount?: number | null, unit = "") =>
     Number(amount) ? `${formatMoney(amount, placement.salary_currency)}${unit}` : "—";
-  const figures = [{ label: "Salary / Gross Value", value: money(placement.salary) }];
+  const figures = seesPay ? [{ label: "Salary / Gross Value", value: money(placement.salary) }] : [];
   if (canManage) {
     const { commission_percentage, performance_rating } = placement;
     figures.push(
@@ -52,8 +53,9 @@ const PlacementDetail = () => {
   const { placement, loading, refreshing, error, errorStatus, refresh } = usePlacementDetail(id);
   const canManage = isAllowed(placement, "placement.manage");
   // Being the recruiter on the placement doesn't yet put them on its job.
-  const canSeeJobFigures = isAllowed(placement?.job, "job.manage");
+  const canSeeJobFigures = isAllowed(placement?.job, "job.viewFigures");
   const profitability = useJobProfitability(canSeeJobFigures ? placement?.job_id : undefined);
+  const { seesPay } = useAccess();
   const [editing, setEditing] = useState(false);
 
   if (loading) return <DetailSkeleton label="Loading placement" />;
@@ -87,7 +89,7 @@ const PlacementDetail = () => {
             )}
           </>
         }
-        figures={getFigures(placement, canManage)}
+        figures={getFigures(placement, canManage, seesPay)}
       />
 
       <Tabs defaultValue="overview">

@@ -49,6 +49,7 @@ import {
   Mail,
   Bot,
   Import,
+  Lock,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useJobManagement, useJobStats } from "@/hooks/useJobs";
@@ -120,6 +121,7 @@ const toJobRow = (job: Job) => ({
   salary: formatPay(job),
   status: job.status,
   deadlinePassed: job.deadline_passed,
+  isConfidential: job.is_confidential,
   priority: job.priority,
   assignedTo: formatPersonName(job.assignee) || "Unassigned",
   submissions: job.submission_count || 0,
@@ -393,6 +395,12 @@ const Jobs = () => {
       headerName: "Title",
       width: 280,
       link: jobPage,
+      mark: ({ isConfidential }) =>
+        isConfidential && (
+          <span title="Confidential" className="shrink-0 text-purple-600">
+            <Lock className="size-3.5" aria-label="Confidential" />
+          </span>
+        ),
     },
     {
       field: "status",

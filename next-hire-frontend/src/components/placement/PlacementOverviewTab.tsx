@@ -20,6 +20,7 @@ import { formatDate, formatDay, formatPay, formatPersonName, formatYears } from 
 import { getStatusLabel } from "@/lib/status";
 import type { Placement } from "@/services/placementService";
 import { formatMoney, getCandidateName } from "./placementReports";
+import { useAccess } from "@/hooks/useAccess";
 
 const CandidateCard = ({ placement }: { placement: Placement }) => {
   const { candidate } = placement;
@@ -66,16 +67,21 @@ const JobCard = ({ job }: { job: Placement["job"] }) => (
 );
 
 const TermsCard = ({ placement }: { placement: Placement }) => {
+  const { seesPay } = useAccess();
   const money = (amount?: number | null) => formatMoney(amount, placement.salary_currency);
   return (
     <IconCard icon={Banknote} title="Placement Terms">
       <FactGrid columns={2}>
-        <Fact label="Salary / Rate">{money(placement.salary)}</Fact>
-        <Fact label="Billing Rate">{placement.billing_rate != null && `${money(placement.billing_rate)}/hr`}</Fact>
-        <Fact label="Commission">{money(placement.commission_amount)}</Fact>
-        <Fact label="Commission %">
-          {placement.commission_percentage != null && `${placement.commission_percentage}%`}
-        </Fact>
+        {seesPay && (
+          <>
+            <Fact label="Salary / Rate">{money(placement.salary)}</Fact>
+            <Fact label="Billing Rate">{placement.billing_rate != null && `${money(placement.billing_rate)}/hr`}</Fact>
+            <Fact label="Commission">{money(placement.commission_amount)}</Fact>
+            <Fact label="Commission %">
+              {placement.commission_percentage != null && `${placement.commission_percentage}%`}
+            </Fact>
+          </>
+        )}
         <Fact label="Start Date">{formatDay(placement.start_date)}</Fact>
         <Fact label="End Date">{placement.end_date && formatDay(placement.end_date)}</Fact>
         <Fact label="Location">{placement.location}</Fact>

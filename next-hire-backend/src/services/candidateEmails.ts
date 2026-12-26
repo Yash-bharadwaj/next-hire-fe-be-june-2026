@@ -2,7 +2,7 @@ import { Op } from "sequelize";
 import type { StopLink } from "../automations/documents/html";
 import { layOutEmail } from "../automations/documents/email";
 import { toPlainText } from "../automations/documents/text";
-import { maySee } from "../automations/access";
+import { maySee, contextFor } from "../automations/access";
 import { askAgent, readFor } from "../automations/agents";
 import { buildContext } from "../automations/context";
 import { labelOf, MODULES, plainFields, type ModuleKey } from "../automations/catalogue";
@@ -148,7 +148,7 @@ export const draftFor = async (userId: string, templateId: string, about: Subjec
   if (!(await maySee(userId, module, recordId))) throw createError("You can't use this template here", 403);
   const record = (await MODULES[module].model.findByPk(recordId))!;
   const snapshot = plainFields(module, (name) => record.get(name));
-  const context = await buildContext(module, recordId, snapshot, {});
+  const context = await contextFor(userId, await buildContext(module, recordId, snapshot, {}));
   const { document, places } = await fillTemplate(
     { title: template.title, content: template.content as TemplateContent },
     { module, recordId, context, timeZone },
@@ -174,7 +174,7 @@ export const writeWithAi = async (userId: string, about: Subject, wish: string) 
   const record = await MODULES[module].model.findByPk(recordId);
   if (!record) throw createError("Candidate not found", 404);
   const snapshot = plainFields(module, (name) => record.get(name));
-  const context = await buildContext(module, recordId, snapshot, {});
+  const context = await contextFor(userId, await buildContext(module, recordId, snapshot, {}));
   const sender = await findTeamMember(userId);
   const content: AgentContent = {
     instructions: `${WRITER}\n\nRECRUITER: ${sender?.name ?? "not known"}\nWISH: ${wish}`,

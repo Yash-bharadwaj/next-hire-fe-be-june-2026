@@ -45,6 +45,8 @@ export interface JobAttributes {
   positions_available: number;
   max_submissions_allowed?: number;
   vendor_eligible: boolean; // Whether vendors can submit to this job
+  /** Only the people on it and administrators know of it. */
+  is_confidential: boolean;
   remote_work_allowed: boolean;
   start_date?: Date;
   end_date?: Date;
@@ -72,6 +74,7 @@ export type JobCreationAttributes = Optional<
   | "priority"
   | "positions_available"
   | "vendor_eligible"
+  | "is_confidential"
   | "remote_work_allowed"
   | "salary_currency"
   | "created_at"
@@ -112,6 +115,7 @@ export class Job extends Model<JobAttributes, JobCreationAttributes> implements 
   public positions_available!: number;
   public max_submissions_allowed?: number;
   public vendor_eligible!: boolean;
+  public is_confidential!: boolean;
   public remote_work_allowed!: boolean;
   public start_date?: Date;
   public end_date?: Date;
@@ -278,6 +282,11 @@ Job.init(
     max_submissions_allowed: {
       type: DataTypes.INTEGER,
       allowNull: true,
+    },
+    is_confidential: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
     },
     vendor_eligible: {
       type: DataTypes.BOOLEAN,

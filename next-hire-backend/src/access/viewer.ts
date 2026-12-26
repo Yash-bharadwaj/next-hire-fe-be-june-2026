@@ -1,6 +1,6 @@
 import { Op, QueryTypes } from "sequelize";
 import { Recruiter, sequelize, TeamRole, User } from "../models";
-import type { PermissionKey } from "./permissionList";
+import { PERMISSION_KEYS, type PermissionKey } from "./permissionList";
 
 export type Role = User["role"];
 
@@ -10,8 +10,14 @@ export interface Viewer {
   role: Role;
   /** What their role in the team allows. Empty for everyone outside the team. */
   permissions: ReadonlySet<PermissionKey>;
+  /** The role that always allows everything. */
+  isAdministrator: boolean;
   /** The people whose work is theirs too, themselves included. Null: everyone's. */
   team: readonly string[] | null;
+  /** Confidential jobs that others are working on. To this person they don't exist. */
+  hiddenJobs: ReadonlySet<string>;
+  /** Jobs whose team they, or somebody they cover, were added to. */
+  joinedJobs: ReadonlySet<string>;
 }
 
 /** What has to be loaded with an account for `viewerOf`. */
@@ -36,17 +42,54 @@ export const teamBelow = async (userId: string): Promise<string[]> => {
   return rows.map(({ id }) => id);
 };
 
+/** Who may know of a confidential job: whoever is on it, or takes part in it from outside. */
+const KNOWS_JOB: Partial<Record<Role, string>> = {
+  recruiter: `:userId IN (created_by, assigned_to, primary_recruiter_id, account_manager_id)
+    OR id IN (SELECT job_id FROM job_team_members WHERE user_id = :userId)`,
+  candidate: `id IN (SELECT submissions.job_id FROM submissions
+    JOIN candidates ON candidates.id = submissions.candidate_id WHERE candidates.user_id = :userId)`,
+  vendor: "id IN (SELECT job_id FROM submissions WHERE submitted_by = :userId)",
+};
+
+const findIds = async (query: string, replacements: Record<string, unknown>): Promise<Set<string>> => {
+  const rows = await sequelize.query<{ id: string }>(query, { replacements, type: QueryTypes.SELECT });
+  return new Set(rows.map(({ id }) => id));
+};
+
+const findHiddenJobs = async (userId: string, role: Role): Promise<Set<string>> => {
+  const known = KNOWS_JOB[role];
+  if (!known) return new Set();
+  // An empty column makes the comparison unknown instead of false, and an unknown one counts as "not on it".
+  return findIds(`SELECT id FROM jobs WHERE is_confidential AND NOT COALESCE((${known}), FALSE)`, { userId });
+};
+
+const findJoinedJobs = (team: readonly string[]) =>
+  findIds("SELECT DISTINCT job_id AS id FROM job_team_members WHERE user_id IN (:team)", { team });
+
 /** Load the account with viewerInclude. */
 export const viewerOf = async (user: User): Promise<Viewer> => {
   const { id: userId, role } = user;
-  const nobody: Viewer = { userId, role, permissions: new Set(), team: [userId] };
-  if (role !== "recruiter") return nobody;
-  const teamRole = user.recruiterProfile?.teamRole ?? (await TeamRole.findOne({ where: { is_default: true } }));
-  if (!teamRole) return nobody;
+  const teamRole =
+    role === "recruiter"
+      ? (user.recruiterProfile?.teamRole ?? (await TeamRole.findOne({ where: { is_default: true } })))
+      : null;
+  const team = teamRole?.reach === "all" ? null : teamRole?.reach === "team" ? await teamBelow(userId) : [userId];
+  const [hiddenJobs, joinedJobs] = await Promise.all([
+    teamRole?.is_administrator ? new Set<string>() : findHiddenJobs(userId, role),
+    // Whoever sees everyone's work sees these anyway.
+    teamRole && team ? findJoinedJobs(team) : new Set<string>(),
+  ]);
   return {
-    ...nobody,
-    permissions: new Set(teamRole.permissions as PermissionKey[]),
-    team: teamRole.reach === "all" ? null : teamRole.reach === "team" ? await teamBelow(userId) : [userId],
+    userId,
+    role,
+    isAdministrator: !!teamRole?.is_administrator,
+    // Also those that came with an update after the role was made.
+    permissions: new Set(
+      teamRole?.is_administrator ? PERMISSION_KEYS : ((teamRole?.permissions ?? []) as PermissionKey[]),
+    ),
+    team,
+    hiddenJobs,
+    joinedJobs,
   };
 };
 
@@ -63,3 +106,15 @@ export const covers = ({ team }: Viewer, ...people: (string | null | undefined)[
 /** The same as a query condition: records where one of these columns names somebody they cover. */
 export const coveredBy = ({ team }: Viewer, ...columns: string[]) =>
   team === null ? {} : { [Op.or]: columns.map((column) => ({ [column]: team })) };
+
+/** Of records with a job: those of a job this person may know of, and those that name them in one of these columns. */
+export const knownTo = ({ userId, hiddenJobs }: Viewer, jobColumn: string, ...columns: string[]) =>
+  hiddenJobs.size === 0
+    ? {}
+    : {
+        [Op.or]: [
+          { [jobColumn]: { [Op.is]: null } },
+          { [jobColumn]: { [Op.notIn]: [...hiddenJobs] } },
+          ...columns.map((column) => ({ [column]: userId })),
+        ],
+      };

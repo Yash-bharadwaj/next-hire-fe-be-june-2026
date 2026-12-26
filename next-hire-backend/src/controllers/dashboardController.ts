@@ -14,7 +14,7 @@ import {
   Placement,
   Task,
 } from "../models";
-import { coveredBy, type Viewer } from "../access/viewer";
+import { type Viewer } from "../access/viewer";
 import { sequelize } from "../config/database";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
@@ -25,6 +25,8 @@ import {
   jobStaffScope,
   quietJobScope,
   vendorJobScope,
+  placementScope,
+  taskScope,
 } from "../utils/jobPermissions";
 import type { Conditions } from "../types/records";
 import { buildReport, HIRED_PLACEMENTS, type ReportPeriod } from "../services/reportService";
@@ -74,7 +76,7 @@ const CURRENT_PLACEMENTS = ["active", "completed", "on_hold"];
 const getRecruiterStats = async (viewer: Viewer) => {
   // Same rule as the Jobs page, so the two always agree.
   const jobScope = jobStaffScope(viewer);
-  const theirPlacements = coveredBy(viewer, "recruiter_id");
+  const theirPlacements = placementScope(viewer);
   const onMyJobs = [{ model: Job, as: "job", attributes: [], where: jobScope }];
 
   // The same interviews as on the Interviews page.
@@ -159,7 +161,7 @@ const getRecruiterStats = async (viewer: Viewer) => {
     // The same tasks as on the Task Planner.
     Task.count({
       where: {
-        ...coveredBy(viewer, "assigned_to", "created_by"),
+        ...taskScope(viewer),
         status: { [Op.in]: ["not_started", "in_progress"] },
         due_date: { [Op.lt]: todayStart },
       },

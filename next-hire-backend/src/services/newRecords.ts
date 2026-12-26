@@ -63,6 +63,7 @@ export const createJobFor = async (
       priority: given.priority || "medium",
       positions_available: given.positions_available || 1,
       vendor_eligible: given.vendor_eligible !== false, // Default to true
+      is_confidential: given.is_confidential === true,
       remote_work_allowed: given.remote_work_allowed || false,
       created_by: userId,
       primary_recruiter_id: given.primary_recruiter_id || undefined,

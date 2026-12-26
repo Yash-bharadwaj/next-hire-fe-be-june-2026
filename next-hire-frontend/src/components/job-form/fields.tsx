@@ -126,7 +126,12 @@ export const SelectField = ({
   </JobField>
 );
 
-export const SwitchField = ({ name, label, hint }: JobFieldProps<FieldOf<boolean>>) => {
+export const SwitchField = ({
+  name,
+  label,
+  hint,
+  disabled,
+}: JobFieldProps<FieldOf<boolean>> & { disabled?: boolean }) => {
   const { control } = useFormContext<JobForm>();
   return (
     <Controller
@@ -140,7 +145,7 @@ export const SwitchField = ({ name, label, hint }: JobFieldProps<FieldOf<boolean
             </Label>
             <p className="text-sm text-muted-foreground">{hint}</p>
           </div>
-          <Switch id={name} checked={field.value} onCheckedChange={field.onChange} />
+          <Switch id={name} checked={field.value} onCheckedChange={field.onChange} disabled={disabled} />
         </div>
       )}
     />

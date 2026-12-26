@@ -24,6 +24,12 @@ const CURRENCY: FormField = { name: "salary_currency", label: "Salary Currency",
 const SKILLS: FormField = { name: "skills", label: "Skills", type: "tags", placeholder: "Add a skill" };
 const BIO: FormField = { name: "bio", label: "Bio", type: "multiline", placeholder: "Brief summary..." };
 
+const PAY = [CURRENT_SALARY, EXPECTED_SALARY, CURRENCY];
+
+/** The same fields, without what someone earns or asks for when the role doesn't show that. */
+export const fieldsFor = (fields: FormField[], seesPay: boolean) =>
+  seesPay ? fields : fields.filter((field) => !PAY.includes(field));
+
 /** What a recruiter fills in for a new candidate. The rest is edited on the profile. */
 export const NEW_CANDIDATE_FIELDS = [...NAME, EMAIL, ...CONTACT, EXPERIENCE, EXPECTED_SALARY, CURRENCY, AVAILABILITY];
 

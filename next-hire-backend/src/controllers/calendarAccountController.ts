@@ -65,7 +65,7 @@ export const getBusyTimes = asyncHandler(async (req: AuthRequest, res: Response)
   if (!(to > from) || to.getTime() - from.getTime() > LONGEST) throw createError("Choose up to three days", 400);
   const submission = await Submission.findByPk(req.params.id, {
     attributes: ["id"],
-    include: [{ model: Job, as: "job", attributes: [...JOB_STAFF_FIELDS] }],
+    include: [{ model: Job, as: "job", attributes: ["id", ...JOB_STAFF_FIELDS] }],
   });
   const mayAskGoogle = interviewer === me || JOB_STAFF_FIELDS.some((field) => submission?.job?.[field] === interviewer);
   const busy = await findBusyTimes(interviewer, from, to, req.params.id, mayAskGoogle);

@@ -12,6 +12,8 @@ export const useAccess = () => {
   return useMemo(
     () => ({
       may: (rule: RuleName) => isAllowed(user, rule),
+      /** Rates, margins and what people earn. Candidates and vendors always see their own. */
+      seesPay: isAllowed(user, "job.viewFigures") || !isAllowed(user, "team.view"),
       mayOpen: (url: string) => {
         const rule = pageRule(url);
         return rule !== undefined && isAllowed(user, rule);

@@ -8,7 +8,7 @@ import { AuthenticatedRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachments";
 import { editableFields } from "../access/fields";
-import { coveredBy } from "../access/viewer";
+import { coveredBy, knownTo } from "../access/viewer";
 import { createNoteHandlers } from "../utils/noteHandlers";
 import { monthGroupExpr } from "../utils/dateGrouping";
 import { buildPagination, getFacetOptions, ListFields, parseListQuery, searchAny } from "../utils/listQuery";
@@ -478,13 +478,19 @@ export const deleteBusinessPartnerContact = asyncHandler(async (req: Authenticat
   res.status(200).json({ success: true, message: "Contact deleted successfully" });
 });
 
+/** The jobs of a client, without confidential ones that others work on. */
+const theirJobs = (req: AuthenticatedRequest, clientId: string) => ({
+  business_partner_id: clientId,
+  ...knownTo(req.user!, "id"),
+});
+
 // Recent job postings raised by this client - the real equivalent of the
 // reference UI's fabricated "What's New" news feed.
 export const getBusinessPartnerJobs = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
 
   const jobs = await Job.findAll({
-    where: { business_partner_id: id },
+    where: theirJobs(req, id),
     attributes: ["id", "job_id", "title", "status", "job_type", "location", "created_at"],
     order: [["created_at", "DESC"]],
     limit: 20,
@@ -499,11 +505,11 @@ export const getBusinessPartnerDetailStats = asyncHandler(async (req: Authentica
   const { id } = req.params;
 
   const [activeJobs, totalJobs, totalContacts, placements] = await Promise.all([
-    Job.count({ where: { business_partner_id: id, status: "active" } }),
-    Job.count({ where: { business_partner_id: id } }),
+    Job.count({ where: { ...theirJobs(req, id), status: "active" } }),
+    Job.count({ where: theirJobs(req, id) }),
     BusinessPartnerContact.count({ where: { business_partner_id: id } }),
     Placement.findAll({
-      include: [{ model: Job, as: "job", where: { business_partner_id: id }, attributes: [] }],
+      include: [{ model: Job, as: "job", where: theirJobs(req, id), attributes: [] }],
       attributes: ["id", "salary", "commission_amount", "salary_currency"],
     }),
   ]);
@@ -531,13 +537,13 @@ export const getBusinessPartnerActivity = asyncHandler(async (req: Authenticated
 
   const [jobs, placements, contacts] = await Promise.all([
     Job.findAll({
-      where: { business_partner_id: id },
+      where: theirJobs(req, id),
       attributes: ["id", "job_id", "title", "created_at"],
       order: [["created_at", "DESC"]],
       limit: 10,
     }),
     Placement.findAll({
-      include: [{ model: Job, as: "job", where: { business_partner_id: id }, attributes: ["title"] }],
+      include: [{ model: Job, as: "job", where: theirJobs(req, id), attributes: ["title"] }],
       attributes: ["id", "placement_id", "created_at"],
       order: [["created_at", "DESC"]],
       limit: 10,
@@ -589,7 +595,7 @@ export const getBusinessPartnerRevenueTrend = asyncHandler(async (req: Authentic
   const monthExpr = monthGroupExpr("Placement.created_at");
 
   const placements = await Placement.findAll({
-    include: [{ model: Job, as: "job", where: { business_partner_id: id }, attributes: [] }],
+    include: [{ model: Job, as: "job", where: theirJobs(req, id), attributes: [] }],
     attributes: [
       [monthExpr, "month"],
       [Sequelize.literal("COUNT(*)"), "placements"],

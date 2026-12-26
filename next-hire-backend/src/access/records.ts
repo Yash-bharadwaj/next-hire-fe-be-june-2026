@@ -42,6 +42,8 @@ export interface RecordKind<T extends { id: string }> {
   load: (where: WhereOptions) => Promise<T[]>;
   /** A readable number that a route takes in place of the id. */
   numberField?: string;
+  /** The job it belongs to. To whoever may not know of that job, the record doesn't exist either. */
+  jobOf?: (record: T) => string | undefined;
 }
 
 /** "These people, on the records that belong to them." */
@@ -69,6 +71,7 @@ export const job: RecordKind<Job> = {
   param: "job",
   sentAs: ["job", "jobs"],
   load: (where) => Job.findAll({ where, attributes: JOB_FIELDS }),
+  jobOf: ({ id }) => id,
 };
 
 export const teamMember: RecordKind<JobTeamMember> = {
@@ -76,6 +79,7 @@ export const teamMember: RecordKind<JobTeamMember> = {
   param: "teamMember",
   sentAs: ["teamMember", "teamMembers"],
   load: (where) => JobTeamMember.findAll({ where, attributes: ["id"], include: [theJob()] }),
+  jobOf: (record) => record.job?.id,
 };
 
 export const submission: RecordKind<Submission> = {
@@ -84,6 +88,7 @@ export const submission: RecordKind<Submission> = {
   sentAs: ["submission", "submissions"],
   load: (where) =>
     Submission.findAll({ where, attributes: ["id", "submitted_by"], include: [theJob(), theCandidate()] }),
+  jobOf: (record) => record.job?.id,
 };
 
 export const interview: RecordKind<Interview> = {
@@ -96,6 +101,7 @@ export const interview: RecordKind<Interview> = {
       attributes: ["id", "interviewer_id"],
       include: [{ model: Submission, as: "submission", attributes: ["id"], include: [theJob(), theCandidate()] }],
     }),
+  jobOf: (record) => record.submission?.job?.id,
 };
 
 export const placement: RecordKind<Placement> = {
@@ -106,9 +112,10 @@ export const placement: RecordKind<Placement> = {
   load: (where) =>
     Placement.findAll({
       where,
-      attributes: ["id", "recruiter_id", "vendor_id"],
+      attributes: ["id", "job_id", "recruiter_id", "vendor_id"],
       include: [theCandidate()],
     }),
+  jobOf: (record) => record.job_id,
 };
 
 export const client: RecordKind<BusinessPartner> = {
@@ -132,6 +139,7 @@ export const task: RecordKind<Task> = {
         { model: BusinessPartner, as: "businessPartner", attributes: ["id", "created_by", "assigned_to"] },
       ],
     }),
+  jobOf: (record) => (record.job ?? record.submission?.job)?.id,
 };
 
 export const candidate: RecordKind<Candidate> = {
@@ -260,7 +268,7 @@ export const hasPermission = ({ role, permissions }: Viewer, permission?: Permis
 
 /** One rule about one kind of record: which roles, and for each of them which records. */
 export const on = <T extends { id: string }>(
-  { label, param, sentAs, load, numberField }: RecordKind<T>,
+  { label, param, sentAs, load, numberField, jobOf }: RecordKind<T>,
   who: Partial<Record<Role, Belongs<T>>>,
 ): RecordRule => {
   const find = async (id: string): Promise<T | undefined> => {
@@ -268,6 +276,7 @@ export const on = <T extends { id: string }>(
     const where = [...(isUuid(id) ? [{ id }] : []), ...(numberField ? [{ [numberField]: id }] : [])];
     return where.length > 0 ? (await load({ [Op.or]: where }))[0] : undefined;
   };
+  const isHidden = (viewer: Viewer, record: T) => viewer.hiddenJobs.has(jobOf?.(record) ?? "");
   const rule: RecordRule = {
     roles: Object.keys(who) as Role[],
     param,
@@ -280,8 +289,11 @@ export const on = <T extends { id: string }>(
     },
     assertAllowed: async (viewer, id) => {
       const record = await find(id);
-      if (!record) throw createError(`${label.charAt(0).toUpperCase()}${label.slice(1)} not found`, 404);
-      if (!rule.belongs(viewer, record)) throw createError(`You don't have access to this ${label}`, 403);
+      const isAllowed = !!record && rule.belongs(viewer, record);
+      if (!record || (!isAllowed && isHidden(viewer, record))) {
+        throw createError(`${label.charAt(0).toUpperCase()}${label.slice(1)} not found`, 404);
+      }
+      if (!isAllowed) throw createError(`You don't have access to this ${label}`, 403);
     },
   };
   return rule;

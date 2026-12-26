@@ -4,9 +4,10 @@ import { ValueFields } from "@/components/shared/ValueFields";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAction } from "@/hooks/useAction";
-import { CANDIDATE_FIELDS } from "@/lib/candidateFields";
+import { CANDIDATE_FIELDS, fieldsFor } from "@/lib/candidateFields";
 import { findMissing, toFormValues, toServerValues } from "@/lib/valueForm";
 import { candidateSearchService, type CandidateProfile } from "@/services/candidateSearchService";
+import { useAccess } from "@/hooks/useAccess";
 
 interface EditCandidateSheetProps {
   candidate: CandidateProfile;
@@ -15,17 +16,19 @@ interface EditCandidateSheetProps {
 }
 
 export const EditCandidateSheet = ({ candidate, onClose, onSaved }: EditCandidateSheetProps) => {
-  const [values, setValues] = useState(() => toFormValues(CANDIDATE_FIELDS, candidate));
+  const { seesPay } = useAccess();
+  const fields = fieldsFor(CANDIDATE_FIELDS, seesPay);
+  const [values, setValues] = useState(() => toFormValues(fields, candidate));
   const { busy, runAndConfirm } = useAction();
 
   const handleSave = async () => {
-    const missing = findMissing(CANDIDATE_FIELDS, values);
+    const missing = findMissing(fields, values);
     if (missing) {
       toast.error(`${missing.label} is required`);
       return;
     }
     const saved = await runAndConfirm(
-      () => candidateSearchService.updateCandidate(candidate.id, toServerValues(CANDIDATE_FIELDS, values)),
+      () => candidateSearchService.updateCandidate(candidate.id, toServerValues(fields, values)),
       { success: "Candidate updated", failure: "Couldn't save changes" },
     );
     if (saved) onSaved();
@@ -40,7 +43,7 @@ export const EditCandidateSheet = ({ candidate, onClose, onSaved }: EditCandidat
         </SheetHeader>
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <ValueFields
-            fields={CANDIDATE_FIELDS}
+            fields={fields}
             values={values}
             onChange={(changes) => setValues((known) => ({ ...known, ...changes }))}
           />

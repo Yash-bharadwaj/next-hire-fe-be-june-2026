@@ -68,6 +68,10 @@ export const newJobRules = [
     .isInt({ min: 1 })
     .withMessage("Positions available must be at least 1"),
   body("vendor_eligible").optional({ values: "null" }).isBoolean().withMessage("Vendor eligible must be boolean"),
+  body("is_confidential")
+    .optional({ values: "null" })
+    .isBoolean({ strict: true })
+    .withMessage("Confidential must be true or false"),
   body("remote_work_allowed")
     .optional({ values: "null" })
     .isBoolean()

@@ -28,6 +28,7 @@ import {
   type CandidateProfile,
   type CandidateSearchFilters,
 } from "@/services/candidateSearchService";
+import { useAccess } from "@/hooks/useAccess";
 
 type SortChoice = "relevant" | "newest" | "experience" | "salary" | "name";
 
@@ -109,6 +110,7 @@ const loadCandidates = async (request: SearchRequest<CandidateFilters>) => {
 };
 
 const AdvancedSearch = () => {
+  const { seesPay } = useAccess();
   const [searchParams, setSearchParams] = useSearchParams();
   // Set when coming from "Find Matching Candidates" on a job.
   const jobId = searchParams.get("jobId");
@@ -195,7 +197,7 @@ const AdvancedSearch = () => {
         chips={describeCandidateFilters(filters)}
         keywordsPlaceholder="Name or bio keywords..."
         skillsHint='Exact skill names, separated by commas, e.g. "React, Node.js"'
-        salaryLabel="Expected salary ($)"
+        salaryLabel={seesPay ? "Expected salary ($)" : undefined}
         searching={searching && !usesAi}
         onSearch={searchFilters}
         onClear={clear}
@@ -221,7 +223,7 @@ const AdvancedSearch = () => {
             icon={ArrowUpDown}
             value={filters.sort}
             onChange={(sort) => setFilters({ ...filters, sort })}
-            options={SORT_OPTIONS}
+            options={SORT_OPTIONS.filter(({ value }) => seesPay || value !== "salary")}
           />
         </Field>
       </SearchPanel>

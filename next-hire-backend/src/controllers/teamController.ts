@@ -43,10 +43,12 @@ export const getPerson = asyncHandler(async (req: AuthRequest, res: Response) =>
   // Colleagues see where someone works. The rest is for whoever leads or manages them.
   if (!mayManage(req) && !covers(req.user!, id)) return res.json({ success: true, data: { person } });
   const [open_work, history] = await Promise.all([
-    countOpenWork(id),
+    countOpenWork(req.user!, id),
     TeamChange.findAll({ where: { user_id: id }, order: [["created_at", "DESC"]], limit: HISTORY_SHOWN }),
   ]);
-  res.json({ success: true, data: { person, open_work, history } });
+  // That someone works on a confidential job is only for whoever may have to pass it on.
+  const work = mayManage(req) ? open_work : { ...open_work, hidden_jobs: 0 };
+  res.json({ success: true, data: { person, open_work: work, history } });
 });
 
 export const addPerson = asyncHandler(async (req: AuthRequest, res: Response) => {

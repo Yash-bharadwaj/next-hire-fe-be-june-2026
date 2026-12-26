@@ -25,6 +25,7 @@ import { formatCompactCurrency, formatDateTime, formatDuration, formatPay, forma
 import { getStatusLabel } from "@/lib/status";
 import type { Interview } from "@/services/interviewService";
 import { DEFAULT_MINUTES, getCandidateName, getInterviewerName, TYPE_ICONS } from "./interviewView";
+import { useAccess } from "@/hooks/useAccess";
 
 const MeetingLink = ({ url }: { url: string }) => {
   const handleCopy = async () => {
@@ -85,6 +86,7 @@ export const InterviewOverviewTab = ({ interview }: { interview: Interview }) =>
 };
 
 export const InterviewApplicantTab = ({ interview, isColleague }: { interview: Interview; isColleague: boolean }) => {
+  const { seesPay } = useAccess();
   const { submission } = interview;
   const candidate = submission?.candidate;
   if (!candidate) return <EmptyState title="The candidate of this interview no longer exists" />;
@@ -99,12 +101,14 @@ export const InterviewApplicantTab = ({ interview, isColleague }: { interview: I
       <IconLine icon={Briefcase}>
         {candidate.experience_years != null && `${formatYears(candidate.experience_years)} of experience`}
       </IconLine>
-      <FactGrid columns={2}>
-        <Fact label="Current Salary">{formatCompactCurrency(candidate.current_salary)}</Fact>
-        <Fact label="Expected Salary">
-          {formatCompactCurrency(candidate.expected_salary, candidate.salary_currency)}
-        </Fact>
-      </FactGrid>
+      {seesPay && (
+        <FactGrid columns={2}>
+          <Fact label="Current Salary">{formatCompactCurrency(candidate.current_salary)}</Fact>
+          <Fact label="Expected Salary">
+            {formatCompactCurrency(candidate.expected_salary, candidate.salary_currency)}
+          </Fact>
+        </FactGrid>
+      )}
       <ProfileLinks
         linkedin={candidate.linkedin_url}
         portfolio={candidate.portfolio_url}

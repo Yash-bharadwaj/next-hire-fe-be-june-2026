@@ -7,7 +7,7 @@ interface Permission {
   label: string;
   description: string;
   /** What someone needs to see before this makes sense. Always given along with it. */
-  needs?: PermissionKey;
+  needs?: readonly PermissionKey[];
   /** What it opens. A rule that no permission names is open to the whole team. */
   rules: readonly RuleName[];
 }
@@ -30,6 +30,7 @@ export type PermissionKey =
   | "clients.view"
   | "clients.edit"
   | "clients.delete"
+  | "pay.view"
   | "reports.view"
   | "events.use"
   | "users.manage"
@@ -50,21 +51,21 @@ export const PERMISSIONS: Record<PermissionKey, Permission> = {
     group: "Jobs",
     label: "Create Jobs",
     description: "Add jobs, also from a file or a text",
-    needs: "jobs.view",
+    needs: ["jobs.view"],
     rules: ["job.create"],
   },
   "jobs.edit": {
     group: "Jobs",
     label: "Edit Jobs",
     description: "Change jobs, their status, their team and who they are assigned to",
-    needs: "jobs.view",
-    rules: ["job.manage", "job.manageTeamMember", "job.assign"],
+    needs: ["jobs.view"],
+    rules: ["job.manage", "job.manageTeamMember", "job.assign", "job.hide"],
   },
   "jobs.delete": {
     group: "Jobs",
     label: "Delete Jobs",
     description: "Delete jobs for good",
-    needs: "jobs.view",
+    needs: ["jobs.view"],
     rules: ["job.delete"],
   },
   "candidates.view": {
@@ -77,21 +78,21 @@ export const PERMISSIONS: Record<PermissionKey, Permission> = {
     group: "Candidates",
     label: "Add and Edit Candidates",
     description: "Add candidates and change their profiles",
-    needs: "candidates.view",
+    needs: ["candidates.view"],
     rules: ["candidate.add", "candidate.edit"],
   },
   "candidates.delete": {
     group: "Candidates",
     label: "Delete Candidates",
     description: "Delete candidates who were added by the team",
-    needs: "candidates.view",
+    needs: ["candidates.view"],
     rules: ["candidate.delete"],
   },
   "candidates.email": {
     group: "Candidates",
     label: "Email Candidates",
     description: "Write to candidates from the Email Center",
-    needs: "candidates.view",
+    needs: ["candidates.view"],
     rules: ["email.list", "email.send", "email.manage"],
   },
   "submissions.view": {
@@ -104,7 +105,7 @@ export const PERMISSIONS: Record<PermissionKey, Permission> = {
     group: "Submissions",
     label: "Edit Submissions",
     description: "Review submissions, change their status and make offers",
-    needs: "submissions.view",
+    needs: ["submissions.view"],
     rules: ["submission.manage"],
   },
   "interviews.view": {
@@ -117,20 +118,20 @@ export const PERMISSIONS: Record<PermissionKey, Permission> = {
     group: "Interviews",
     label: "Schedule Interviews",
     description: "Schedule, move and cancel interviews",
-    needs: "interviews.view",
+    needs: ["interviews.view"],
     rules: ["interview.schedule", "interview.edit", "interview.manage"],
   },
   "placements.view": {
     group: "Placements",
     label: "View Placements",
-    description: "See placements with their rates and commission",
+    description: "See who started where and when",
     rules: ["placement.list", "placement.view"],
   },
   "placements.edit": {
     group: "Placements",
     label: "Edit Placements",
-    description: "Create placements and change them",
-    needs: "placements.view",
+    description: "Create placements with their pay and change them",
+    needs: ["placements.view", "pay.view"],
     rules: ["placement.create", "placement.manage"],
   },
   "clients.view": {
@@ -143,20 +144,27 @@ export const PERMISSIONS: Record<PermissionKey, Permission> = {
     group: "Business Partners",
     label: "Add and Edit Business Partners",
     description: "Add clients, leads and vendors and change them",
-    needs: "clients.view",
+    needs: ["clients.view"],
     rules: ["client.create", "client.manage", "client.addContact"],
   },
   "clients.delete": {
     group: "Business Partners",
     label: "Delete Business Partners",
     description: "Delete business partners for good",
-    needs: "clients.view",
+    needs: ["clients.view"],
     rules: ["client.delete"],
   },
+  "pay.view": {
+    group: "Rates and Reports",
+    label: "View Rates and Margins",
+    description: "See bill rates, commission, margins and what candidates earn or ask for",
+    rules: ["job.viewFigures"],
+  },
   "reports.view": {
-    group: "Reports",
+    group: "Rates and Reports",
     label: "View Reports",
     description: "Open the reports with revenue and placements",
+    needs: ["pay.view"],
     rules: ["report.view"],
   },
   "events.use": {
@@ -203,7 +211,7 @@ export const withNeeds = (keys: readonly string[]): PermissionKey[] => {
   const wanted = new Set(keys);
   for (const key of PERMISSION_KEYS) {
     const { needs } = PERMISSIONS[key];
-    if (needs && wanted.has(key)) wanted.add(needs);
+    if (wanted.has(key)) needs?.forEach((needed) => wanted.add(needed));
   }
   return PERMISSION_KEYS.filter((key) => wanted.has(key));
 };
@@ -241,6 +249,7 @@ export const READY_ROLES: ReadyRole[] = [
       "interviews.view",
       "interviews.edit",
       "placements.view",
+      "pay.view",
       "reports.view",
       "users.manage",
     ],

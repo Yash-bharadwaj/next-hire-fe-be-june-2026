@@ -55,6 +55,7 @@ export const jobFormSchema = z
     paymentTerms: z.string(),
     expensePaid: z.boolean(),
     vendorEligible: z.boolean(),
+    isConfidential: z.boolean(),
     remoteWorkAllowed: z.boolean(),
   })
   .superRefine((job, context) => {
@@ -118,6 +119,7 @@ export const EMPTY_JOB_FORM: JobForm = {
   paymentTerms: "",
   expensePaid: false,
   vendorEligible: true,
+  isConfidential: false,
   remoteWorkAllowed: false,
 };
 
@@ -173,6 +175,7 @@ export const toJobForm = (job: Job): JobForm => {
     paymentTerms: lines.paymentTerms ?? "",
     expensePaid: lines.expensePaid === "Yes",
     vendorEligible: job.vendor_eligible,
+    isConfidential: job.is_confidential,
     remoteWorkAllowed: job.remote_work_allowed,
   };
 };
@@ -211,6 +214,7 @@ export const toJobRequest = (form: JobForm): CreateJobRequest => {
     positions_available: toNumber(form.positions) ?? 1,
     max_submissions_allowed: toNumber(form.maxSubmissions),
     vendor_eligible: form.vendorEligible,
+    is_confidential: form.isConfidential,
     remote_work_allowed: form.remoteWorkAllowed,
     start_date: form.startDate || null,
     end_date: form.endDate || null,

@@ -38,6 +38,7 @@ export const JOB_LIST_ATTRIBUTES: (string | ProjectionAlias)[] = [
   "positions_available",
   "max_submissions_allowed",
   "vendor_eligible",
+  "is_confidential",
   "remote_work_allowed",
   "start_date",
   "end_date",

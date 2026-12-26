@@ -1,7 +1,7 @@
 import type { Includeable, Model, ModelStatic } from "sequelize";
 import { createError } from "../middleware/errorHandler";
 import { searchAny } from "../utils/listQuery";
-import { maySee } from "./access";
+import { maySee, contextFor } from "./access";
 import { type EventDefinition, findEvent, labelOf, MODULES, ownFields, plainFields, type ModuleKey } from "./catalogue";
 import { buildContext } from "./context";
 import type { AutomationContext, RecordedChanges } from "./types";
@@ -127,7 +127,7 @@ export const sampleEvent = async (
     else if (JSON.stringify(own.from) === JSON.stringify(own.to)) own.from = event.to ? null : own.from;
   }
 
-  const context = await buildContext(module, id, snapshot, changes);
+  const context = await contextFor(userId, await buildContext(module, id, snapshot, changes));
   // Those of the record itself are in there already.
   const isOwn = (path: string) => path.startsWith(`${module}.`) && path.split(".")[1] in snapshot;
   Object.entries(values)
@@ -142,5 +142,6 @@ export const sampleEvent = async (
 /** What fills a template in its preview. */
 export const sampleSource = async (userId: string, module: ModuleKey, timeZone?: string) => {
   const { id, snapshot } = await readRecord(userId, module);
-  return { module, recordId: id, context: await buildContext(module, id, snapshot, {}), timeZone };
+  const context = await contextFor(userId, await buildContext(module, id, snapshot, {}));
+  return { module, recordId: id, context, timeZone };
 };

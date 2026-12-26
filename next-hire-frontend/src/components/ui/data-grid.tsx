@@ -30,6 +30,8 @@ export interface DataGridColumn<Row> {
   format?: (row: Row) => string | number | null | undefined;
   /** Makes the text a link to the page this gives. A row without a page keeps plain text. */
   link?: (row: Row) => string | undefined;
+  /** A small sign behind the text, such as a lock. */
+  mark?: (row: Row) => React.ReactNode;
   /** For anything other than text, such as a chip or buttons. */
   renderCell?: (row: Row) => React.ReactNode;
   // Pins the column to the edge of the table (e.g. "right" for an Actions
@@ -78,12 +80,20 @@ const GridCell = <Row extends GridRow>({ column, row }: { column: DataGridColumn
     style: { maxWidth: column.width },
   };
   const page = column.link?.(row);
-  return page ? (
+  const cell = page ? (
     <Link {...text} to={page} className="block truncate font-medium text-blue-600 hover:text-blue-800 hover:underline">
       {String(value)}
     </Link>
   ) : (
     <span {...text}>{String(value)}</span>
+  );
+  const mark = column.mark?.(row);
+  if (!mark) return cell;
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="min-w-0">{cell}</span>
+      {mark}
+    </span>
   );
 };
 

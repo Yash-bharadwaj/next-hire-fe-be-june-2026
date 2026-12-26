@@ -43,6 +43,8 @@ import { normalizeNotesHistory } from "../utils/notesAndAttachments";
 import { countSubmissionsBy } from "../utils/submissionCounts";
 import type { Conditions, CountRow } from "../types/records";
 import type { CandidateAttributes } from "../models/Candidate";
+import { knownTo } from "../access/viewer";
+import { listFieldsFor, maySeePay } from "../access/payFields";
 
 const candidateListFields: ListFields = {
   candidate_id: { path: "candidate_id", filterable: false },
@@ -100,17 +102,9 @@ const candidateListIncludes = (): Includeable[] => [
 
 // Search candidates (for recruiters)
 export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const {
-    search,
-    location,
-    skills,
-    experience_min,
-    experience_max,
-    salary_min,
-    salary_max,
-    availability_status,
-    placement_status,
-  } = req.query;
+  const { search, location, skills, experience_min, experience_max, availability_status, placement_status } = req.query;
+
+  const { salary_min, salary_max } = maySeePay(req.user!) ? req.query : {};
 
   if (req.query.facet) {
     const options = await getFacetOptions(Candidate, candidateListFields, String(req.query.facet), {}, [
@@ -121,7 +115,7 @@ export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Respo
   }
 
   const { page, limit, offset, order, filterConditions } = parseListQuery(req.query, {
-    fields: candidateListFields,
+    fields: listFieldsFor(req.user!, candidateListFields),
   });
 
   // Build where conditions for candidates
@@ -198,6 +192,7 @@ export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Respo
   const submissionCounts = await countSubmissionsBy(
     "candidate_id",
     candidates.map((c) => c.id),
+    knownTo(req.user!, "job_id"),
   );
   const candidatesWithCounts = candidates.map((candidate) => ({
     ...candidate.toJSON(),
@@ -256,7 +251,7 @@ export const getCandidateDetails = asyncHandler(async (req: AuthRequest, res: Re
 
   // The profile is for every recruiter. What happened on a job, with its notes
   // and feedback, is for the recruiters on that job.
-  const allSubmissions = await Submission.count({ where: { candidate_id: id } });
+  const allSubmissions = await Submission.count({ where: { candidate_id: id, ...knownTo(req.user!, "job_id") } });
   const { rows: submissions, count: visibleSubmissions } = await Submission.findAndCountAll({
     where: { candidate_id: id },
     include: [
@@ -439,7 +434,7 @@ export const getCandidateStats = asyncHandler(async (req: AuthRequest, res: Resp
   const placedCount = placedCandidateIds.length;
   const activeCount = Math.max(0, totalCandidates - placedCount);
 
-  const totalSubmissions = await Submission.count();
+  const totalSubmissions = await Submission.count({ where: knownTo(req.user!, "job_id") });
 
   const ratingResult = (await Candidate.findOne({
     attributes: [[sequelize.fn("AVG", sequelize.col("rating")), "avgRating"]],

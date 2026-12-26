@@ -22,11 +22,15 @@ export const REACHES: Record<Reach, { label: string; description: string }> = {
  */
 export const togglePermission = (allowed: readonly string[], key: string, permissions: Permission[]): string[] => {
   if (allowed.includes(key)) {
-    const gone = new Set([key, ...permissions.filter(({ needs }) => needs === key).map((one) => one.key)]);
+    const gone = new Set([key]);
+    for (let size = 0; size !== gone.size;) {
+      size = gone.size;
+      permissions.filter(({ needs }) => needs.some((one) => gone.has(one))).forEach((one) => gone.add(one.key));
+    }
     return allowed.filter((one) => !gone.has(one));
   }
-  const needs = permissions.find((one) => one.key === key)?.needs;
-  return [...new Set([...allowed, key, ...(needs ? [needs] : [])])];
+  const needs = permissions.find((one) => one.key === key)?.needs ?? [];
+  return [...new Set([...allowed, key, ...needs])];
 };
 
 export const formatPeople = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
