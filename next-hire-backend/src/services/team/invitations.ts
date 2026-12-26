@@ -96,10 +96,13 @@ export const sendInvitation = async (person: TeamRecord, key: string, inviter: T
     { type: "text", text: `Hi ${person.first_name || "there"},` },
     {
       type: "text",
-      text: `${from} has invited you to The Next Hire. Open this link to choose a password and sign in:`,
+      text: `${from} has invited you to work together in The Next Hire. Choose a password to join the team.`,
     },
-    { type: "text", text: link },
-    { type: "text", text: `The link works for ${VALID_DAYS} days. If you didn't expect this, you can ignore it.` },
+    { type: "button", label: "Accept Invitation", url: link },
+    {
+      type: "text",
+      text: `This invitation is valid for ${VALID_DAYS} days. If you didn't expect this, you can ignore it.`,
+    },
   ];
   const title = `${from} invited you to The Next Hire`;
   const sent = await sendEmail({

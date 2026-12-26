@@ -23,6 +23,8 @@ const toHtmlText = (text: string) =>
     .replace(/\r?\n/g, "<br>");
 
 const LINE = "1px solid #d9e2de";
+/** The green of the app, dark enough for white words on it. */
+const BRAND = "#457a65";
 const CELL = `padding:8px 12px 8px 0;border-bottom:${LINE};text-align:left;vertical-align:top`;
 
 const toHtmlLogo = async (id: string | undefined, sourceOf: PictureSource) => {
@@ -46,6 +48,10 @@ const toHtmlBlock = async (block: FilledBlock, sourceOf: PictureSource): Promise
             `<tr class="row"><td style="${CELL};width:35%;color:#5b6b65">${toBreakable(label)}</td><td style="${CELL}">${toHtmlText(text)}</td></tr>`,
         )
         .join("")}</table>`;
+    case "button":
+      // A cell with a colour, because Outlook leaves the padding of a link out.
+      return `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 16px"><tr><td bgcolor="${BRAND}" style="background:${BRAND};border-radius:8px"><a href="${escape(block.url)}" style="display:inline-block;padding:12px 28px;color:#ffffff;font-weight:600;text-decoration:none">${escape(block.label)}</a></td></tr></table>
+<p style="margin:0 0 16px;font-size:13px;color:#5b6b65">If the button doesn't work, open this address: ${toHtmlText(block.url)}</p>`;
     case "bullets":
       return `<ul style="margin:0 0 16px;padding-left:24px">${block.items.map((item) => `<li>${toBreakable(item)}</li>`).join("")}</ul>`;
     case "table":
@@ -70,10 +76,10 @@ const FONT =
   "font-family:'Noto Sans','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#1c2a25";
 const PLAIN_PAPER: Paper = { size: "A4", direction: "portrait" };
 
-const page = (title: string, style: string, body: string) =>
+const page = (title: string, style: string, body: string, background = "#fff") =>
   `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title>${style}</head>
-<body style="margin:0;background:#fff;${FONT}">${body}</body></html>`;
+<body style="margin:0;background:${background};${FONT}">${body}</body></html>`;
 
 const blocksOf = async (blocks: FilledBlock[], sourceOf: PictureSource) =>
   (await Promise.all(blocks.map((block) => toHtmlBlock(block, sourceOf)))).join("\n");
@@ -121,17 +127,41 @@ export interface StopLink {
   url: string;
 }
 
-/** An email's text with its layout. Its subject is not repeated inside. */
+const WEBSITE = "https://thenexthire.ai";
+/** Loaded from the website, like the pictures of other companies' emails. Its name stands there until someone allows pictures. */
+const BRAND_LOGO = process.env.EMAIL_LOGO_URL || "https://framerusercontent.com/images/sBv7ff6VmYKaUobUSzYmEJGOzKw.png";
+
+const toEmailLogo = async (logo: string | undefined, sourceOf: PictureSource) =>
+  (await toHtmlLogo(logo, sourceOf)) ||
+  `<img src="${escape(BRAND_LOGO)}" width="150" height="40" alt="The Next Hire" style="display:block;border:0;font-size:20px;font-weight:700;color:${BRAND}">`;
+
+export interface EmailLook {
+  sourceOf?: PictureSource;
+  stop?: StopLink;
+  /** For a letter that a person wrote, which starts with its greeting. */
+  isLetter?: boolean;
+}
+
+/** An email with the logo above it and who it comes from below. In tables, because Outlook knows no other layout. */
 export const toHtmlEmail = async (
   { title, blocks, logo }: FilledDocument,
-  { sourceOf = inPage, stop }: { sourceOf?: PictureSource; stop?: StopLink } = {},
+  { sourceOf = inPage, stop, isLetter }: EmailLook = {},
 ) =>
   page(
     title,
     "",
-    `<div style="max-width:600px;margin:0 auto;padding:24px;box-sizing:border-box">
-${await toHtmlLogo(logo, sourceOf)}
+    `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f6f5"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#ffffff;border:${LINE};border-radius:12px;text-align:left">
+<tr><td style="padding:24px 32px 20px;border-bottom:3px solid ${BRAND}">${await toEmailLogo(logo, sourceOf)}</td></tr>
+<tr><td style="padding:28px 32px 16px;${FONT}">
+${isLetter ? "" : `<h1 style="font-size:22px;line-height:1.35;margin:0 0 20px;color:#14211c">${toHtmlText(title)}</h1>`}
 ${await blocksOf(blocks, sourceOf)}
-${stop ? `<p style="font-size:12px;color:#5b6b65;border-top:${LINE};padding-top:16px;margin-top:32px">${escape(stop.text)} <a href="${escape(stop.url)}" style="color:#5b6b65">Stop these emails</a></p>` : ""}
-</div>`,
+</td></tr>
+</table>
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px"><tr><td align="center" style="padding:20px 32px;${FONT};font-size:12px;color:#5b6b65">
+${stop ? `<p style="margin:0 0 8px">${escape(stop.text)} <a href="${escape(stop.url)}" style="color:#5b6b65">Stop these emails</a></p>` : ""}
+<p style="margin:0">Sent with <a href="${WEBSITE}" style="color:#5b6b65">The Next Hire</a></p>
+</td></tr></table>
+</td></tr></table>`,
+    "#f3f6f5",
   );

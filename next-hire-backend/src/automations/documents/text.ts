@@ -13,6 +13,8 @@ const toLines = (block: FilledBlock): string => {
       return [block.columns, ...block.rows].map((row) => row.join(" | ")).join("\n");
     case "code":
       return [block.label, block.text].filter(Boolean).join(": ");
+    case "button":
+      return `${block.label}: ${block.url}`;
     case "line":
       return "---";
   }

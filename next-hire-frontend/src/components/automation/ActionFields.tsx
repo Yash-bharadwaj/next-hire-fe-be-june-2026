@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { useAutomations } from "@/hooks/useAutomations";
 import {
+  canHappenTogether,
   changeableBy,
   choiceLabel,
   fieldLabel,
@@ -302,20 +303,31 @@ const ChangeFields = ({ action, event, catalogue, onChange }: PartProps<ChangeAc
 };
 
 /** Says so when the candidate would get two emails about the same thing. */
-const DoubleEmail = ({ event, automationId }: { event?: CatalogueEvent; automationId?: string }) => {
+const DoubleEmail = ({
+  event,
+  events,
+  automationId,
+}: {
+  event?: CatalogueEvent;
+  events: CatalogueEvent[];
+  automationId?: string;
+}) => {
   const { data: automations = [] } = useAutomations();
   const other = automations?.find(
     ({ id, is_active, event_type, actions }) =>
       id !== automationId &&
       is_active &&
-      event_type === event?.type &&
+      canHappenTogether(
+        event,
+        events.find(({ type }) => type === event_type),
+      ) &&
       actions.some((action) => action.kind === "email" && action.to === "candidate"),
   );
   if (!event?.alreadyEmailed && !other) return null;
   return (
     <Banner tone="warning" title="The candidate would get two emails">
       {event?.alreadyEmailed && <p>{event.alreadyEmailed}</p>}
-      {other && <p>Your event "{other.name}" has the same trigger and also emails the candidate.</p>}
+      {other && <p>Your event "{other.name}" can run at the same moment and also emails the candidate.</p>}
     </Banner>
   );
 };
@@ -370,7 +382,7 @@ export const ActionFields = ({
         />
       )}
       {action.kind === "email" && action.to === "candidate" && (
-        <DoubleEmail event={event} automationId={automationId} />
+        <DoubleEmail event={event} events={catalogue.events} automationId={automationId} />
       )}
       {action.kind === "change" && <ChangeFields {...shared} action={action} />}
       {action.kind === "email" && <EmailFields {...shared} action={action} />}

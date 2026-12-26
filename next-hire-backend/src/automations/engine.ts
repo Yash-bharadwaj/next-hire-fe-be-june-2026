@@ -1,4 +1,4 @@
-import { Op, type ModelStatic, type Transaction } from "sequelize";
+import { literal, Op, type ModelStatic, type Transaction } from "sequelize";
 import {
   Automation,
   AutomationCounter,
@@ -59,6 +59,9 @@ const CLAIM_FOR = 2 * MINUTE;
 const EVENTS_AT_ONCE = 20;
 const STEPS_AT_ONCE = 10;
 const KEEP_FOR = 30 * DAY;
+/** An action can wait for a year. What is still open long after that never ends by itself, such as one for a connection that stays paused. */
+const KEEP_OPEN_FOR = 400 * DAY;
+const CLEAN_UP_EVERY = process.env.NODE_ENV === "test" ? 200 : DAY;
 /** How many automations can follow from each other. */
 const LONGEST_CHAIN = 5;
 
@@ -411,9 +414,14 @@ const workOnce = async (): Promise<boolean> => {
 };
 
 const removeOld = async () => {
-  const old = { created_at: { [Op.lt]: new Date(Date.now() - KEEP_FOR) } };
-  await AutomationRun.destroy({ where: old });
-  await AutomationEvent.destroy({ where: old });
+  const before = (time: number) => ({ [Op.lt]: new Date(Date.now() - time) });
+  const old = { created_at: before(KEEP_FOR) };
+  // From when it was over, so an action that waits for months is still done, and its result can be read.
+  await AutomationRun.destroy({
+    where: { [Op.or]: [{ finished_at: before(KEEP_FOR) }, { created_at: before(KEEP_OPEN_FOR) }] },
+  });
+  const inUse = literal("(SELECT event_id FROM automation_runs WHERE event_id IS NOT NULL)");
+  await AutomationEvent.destroy({ where: { ...old, id: { [Op.notIn]: inUse } } });
   await IncomingMessage.destroy({ where: old });
   await Notification.destroy({ where: old });
 };
@@ -449,7 +457,7 @@ const lookForWork = async () => {
     await workUntilDone();
     await fetching;
     await workUntilDone();
-    if (Date.now() - lastCleanUp > DAY) {
+    if (Date.now() - lastCleanUp > CLEAN_UP_EVERY) {
       lastCleanUp = Date.now();
       await removeOld();
     }

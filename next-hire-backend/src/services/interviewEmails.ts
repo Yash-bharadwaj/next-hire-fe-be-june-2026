@@ -126,13 +126,17 @@ export const emailInterview = async (
     { label: "When", text: whenOf(interview, timeZone) },
     { label: "Length", text: `${interview.duration_minutes} minutes` },
     { label: "Type", text: TYPES[interview.interview_type] },
-    ...(place ? [{ label: interview.meeting_link ? "Join here" : "Where", text: place }] : []),
+    // A link has a button of its own.
+    ...(place && !interview.meeting_link ? [{ label: "Where", text: place }] : []),
   ];
   const invitation = invitationOf(interview, { isCancelled, timeZone });
   const blocks: FilledBlock[] = [
     { type: "text", text: `Hi ${firstName || "there"},` },
     { type: "text", text: opening },
     { type: "details", rows: isCancelled ? rows.slice(0, 1) : rows },
+    ...(interview.meeting_link && !isCancelled
+      ? [{ type: "button" as const, label: "Join Interview", url: interview.meeting_link }]
+      : []),
     ...(invitation && !isCancelled
       ? [{ type: "text" as const, text: "Open the attached invitation to add the interview to your calendar." }]
       : []),

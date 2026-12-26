@@ -211,7 +211,7 @@ export const sendWritten = async (
     title: subject,
     blocks: text.split(/\n{2,}/).map((part) => ({ type: "text", text: part })),
   };
-  const { html, pictures } = await layOutEmail(page, stop);
+  const { html, pictures } = await layOutEmail(page, { stop, isLetter: true });
   const problem = await emailCandidate(
     {
       to: receiver.email,

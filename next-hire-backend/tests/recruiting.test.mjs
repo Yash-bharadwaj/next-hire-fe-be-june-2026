@@ -52,6 +52,10 @@ test("a candidate moves from the list to a placement", async () => {
   await get(recruiter, "/interviews", { json: { submission_id: submission.id, scheduled_at: tomorrow } });
   const details = await get(recruiter, `/candidate-search/${id}`);
   assert.equal(details.interviews.length, 1);
+  // The lists show the address, so they are searched by it.
+  const byEmail = async (path) => (await get(recruiter, `${path}?search=hira@example.com`)).pagination.totalItems;
+  assert.equal(await byEmail("/submissions"), 1);
+  assert.equal(await byEmail("/interviews"), 1);
 
   for (const [status, placementStatus] of [
     ["offered", "on_hold"],

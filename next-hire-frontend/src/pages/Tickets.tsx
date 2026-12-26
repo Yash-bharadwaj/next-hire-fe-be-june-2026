@@ -247,7 +247,7 @@ const Tickets = () => {
   ) => (
     <>
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Title" htmlFor="title">
+        <Field label="Title" htmlFor="title" required>
           <Input
             id="title"
             placeholder="Brief description of the issue"
@@ -255,7 +255,7 @@ const Tickets = () => {
             onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
           />
         </Field>
-        <Field label="Category" htmlFor="category">
+        <Field label="Category" htmlFor="category" required>
           <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
             <SelectTrigger id="category">
               <SelectValue placeholder="Select category" />
@@ -307,7 +307,7 @@ const Tickets = () => {
           </Field>
         )}
       </div>
-      <Field label="Description" htmlFor="description">
+      <Field label="Description" htmlFor="description" required>
         <Textarea
           id="description"
           placeholder="Detailed description of the issue..."

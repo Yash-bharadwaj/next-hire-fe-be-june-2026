@@ -147,7 +147,12 @@ export const getInterviews = asyncHandler(async (req: AuthRequest, res: Response
   // Add search functionality
   if (search) {
     andConditions.push(
-      searchAny(search, ["submission.job.title", "submission.candidate.first_name", "submission.candidate.last_name"]),
+      searchAny(search, [
+        "submission.job.title",
+        "submission.candidate.first_name",
+        "submission.candidate.last_name",
+        "submission.candidate.user.email",
+      ]),
     );
   }
 

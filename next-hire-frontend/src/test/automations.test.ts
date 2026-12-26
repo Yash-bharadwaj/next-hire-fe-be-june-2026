@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   answerFields,
   automationParts,
+  canHappenTogether,
   conditionText,
   eventText,
   fieldsOf,
@@ -28,6 +29,7 @@ import type {
   AgentAction,
   Automation,
   AutomationInput,
+  CatalogueEvent,
   Catalogue,
   Connection,
   Timing,
@@ -423,5 +425,21 @@ describe("the numbers of an AI agent", () => {
       "$0",
       "-$0.0004",
     ]);
+  });
+});
+
+describe("events that one save can start together", () => {
+  const event = (type: string, more = {}) =>
+    ({ type, module: "submission", label: type, modules: ["submission"], ...more }) as CatalogueEvent;
+  const changed = event("submission.status_changed", { action: "updated", field: "status" });
+  const offered = event("submission.offered", { action: "updated", field: "status", to: ["offered"] });
+  const hired = event("submission.hired", { action: "updated", field: "status", to: ["hired"] });
+
+  it("knows that an offer is also a change of status, but not a hire", () => {
+    expect(canHappenTogether(offered, changed)).toBe(true);
+    expect(canHappenTogether(changed, offered)).toBe(true);
+    expect(canHappenTogether(offered, hired)).toBe(false);
+    expect(canHappenTogether(changed, event("submission.waiting", { time: { unit: "days" } }))).toBe(false);
+    expect(canHappenTogether(event("submission.created", { action: "created" }), changed)).toBe(false);
   });
 });

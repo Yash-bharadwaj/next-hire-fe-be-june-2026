@@ -90,7 +90,7 @@ export const updateRole = (viewer: Viewer, id: string, given: RoleEdit, seenAt?:
     if (is_default && !role.is_default) await makeOnlyDefault(role, transaction);
   });
 
-/** Everyone who has it, also who left, gets another role. */
+/** Everyone who has it gets another role. For those who left it is the default one, unless another was chosen. */
 export const deleteRole = (viewer: Viewer, id: string, moveTo?: string) =>
   changeTeam(async (transaction) => {
     const role = await findRole(id, transaction);
@@ -100,12 +100,12 @@ export const deleteRole = (viewer: Viewer, id: string, moveTo?: string) =>
     if (role.is_default) throw createError("This is the default role. Make another role the default first", 409);
     assertMayGive(actor, role);
     const people = team.filter(({ role_id }) => role_id === id);
-    if (people.length > 0 && !moveTo)
+    if (!moveTo && people.some((person) => statusOf(person) !== "deactivated"))
       throw createError(`${role.name} is still in use. Choose another role for its people`, 409);
     if (moveTo === id) throw createError("Choose another role for its people", 409);
-    for (const person of people) await applyEdit(team, actor, person, { role_id: moveTo }, transaction);
-    // Whoever only began to sign up isn't part of the team yet, but has a role too.
     const usual = await TeamRole.findOne({ where: { is_default: true }, transaction, rejectOnEmpty: true });
+    for (const person of people) await applyEdit(team, actor, person, { role_id: moveTo ?? usual.id }, transaction);
+    // Whoever only began to sign up isn't part of the team yet, but has a role too.
     await Recruiter.update({ role_id: usual.id }, { where: { role_id: id }, transaction });
     await role.destroy({ transaction });
   });

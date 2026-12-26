@@ -455,7 +455,7 @@ const email = async (action: EmailAction, work: Work): Promise<Done | PutOff> =>
   const { title, text = "", document, attachment } = request;
   // A text written in the automation itself gets the same look as a template.
   const page = document ?? { title, blocks: [{ type: "text" as const, text }] };
-  const { html, pictures } = await layOutEmail(page, stop);
+  const { html, pictures } = await layOutEmail(page, { stop });
   const start = Date.now();
   const message: EmailOptions = {
     to: person.email,

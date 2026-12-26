@@ -49,9 +49,13 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
   const [minutes, setMinutes] = useState(minutes_saved === undefined ? "" : String(minutes_saved));
   const [parameters, setParameters] = useState(Object.keys(others).length ? JSON.stringify(others) : "");
   const [problem, setProblem] = useState<string>();
-  // Automations rely on the record that an agent reads, so that one stays.
-  const areas = catalogue.choices.agent_areas.filter((one) => !agent || one.module === agent.module);
-  const area = content.area ?? (agent ? (areaOf(catalogue, agent)?.key ?? "") : "");
+  const ownArea = agent && areaOf(catalogue, agent)?.key;
+  // Automations rely on the record that an agent reads, so that one stays. A ready-made agent can help with
+  // another part of the business than its record says: one for candidates reads their submission.
+  const areas = catalogue.choices.agent_areas.filter(
+    (one) => !agent || one.module === agent.module || one.key === ownArea,
+  );
+  const area = content.area ?? ownArea ?? "";
   const change = (changes: TemplateContent) => setContent((known) => ({ ...known, ...changes }));
 
   const handleSubmit = async () => {
@@ -111,7 +115,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
       <OptionSelect
         value={area}
         onChange={(next) => {
-          const { module: record = "" } = areas.find(({ key }) => key === next) ?? {};
+          const record = agent ? module : (areas.find(({ key }) => key === next)?.module ?? "");
           // Another record brings other permissions along.
           change({ area: next, ...(record !== module && { permission: undefined }) });
           setModule(record);

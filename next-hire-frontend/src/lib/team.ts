@@ -163,8 +163,8 @@ export const IMPORT_COLUMNS = Object.entries(COLUMNS).map(([field, [header]]) =>
   header,
 }));
 
-/** Reads the cells of a file that a spreadsheet saved, whichever separator it uses. */
-export const readCsv = (text: string): string[][] => {
+/** The filled lines of a file that a spreadsheet saved, whichever separator it uses, numbered as the spreadsheet does. */
+const readLines = (text: string): { line: number; cells: string[] }[] => {
   const source = text.replace(/^\uFEFF/, "");
   const [firstLine] = source.split(/\r?\n/, 1);
   const separator = [",", ";", "\t"].sort((a, b) => firstLine.split(b).length - firstLine.split(a).length)[0];
@@ -191,14 +191,17 @@ export const readCsv = (text: string): string[][] => {
     } else if (letter !== "\r") cell += letter;
   }
   endCell();
-  return rows.filter((row) => row.some(Boolean));
+  return rows.map((cells, index) => ({ line: index + 1, cells })).filter(({ cells }) => cells.some(Boolean));
 };
+
+export const readCsv = (text: string): string[][] => readLines(text).map(({ cells }) => cells);
 
 const plain = (header: string) => header.toLowerCase().replace(/[^a-z]/g, "");
 
-/** The people in such a file, or what is missing in its first line. */
-export const readPeople = (text: string): { rows: ImportRow[]; missing: string[] } => {
-  const [headers = [], ...lines] = readCsv(text);
+/** The people in such a file with the line each is on, or what is missing in its first line. */
+export const readPeople = (text: string): { rows: ImportRow[]; lines: number[]; missing: string[] } => {
+  const [first, ...rest] = readLines(text);
+  const headers = first?.cells ?? [];
   const positions = Object.entries(COLUMNS).map(
     ([field, names]) =>
       [field, headers.findIndex((header) => names.some((name) => plain(name) === plain(header)))] as const,
@@ -206,8 +209,8 @@ export const readPeople = (text: string): { rows: ImportRow[]; missing: string[]
   const missing = positions.flatMap(([field, at]) =>
     at < 0 && ["first_name", "email"].includes(field) ? [COLUMNS[field as keyof ImportRow][0]] : [],
   );
-  const rows = lines.map(
-    (cells) => Object.fromEntries(positions.map(([field, at]) => [field, cells[at] ?? ""])) as unknown as ImportRow,
+  const rows = rest.map(
+    ({ cells }) => Object.fromEntries(positions.map(([field, at]) => [field, cells[at] ?? ""])) as unknown as ImportRow,
   );
-  return { rows, missing };
+  return { rows, lines: rest.map(({ line }) => line), missing };
 };

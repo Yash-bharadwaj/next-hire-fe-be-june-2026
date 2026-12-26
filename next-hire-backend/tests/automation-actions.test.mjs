@@ -200,6 +200,25 @@ const schedule = async (title, distance) => {
   return { submission, job };
 };
 
+test("what is over is cleaned up after 30 days, but not what still waits for its time", async () => {
+  const waiting = await automate("job.paused", [{ ...notice("Much later"), wait: { amount: 60, unit: "days" } }]);
+  const over = await automate("job.paused", [notice("At once")]);
+  const job = await newJob();
+  await get(recruiter, `/recruiter/jobs/${job.id}`, put({ status: "paused" }));
+  const [open, done] = [await waiting.run("waiting"), await over.run("done")];
+  const longAgo = daysAgo(45);
+  await runSql("UPDATE automation_events SET created_at = ? WHERE id = ?", [longAgo, open.event.id]);
+  await runSql("UPDATE automation_runs SET created_at = ? WHERE id = ?", [longAgo, open.id]);
+  await runSql("UPDATE automation_runs SET created_at = ?, finished_at = ? WHERE id = ?", [longAgo, longAgo, done.id]);
+  await until("the clean-up", async () => (await call(recruiter, `/automation-runs/${done.id}`)).status === 404);
+  // Another round, in which it would go too.
+  await settle();
+  assert.equal((await get(recruiter, `/automation-runs/${open.id}`)).run.status, "waiting");
+  assert.equal((await call(recruiter, `/automation-events/${open.event.id}`)).status, 200);
+  await waiting.off();
+  await over.off();
+});
+
 test("before an interview it runs once, and again when the interview moves", async () => {
   const soon = await schedule("Soon", 20 * HOUR);
   await schedule("Far", 5 * DAY);

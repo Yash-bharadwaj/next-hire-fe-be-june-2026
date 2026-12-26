@@ -108,7 +108,7 @@ export const STARTERS: Starter[] = [
       permission: "submissions.manage",
       description: "Writes a personal message to a candidate about where their application stands.",
       instructions:
-        "Write a short and friendly message to the candidate about the status of their application, in two to four sentences. Mention the job by name. Promise nothing, and don't name a reason if there is none in the record. Leave out the greeting and the closing.",
+        "Write a short and friendly message to the candidate about the status of their application, in two to four sentences, the way a recruiter would say it to them. Never name the status itself or speak of a status that changed: say what it means, such as that you liked the conversation, or that you would like to offer them the job. Mention the job by name. Promise nothing else, and don't name a reason if there is none in the record. Leave out the greeting and the closing.",
       readings: [],
       answers: [{ key: "message", label: "Message", type: "text" }],
     },

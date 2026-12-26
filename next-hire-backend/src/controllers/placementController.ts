@@ -123,6 +123,7 @@ export const getPlacements = asyncHandler(async (req: AuthenticatedRequest, res:
         "job.company_name",
         "candidate.first_name",
         "candidate.last_name",
+        "candidate.user.email",
       ]),
     );
   }
@@ -141,6 +142,8 @@ export const getPlacements = asyncHandler(async (req: AuthenticatedRequest, res:
         model: Candidate,
         as: "candidate",
         attributes: ["id", "first_name", "last_name", "phone"],
+        // Only to be searched.
+        include: [{ model: User, as: "user", attributes: [] }],
       },
       {
         model: Submission,

@@ -79,6 +79,7 @@ export const importPeople = async (viewer: Viewer, given: ImportRow[], isTrial: 
       const departments = await Department.findAll({ transaction });
       const report: ImportReport = { problems: [], added: 0, new_departments: [] };
       const added = new Map<number, TeamRecord>();
+      const addresses = new Set<string>();
 
       /** A refusal belongs to the line. Anything else is our own failure and stops the import. */
       const onLine = async (row: number, work: () => Promise<void>) => {
@@ -97,6 +98,9 @@ export const importPeople = async (viewer: Viewer, given: ImportRow[], isTrial: 
         await onLine(index, async () => {
           const problem = problemWith(row);
           if (problem) throw createError(problem, 400);
+          const address = row.email.toLowerCase();
+          if (addresses.has(address)) throw createError(`${row.email} is in the file more than once`, 409);
+          addresses.add(address);
           const role = row.role ? roles.find(({ name }) => same(name, row.role!)) : roles.find((one) => one.is_default);
           if (!role) throw createError(`There is no role named ${row.role}`, 400);
           let department = row.department ? departments.find(({ name }) => same(name, row.department!)) : undefined;

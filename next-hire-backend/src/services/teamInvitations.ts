@@ -50,12 +50,12 @@ const tell = async (interview: Interview, news: News, timeZone?: string, senderI
     { label: "Type", text: TYPES[interview.interview_type] },
     ...(client ? [{ label: "Client", text: client }] : []),
     ...(place ? [{ label: interview.meeting_link ? "Join here" : "Where", text: place }] : []),
-    { label: "Details", text: url },
   ];
   const blocks: FilledBlock[] = [
     { type: "text", text: `Hi ${holder.name.split(" ")[0]},` },
     { type: "text", text: opening },
     { type: "details", rows: isOff ? rows.slice(0, 1) : rows },
+    ...(isOff ? [] : [{ type: "button" as const, label: "Open Interview", url }]),
   ];
   const page = { title: `${subject} ${title.replace("Interview", "interview")}`, blocks };
   await deliverEmail({

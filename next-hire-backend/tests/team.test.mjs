@@ -252,6 +252,14 @@ test("roles: made, changed at once, one default, never deleted from under people
   await get(boss, `/roles/${id}`, DELETE({ move_to: roleId("Recruiter") }));
   assert.equal((await person(member.id)).role.name, "Recruiter");
   await refused(409, /always allows/, boss, `/roles/${roleId("Administrator")}`, put(viewer));
+
+  // The list says that nobody has it, so there is nobody to choose another role for.
+  const { id: unused } = await get(boss, "/roles", post({ ...viewer, name: "Seasonal" }));
+  const former = await join("Fay", { role_id: unused });
+  await get(boss, `/team/${former.id}/deactivate`, post());
+  assert.equal((await get(boss, "/roles")).roles.find((role) => role.id === unused).people, 0);
+  await get(boss, `/roles/${unused}`, DELETE());
+  assert.equal((await person(former.id)).role.name, "Recruiter");
 });
 
 test("departments: parts of each other but never in a circle, and people keep one", async () => {
@@ -370,13 +378,15 @@ test("a file adds everyone or nobody, in any order", async () => {
     { first_name: "No", email: "nonsense" },
     { first_name: "R", email: "r@file.example", role: "King" },
     { first_name: "M", email: "m@file.example", manager_email: "nobody@file.example" },
+    { first_name: "Low", email: "LOW@file.example" },
   ];
   const send = async (list, is_trial) => (await get(boss, "/team/import", post({ rows: list, is_trial }))).report;
   const { problems } = await send(bad, false);
   assert.deepEqual(
     problems.map(({ row }) => row),
-    [2, 3, 4, 5],
+    [2, 3, 4, 5, 6],
   );
+  assert.match(problems[4].message, /in the file more than once/);
   assert(!(await people()).some(({ email }) => email.endsWith("@file.example")));
   const trial = await send(rows, true);
   assert.deepEqual(trial, { problems: [], added: 2, new_departments: ["Field"] });

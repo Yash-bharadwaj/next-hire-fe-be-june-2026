@@ -297,7 +297,13 @@ export const getAllSubmissions = asyncHandler(async (req: AuthRequest, res: Resp
   }
   if (search) {
     whereConditions[Op.and] = [
-      searchAny(search, ["job.title", "job.company_name", "candidate.first_name", "candidate.last_name"]),
+      searchAny(search, [
+        "job.title",
+        "job.company_name",
+        "candidate.first_name",
+        "candidate.last_name",
+        "candidate.user.email",
+      ]),
     ];
   }
 

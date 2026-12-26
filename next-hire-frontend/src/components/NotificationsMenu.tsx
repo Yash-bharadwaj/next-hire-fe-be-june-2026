@@ -15,7 +15,10 @@ import { automationUrls, recordUrl } from "@/lib/automations";
 import { dashboardService, type Activity } from "@/services/dashboardService";
 
 const MAX_NOTIFICATIONS = 8;
-const REFRESH_EVERY_MS = 5 * 60 * 1000;
+// Something may wait for the person's yes, such as an email to a candidate.
+const REFRESH_EVERY_MS = 60 * 1000;
+/** For someone who never opened the list: older things aren't news. */
+const NEWS_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 
 const notificationUrl = (role: string | undefined, activity: Activity) => {
   if (activity.run_id) return automationUrls.run(activity.run_id);
@@ -29,28 +32,40 @@ export function NotificationsMenu() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const seenKey = `notifications-seen:${user?.id}`;
-  const [lastSeen, setLastSeen] = useState(() => localStorage.getItem(seenKey) ?? "");
+  const [lastSeen, setLastSeen] = useState(
+    () => localStorage.getItem(seenKey) ?? new Date(Date.now() - NEWS_FOR_MS).toISOString(),
+  );
 
   // Shared by every page's top bar, so moving between pages doesn't ask again.
-  const { data = [], isError: failed } = useQuery({
+  const {
+    data = [],
+    isError: failed,
+    refetch,
+  } = useQuery({
     queryKey: ["dashboard", "activity", MAX_NOTIFICATIONS],
     queryFn: async () => (await dashboardService.getRecentActivity(MAX_NOTIFICATIONS)).data.activities,
     enabled: !!user,
     refetchInterval: REFRESH_EVERY_MS,
   });
 
-  const activities = data.filter(({ is_own }) => !is_own);
+  const news = (all: Activity[]) => all.filter(({ is_own }) => !is_own);
+  const activities = news(data);
   const unread = activities.filter((activity) => activity.timestamp > lastSeen).length;
 
-  const markAsSeen = (open: boolean) => {
-    if (!open || activities.length === 0) return;
-    const newest = activities[0].timestamp;
-    localStorage.setItem(seenKey, newest);
-    setLastSeen(newest);
+  const markAsSeen = ([newest]: Activity[]) => {
+    if (!newest) return;
+    localStorage.setItem(seenKey, newest.timestamp);
+    setLastSeen(newest.timestamp);
+  };
+  const handleOpenChange = async (open: boolean) => {
+    if (!open) return;
+    markAsSeen(activities);
+    const { data: latest } = await refetch();
+    if (latest) markAsSeen(news(latest));
   };
 
   return (
-    <DropdownMenu onOpenChange={markAsSeen}>
+    <DropdownMenu onOpenChange={handleOpenChange}>
       <div className="relative">
         <DropdownMenuTrigger asChild>
           <IconButton label={unread > 0 ? `Notifications (${unread} new)` : "Notifications"} icon={Bell} size="icon" />

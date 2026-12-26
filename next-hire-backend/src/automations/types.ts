@@ -332,7 +332,9 @@ export interface MappingContent {
 export type FilledBlock =
   | Exclude<Block, { type: "list" }>
   | { type: "bullets"; items: string[] }
-  | { type: "table"; columns: string[]; rows: string[][] };
+  | { type: "table"; columns: string[]; rows: string[][] }
+  /** What the receiver of an email of the app itself should do. */
+  | { type: "button"; label: string; url: string };
 
 /** A finished email or document, kept as it was so that it can always be shown again. */
 export interface FilledDocument extends Omit<TemplateContent, "blocks"> {

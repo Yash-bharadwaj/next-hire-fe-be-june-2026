@@ -39,6 +39,8 @@ const EXAMPLE: ImportRow[] = [
 
 interface Checked {
   rows: ImportRow[];
+  /** The line of the file that each row is on. */
+  lines: number[];
   report: ImportReport;
 }
 
@@ -53,7 +55,7 @@ export const ImportPeopleDialog = ({ onClose }: { onClose: () => void }) => {
     setFile(chosen);
     setChecked(null);
     if (!chosen) return;
-    const { rows, missing } = readPeople(await chosen.text());
+    const { rows, lines, missing } = readPeople(await chosen.text());
     const problem =
       (missing.length > 0 && `The first line needs a column named ${missing.join(" and ")}`) ||
       (rows.length === 0 && "There are no people in this file") ||
@@ -64,7 +66,7 @@ export const ImportPeopleDialog = ({ onClose }: { onClose: () => void }) => {
       return;
     }
     const report = await run(() => teamService.importPeople(rows, true), { failure: "Couldn't check the file" });
-    if (report) setChecked({ rows, report });
+    if (report) setChecked({ rows, lines, report });
     else setFile(null);
   };
 
@@ -130,8 +132,7 @@ export const ImportPeopleDialog = ({ onClose }: { onClose: () => void }) => {
               rows={problems}
               rowKey={({ row, message }) => `${row}-${message}`}
               columns={[
-                // The first line of the file holds the names of the columns.
-                { header: "Line", cell: ({ row }) => row + 2 },
+                { header: "Line", cell: ({ row }) => checked.lines[row] },
                 { header: "User", cell: ({ row }) => checked.rows[row].email || checked.rows[row].first_name || "—" },
                 { header: "Problem", cell: ({ message }) => message },
               ]}

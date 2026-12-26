@@ -81,6 +81,7 @@ describe("a file with people", () => {
       manager_email: "z@y.com",
       role: "",
     });
+    expect(readPeople("First Name,Email\n\nAsha,x@y.com\n\nRavi,z@y.com").lines).toEqual([3, 5]);
     expect(readPeople("Name\nAsha").missing).toEqual(["First Name", "Email"]);
   });
 });

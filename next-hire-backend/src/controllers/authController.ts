@@ -7,7 +7,7 @@ import { User, Candidate, Department, Recruiter, TeamRole, Vendor, sequelize } f
 import { viewerOf } from "../access/viewer";
 import { generateTokens, getJwtSecret } from "../utils/jwt";
 import { generateOTP, generateOTPExpiry, isOTPExpired, generateSecureToken } from "../utils/otp";
-import { sendOTPEmail, sendPasswordResetEmail } from "../utils/email";
+import { sendOTPEmail, sendPasswordResetEmail } from "../services/accountEmails";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { deleteStoredDocument } from "../services/storageService";
 import { assertMaySetUp, setUpAdministrator } from "../services/team/firstAdministrator";

@@ -261,6 +261,21 @@ export const fieldLabel = (catalogue: Catalogue, path: string) => findField(cata
 const changeText = (catalogue: Catalogue, { field, value }: ChangeAction) =>
   `set ${fieldLabel(catalogue, field)} to ${value ? choiceLabel(field, value) : "…"}`;
 
+/** Whether one save can start both: making an offer is also a change of status. */
+export const canHappenTogether = (one?: CatalogueEvent, other?: CatalogueEvent): boolean => {
+  if (!one || !other || one.module !== other.module) return false;
+  if (one.type === other.type) return true;
+  if (one.time || other.time) return false;
+  const [general, special] = one.field ? [other, one] : [one, other];
+  // A new record can have the value from the start, such as a job that is published at once.
+  if (!general.field) {
+    if (!special.field) return false;
+    return general.action === "updated" || (general.action === "created" && !!special.to && !special.from);
+  }
+  if (general.field !== special.field) return false;
+  return !general.to || !special.to || general.to.some((value) => special.to?.includes(value));
+};
+
 /** What an action can change on the records that come with an event. */
 export const changeableBy = (catalogue: Catalogue, event?: CatalogueEvent) =>
   catalogue.changeable.filter(({ field }) => event?.modules.includes(field.split(".")[0]));
