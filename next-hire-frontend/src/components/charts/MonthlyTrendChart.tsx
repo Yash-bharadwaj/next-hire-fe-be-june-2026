@@ -14,12 +14,14 @@ export interface MonthlyTrendChartProps {
 
 const MonthlyTrendChart = ({ data, period = "month", dataKey, label, color, kind }: MonthlyTrendChartProps) => {
   const Chart = kind === "line" ? LineChart : BarChart;
+  // There is no quarter of a placement, but there is a quarter of a dollar.
+  const hasFractions = data.some((entry) => !Number.isInteger((entry as Record<string, unknown>)[dataKey]));
   return (
     <ChartContainer config={{ [dataKey]: { label, color } }} className="aspect-auto h-64 w-full">
       <Chart data={data}>
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis dataKey={period} />
-        <YAxis />
+        <YAxis allowDecimals={hasFractions} />
         <ChartTooltip content={<ChartTooltipContent />} />
         {kind === "line" ? (
           <Line type="monotone" dataKey={dataKey} stroke={color} strokeWidth={2} />
