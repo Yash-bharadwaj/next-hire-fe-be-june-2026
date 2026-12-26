@@ -136,6 +136,7 @@ export const RULES = {
   "recruiter.ownProfile": RECRUITER,
   "recruiter.viewTeam": RECRUITER,
   "report.view": RECRUITER,
+  "calendarAccount.own": RECRUITER,
   "vendor.ownProfile": VENDOR,
   "client.list": RECRUITER,
   "client.create": RECRUITER,

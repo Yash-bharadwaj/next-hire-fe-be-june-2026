@@ -13,6 +13,7 @@ import placementRoutes from "./placements";
 import businessPartnerRoutes from "./businessPartners";
 import dashboardRoutes from "./dashboard";
 import fileRoutes from "./files";
+import calendarAccountRoutes from "./calendarAccount";
 import calendarEventRoutes from "./calendarEvents";
 import ticketRoutes from "./tickets";
 import locationRoutes from "./locations";
@@ -48,6 +49,7 @@ export const API: Record<string, AccessRouter> = {
   "/business-partners": businessPartnerRoutes,
   "/dashboard": dashboardRoutes,
   "/files": fileRoutes,
+  "/calendar-account": calendarAccountRoutes,
   "/calendar-events": calendarEventRoutes,
   "/tickets": ticketRoutes,
   "/locations": locationRoutes,

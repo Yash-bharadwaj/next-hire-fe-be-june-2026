@@ -3,7 +3,7 @@ import { findOperation, inputsOf, nameOfField, operationsOf } from "../automatio
 import { isModule } from "../automations/catalogue";
 import { readValues } from "../automations/connectionInput";
 import { testConnection, testOperation, testService } from "../automations/connectionTest";
-import { INTEGRATION_CATEGORIES } from "../automations/integrations";
+import { GOOGLE_CALENDAR, INTEGRATION_CATEGORIES } from "../automations/integrations";
 import { listIntegrations, SERVICES } from "../automations/integrationStates";
 import { suggestMapping } from "../automations/mappings/suggest";
 import { AuthRequest } from "../middleware/auth";
@@ -63,6 +63,9 @@ export const suggestValues = asyncHandler(async (req: AuthRequest, res: Response
 
 export const testOneService = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { key } = req.params;
+  if (key === GOOGLE_CALENDAR) {
+    return res.json({ success: true, data: { test: await testService(key, req.user!.userId, true) } });
+  }
   if (!Object.prototype.hasOwnProperty.call(SERVICES, key)) throw createError("There is nothing to check here", 400);
   res.json({
     success: true,

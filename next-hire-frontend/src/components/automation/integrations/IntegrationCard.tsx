@@ -45,7 +45,7 @@ export const IntegrationCard = ({ integration, onConnect }: IntegrationCardProps
                 .join(" · ")}
             </p>
           )}
-          {by === "address" && (
+          {(by === "address" || by === "account") && (
             <Button size="sm" variant="outline" onClick={onConnect}>
               {icon}
               {words}

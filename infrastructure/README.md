@@ -19,6 +19,14 @@ of the database before either one, and turn them on one at a time.
 
 The `cdk.json` file tells the CDK Toolkit how to execute your app.
 
+## Google Calendar
+
+Recruiters can connect their Google Calendar once the app has a Google Cloud project: enable the Google Calendar API, and
+create an OAuth client of the type "Web application" with the redirect URI
+`https://main.d2iuw7uqhboofs.amplifyapp.com/dashboard/connect/google`. Then store its secret with
+`aws secretsmanager create-secret --name nexthire/google-client-secret --secret-string '<secret>'`, put its ID in
+`googleClientId` in `cdk.json`, and deploy.
+
 ## Useful commands
 
 * `npm run build`   compile typescript to js

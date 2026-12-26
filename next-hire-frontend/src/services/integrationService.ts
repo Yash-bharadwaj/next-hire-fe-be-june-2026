@@ -28,7 +28,7 @@ export interface Integration {
   icon: string;
   tone: string;
   description: string;
-  by: "address" | "mapping" | "server";
+  by: "address" | "mapping" | "account" | "server";
   steps: string[];
   /** `fixed`: the same for everyone, so nobody has to type it. */
   address?: { label: string; placeholder: string; fixed?: string };

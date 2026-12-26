@@ -22,6 +22,7 @@ import { useConnections, useIntegrations } from "@/hooks/useAutomations";
 import { integrationUrls, savedText } from "@/lib/automations";
 import { formatExactCurrency } from "@/lib/format";
 import { automationService, type Connection } from "@/services/automationService";
+import { calendarAccountService } from "@/services/calendarAccountService";
 import type { Account, Integration } from "@/services/integrationService";
 
 /** What is open on top of the page. */
@@ -70,12 +71,13 @@ const IntegrationList = () => {
   const available = integrations.filter((one) => {
     const isSetUp = one.accounts.some((account) => account.id || account.state !== "off");
     // These are only in the list: there is just one of each.
-    if (isSetUp && (one.by === "server" || isOwn(one))) return false;
+    if (isSetUp && (one.by === "server" || one.by === "account" || isOwn(one))) return false;
     return fits(one) && (state === ALL || (state === "none" && !isSetUp));
   });
   const accounts = integrations.flatMap((one) => one.accounts);
   const count = (wanted: Account["state"]) => accounts.filter((one) => one.state === wanted).length;
-  const messages = sumOf(accounts.map(({ worked, failed }) => worked + failed));
+  const senders = integrations.filter(({ by }) => by !== "account").flatMap((one) => one.accounts);
+  const messages = sumOf(senders.map(({ worked, failed }) => worked + failed));
   const savedCost = integrations.some(({ saved_cost }) => saved_cost !== null)
     ? sumOf(integrations.map(({ saved_cost }) => saved_cost ?? 0))
     : null;
@@ -102,6 +104,25 @@ const IntegrationList = () => {
     if (done) await reload();
   };
 
+  /** Goes to Google, which sends the person back to the app. */
+  const signIn = async () => {
+    const url = await run(calendarAccountService.startSignIn, { failure: "Couldn't start the sign-in at Google" });
+    if (url) window.location.assign(url);
+  };
+
+  const handleSignOut = async ({ name }: Account) => {
+    const agreed = await confirm({
+      title: `Disconnect ${name}?`,
+      description:
+        "Interviews already in your Google Calendar stay there, but no longer follow changes. New ones are not added.",
+      confirmText: "Disconnect",
+      variant: "destructive",
+    });
+    if (!agreed) return;
+    const messages = { success: "Google Calendar disconnected", failure: "Couldn't disconnect it" };
+    if (await runAndConfirm(calendarAccountService.disconnect, messages)) await reload();
+  };
+
   const handleRemove = async ({ id, name }: Account) => {
     const agreed = await confirm({
       title: `Disconnect ${name}?`,
@@ -120,14 +141,20 @@ const IntegrationList = () => {
     if (connection) setOpen({ what: "edit", integration, connection });
   };
 
-  const connect = (integration: Integration) =>
-    isOwn(integration) ? navigate(integrationUrls.create) : setOpen({ what: "connect", integration });
+  const connect = (integration: Integration) => {
+    if (integration.by === "account") return void signIn();
+    if (isOwn(integration)) return navigate(integrationUrls.create);
+    setOpen({ what: "connect", integration });
+  };
 
   const handleAction = (what: AccountAction, { integration, account }: Connected) => {
-    if (what === "test") setOpen({ what, integration, account });
+    const isPersonal = integration.by === "account";
+    // It has no address of its own to send to, so it is checked like a service of the app.
+    if (what === "test") setOpen({ what, integration, account: isPersonal ? { ...account, id: null } : account });
+    if (what === "connect") void signIn();
     if (what === "edit") edit(integration, account.id);
     if (what === "switch") void handleSwitch(account);
-    if (what === "remove") void handleRemove(account);
+    if (what === "remove") void (isPersonal ? handleSignOut(account) : handleRemove(account));
   };
 
   return (

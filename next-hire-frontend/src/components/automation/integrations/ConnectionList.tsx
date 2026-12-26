@@ -1,4 +1,4 @@
-import { Pause, Pencil, Play, Send, Unplug } from "lucide-react";
+import { Pause, Pencil, Play, RefreshCw, Send, Unplug } from "lucide-react";
 import { Link } from "react-router-dom";
 import { IconButton } from "@/components/shared/IconButton";
 import { SectionCard } from "@/components/shared/SectionCard";
@@ -9,7 +9,7 @@ import { formatCount, formatTimeAgo } from "@/lib/format";
 import type { Account, Integration } from "@/services/integrationService";
 import { IntegrationIcon } from "./IntegrationIcon";
 
-export type AccountAction = "test" | "edit" | "switch" | "remove";
+export type AccountAction = "test" | "connect" | "edit" | "switch" | "remove";
 
 export interface Connected {
   integration: Integration;
@@ -42,6 +42,9 @@ const summaryOf = ({ integration, account }: Connected) => {
 
 const Figures = ({ integration, account: { worked, failed } }: Connected) => {
   const total = worked + failed;
+  if (integration.by === "account") {
+    return <p className="text-xs tabular-nums text-muted-foreground">{formatCount(worked, "interview")} in 30 days</p>;
+  }
   if (!total) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -85,7 +88,13 @@ const ConnectionRow = ({
           <StatusBadge kind="connection" value={state} />
         </div>
         <div className="flex justify-end gap-1">
+          {integration.by === "account" && problem && (
+            <IconButton label="Connect Again" icon={RefreshCw} disabled={busy} onClick={act("connect")} />
+          )}
           {integration.by !== "mapping" && <IconButton label="Check Connection" icon={Send} onClick={act("test")} />}
+          {integration.by === "account" && (
+            <IconButton label="Disconnect" icon={Unplug} danger disabled={busy} onClick={act("remove")} />
+          )}
           {integration.by === "mapping" && (
             <Button size="sm" variant="ghost" asChild>
               <Link to={templateUrls.edit("import", id!)}>View Mapping</Link>

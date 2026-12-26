@@ -20,6 +20,7 @@ import { findMissingColumns, runMigrations } from "./migrations";
 import { renewSecrets } from "./automations/renewSecrets";
 import { startEngine, stopEngine } from "./automations/engine";
 import { startRecording } from "./automations/recorder";
+import { startFollowingInterviews } from "./services/calendar/interviews";
 
 // Routes
 import { API } from "./routes";
@@ -147,6 +148,7 @@ const startServer = async () => {
 
     await renewSecrets();
     startRecording();
+    startFollowingInterviews();
     startEngine();
 
     // Start server

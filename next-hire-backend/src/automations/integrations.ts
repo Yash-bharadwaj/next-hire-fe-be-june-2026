@@ -15,10 +15,10 @@ export interface Integration {
   description: string;
   /**
    * How it is connected: by pasting an address that receives our messages, by a
-   * mapping that gives the other system an address of ours, or on the server by
-   * whoever runs the app.
+   * mapping that gives the other system an address of ours, by signing in there
+   * with an account of one's own, or on the server by whoever runs the app.
    */
-  by: "address" | "mapping" | "server";
+  by: "address" | "mapping" | "account" | "server";
   /** What to do in the other system, in order. */
   steps: string[];
   address?: {
@@ -43,6 +43,7 @@ export interface Integration {
 
 export const INTEGRATION_CATEGORIES = [
   { key: "own", label: "Custom Integrations" },
+  { key: "calendar", label: "Calendars and Meetings" },
   { key: "messages", label: "Messages" },
   { key: "automation", label: "Workflow Tools" },
   { key: "crm", label: "Customers and Contacts" },
@@ -72,6 +73,9 @@ const contact = (name: string, label: string, required?: true): OperationField =
   type: "text",
   ...(required && { required }),
 });
+
+/** People sign in to it at Google. */
+export const GOOGLE_CALENDAR = "google-calendar";
 
 /** The one that people describe themselves. */
 export const OWN = "own";
@@ -261,6 +265,17 @@ export const INTEGRATIONS: Integration[] = [
       },
     ],
     test: "Adds a contact in HubSpot with the values you enter here.",
+  },
+  {
+    key: GOOGLE_CALENDAR,
+    name: "Google Calendar",
+    category: "calendar",
+    icon: "calendar",
+    tone: "blue",
+    description: "Adds your interviews to your calendar with a Google Meet link, and shows when you are busy.",
+    by: "account",
+    steps: [],
+    test: "Asks your calendar when you are busy today. Nothing is changed in it.",
   },
   {
     key: "zapier",

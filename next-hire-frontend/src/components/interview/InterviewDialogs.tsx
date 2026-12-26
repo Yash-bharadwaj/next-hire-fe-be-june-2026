@@ -14,6 +14,7 @@ import { FINISHED_STATUSES } from "@/lib/status";
 import { formatDate, formatDuration, formatFullName, toDayValue, toMoment, toTimeValue } from "@/lib/format";
 import type { Interview, InterviewStatus, InterviewType } from "@/services/interviewService";
 import { submissionService } from "@/services/submissionService";
+import { BusyTimes } from "./BusyTimes";
 import { DEFAULT_MINUTES, getCandidateName, STATUS_OPTIONS, TYPE_OPTIONS } from "./interviewView";
 
 const LENGTHS = [15, 30, 45, 60, 90, 120];
@@ -55,9 +56,19 @@ interface InterviewFieldsProps {
   form: InterviewForm;
   onChange: (changes: Partial<InterviewForm>) => void;
   isNew?: boolean;
+  /** Empty until one is chosen. */
+  submissionId: string;
+  /** The interview as it is saved, when it is being changed. */
+  saved?: Interview;
 }
 
-const InterviewFields = ({ form, onChange, isNew }: InterviewFieldsProps) => {
+/** When a saved interview takes place, as a calendar tells it. */
+const spanOf = ({ scheduled_at, duration_minutes }: Interview) => ({
+  start: scheduled_at,
+  end: new Date(new Date(scheduled_at).getTime() + duration_minutes * 60_000).toISOString(),
+});
+
+const InterviewFields = ({ form, onChange, isNew, submissionId, saved }: InterviewFieldsProps) => {
   const lengths = [...new Set([...LENGTHS, form.minutes])].sort((a, b) => a - b);
   return (
     <>
@@ -88,6 +99,16 @@ const InterviewFields = ({ form, onChange, isNew }: InterviewFieldsProps) => {
           <Input type="time" value={form.time} onChange={(event) => onChange({ time: event.target.value })} required />
         </Field>
       </div>
+      {form.date && submissionId && (
+        <BusyTimes
+          submissionId={submissionId}
+          interviewerId={form.interviewer_id}
+          date={form.date}
+          time={form.time}
+          minutes={form.minutes}
+          except={saved && spanOf(saved)}
+        />
+      )}
       {form.interview_type === "in_person" ? (
         <Field label="Location" required>
           <Input
@@ -209,7 +230,7 @@ export const ScheduleInterviewDialog = ({ submission, onClose, onDone }: Schedul
       onClose={onClose}
     >
       {!submission && <SubmissionField value={id} onChange={setId} />}
-      <InterviewFields isNew form={form} onChange={(changes) => setForm({ ...form, ...changes })} />
+      <InterviewFields isNew submissionId={id} form={form} onChange={(changes) => setForm({ ...form, ...changes })} />
     </FormDialog>
   );
 };
@@ -248,7 +269,12 @@ const EditForm = ({ interview, onClose, onDone }: InterviewDialogProps) => {
       onConfirm={handleSave}
       onClose={onClose}
     >
-      <InterviewFields form={form} onChange={(changes) => setForm({ ...form, ...changes })} />
+      <InterviewFields
+        submissionId={interview.submission_id}
+        saved={interview}
+        form={form}
+        onChange={(changes) => setForm({ ...form, ...changes })}
+      />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Status">
           <OptionSelect value={status} onChange={setStatus} options={STATUS_OPTIONS} />

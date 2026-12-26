@@ -62,6 +62,7 @@ const Signup = lazyPage(() => import("./pages/Signup"));
 const VerifyOTP = lazyPage(() => import("./pages/VerifyOTP"));
 const ForgotPassword = lazyPage(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazyPage(() => import("./pages/ResetPassword"));
+const ConnectGoogle = lazyPage(() => import("./pages/ConnectGoogle"));
 const StopEmails = lazyPage(() => import("./pages/StopEmails"));
 const NotFound = lazyPage(() => import("./pages/NotFound"));
 const MyProfile = lazyPage(() => import("./pages/MyProfile"));
@@ -178,6 +179,7 @@ const routes = createRoutesFromElements(
         <Route path="onboarding" element={<Onboarding />} />
         <Route path="tickets" element={<Tickets />} />
         <Route path="open/:module/:id" element={<OpenRecord />} />
+        <Route path="connect/google" element={<ConnectGoogle />} />
         <Route path="account" element={<AccountManagement />} />
         {/* Candidate/Vendor Routes */}
         <Route path="profile" element={<MyProfile />} />

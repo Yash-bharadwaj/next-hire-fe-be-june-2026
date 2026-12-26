@@ -21,6 +21,7 @@ import { buildContext, checkConditions, withTiming } from "./context";
 import { canPass, isSkip } from "./problems";
 import type { SampleEvent } from "./sample";
 import { fetchDue } from "./fetching";
+import { syncDue } from "../services/calendar/interviews";
 import { forEachDue, type TimedStart } from "./timers";
 import { awaitsAnswer, connectionIdOf, TIME_UNITS, type Action, type AutomationContext } from "./types";
 
@@ -418,10 +419,18 @@ let isWokenAgain = false;
 let lookTimer: NodeJS.Timeout | undefined;
 let lastCleanUp = 0;
 let lastLookAtTime = 0;
+let lastCalendarSync = 0;
 
 const workUntilDone = async () => {
   do isWokenAgain = false;
   while ((await workOnce()) || isWokenAgain);
+};
+
+/** Not at every look, because hardly ever anything is left over. */
+const syncCalendars = async () => {
+  if (Date.now() - lastCalendarSync < LOOK_AT_TIME_EVERY) return;
+  lastCalendarSync = Date.now();
+  await syncDue();
 };
 
 const lookForWork = async () => {
@@ -431,7 +440,7 @@ const lookForWork = async () => {
       await forEachDue(startTimed);
     }
     // The others don't wait for a slow system. What it brings starts automations too.
-    const fetching = fetchDue();
+    const fetching = Promise.all([fetchDue(), syncCalendars()]);
     await workUntilDone();
     await fetching;
     await workUntilDone();

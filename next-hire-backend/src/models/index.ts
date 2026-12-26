@@ -21,6 +21,8 @@ import { BusinessPartner } from "./BusinessPartner";
 import { BusinessPartnerContact } from "./BusinessPartnerContact";
 import { JobProfitability } from "./JobProfitability";
 import { AppSetting } from "./AppSetting";
+import { CalendarAccount } from "./CalendarAccount";
+import { CalendarEntry } from "./CalendarEntry";
 import { CalendarEvent } from "./CalendarEvent";
 import { Ticket } from "./Ticket";
 import {
@@ -191,6 +193,8 @@ export function applyAssociations() {
     as: "creator",
   });
 
+  CalendarEntry.belongsTo(CalendarAccount, { foreignKey: "account_id", as: "account" });
+
   // Automations
   AutomationRun.belongsTo(Automation, { foreignKey: "automation_id", as: "automation" });
   AutomationEvent.hasMany(AutomationRun, { foreignKey: "event_id", as: "runs" });
@@ -222,6 +226,8 @@ export {
   BusinessPartnerContact,
   JobProfitability,
   AppSetting,
+  CalendarAccount,
+  CalendarEntry,
   CalendarEvent,
   Ticket,
   Automation,

@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   Contact,
   Hash,
   Inbox,
@@ -18,6 +19,7 @@ import type { Integration } from "@/services/integrationService";
 
 /** The server names the icon and the colour. One that is new there gets the plug until it is added here. */
 const ICONS: Record<string, LucideIcon> = {
+  calendar: CalendarDays,
   zap: Zap,
   workflow: Workflow,
   network: Network,

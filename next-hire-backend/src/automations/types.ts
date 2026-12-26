@@ -367,6 +367,7 @@ export type ProblemCode =
   | "no_unique_id"
   | "value_missing"
   | "sign_in_failed"
+  | "calendar_signed_out"
   | "not_allowed"
   | "maybe_arrived"
   | "nothing_used"

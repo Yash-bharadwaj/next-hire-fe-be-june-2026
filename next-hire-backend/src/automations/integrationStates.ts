@@ -1,19 +1,24 @@
+import { Op } from "sequelize";
 import {
   Automation,
   AutomationConnection,
   AutomationRun,
   AutomationStep,
   AutomationTemplate,
+  CalendarAccount,
+  CalendarEntry,
   IncomingAddress,
   IncomingMessage,
 } from "../models";
 import { AI_IS_SET_UP } from "../services/aiParsingService";
+import { findAccount, isSignedIn } from "../services/calendar/accounts";
+import { isGoogleSetUp } from "../services/calendar/google";
 import { getHourlyCostOf } from "../services/settingsService";
 import { canSendEmail } from "../utils/email";
 import { CHOICES } from "./choices";
 import { INTEGRATIONS, OWN, takesEvents, type Integration } from "./integrations";
 import { explain } from "./problems";
-import { connectionIdOf, type ActionKind } from "./types";
+import { connectionIdOf, type ActionKind, type ProblemCode } from "./types";
 
 /** Runs are kept this long, so the numbers look back as far. */
 const DAYS = 30;
@@ -143,6 +148,37 @@ const describeIncoming = async (created_by: string): Promise<Account[]> => {
   );
 };
 
+/** The person's own calendar. Its figures are the interviews of the last 30 days in it. */
+const describeCalendar = async (userId: string): Promise<Account[]> => {
+  const account = await findAccount(userId);
+  // Disconnected by the person, so it is only something that can be connected.
+  if (!account || (!isSignedIn(account) && !account.problem)) return [];
+  const since = { [Op.gte]: new Date(Date.now() - DAYS * 86_400_000) };
+  const entries = await CalendarEntry.findAll({
+    where: { account_id: account.id, created_at: since },
+    attributes: ["sent"],
+  });
+  const worked = entries.filter(({ sent }) => sent).length;
+  return [describeAccount(account, worked, entries.length - worked)];
+};
+
+const describeAccount = (
+  { id, email, problem, last_used_at }: CalendarAccount,
+  worked: number,
+  failed: number,
+): Account => ({
+  id,
+  name: email,
+  address: null,
+  state: problem ? "attention" : "connected",
+  problem: explain(problem ? { code: problem as ProblemCode } : undefined) ?? null,
+  is_paused: false,
+  last_used: last_used_at ?? null,
+  worked,
+  failed,
+  used_by: [],
+});
+
 export const SERVICES: Record<string, { isSetUp: () => boolean; kind: ActionKind }> = {
   gemini: { isSetUp: () => AI_IS_SET_UP, kind: "agent" },
   email: { isSetUp: canSendEmail, kind: "email" },
@@ -180,11 +216,12 @@ export const connectionStates = async (userId: string, connections: AutomationCo
 
 /** Every integration with what the person connected, and how that is doing. */
 export const listIntegrations = async (userId: string) => {
-  const [steps, automations, connections, incoming, hourlyCost] = await Promise.all([
+  const [steps, automations, connections, incoming, calendars, hourlyCost] = await Promise.all([
     stepsOf(userId),
     Automation.findAll({ where: { created_by: userId }, order: [["name", "ASC"]] }),
     AutomationConnection.findAll({ where: { created_by: userId }, order: [["name", "ASC"]] }),
     describeIncoming(userId),
+    describeCalendar(userId),
     getHourlyCostOf(userId),
   ]);
   const sent = steps.filter(({ kind }) => kind === "webhook" || kind === "call");
@@ -206,6 +243,8 @@ export const listIntegrations = async (userId: string) => {
     const { key, by, name } = integration;
     if (by === "server") return [describe(integration, [describeService(key, name, steps)])];
     if (by === "mapping") return [describe(integration, incoming)];
+    // Nobody can sign in before whoever runs the app has a project at Google.
+    if (by === "account") return isGoogleSetUp() ? [describe(integration, calendars)] : [];
     const own = connections.filter((connection) => connection.integration === key);
     const accounts = own.map((connection) => describeAddress(connection, sent, automations));
     if (key !== OWN) return [describe(integration, accounts)];

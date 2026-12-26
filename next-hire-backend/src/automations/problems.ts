@@ -81,6 +81,10 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     title: "Signing in at the system didn't work",
     advice: "Check the address for signing in, the client ID and the secret in the connection, then retry.",
   },
+  calendar_signed_out: {
+    title: "Google no longer lets us into this calendar",
+    advice: "Connect it again. Interviews planned in the meantime are added then.",
+  },
   not_allowed: {
     title: "The system knows us, but doesn't allow this",
     advice: "Ask whoever runs it to allow this for the key you use, then retry.",

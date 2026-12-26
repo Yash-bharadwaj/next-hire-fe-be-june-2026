@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { AutomationConnection } from "../models";
 import { AIParsingError, askForJson } from "../services/aiParsingService";
+import { findAccount, isSignedIn, withCalendar } from "../services/calendar/accounts";
+import { askWhenBusy } from "../services/calendar/google";
 import { deliverEmail } from "../utils/email";
 import { AS_TYPED, prepareCall, sendCall } from "./calls";
 import { noteResult, noteTest } from "./connectionHealth";
 import { withoutPrivate } from "./context";
+import { GOOGLE_CALENDAR } from "./integrations";
 import { findTeamMember } from "./people";
 import { explain } from "./problems";
 import { sampleEvent } from "./sample";
@@ -153,7 +156,7 @@ const timed = async (work: () => Promise<Partial<StepAttempt>>): Promise<StepAtt
 
 const EMAIL_PROBLEMS = { failed: "email_failed", unverified: "email_unverified" } as const;
 
-/** The services of the app itself, by the key of their integration. */
+/** The services of the app itself and the calendar of the person, by the key of their integration. */
 const SERVICE_TESTS: Record<string, (userId: string) => Promise<Partial<StepAttempt>>> = {
   gemini: async () => {
     try {
@@ -163,6 +166,15 @@ const SERVICE_TESTS: Record<string, (userId: string) => Promise<Partial<StepAtte
       if (!(error instanceof AIParsingError)) throw error;
       return { problem: { code: "ai_failed" } };
     }
+  },
+  [GOOGLE_CALENDAR]: async (userId) => {
+    const account = await findAccount(userId);
+    if (!isSignedIn(account)) return { problem: { code: "calendar_signed_out" } };
+    const now = new Date();
+    const { problem, value } = await withCalendar(account, (token) =>
+      askWhenBusy(token, now, new Date(now.getTime() + 86_400_000)),
+    );
+    return problem ? { problem } : { answer: JSON.stringify({ busy: value }) };
   },
   email: async (userId) => {
     const me = await findTeamMember(userId);

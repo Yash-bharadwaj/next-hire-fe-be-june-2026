@@ -153,6 +153,9 @@ const EXPECTED = [
      POST /automation-templates/first-message
      POST /automation-templates/sample
      PUT /automation-templates/hourly-cost
+     POST /calendar-account/sign-in
+     POST /calendar-account
+     DELETE /calendar-account
      GET /integrations
      POST /integrations/:key/test
      GET /automation-templates/logos
@@ -198,6 +201,7 @@ const EXPECTED = [
      PUT /recruiter/tasks/:taskId
      DELETE /recruiter/tasks/:taskId
      GET /submissions/job/:jobId
+     GET /submissions/:id/busy-times
      PUT /submissions/:id/status
      POST /interviews
      DELETE /interviews/:id

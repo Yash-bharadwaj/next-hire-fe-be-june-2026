@@ -131,6 +131,14 @@ export class InfrastructureStack extends cdk.Stack {
       'nexthire/gemini-api-key'
     );
 
+    // The Google project for signing in to Google Calendar. Its ID is no secret and
+    // stands in cdk.json. The secret is created out-of-band like the one above, as
+    // `nexthire/google-client-secret`, before the ID is filled in there.
+    const googleClientId: string = this.node.tryGetContext('googleClientId') || '';
+    const googleClientSecret = googleClientId
+      ? secretsmanager.Secret.fromSecretNameV2(this, 'GoogleClientSecret', 'nexthire/google-client-secret')
+      : undefined;
+
     // Lets the clock below, and nobody else, wake the automations.
     const clockKeySecret = new secretsmanager.Secret(this, 'ClockKeySecret', {
       secretName: 'nexthire/automation-clock-key',
@@ -161,6 +169,7 @@ export class InfrastructureStack extends cdk.Stack {
     resendApiKeySecret.grantRead(appRunnerInstanceRole);
     geminiApiKeySecret.grantRead(appRunnerInstanceRole);
     clockKeySecret.grantRead(appRunnerInstanceRole);
+    googleClientSecret?.grantRead(appRunnerInstanceRole);
     secretsKeySecret?.grantRead(appRunnerInstanceRole);
 
     // Allow the backend to send OTP / password-reset emails via SES using
@@ -235,6 +244,7 @@ export class InfrastructureStack extends cdk.Stack {
                   { name: 'FROM_NAME', value: 'The Next Hire' },
                   { name: 'FRONTEND_URL', value: AMPLIFY_FRONTEND_URL },
                   { name: 'STORAGE_PROVIDER', value: 's3' },
+                  ...(googleClientId ? [{ name: 'GOOGLE_CLIENT_ID', value: googleClientId }] : []),
                   { name: 'DOCUMENTS_BUCKET', value: documentsBucket.bucketName },
                 ],
                 runtimeEnvironmentSecrets: [
@@ -245,6 +255,7 @@ export class InfrastructureStack extends cdk.Stack {
                   { name: 'RESEND_API_KEY', value: resendApiKeySecret.secretArn },
                   { name: 'GEMINI_API_KEY', value: geminiApiKeySecret.secretArn },
                   { name: 'AUTOMATION_CLOCK_KEY', value: clockKeySecret.secretArn },
+                  ...(googleClientSecret ? [{ name: 'GOOGLE_CLIENT_SECRET', value: googleClientSecret.secretArn }] : []),
                   ...(secretsKeySecret ? [{ name: 'SECRETS_KEY', value: secretsKeySecret.secretArn }] : []),
                 ],
               },

@@ -12,6 +12,7 @@ import {
   updateSubmissionStatus,
   withdrawSubmission,
 } from "../controllers/submissionController";
+import { getBusyTimes } from "../controllers/calendarAccountController";
 
 const router = accessRouter();
 
@@ -105,6 +106,17 @@ router.get("/job/:jobId", "job.manage", jobIdValidation, paginationValidation, v
 
 // Get single submission details
 router.get("/:id", "submission.view", submissionIdValidation, validate, getSubmissionById);
+
+// When an interviewer is busy, for choosing the time of an interview
+router.get(
+  "/:id/busy-times",
+  "submission.manage",
+  submissionIdValidation,
+  query("interviewer_id").optional().isUUID().withMessage("Valid interviewer is required"),
+  query(["from", "to"]).isISO8601().withMessage("Valid dates are required"),
+  validate,
+  getBusyTimes,
+);
 
 // Update submission status (recruiters)
 router.put("/:id/status", "submission.manage", updateStatusValidation, validate, updateSubmissionStatus);

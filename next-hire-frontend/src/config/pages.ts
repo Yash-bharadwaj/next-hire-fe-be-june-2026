@@ -35,6 +35,7 @@ const PAGES: Record<string, RuleName> = {
   "/dashboard/users/:id": "recruiter.viewTeam",
   "/dashboard/sourcing-pipeline": "recruiter.viewTeam",
   "/dashboard/settings": "recruiter.viewTeam",
+  "/dashboard/connect/google": "recruiter.viewTeam",
   "/dashboard/org-hierarchy": "recruiter.viewTeam",
   "/dashboard/communication-manager": "recruiter.viewTeam",
 

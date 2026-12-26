@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { Transaction } from "sequelize";
 import { Candidate, Interview, Job, Placement, sequelize, Submission, User } from "../models";
 import { logger } from "../utils/logger";
 import { todayIn } from "../utils/timeZone";
+import { bookMeeting } from "./calendar/interviews";
 import { withSubmissionStatus } from "./statusChanges";
 
 /** Where an application stays when an interview is planned: decided already, or in a named round. */
@@ -19,10 +21,10 @@ export const findVendorId = async (submission: Submission): Promise<string | und
 };
 
 // Phone and in-person interviews need no meeting room.
-const newMeetingLink = (submissionId: string, interviewType: string): string | undefined =>
-  ["phone", "in_person"].includes(interviewType)
-    ? undefined
-    : `https://meet.jit.si/next-hire-${submissionId}-${Date.now()}`;
+const isOnline = (interviewType: string) => !["phone", "in_person"].includes(interviewType);
+
+/** For everyone without a calendar of their own that makes one. */
+const newMeetingLink = (submissionId: string) => `https://meet.jit.si/next-hire-${submissionId}-${Date.now()}`;
 
 /**
  * Schedules a submission's interview, or moves the one already scheduled, and
@@ -47,21 +49,26 @@ export const saveScheduledInterview = async (
     where: { submission_id: submission.id, status: "scheduled" },
   });
   const interviewType = values.interview_type || existing?.interview_type || "phone";
+  const id = existing?.id ?? randomUUID();
   const details = {
     interview_type: interviewType,
     scheduled_at: new Date(values.scheduled_at),
     duration_minutes: values.duration_minutes || existing?.duration_minutes || 60,
     location: values.location,
-    meeting_link: values.meeting_link?.trim() || existing?.meeting_link || newMeetingLink(submission.id, interviewType),
+    meeting_link: values.meeting_link?.trim() || existing?.meeting_link,
     interviewer_id: values.interviewer_id || existing?.interviewer_id || userId,
     notes: values.notes,
   };
+  if (!details.meeting_link && isOnline(interviewType)) {
+    const planned = { ...details, id, submission_id: submission.id, created_by: userId };
+    details.meeting_link = (!existing && (await bookMeeting(planned))) || newMeetingLink(submission.id);
+  }
 
   const interview = await sequelize.transaction(async (transaction) => {
     const saved = existing
       ? await existing.update(details, { transaction })
       : await Interview.create(
-          { ...details, submission_id: submission.id, status: "scheduled", created_by: userId },
+          { ...details, id, submission_id: submission.id, status: "scheduled", created_by: userId },
           { transaction },
         );
     if (!KEEPS_ITS_STATUS.includes(submission.status)) {
