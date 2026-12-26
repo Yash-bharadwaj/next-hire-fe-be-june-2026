@@ -1,3 +1,4 @@
+import { appUrl } from "../../utils/appUrl";
 import type { FilledBlock, FilledDocument, Paper } from "../types";
 import { drawCode, findLogo, inPage, type PictureSource } from "./pictures";
 
@@ -128,12 +129,12 @@ export interface StopLink {
 }
 
 const WEBSITE = "https://thenexthire.ai";
-/** Loaded from the website, like the pictures of other companies' emails. Its name stands there until someone allows pictures. */
-const BRAND_LOGO = process.env.EMAIL_LOGO_URL || "https://framerusercontent.com/images/sBv7ff6VmYKaUobUSzYmEJGOzKw.png";
+/** Loaded from the app, like the pictures of other companies' emails. Its name stands there until someone allows pictures. */
+const brandLogo = () => process.env.EMAIL_LOGO_URL || `${appUrl()}/logo.png`;
 
 const toEmailLogo = async (logo: string | undefined, sourceOf: PictureSource) =>
   (await toHtmlLogo(logo, sourceOf)) ||
-  `<img src="${escape(BRAND_LOGO)}" width="150" height="40" alt="The Next Hire" style="display:block;border:0;font-size:20px;font-weight:700;color:${BRAND}">`;
+  `<img src="${escape(brandLogo())}" width="150" height="40" alt="The Next Hire" style="display:block;border:0;font-size:20px;font-weight:700;color:${BRAND}">`;
 
 export interface EmailLook {
   sourceOf?: PictureSource;
