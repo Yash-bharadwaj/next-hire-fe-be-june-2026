@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -47,8 +47,8 @@ const LineBetween = ({ id, data }: EdgeProps<LineEdge>) => (
 const NODE_TYPES = { person: PersonNode };
 const EDGE_TYPES = { line: LineBetween };
 /** Cards stay readable: of a chart that is too wide for this, the top shows first. */
-const SMALLEST_AT_FIRST = 0.5;
-const MARGIN = 32;
+export const SMALLEST_AT_FIRST = 0.7;
+export const MARGIN = 32;
 
 interface OrgChartProps {
   /** Everyone who is here. */
@@ -58,8 +58,8 @@ interface OrgChartProps {
   departmentIds: string[];
   open: ReadonlySet<string>;
   selectedId: string | null;
-  /** Someone to bring into view. Another object each time it is asked for. */
-  focus: { id: string } | null;
+  /** Someone to bring into view, or null for the top. Another object each time it is asked for. */
+  focus: { id: string | null };
   isDimmed: (person: Member) => boolean;
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
@@ -78,7 +78,7 @@ const Canvas = ({
   onToggle,
   move,
 }: OrgChartProps) => {
-  const { setViewport, setCenter, getZoom } = useReactFlow();
+  const { getViewport, setViewport, setCenter, getZoom } = useReactFlow();
   const width = useStore((state) => state.width);
   const height = useStore((state) => state.height);
   const isReady = width > 0 && height > 0;
@@ -103,6 +103,27 @@ const Canvas = ({
     [selectedId, people],
   );
 
+  // Opening a team makes the chart wider. The card that was clicked stays where it is.
+  const clicked = useRef<{ id: string; x: number; y: number } | null>(null);
+  const toggle = (id: string, { x, y }: { x: number; y: number }) => {
+    clicked.current = { id, x, y };
+    onToggle(id);
+  };
+  useEffect(() => {
+    const before = clicked.current;
+    const after = before && layout.positions.get(before.id);
+    clicked.current = null;
+    if (!after) return;
+    const { x, y, zoom } = getViewport();
+    const kept = { x: x + (before.x - after.x) * zoom, y: y + (before.y - after.y) * zoom, zoom };
+    setViewport(kept);
+    // A team that opens near the bottom would stay out of sight.
+    const tooLow = after.y * zoom + kept.y - height / 3;
+    if (open.has(before.id) && tooLow > 0) setViewport({ ...kept, y: kept.y - tooLow }, { duration: 300 });
+    // Only when cards have moved, not when the window has another size.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout]);
+
   const nodes: CardNode[] = people.flatMap((person) => {
     const position = layout.positions.get(person.id);
     if (!position) return [];
@@ -119,7 +140,7 @@ const Canvas = ({
         isDimmed: isDimmed(person),
         isOpen: open.has(person.id),
         onSelect: () => onSelect(person.id),
-        onToggle: teams.has(person.id) ? () => onToggle(person.id) : undefined,
+        onToggle: teams.has(person.id) ? () => toggle(person.id, position) : undefined,
         move,
       },
     };
@@ -138,15 +159,15 @@ const Canvas = ({
 
   useEffect(() => {
     if (!isReady) return;
-    const position = focus && layout.positions.get(focus.id);
+    const position = focus.id && layout.positions.get(focus.id);
     if (position) {
       setCenter(position.x + CARD_WIDTH / 2, position.y + CARD_HEIGHT / 2, {
         zoom: Math.max(0.8, Math.min(1, getZoom())),
         duration: 400,
       });
-    } else if (!focus) {
+    } else if (!focus.id) {
       const places = [...layout.positions.values()];
-      const right = Math.max(...places.map(({ x }) => x)) + CARD_WIDTH;
+      const right = layout.width;
       const bottom = Math.max(...places.map(({ y }) => y)) + CARD_HEIGHT;
       const fitting = Math.min(1, (width - 2 * MARGIN) / right, (height - 2 * MARGIN) / bottom);
       const zoom = Math.max(SMALLEST_AT_FIRST, fitting);

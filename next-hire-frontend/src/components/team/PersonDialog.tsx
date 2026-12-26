@@ -93,7 +93,11 @@ export const PersonDialog = ({ person, managerId, onClose, onInvited }: PersonDi
     <ValueFormDialog
       title={person ? "Edit User" : "Add User"}
       description={
-        hasJoined ? `Signs in as ${person.email}` : "They get an email with a link to choose a password and sign in."
+        hasJoined
+          ? `Signs in as ${person.email}`
+          : person
+            ? "They were invited and haven't joined yet."
+            : "They get an email with a link to choose a password and sign in."
       }
       confirmText={person ? "Save Changes" : "Send Invitation"}
       size="lg"

@@ -45,7 +45,9 @@ export const usePersonActions = ({ onRemoved }: { onRemoved?: () => void } = {})
   const withdraw = async (person: Member) => {
     const isSure = await confirm({
       title: `Withdraw the invitation for ${person.name}?`,
-      description: "Their link stops working and they leave the list. You can invite them again later.",
+      description: `Their link stops working and they leave the list. You can invite them again later.${
+        person.reports > 0 ? ` Their team reports to ${person.manager?.name ?? "nobody"} from then on.` : ""
+      }`,
       confirmText: "Withdraw",
       variant: "destructive",
     });

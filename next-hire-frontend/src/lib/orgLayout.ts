@@ -6,8 +6,12 @@ const GAP_Y = 64;
 const STACK_GAP_Y = 24;
 /** Left of stacked cards, for the line that leads to them. */
 const RAIL = 24;
-/** More people than this without a team of their own are stacked in columns, or a big team would be endlessly wide. */
-const MOST_SIDE_BY_SIDE = 4;
+/**
+ * More people than this without a team in view are stacked in columns, which keeps the chart narrow.
+ * Right below the top, the leaders stand side by side for longer.
+ */
+const MOST_SIDE_BY_SIDE = 1;
+const MOST_BELOW_THE_TOP = 5;
 const LEAST_IN_COLUMN = 4;
 const MOST_COLUMNS = 4;
 
@@ -23,6 +27,7 @@ export interface Line {
 }
 
 export interface OrgLayout {
+  width: number;
   positions: Map<string, Point>;
   lines: Line[];
 }
@@ -81,16 +86,16 @@ export const layOutOrg = (tops: string[], teamOf: (id: string) => string[]): Org
       ids.forEach((id, index) => positions.set(id, { x: x + RAIL, y: y + index * (CARD_HEIGHT + STACK_GAP_Y) })),
   });
 
-  const measure = (id: string): Block => {
+  const measure = (id: string, mostSideBySide = MOST_SIDE_BY_SIDE): Block => {
     const team = teamOf(id);
     if (team.length === 0) return { width: CARD_WIDTH, place: (x, y) => positions.set(id, { x, y }) };
 
     const leaders = team.filter((one) => teamOf(one).length > 0);
     const others = team.filter((one) => !leaders.includes(one));
-    const isStacked = others.length > MOST_SIDE_BY_SIDE;
+    const isStacked = others.length > mostSideBySide;
     const below = sideBySide([
-      ...leaders.map(measure),
-      ...(isStacked ? inColumns(others).map(stack) : others.map(measure)),
+      ...leaders.map((one) => measure(one)),
+      ...(isStacked ? inColumns(others).map(stack) : others.map((one) => measure(one))),
     ]);
     const width = Math.max(CARD_WIDTH, below.width);
     return {
@@ -116,6 +121,7 @@ export const layOutOrg = (tops: string[], teamOf: (id: string) => string[]): Org
     };
   };
 
-  sideBySide(tops.map(measure)).place(0, 0);
-  return { positions, lines };
+  const chart = sideBySide(tops.map((id) => measure(id, MOST_BELOW_THE_TOP)));
+  chart.place(0, 0);
+  return { width: chart.width, positions, lines };
 };

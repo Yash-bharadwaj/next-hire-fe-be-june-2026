@@ -227,7 +227,7 @@ const Jobs = () => {
     () => [
       {
         id: "all",
-        title: "My Jobs",
+        title: "All Jobs",
         value: (stats?.myJobs ?? 0).toString(),
         icon: Briefcase,
         tone: "green" as const,

@@ -18,7 +18,7 @@ import { useAccess } from "@/hooks/useAccess";
 import { useAction } from "@/hooks/useAction";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useDepartments, usePeople, useRefreshTeam } from "@/hooks/useTeam";
-import { departmentOptions, departmentPath, formatPeople, isPresent, teamUrls } from "@/lib/team";
+import { departmentOptions, departmentPath, formatPeople, isPresent, isWithin, teamUrls } from "@/lib/team";
 import { teamService, type Department, type DepartmentEdit } from "@/services/teamService";
 
 const toRow = (department: Department, departments: Department[]) => ({
@@ -26,22 +26,13 @@ const toRow = (department: Department, departments: Department[]) => ({
   name: department.name,
   parent: departments.find(({ id }) => id === department.parent_id)?.name ?? null,
   head: department.head?.name ?? null,
-  people: department.people,
+  people: departments.reduce(
+    (sum, { id, people }) => (isWithin(id, department.id, departments) ? sum + people : sum),
+    0,
+  ),
   department,
 });
 type Row = ReturnType<typeof toRow>;
-
-/** Whether this department is the other one, or a part of it. */
-const isWithin = (department: Department, id: string, departments: Department[]) => {
-  const seen = new Set<string>();
-  for (let next: Department | undefined = department; next && !seen.has(next.id);) {
-    if (next.id === id) return true;
-    seen.add(next.id);
-    const above: string | null = next.parent_id;
-    next = departments.find((one) => one.id === above);
-  }
-  return false;
-};
 
 const DepartmentDialog = ({ department, onClose }: { department?: Department; onClose: () => void }) => {
   const departments = useDepartments().data ?? [];
@@ -79,13 +70,7 @@ const DepartmentDialog = ({ department, onClose }: { department?: Department; on
           options: [
             { value: "", label: "No other department" },
             ...departmentOptions(departments).filter(
-              ({ value }) =>
-                !department ||
-                !isWithin(
-                  departments.find(({ id }) => id === value)!,
-                  department.id,
-                  departments,
-                ),
+              ({ value }) => !department || !isWithin(value, department.id, departments),
             ),
           ],
         },
@@ -152,15 +137,15 @@ export const DepartmentsView = ({ onShowPeople }: { onShowPeople: (departmentId:
       headerName: "People",
       width: 110,
       filterable: false,
-      renderCell: ({ department }) => (
+      renderCell: ({ department, people }) => (
         <Button
           variant="link"
           size="sm"
           className="h-auto p-0"
-          disabled={department.people === 0}
+          disabled={people === 0}
           onClick={() => onShowPeople(department.id)}
         >
-          {formatPeople(department.people)}
+          {formatPeople(people)}
         </Button>
       ),
     },

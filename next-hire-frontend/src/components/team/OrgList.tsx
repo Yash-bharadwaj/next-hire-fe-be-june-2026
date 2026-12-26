@@ -13,7 +13,7 @@ interface OrgListProps {
   open: ReadonlySet<string>;
   selectedId: string | null;
   /** Someone to bring into view. Another object each time it is asked for. */
-  focus: { id: string } | null;
+  focus: { id: string | null };
   isDimmed: (person: Member) => boolean;
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
@@ -23,7 +23,7 @@ interface OrgListProps {
 export const OrgList = ({ people, tops, open, selectedId, focus, isDimmed, onSelect, onToggle }: OrgListProps) => {
   const focused = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (focus) focused.current?.scrollIntoView({ block: "center" });
+    if (focus.id) focused.current?.scrollIntoView({ block: "center" });
   }, [focus]);
 
   const renderPerson = (person: Member, depth: number) => {
@@ -32,7 +32,7 @@ export const OrgList = ({ people, tops, open, selectedId, focus, isDimmed, onSel
     return (
       <li key={person.id}>
         <div
-          ref={focus?.id === person.id ? focused : undefined}
+          ref={focus.id === person.id ? focused : undefined}
           className={cn(
             "flex items-center gap-2 border-b py-2 pr-3 transition-colors hover:bg-surface",
             selectedId === person.id && "bg-primary/5",
@@ -60,7 +60,7 @@ export const OrgList = ({ people, tops, open, selectedId, focus, isDimmed, onSel
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{person.name}</span>
               <span className="block truncate text-xs text-muted-foreground">
-                {[person.job_title ?? person.role?.name, person.department?.name].filter(Boolean).join(", ")}
+                {[person.job_title ?? person.role?.name, person.department?.name].filter(Boolean).join(" · ")}
               </span>
             </span>
             {team.length > 0 && (

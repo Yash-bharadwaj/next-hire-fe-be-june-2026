@@ -82,6 +82,18 @@ export const managerOptions = (people: Member[], ids: string[] = []) => {
 };
 
 /** Departments under the one they are part of: "Sales / Europe". */
+/** Whether this department is the other one, or a part of it. */
+export const isWithin = (id: string | undefined, otherId: string, departments: Department[]): boolean => {
+  const seen = new Set<string>();
+  for (let next = id; next && !seen.has(next);) {
+    if (next === otherId) return true;
+    seen.add(next);
+    const current: string = next;
+    next = departments.find((one) => one.id === current)?.parent_id ?? undefined;
+  }
+  return false;
+};
+
 export const departmentPath = (department: Department, departments: Department[]): string => {
   const names = [department.name];
   const seen = new Set([department.id]);

@@ -8,7 +8,7 @@ import { UserAvatar } from "@/components/shared/UserAvatar";
 import { RowsSkeleton } from "@/components/Skeletons";
 import { DepartmentsView } from "@/components/team/DepartmentsView";
 import type { Moving } from "@/components/team/OrgCard";
-import { OrgChart } from "@/components/team/OrgChart";
+import { MARGIN, OrgChart, SMALLEST_AT_FIRST } from "@/components/team/OrgChart";
 import { OrgList } from "@/components/team/OrgList";
 import { PersonPanel } from "@/components/team/PersonPanel";
 import { usePersonActions } from "@/components/team/usePersonActions";
@@ -20,7 +20,8 @@ import { useAction } from "@/hooks/useAction";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDepartments, usePeople, useRefreshTeam } from "@/hooks/useTeam";
-import { departmentOptions, formatPeople, idsBelow, isPresent, levelLabel, lineTo } from "@/lib/team";
+import { departmentOptions, formatPeople, idsBelow, isPresent, isWithin, levelLabel, lineTo } from "@/lib/team";
+import { layOutOrg } from "@/lib/orgLayout";
 import { cn } from "@/lib/utils";
 import { teamService, type Member } from "@/services/teamService";
 
@@ -31,8 +32,27 @@ const VIEWS = [
   { id: "departments", label: "Departments", icon: Building2 },
 ] as const;
 
-/** A small company opens in full. In a larger one the first two levels show, and teams open on request. */
+/** The list opens in full for a small company. */
 const OPEN_IN_FULL = 40;
+/** What the window has beside the chart: the sidebar and the space around the page. */
+const BESIDE_CHART = 320;
+
+/** Opens as many levels as fit in the chart at a readable size, and at least the one below the top. */
+const levelsThatFit = (people: Member[], tops: Member[], leaders: Member[]): ReadonlySet<string> => {
+  const room = (window.innerWidth - BESIDE_CHART - 2 * MARGIN) / SMALLEST_AT_FIRST;
+  const deepest = Math.max(0, ...leaders.map(({ level }) => level ?? 0));
+  let fitting = new Set<string>();
+  for (let level = 0; level <= deepest; level++) {
+    const open = new Set(leaders.filter((one) => (one.level ?? 0) <= level).map(({ id }) => id));
+    const { width } = layOutOrg(
+      tops.map(({ id }) => id),
+      (id) => (open.has(id) ? people.filter(({ manager }) => manager?.id === id).map((one) => one.id) : []),
+    );
+    if (level > 0 && width > room) break;
+    fitting = open;
+  }
+  return fitting;
+};
 
 const OrgHierarchy = () => {
   const { data, loading, missing, error, refresh: reload } = usePeople();
@@ -46,7 +66,7 @@ const OrgHierarchy = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hasPanel, setHasPanel] = useState(false);
   const actions = usePersonActions({ onRemoved: () => setSelectedId(null) });
-  const [focus, setFocus] = useState<{ id: string } | null>(null);
+  const [focus, setFocus] = useState<{ id: string | null }>({ id: null });
   const [departmentId, setDepartmentId] = useState(ALL);
   const [open, setOpen] = useState<ReadonlySet<string> | null>(null);
   const [moving, setMoving] = useState<Member | null>(null);
@@ -67,8 +87,11 @@ const OrgHierarchy = () => {
   const setView = (next: View) => setParams(next === "chart" && !isMobile ? {} : { view: next }, { replace: true });
 
   const openAtFirst = useMemo(
-    () => new Set(leaders.filter((one) => people.length <= OPEN_IN_FULL || one.level === 0).map(({ id }) => id)),
-    [leaders, people.length],
+    () =>
+      view === "list" && people.length <= OPEN_IN_FULL
+        ? new Set(leaders.map(({ id }) => id))
+        : levelsThatFit(people, tops, leaders),
+    [view, people, tops, leaders],
   );
   const opened = open ?? openAtFirst;
 
@@ -79,6 +102,10 @@ const OrgHierarchy = () => {
     if (line.length === 1 && isAlone(line[0])) setStarted((known) => [...new Set([...known, id])]);
     setSelectedId(id);
     setFocus({ id });
+  };
+  const openOnly = (ids: string[]) => {
+    setOpen(new Set(ids));
+    setFocus({ id: null });
   };
   const openPanel = (id: string) => {
     setSelectedId(id);
@@ -136,7 +163,8 @@ const OrgHierarchy = () => {
       }
     : undefined;
 
-  const isDimmed = (person: Member) => departmentId !== ALL && person.department?.id !== departmentId;
+  const isDimmed = (person: Member) =>
+    departmentId !== ALL && !isWithin(person.department?.id, departmentId, departments);
   const selected = people.find(({ id }) => id === selectedId);
   const shared = { people, tops, open: opened, selectedId, isDimmed, onSelect: openPanel, onToggle: toggle };
   const departmentIds = departments.map(({ id }) => id);
@@ -204,11 +232,11 @@ const OrgHierarchy = () => {
             />
             {leaders.length > 0 && (
               <div className="ml-auto flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setOpen(new Set(leaders.map(({ id }) => id)))}>
+                <Button variant="outline" size="sm" onClick={() => openOnly(leaders.map(({ id }) => id))}>
                   <ChevronsUpDown />
                   Open All
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setOpen(new Set())}>
+                <Button variant="outline" size="sm" onClick={() => openOnly([])}>
                   <ChevronsDownUp />
                   Close All
                 </Button>
