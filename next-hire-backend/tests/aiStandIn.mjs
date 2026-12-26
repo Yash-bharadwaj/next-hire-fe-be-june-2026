@@ -1,0 +1,258 @@
+import { createServer } from "node:http";
+import { after } from "node:test";
+
+/*
+ * Stands in for Google, OpenAI, Anthropic and OpenRouter, each in its own words
+ * as its documentation has them. A key says how the account is doing: one that
+ * contains "refused", "empty" or "busy" gets the answer that such a key gets, and
+ * `states` can do the same to any key from one moment to the next.
+ */
+
+const SIZE = 768;
+/** Texts with the same words get numbers that are alike. */
+const numbersFor = (text) => {
+  const numbers = Array.from({ length: SIZE }, () => 0.01);
+  for (const word of text
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((one) => one.length > 2)) {
+    const at = [...word].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % SIZE, 7);
+    numbers[at] += 1;
+  }
+  return numbers;
+};
+
+const usage = { input: 1000, output: 200 };
+
+const google = {
+  keyIn: ({ headers }) => headers["x-goog-api-key"],
+  refuse: {
+    refused: [
+      400,
+      {
+        error: {
+          code: 400,
+          message: "API key not valid",
+          status: "INVALID_ARGUMENT",
+          details: [{ reason: "API_KEY_INVALID" }],
+        },
+      },
+    ],
+    empty: [
+      429,
+      { error: { code: 429, message: "Your prepayment credits are depleted", status: "RESOURCE_EXHAUSTED" } },
+    ],
+    busy: [503, { error: { code: 503, message: "overloaded", status: "UNAVAILABLE" } }],
+  },
+  answer: (path, question, says) => {
+    if (path.endsWith("/models")) {
+      const methods = ["generateContent"];
+      return {
+        models: [
+          ...[
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-3.8-flash",
+            "gemini-9-new",
+            "gemini-3.1-flash-image",
+            "gemini-flash-latest",
+          ].map((name) => ({
+            name: `models/${name}`,
+            displayName: `Name of ${name}`,
+            supportedGenerationMethods: methods,
+          })),
+          { name: "models/gemini-embedding-001", supportedGenerationMethods: ["embedContent"] },
+          { name: "models/gemini-embedding-2", supportedGenerationMethods: ["embedContent"] },
+        ],
+      };
+    }
+    const model = path.match(/models\/([^:]+):/)[1];
+    if (path.endsWith(":batchEmbedContents")) {
+      return { embeddings: question.requests.map(({ content }) => ({ values: numbersFor(content.parts[0].text) })) };
+    }
+    const said = says({
+      model,
+      rules: question.systemInstruction.parts[0].text,
+      text: question.contents[0].parts[0].text,
+    });
+    if (said === "refuses") return { promptFeedback: { blockReason: "SAFETY" } };
+    return {
+      candidates: [
+        {
+          content: {
+            parts: [
+              { text: "Let me see", thought: true },
+              { text: typeof said === "string" ? said : JSON.stringify(said) },
+            ],
+          },
+          finishReason: said === "too long" ? "MAX_TOKENS" : "STOP",
+        },
+      ],
+      usageMetadata: { promptTokenCount: usage.input, candidatesTokenCount: usage.output - 50, thoughtsTokenCount: 50 },
+      modelVersion: model,
+    };
+  },
+};
+
+const openAiError = (type, code) => ({ error: { type, code, message: "sk-not-to-be-logged was refused" } });
+const embeddings = ({ input }) => ({
+  data: input.map((text, index) => ({ index, embedding: numbersFor(text) })).reverse(),
+  usage: { prompt_tokens: 40, total_tokens: 40 },
+});
+
+const openai = {
+  keyIn: ({ headers }) => headers.authorization?.replace("Bearer ", ""),
+  refuse: {
+    refused: [401, openAiError("invalid_request_error", "invalid_api_key")],
+    empty: [429, openAiError("insufficient_quota", "insufficient_quota")],
+    busy: [503, openAiError("server_error", "server_is_overloaded")],
+  },
+  answer: (path, question, says) => {
+    if (path.endsWith("/models")) {
+      const names = [
+        "gpt-6-luna",
+        "gpt-6.1-terra",
+        "gpt-6-luna-audio",
+        "text-embedding-3-small",
+        "sora-3",
+        "gpt-5-old",
+      ];
+      return { data: names.map((id) => ({ id, ...(id === "gpt-5-old" && { shutdown_date: "2026-01-01" }) })) };
+    }
+    if (path.endsWith("/embeddings")) return embeddings(question);
+    const said = says({ model: question.model, rules: question.instructions, text: question.input });
+    const isWhole = said !== "too long";
+    const part =
+      said === "refuses"
+        ? { type: "refusal", refusal: "I can't" }
+        : { type: "output_text", text: JSON.stringify(said) };
+    return {
+      model: `${question.model}-2026-10-01`,
+      status: isWhole ? "completed" : "incomplete",
+      ...(!isWhole && { incomplete_details: { reason: "max_output_tokens" } }),
+      output: [{ type: "reasoning" }, { type: "message", content: [part] }],
+      usage: {
+        input_tokens: usage.input,
+        input_tokens_details: { cached_tokens: 400, cache_write_tokens: 100 },
+        output_tokens: usage.output,
+      },
+    };
+  },
+};
+
+const anthropicError = (type, message = "no") => ({ type: "error", error: { type, message } });
+const anthropic = {
+  keyIn: ({ headers }) => (headers["anthropic-version"] ? headers["x-api-key"] : undefined),
+  refuse: {
+    refused: [401, anthropicError("authentication_error")],
+    empty: [400, anthropicError("invalid_request_error", "Your credit balance is too low")],
+    busy: [529, anthropicError("overloaded_error")],
+  },
+  answer: (path, question, says) => {
+    if (path.endsWith("/models")) {
+      return { data: ["claude-haiku-5-5", "claude-opus-5-6"].map((id) => ({ id, display_name: `Name of ${id}` })) };
+    }
+    const said = says({ model: question.model, rules: question.system, text: question.messages[0].content });
+    return {
+      model: question.model,
+      stop_reason: said === "too long" ? "max_tokens" : said === "refuses" ? "refusal" : "end_turn",
+      content: [
+        { type: "thinking", thinking: "Hm" },
+        { type: "text", text: JSON.stringify(said) },
+      ],
+      usage: {
+        input_tokens: 500,
+        cache_read_input_tokens: 400,
+        cache_creation_input_tokens: 100,
+        output_tokens: usage.output,
+      },
+    };
+  },
+};
+
+const openrouter = {
+  keyIn: openai.keyIn,
+  refuse: {
+    refused: [401, { error: { code: 401, message: "No auth credentials found" } }],
+    empty: [402, { error: { code: 402, message: "Insufficient credits" } }],
+    busy: [502, { error: { code: 502, message: "Provider returned error" } }],
+  },
+  answer: (path, question, says) => {
+    if (path.endsWith("/key")) return { data: { limit: null } };
+    const model = (id, can, prompt, completion) => ({
+      id,
+      name: `Maker: Name of ${id}`,
+      supported_parameters: can,
+      pricing: { prompt, completion },
+    });
+    if (path.endsWith("/embeddings/models")) {
+      return {
+        data: [model("google/gemini-embedding-001", [], "0.00000015", "0"), model("other/fixed-size", [], "0", "0")],
+      };
+    }
+    if (path.endsWith("/models")) {
+      return {
+        data: [
+          model("google/gemini-3.5-flash-lite", ["structured_outputs"], "0.0000003", "0.0000025"),
+          model("some/open-model", ["structured_outputs"], "0.000001", "0.000002"),
+          model("some/plain-model", ["temperature"], "0.000001", "0.000002"),
+          model("openrouter/auto", ["structured_outputs"], "-1", "-1"),
+        ],
+      };
+    }
+    if (path.endsWith("/embeddings")) return embeddings(question);
+    const [rules, text] = question.messages.map(({ content }) => content);
+    const said = says({ model: question.model, rules, text });
+    return {
+      model: question.model,
+      choices: [{ finish_reason: said === "too long" ? "length" : "stop", message: { content: JSON.stringify(said) } }],
+      usage: { prompt_tokens: usage.input, completion_tokens: usage.output, cost: 0.0123 },
+    };
+  },
+};
+
+const PROVIDERS = { google, openai, anthropic, openrouter };
+
+/**
+ * `says` decides what the models answer: an object, or one of the words
+ * "refuses" and "too long". It can be changed between tests, and `asked` keeps
+ * every question with the provider and key that it came with.
+ */
+export const startAiStandIn = async () => {
+  const standIn = { asked: [], says: () => ({}), wait: 0, states: {} };
+  const server = createServer((request, reply) => {
+    let body = "";
+    request.on("data", (part) => (body += part));
+    request.on("end", async () => {
+      const [, name, ...rest] = request.url.split("?")[0].split("/");
+      const { keyIn, refuse, answer } = PROVIDERS[name];
+      const question = body ? JSON.parse(body) : undefined;
+      const key = keyIn(request) ?? "";
+      const send = (status, value) =>
+        reply.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
+      const isList = !question;
+      standIn.asked.push({ provider: name, key, path: rest.join("/"), question });
+      const wanted = standIn.states[key] ?? key;
+      const state = Object.keys(refuse).find((one) => wanted.includes(one));
+      // A key that is only empty or busy can still tell what it could use.
+      if (!key || state === "refused" || (state && !isList)) return send(...refuse[key ? state : "refused"]);
+      if (standIn.wait) await new Promise((resolve) => setTimeout(resolve, standIn.wait));
+      send(200, answer(`/${rest.join("/")}`, question, standIn.says));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  after(() => server.close());
+  const at = (name) => `http://127.0.0.1:${server.address().port}/${name}`;
+  return Object.assign(standIn, {
+    settings: {
+      GEMINI_BASE_URL: at("google/models"),
+      OPENAI_BASE_URL: at("openai"),
+      ANTHROPIC_BASE_URL: at("anthropic"),
+      OPENROUTER_BASE_URL: at("openrouter"),
+    },
+    /** The questions to models, without the lists and the tiny one that only tries a key. */
+    questions: () =>
+      standIn.asked.filter(({ question }) => question && !JSON.stringify(question).includes("Are you there?")),
+    forget: () => (standIn.asked.length = 0),
+  });
+};

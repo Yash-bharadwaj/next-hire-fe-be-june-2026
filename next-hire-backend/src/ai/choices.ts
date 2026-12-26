@@ -48,7 +48,9 @@ export const setupOf = async (company: Company): Promise<Setup> => {
   const choices = new Map(
     FEATURE_KEYS.map((feature): [FeatureKey, Choice] => {
       const row = rows.find((one) => one.feature === feature);
-      return [feature, row ?? usualChoice(feature, models, [...keys.keys()])];
+      // As plain data: what is read here must stay the same while the row is changed.
+      const known = row && (row.get({ plain: true }) as Choice);
+      return [feature, known ?? usualChoice(feature, models, [...keys.keys()])];
     }),
   );
   return { company, keys, models, choices };

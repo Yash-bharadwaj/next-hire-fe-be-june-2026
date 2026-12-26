@@ -1,7 +1,8 @@
 import { decrypt, encrypt } from "../automations/secrets";
 import { AiKey, type Company } from "../models";
+import { logger } from "../utils/logger";
 import { PROVIDERS } from "./providers";
-import type { AiProblem, ProviderKey } from "./types";
+import { AiError, type AiProblem, type ProviderKey } from "./types";
 
 /** A key that a company can use at a provider: its own, or that of whoever runs the app. */
 export interface UsableKey {
@@ -19,10 +20,16 @@ export interface UsableKey {
 export const sealKey = (companyId: string, provider: ProviderKey, key: string) =>
   encrypt(JSON.stringify([companyId, provider, key]));
 
+/** One that can't be read any more, or belongs to someone else, has to be entered again like one that is refused. */
 const openKey = ({ company_id, provider, secret }: AiKey): string => {
-  const [owner, at, key] = JSON.parse(decrypt(secret)) as string[];
-  if (owner !== company_id || at !== provider) throw new Error("This key belongs to someone else");
-  return key;
+  try {
+    const [owner, at, key] = JSON.parse(decrypt(secret)) as string[];
+    if (owner === company_id && at === provider) return key;
+  } catch {
+    // The secret of the server was changed.
+  }
+  logger.error(`AI: the key of company ${company_id} for ${provider} can't be read`);
+  throw new AiError("key_refused");
 };
 
 const ourKeyAt = (provider: ProviderKey) => process.env[PROVIDERS[provider].ourKey]?.trim();

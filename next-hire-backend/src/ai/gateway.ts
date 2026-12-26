@@ -149,8 +149,8 @@ const tryModel = async <Result>(
   if (fullness !== null) runInBackground("tell about AI limit", () => tellAboutLimit(setup.company, fullness));
 
   const started = Date.now();
-  const asking = { key: key.read(), model: name, signal: AbortSignal.timeout(time) };
-  const outcome = await attempt(PROVIDERS[at], asking).catch(toAiError);
+  const send = async () => attempt(PROVIDERS[at], { key: key.read(), model: name, signal: AbortSignal.timeout(time) });
+  const outcome = await send().catch(toAiError);
   if (outcome instanceof AiError) {
     const { problem, details } = outcome;
     const use = await settle(reservation, setup, started, { tokens: details.tokens, error: outcome });
@@ -158,7 +158,8 @@ const tryModel = async <Result>(
     if (await noteKey(key, problem)) await tellAboutKey(setup.company, at, problem);
     throw outcome;
   }
-  onUse?.(await settle(reservation, setup, started, outcome));
+  const use = await settle(reservation, setup, started, outcome);
+  onUse?.(use);
   await noteKey(key);
   return outcome.result;
 };

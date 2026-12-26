@@ -77,14 +77,16 @@ export const usualModels = (kind: ModelKind, models: ReadonlyMap<string, ModelIn
 export const keepModels = async (companyId: string, provider: ProviderKey, offered: OfferedModel[]) => {
   const where = { company_id: companyId, provider };
   const known = new Map((await AiModel.findAll({ where })).map((row) => [row.name, row]));
-  await AiModel.update({ is_offered: false }, { where });
   // The same name twice would be refused by the database, and with it the whole list.
-  for (const [name, { kind, label, price }] of new Map(offered.map((one) => [one.name, one]))) {
+  const newest = new Map(offered.map((one) => [one.name, one]));
+  for (const [name, { kind, label, price }] of newest) {
     const row = known.get(name);
     const found = { kind, label: label ?? null, is_offered: true };
     if (!row) await AiModel.create({ ...where, name, ...found, price: price ?? null });
     else await row.update({ ...found, ...(!row.price_by && { price: price ?? null }) });
   }
+  const gone = [...known.values()].filter(({ name, is_offered }) => is_offered && !newest.has(name));
+  await AiModel.update({ is_offered: false }, { where: { id: gone.map(({ id }) => id) } });
 };
 
 /** Whether the model that answered is the one that was asked. */
