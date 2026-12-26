@@ -14,7 +14,7 @@ export const queryClient = new QueryClient({
       staleTime: FRESH_FOR_MS,
       refetchOnWindowFocus: false,
       // Try once more when the server didn't answer, not when it said no.
-      retry: (failures, error) => failures < 1 && !(isAxiosError(error) && error.response),
+      retry: (failures, error) => failures < 1 && !(isAxiosError(error) && error.response?.data?.message),
     },
   },
 });

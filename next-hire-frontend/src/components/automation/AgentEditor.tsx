@@ -255,7 +255,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
                 others="The agent reads all other details."
               />
               <p className="text-xs text-muted-foreground">
-                What the agent reads is sent to the app's AI service, which is run by Google.
+                What the agent reads is sent to the AI provider that your company chose in AI Models.
               </p>
             </SectionCard>
           )}

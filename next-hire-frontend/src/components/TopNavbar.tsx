@@ -16,6 +16,7 @@ import { NotificationsMenu } from "@/components/NotificationsMenu";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/api";
+import { capitalize } from "@/lib/format";
 
 export function TopNavbar() {
   const navigate = useNavigate();
@@ -30,7 +31,7 @@ export function TopNavbar() {
   const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim();
   const displayName = fullName || user?.email?.split("@")[0] || "Team Member";
   const userEmail = user?.email || "user@thenexthire.com";
-  const roleLabel = user?.team_role ?? "Recruiter";
+  const roleLabel = user?.team_role ?? capitalize(user?.role ?? "");
   const avatarUrl = user?.profile_image_url ? `${API_BASE_URL}${user.profile_image_url}` : undefined;
 
   const handleLogout = async () => {

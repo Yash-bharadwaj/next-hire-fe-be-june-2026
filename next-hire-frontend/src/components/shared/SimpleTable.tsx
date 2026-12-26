@@ -7,6 +7,8 @@ export interface SimpleColumn<T> {
   header: string;
   cell: (row: T) => ReactNode;
   align?: "left" | "center" | "right";
+  /** Leaves the column out on a phone, where the others need the room. */
+  hideOnPhone?: boolean;
   className?: string;
 }
 
@@ -20,6 +22,9 @@ interface SimpleTableProps<T> {
 }
 
 const ALIGN = { left: "", center: "text-center", right: "text-right" };
+
+const layoutOf = <T,>({ align = "left", hideOnPhone }: SimpleColumn<T>) =>
+  cn(ALIGN[align], hideOnPhone && "hidden sm:table-cell");
 
 /** A short list inside a page. For long lists with search, sorting and pages, use DataGrid. */
 export const SimpleTable = <T,>({
@@ -35,7 +40,7 @@ export const SimpleTable = <T,>({
       <TableHeader>
         <TableRow>
           {columns.map((column) => (
-            <TableHead key={column.header} className={ALIGN[column.align ?? "left"]}>
+            <TableHead key={column.header} className={layoutOf(column)}>
               {column.header}
             </TableHead>
           ))}
@@ -45,7 +50,7 @@ export const SimpleTable = <T,>({
         {rows.map((row) => (
           <TableRow key={rowKey(row)} className={cn(onRowClick && "cursor-pointer")} onClick={() => onRowClick?.(row)}>
             {columns.map((column) => (
-              <TableCell key={column.header} className={cn(ALIGN[column.align ?? "left"], column.className)}>
+              <TableCell key={column.header} className={cn(layoutOf(column), column.className)}>
                 {column.cell(row)}
               </TableCell>
             ))}

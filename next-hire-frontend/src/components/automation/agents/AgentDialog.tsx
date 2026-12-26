@@ -56,6 +56,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
     (one) => !agent || one.module === agent.module || one.key === ownArea,
   );
   const area = content.area ?? ownArea ?? "";
+  const models = catalogue.agent_models ?? [];
   const change = (changes: TemplateContent) => setContent((known) => ({ ...known, ...changes }));
 
   const handleSubmit = async () => {
@@ -176,6 +177,18 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
               disabled={!module}
             />
           </Field>
+          {models.length > 1 && (
+            <Field label="AI Model" hint="Whoever manages AI Models decides which ones you can choose.">
+              <OptionSelect
+                value={models.some(({ id }) => id === content.model) ? content.model! : models[0].id}
+                onChange={(model) => change({ model: model === models[0].id ? undefined : model })}
+                options={models.map(({ id, label }, index) => ({
+                  value: id,
+                  label: index === 0 ? `${label} (usual)` : label,
+                }))}
+              />
+            </Field>
+          )}
           <Field label="System Prompt">
             <Textarea
               value={content.instructions ?? ""}
@@ -185,7 +198,10 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
               rows={agent ? 5 : 4}
             />
           </Field>
-          <Field label={agent ? "Parameters (JSON)" : "Parameters (Optional)"}>
+          <Field
+            label={agent ? "Parameters (JSON)" : "Parameters (Optional)"}
+            hint="Some models have no temperature, and leave it out."
+          >
             <Textarea
               value={parameters}
               onChange={({ target }) => setParameters(target.value)}

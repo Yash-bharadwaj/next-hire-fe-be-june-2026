@@ -1,9 +1,10 @@
 import { Check, X } from "lucide-react";
-import { capitalize, conditionText, findField, timedText, valueText } from "@/lib/automations";
+import { conditionText, findField, timedText, valueText } from "@/lib/automations";
 import type { CatalogueEvent } from "@/services/automationService";
 import { Changes } from "./Changes";
 import { Station } from "./Station";
 import { StepStation, type PathProps } from "./StepStation";
+import { capitalize } from "@/lib/format";
 
 /** What happened, with the time that was chosen: "1 day before an interview". */
 const runTitle = ({ event_label, context }: PathProps["run"], event?: CatalogueEvent) =>

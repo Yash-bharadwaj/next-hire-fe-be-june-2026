@@ -220,6 +220,9 @@ export const formatFileSize = (bytes?: number | null): string => {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 };
 
+/** "after 2 days" -> "After 2 days". */
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** A number with its noun: "1 application", "2 applications". */
 export const formatCount = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 

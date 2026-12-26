@@ -3,7 +3,9 @@ import { Navigate, useSearchParams } from "react-router-dom";
 import { SamplePage } from "@/components/shared/SamplePage";
 import { useAccess } from "@/hooks/useAccess";
 import { teamUrls } from "@/lib/team";
+import AIModels from "./AIModels";
 import AIWorkbench from "./AIWorkbench";
+import Companies from "./Companies";
 import UserManagement from "./UserManagement";
 import Permissions from "./Permissions";
 import Roles from "./Roles";
@@ -21,7 +23,9 @@ const TABS: Record<string, ComponentType> = {
   "event-binding": EventBinding,
   "event-manager": EventManager,
   "mapping-builder": MappingBuilder,
+  "ai-models": AIModels,
   "ai-workbench": AIWorkbench,
+  companies: Companies,
   // Not connected to the server yet, unlike the others.
   "application-usage": () => (
     <SamplePage>

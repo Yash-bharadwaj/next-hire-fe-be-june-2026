@@ -1,3 +1,4 @@
+import { capitalize } from "@/lib/format";
 // Deterministic skill comparison between a job's required/preferred skills and
 // a candidate's real recorded skills (CandidateSkill rows when available,
 // falling back to the plain skills[] list). Unlike a fabricated "required
@@ -37,8 +38,6 @@ const PROFICIENCY_SCORE: Record<string, number> = {
   intermediate: 60,
   beginner: 40,
 };
-
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const computeSkillMatrix = (job?: JobSkillsInput, candidate?: CandidateSkillsInput): SkillComparisonRow[] => {
   const candidateSkills: CandidateSkillRecord[] = candidate?.candidateSkills?.length

@@ -1,7 +1,7 @@
 import type { WithAccess } from "@/lib/access";
 import { hereAndNow } from "@/lib/here";
 import { downloadBlob } from "@/utils/csv";
-import { type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
+import { AI_TIMEOUT_MS, type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
 
 export type InterviewStatus = "scheduled" | "in_progress" | "completed" | "cancelled" | "no_show";
 export type InterviewType = "phone" | "video" | "in_person" | "technical" | "behavioral";
@@ -267,7 +267,11 @@ class InterviewService {
   async assignAiAgent(
     id: string,
   ): Promise<{ success: boolean; message?: string; data: { ai_score: number; reasoning: string } }> {
-    const response = await apiClient.post<{ ai_score: number; reasoning: string }>(`${this.baseUrl}/${id}/ai-score`);
+    const response = await apiClient.post<{ ai_score: number; reasoning: string }>(
+      `${this.baseUrl}/${id}/ai-score`,
+      {},
+      AI_TIMEOUT_MS,
+    );
     return response.data;
   }
 

@@ -1,5 +1,5 @@
 import type { WithAccess } from "@/lib/access";
-import { type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
+import { AI_TIMEOUT_MS, type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
 
 export type JobType = "full_time" | "part_time" | "contract" | "temporary";
 export type JobStatus = "draft" | "active" | "paused" | "closed";
@@ -208,7 +208,11 @@ class JobService {
   // AI-powered job search - extracts filters from free text, then runs the
   // exact same query manual search (searchJobs) does.
   async aiSearchJobs(query: string): Promise<AiJobSearchResponse> {
-    const response = await apiClient.post<AiJobSearchResponse["data"]>(`${this.baseUrl}/ai-search`, { query }, 30000);
+    const response = await apiClient.post<AiJobSearchResponse["data"]>(
+      `${this.baseUrl}/ai-search`,
+      { query },
+      AI_TIMEOUT_MS,
+    );
     return response.data as unknown as AiJobSearchResponse;
   }
 
@@ -242,7 +246,7 @@ class JobService {
     const response = await apiClient.upload<ParseJobDescriptionResponse["data"]>(
       `${this.baseUrl}/parse`,
       formData,
-      60000,
+      AI_TIMEOUT_MS,
     );
     return response.data as unknown as ParseJobDescriptionResponse;
   }
@@ -254,7 +258,7 @@ class JobService {
     const response = await apiClient.post<ParseJobDescriptionResponse["data"]>(
       `${this.baseUrl}/parse-text`,
       { text },
-      60000,
+      AI_TIMEOUT_MS,
     );
     return response.data as unknown as ParseJobDescriptionResponse;
   }

@@ -8,6 +8,8 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localho
 const API_VERSION = "v1";
 /** Making a long PDF takes a moment. */
 const FILE_TIMEOUT_MS = 30_000;
+/** For whatever waits for an AI. The server answers within a minute, and its reason says more than giving up here. */
+export const AI_TIMEOUT_MS = 70_000;
 
 // Create axios instance
 const api: AxiosInstance = axios.create({
@@ -130,19 +132,6 @@ api.interceptors.response.use(
       return api(originalRequest);
     }
 
-    // Handle other errors
-    if (error.response?.status === 429) {
-      throw new Error("Too many requests. Please try again later.");
-    }
-
-    if ((error.response?.status ?? 0) >= 500) {
-      // Some 5xx responses carry a specific, actionable message (e.g. "AI
-      // parsing is temporarily unavailable") - prefer that over the generic
-      // fallback so the user isn't left with a black-box error.
-      const backendMessage = error.response?.data?.message;
-      throw new Error(backendMessage || "Server error. Please try again later.");
-    }
-
     return Promise.reject(error);
   },
 );
@@ -207,7 +196,8 @@ export const apiClient = {
   post: <T>(url: string, data?: unknown, timeout?: number): Promise<AxiosResponse<ApiResponse<T>>> =>
     api.post(url, data, { timeout }),
 
-  put: <T>(url: string, data?: unknown): Promise<AxiosResponse<ApiResponse<T>>> => api.put(url, data),
+  put: <T>(url: string, data?: unknown, timeout?: number): Promise<AxiosResponse<ApiResponse<T>>> =>
+    api.put(url, data, { timeout }),
 
   delete: <T>(url: string, data?: unknown): Promise<AxiosResponse<ApiResponse<T>>> => api.delete(url, { data }),
 

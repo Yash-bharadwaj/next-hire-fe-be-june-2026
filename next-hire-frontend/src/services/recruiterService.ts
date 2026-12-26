@@ -1,7 +1,7 @@
 import type { WithAccess } from "@/lib/access";
 import type { DocumentRecord } from "@/components/DocumentsPanel";
 import type { NoteRecord } from "@/components/NotesPanel";
-import { apiClient, ApiResponse, PaginatedResponse } from "@/lib/api";
+import { AI_TIMEOUT_MS, apiClient, ApiResponse, PaginatedResponse } from "@/lib/api";
 import type { Submission } from "@/services/submissionService";
 
 export type { Submission };
@@ -553,6 +553,8 @@ class RecruiterService {
   ): Promise<ApiResponse<{ ai_score: number; ai_reasoning: string }>> {
     const response = await apiClient.post<{ ai_score: number; ai_reasoning: string }>(
       `/recruiter/submissions/${submissionId}/ai-score`,
+      {},
+      AI_TIMEOUT_MS,
     );
     return response.data;
   }
@@ -778,7 +780,11 @@ class RecruiterService {
    * Re-run the AI pay rate estimate for an existing job
    */
   async reestimateJobPayRate(jobId: string): Promise<{ success: boolean; data: Partial<Job> }> {
-    const response = await apiClient.post<Partial<Job>>(`/recruiter/jobs/${jobId}/estimate-pay-rate`);
+    const response = await apiClient.post<Partial<Job>>(
+      `/recruiter/jobs/${jobId}/estimate-pay-rate`,
+      {},
+      AI_TIMEOUT_MS,
+    );
     return response.data;
   }
 }

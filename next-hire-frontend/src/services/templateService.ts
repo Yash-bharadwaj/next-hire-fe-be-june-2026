@@ -2,7 +2,7 @@ import { hereAndNow } from "@/lib/here";
 import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
 import type { RunProblem, Version } from "@/services/automationService";
-import { apiClient, type ApiResponse } from "@/lib/api";
+import { AI_TIMEOUT_MS, apiClient, type ApiResponse } from "@/lib/api";
 
 /** An "import" is a mapping for data that comes in, a "mapping" is one for data that goes out. */
 export type TemplateKind = "email" | "document" | "import" | "mapping" | "agent";
@@ -98,6 +98,8 @@ export interface TemplateContent {
   type?: string;
   /** What its owner has to be allowed for it to run. */
   permission?: string;
+  /** Another AI model than the usual one. */
+  model?: string;
   parameters?: Record<string, number>;
 }
 
@@ -300,7 +302,7 @@ export const templateService = {
 
   /** Asks the AI, so only when the person presses a button. */
   tryAgent: (agent: TemplateInput) =>
-    read(apiClient.post<AgentTrial>(`${URL}/preview`, { ...agent, ...hereAndNow() }, 60_000)),
+    read(apiClient.post<AgentTrial>(`${URL}/preview`, { ...agent, ...hereAndNow() }, AI_TIMEOUT_MS)),
 
   getIncoming: (id: string) => read(apiClient.get<Incoming>(`${URL}/${id}/incoming`)),
   switchAddress: (id: string, is_active: boolean) =>

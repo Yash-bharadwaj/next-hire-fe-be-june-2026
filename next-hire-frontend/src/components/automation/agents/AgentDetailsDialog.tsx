@@ -95,8 +95,8 @@ export const AgentDetailsDialog = ({ agent, moduleName, onClose }: AgentDetailsD
             </Section>
           </div>
           <p className="text-xs text-muted-foreground">
-            The AI cost is what Google charges by its price list for the text that the agent read and wrote. Previews in
-            the editor aren't counted.
+            The AI cost is what the AI provider charges by its price list for the text that the agent read and wrote.
+            Previews in the editor aren't counted.
             {numbers.withoutCost > 0 &&
               ` It leaves out ${formatCount(numbers.withoutCost, "task")} whose cost isn't known.`}
             {savedCost === null && " To see what you save, set your cost per hour at the top of the page."}

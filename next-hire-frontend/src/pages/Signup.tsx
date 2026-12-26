@@ -6,6 +6,7 @@ const ROWS: SignupField[][] = [
     { name: "firstName", label: "First Name", icon: User, placeholder: "John" },
     { name: "lastName", label: "Last Name", icon: User, placeholder: "Doe" },
   ],
+  [{ name: "companyName", label: "Company Name", icon: Building2, placeholder: "Acme Staffing" }],
   [{ name: "email", label: "Work Email", icon: Mail, type: "email", placeholder: "you@company.com" }],
 ];
 
@@ -25,13 +26,14 @@ const Signup = () => (
     theme="company"
     pageTitle="Sign Up"
     title="Create Your Account"
-    description="Set up your recruiter profile in seconds"
+    description="Set up your company in seconds"
     pitch={PITCH}
     rows={ROWS}
-    toAccount={({ firstName, lastName }) => ({
+    toAccount={({ firstName, lastName, companyName }) => ({
       role: "recruiter",
       first_name: firstName.trim(),
       last_name: lastName.trim(),
+      company_name: companyName.trim(),
     })}
   />
 );

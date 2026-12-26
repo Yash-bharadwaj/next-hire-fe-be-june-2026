@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { isAllowed } from "@/lib/access";
 import {
   automationUrls,
-  capitalize,
   choiceLabel,
   fieldLabel,
   hostOf,
@@ -13,7 +12,7 @@ import {
   waitText,
   inSentence,
 } from "@/lib/automations";
-import { formatDateTime } from "@/lib/format";
+import { capitalize, formatDateTime } from "@/lib/format";
 import { humanize } from "@/lib/status";
 import type {
   Action,

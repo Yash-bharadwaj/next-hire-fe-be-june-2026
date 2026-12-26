@@ -1,6 +1,8 @@
 /** The rules this app asks about. What they mean is decided by the server, in src/access/rules.ts. */
 export const RULE_NAMES = [
   "account.own",
+  "ai.manage",
+  "ai.view",
   "automation.manage",
   "automation.manageConnection",
   "automation.manageOutput",
@@ -19,6 +21,7 @@ export const RULE_NAMES = [
   "client.list",
   "client.manage",
   "client.view",
+  "company.manage",
   "department.manage",
   "email.list",
   "interview.comment",

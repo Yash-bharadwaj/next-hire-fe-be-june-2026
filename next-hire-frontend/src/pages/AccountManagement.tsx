@@ -1,6 +1,6 @@
 import { getErrorMessage } from "@/lib/errors";
 import { Field } from "@/components/shared/Field";
-import { formatDateTime } from "@/lib/format";
+import { capitalize, formatDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/shared/PageHeader";
 import React, { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -33,8 +33,8 @@ const AccountManagement: React.FC = () => {
     confirmPassword: "",
   });
 
-  const roleLabel = user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : "Not assigned";
-  const statusLabel = user?.status ? user.status.charAt(0).toUpperCase() + user.status.slice(1) : "Unknown";
+  const roleLabel = user?.role ? capitalize(user.role) : "Not assigned";
+  const statusLabel = user?.status ? capitalize(user.status) : "Unknown";
 
   const handleRefresh = async () => {
     try {

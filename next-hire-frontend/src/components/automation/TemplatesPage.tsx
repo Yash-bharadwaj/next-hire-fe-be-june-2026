@@ -16,8 +16,8 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { useCatalogue, useTemplates } from "@/hooks/useAutomations";
 import { isAllowed } from "@/lib/access";
-import { capitalize, moduleLabel, recordFields, templateUrls, toShownText } from "@/lib/automations";
-import { formatDateTime } from "@/lib/format";
+import { moduleLabel, recordFields, templateUrls, toShownText } from "@/lib/automations";
+import { capitalize, formatDateTime } from "@/lib/format";
 import { emptyTemplate } from "@/lib/templates";
 import type { Catalogue } from "@/services/automationService";
 import {

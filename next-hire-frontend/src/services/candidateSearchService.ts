@@ -1,5 +1,5 @@
 import type { WithAccess } from "@/lib/access";
-import { type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
+import { AI_TIMEOUT_MS, type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
 import type { CandidateResume } from "@/services/candidateService";
 import type { Interview } from "@/services/interviewService";
 import type { Submission } from "@/services/submissionService";
@@ -266,7 +266,7 @@ class CandidateSearchService {
     const response = await apiClient.upload<ParseResumeResponse["data"]>(
       `${this.baseUrl}/parse-resume`,
       formData,
-      60000,
+      AI_TIMEOUT_MS,
     );
     return response.data as unknown as ParseResumeResponse;
   }
@@ -276,7 +276,7 @@ class CandidateSearchService {
     const response = await apiClient.get<MatchCandidatesResponse["data"]>(
       `${this.baseUrl}/match/${jobId}`,
       undefined,
-      60000,
+      AI_TIMEOUT_MS,
     );
     return response.data as unknown as MatchCandidatesResponse;
   }
@@ -286,7 +286,7 @@ class CandidateSearchService {
     const response = await apiClient.post<MatchCandidatesResponse["data"]>(
       `${this.baseUrl}/match-text`,
       { text },
-      60000,
+      AI_TIMEOUT_MS,
     );
     return response.data as unknown as MatchCandidatesResponse;
   }

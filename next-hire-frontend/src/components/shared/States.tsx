@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AlertCircle, Inbox, Lock, RefreshCw, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { capitalize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface StateProps {
@@ -111,7 +112,7 @@ export const RecordError = ({ what, error, errorStatus, onRetry, action }: Recor
   }
   return (
     <ErrorState
-      title={`${what.charAt(0).toUpperCase()}${what.slice(1)} not found`}
+      title={`${capitalize(what)} not found`}
       message="It may have been deleted, or the link is wrong."
       action={action}
     />

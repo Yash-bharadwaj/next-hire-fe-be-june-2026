@@ -16,8 +16,9 @@ import {
 import { navigationFor } from "@/config/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiClient } from "@/lib/api";
-import { automationUrls, capitalize, templateUrls } from "@/lib/automations";
+import { automationUrls, templateUrls } from "@/lib/automations";
 import type { TemplateKind } from "@/services/templateService";
+import { capitalize } from "@/lib/format";
 
 interface SearchResult {
   id: string;

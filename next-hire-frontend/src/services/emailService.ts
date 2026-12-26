@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api";
+import { AI_TIMEOUT_MS, apiClient } from "@/lib/api";
 import { hereAndNow } from "@/lib/here";
 
 export type EmailFolder = "sent" | "failed" | "starred" | "archived";
@@ -62,7 +62,8 @@ export const emailService = {
     (await apiClient.post<{ draft: EmailDraft }>(`${URL}/draft`, { ...about, template_id, ...hereAndNow() })).data.data!
       .draft,
   draftWithAi: async (about: EmailAbout, wish: string) =>
-    (await apiClient.post<{ draft: EmailDraft }>(`${URL}/draft-with-ai`, { ...about, wish })).data.data!.draft,
+    (await apiClient.post<{ draft: EmailDraft }>(`${URL}/draft-with-ai`, { ...about, wish }, AI_TIMEOUT_MS)).data.data!
+      .draft,
   send: async (email: EmailAbout & Pick<EmailDraft, "subject" | "text">) => (await apiClient.post(URL, email)).data,
   update: (id: string, changes: Partial<Pick<SentEmail, "is_starred" | "is_archived">>) =>
     apiClient.put(`${URL}/${id}`, changes),

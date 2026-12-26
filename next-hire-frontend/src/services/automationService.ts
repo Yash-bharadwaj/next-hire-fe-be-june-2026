@@ -116,6 +116,8 @@ export interface Catalogue {
   can_send_email?: boolean;
   /** Whether the app has an AI account. */
   can_use_ai?: boolean;
+  /** The model that agents use, first, and those that can be chosen for one agent instead. */
+  agent_models?: { id: string; label: string }[];
   /** What the menus offer besides events and details. */
   choices: {
     matches: Choice<AutomationInput["match"]>[];

@@ -1,4 +1,5 @@
 import type { FieldKind, FieldPlace, Method, Operation, OperationField, SignIn } from "@/services/connectionTypes";
+import { capitalize } from "@/lib/format";
 import { humanize } from "@/lib/status";
 
 /*
@@ -59,8 +60,7 @@ export const labelFor = (name: string) => {
     .filter((part) => !/^\d+$/.test(part))
     .at(-1);
   const words = (last ?? name).replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase();
-  const label = humanize(words).toLowerCase();
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  return capitalize(humanize(words).toLowerCase());
 };
 
 export const keyOf = (place: FieldPlace, name: string) => `${place}.${name}`;

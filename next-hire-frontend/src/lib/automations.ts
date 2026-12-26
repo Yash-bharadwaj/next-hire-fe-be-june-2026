@@ -1,4 +1,5 @@
-import { formatCount, formatDateTime, formatDay, formatPersonName } from "@/lib/format";
+import { AI_MODELS_URL } from "@/lib/ai";
+import { capitalize, formatCount, formatDateTime, formatDay, formatPersonName } from "@/lib/format";
 import { getStatusLabel, humanize, type StatusKind } from "@/lib/status";
 import { replaceAt } from "@/lib/lists";
 import type {
@@ -217,8 +218,6 @@ export const timedText = ({ phrase, kind }: { phrase: string; kind: string }, ti
 /** One of our labels inside a sentence. Words like "AI" stay as they are. */
 export const inSentence = (label: string) =>
   label.replace(/\S+/g, (word) => (/[A-Z].*[A-Z]/.test(word) ? word : word.toLowerCase()));
-
-export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** When an event happens, in words. */
 export const eventText = (
@@ -592,6 +591,8 @@ const RECORD_PAGES: Record<string, (id: string) => string> = {
   ticket: () => "/dashboard/tickets",
   run: (id) => automationUrls.run(id),
   connection: () => automationUrls.list,
+  // A key that stopped working, or a limit that is nearly reached.
+  ai: () => AI_MODELS_URL,
 };
 
 /** For a menu. Something that goes through a paused one waits, so that is said. */
