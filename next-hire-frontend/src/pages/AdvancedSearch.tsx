@@ -104,7 +104,9 @@ const loadCandidates = async (request: SearchRequest<CandidateFilters>) => {
       ? await candidateSearchService.matchCandidatesByText(request.prompt)
       : await candidateSearchService.matchCandidatesForJob(request.jobId);
   if (data.skipped_count > 0) {
-    toast.info(`Not ready for matching yet: ${formatCount(data.skipped_count, "candidate")}`);
+    toast.info(
+      `Left out: ${formatCount(data.skipped_count, "candidate")} whose profile is empty or still being prepared`,
+    );
   }
   return { candidates: data.candidates, pagination: undefined, job: data.job };
 };

@@ -1,5 +1,5 @@
 import { AiModel } from "../models";
-import { isVersionOf, knownModel, knownPrice, MODELS, partsOf } from "./catalogue";
+import { knownModel, knownPrice, MODELS, partsOf } from "./catalogue";
 import type { UsableKey } from "./keys";
 import { PROVIDERS } from "./providers";
 import type { ModelKind, OfferedModel, Price, ProviderKey } from "./types";
@@ -88,7 +88,3 @@ export const keepModels = async (companyId: string, provider: ProviderKey, offer
   const gone = [...known.values()].filter(({ name, is_offered }) => is_offered && !newest.has(name));
   await AiModel.update({ is_offered: false }, { where: { id: gone.map(({ id }) => id) } });
 };
-
-/** Whether the model that answered is the one that was asked. */
-export const isSameModel = (answered: string, asked: string) =>
-  isVersionOf(answered, asked) || isVersionOf(asked, answered);

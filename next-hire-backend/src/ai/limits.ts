@@ -6,7 +6,7 @@ import type { Choice } from "./choices";
 import { AiError, type FeatureKey, type LimitKey } from "./types";
 
 /** What a company may use until someone changes it. Enough to work with, and no surprise if something goes wrong. */
-export const USUAL_LIMITS: AiLimits = {
+const USUAL_LIMITS: AiLimits = {
   month_tokens: null,
   month_cost: 50,
   day_tokens: null,

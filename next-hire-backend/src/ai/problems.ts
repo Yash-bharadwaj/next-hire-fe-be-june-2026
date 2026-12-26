@@ -114,7 +114,7 @@ const LIMITS: Record<LimitKey, Pick<Explanation, "title" | "advice">> = (() => {
   };
 })();
 
-export const explainAi = ({ problem, details }: Pick<AiError, "problem" | "details">): Explanation => ({
+const explainAi = ({ problem, details }: Pick<AiError, "problem" | "details">): Explanation => ({
   ...AI_PROBLEMS[problem],
   ...(details.limit && LIMITS[details.limit]),
 });

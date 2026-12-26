@@ -175,8 +175,6 @@ export const MODELS: Record<string, KnownModel> = {
   },
 };
 
-export const PRICES_READ_ON = "2026-12-26";
-
 /** "google/gemini-3.5-flash-lite" in its two parts. */
 export const partsOf = (model: string): { provider: ProviderKey; name: string } => {
   const cut = model.indexOf("/");

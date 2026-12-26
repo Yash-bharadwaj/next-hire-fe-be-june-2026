@@ -461,10 +461,16 @@ test("candidates are found by what they do, with the model of the company, and w
   };
   const cook = await add("Colette", ["cooking", "pastry", "kitchen"], { location: "Lyon" });
   const coder = await add("Ada", ["react", "typescript", "graphql"], { location: "Pune" });
+  const nobodyKnows = await add("Nadia", []);
+  await add("Mei", ["design"], { bio: "設計師".repeat(4000) });
   await until("their search data", async () => {
     const { ready, total } = (await page(owner)).manage.search_data;
     return ready === total;
   });
+
+  const compared = () => ai.questions().flatMap(({ path, question }) => (path === "embeddings" ? question.input : []));
+  const [longest] = compared().sort((one, other) => other.length - one.length);
+  assert.ok(Buffer.byteLength(longest) <= 8000 && longest.endsWith("計"), "a long text is cut between two letters");
 
   ai.says = ({ rules, text }) =>
     rules.includes("Score how well") ? { score: text.includes("react") ? 91 : 7, reasoning: "Because" } : JOB;
@@ -475,18 +481,29 @@ test("candidates are found by what they do, with the model of the company, and w
     post({ text: "react typescript" }),
   );
   assert.equal(candidates[0].id, coder);
-  assert.deepEqual([candidates[0].matchScore, candidates[0].matchReasoning, skipped_count], [91, "Because", 0]);
+  assert.deepEqual([candidates[0].matchScore, candidates[0].matchReasoning, skipped_count], [91, "Because", 1]);
   assert.equal(candidates.at(-1).id === coder, false);
+  assert.ok(
+    !candidates.some(({ id }) => id === nobodyKnows),
+    "an empty profile can't be compared, and nobody waits for it",
+  );
   const sent = JSON.stringify(ai.questions());
   assert.ok(sent.includes("Pune"), "where someone lives counts in a search");
-  assert.ok(!/Ada|Colette|Zimmerfrau/.test(sent), "their names never do");
+  assert.ok(!/Ada|Colette|Nadia|Zimmerfrau/.test(sent), "their names never do");
 
   // A changed profile gets new search data, and only that one.
   ai.forget();
   await get(owner, `/candidate-search/${cook}`, put({ skills: ["react", "cooking"], bio: "Now writes react apps" }));
   await until("new search data", () => ai.questions().some(({ path }) => path === "embeddings"));
-  const texts = ai.questions().flatMap(({ path, question }) => (path === "embeddings" ? question.input : []));
+  const texts = compared();
   assert.deepEqual([texts.length, texts[0].includes("Now writes react apps")], [1, true]);
+
+  // Someone who fills in an empty profile can be found from then on.
+  await get(owner, `/candidate-search/${nobodyKnows}`, put({ bio: "Teaches react" }));
+  await until("the search data of someone new", async () => {
+    const found = await get(owner, "/candidate-search/match-text", post({ text: "teaches react" }));
+    return found.skipped_count === 0 && found.candidates.some(({ id }) => id === nobodyKnows);
+  });
 
   // With another model everyone gets search data of that kind, and the search goes on with it.
   await addKey(owner, "google", "AIza-search-of-company-01");

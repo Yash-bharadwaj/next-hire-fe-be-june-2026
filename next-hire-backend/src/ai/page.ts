@@ -140,7 +140,8 @@ const forManagers = async (company: Company, setup: Setup) => {
     our_key_limit: ourLimit,
     is_our_key_used_up: isReached("our_key", ourLimit),
     longest_answer: { least: SHORTEST_ANSWER, most: LONGEST_ANSWER },
-    search_data: progress,
+    /** Whoever has an empty profile isn't waited for. */
+    search_data: progress && { ready: progress.ready, total: progress.total - progress.empty },
   };
 };
 

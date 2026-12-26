@@ -247,8 +247,13 @@ export const askAi = async (
   );
 };
 
-/** The longest text that is compared. More says little about what someone does. */
+/** The most of a text that is compared, in bytes: every model takes that much in any script, and more says little. */
 const LONGEST_TEXT = 8000;
+const cut = (text: string) =>
+  Buffer.from(text.trim(), "utf8")
+    .subarray(0, LONGEST_TEXT)
+    .toString("utf8")
+    .replace(/\uFFFD+$/, "");
 /** Comparing is quick, and what follows needs time as well. */
 const LONGEST_COMPARE = 20_000;
 /** How many texts go in one question. */
@@ -266,7 +271,7 @@ export interface Compared {
  */
 export const embedTexts = async (work: Work, texts: string[], isQuestion = false): Promise<Compared> => {
   const setup = await setupFor(work);
-  const inputs = texts.map((text) => text.trim().slice(0, LONGEST_TEXT));
+  const inputs = texts.map(cut);
   return ask(
     setup,
     { ...work, feature: "search_data", until: Math.min(work.until ?? Infinity, Date.now() + LONGEST_COMPARE) },

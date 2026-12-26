@@ -43,6 +43,9 @@ export const searcherOf = async (userId: string): Promise<Searcher> => {
 const embed = (searcher: Searcher, texts: string[], isQuestion = false) =>
   embedTexts({ ...searcher, feature: "search_data" }, texts, isQuestion);
 
+/** For a profile that says nothing yet. It is known as such, and nobody can find it. */
+const NOTHING = { text: "", vector: [] as number[] };
+
 /** The same model gives the same numbers, whichever way the question went. */
 const spaceOf = (model: string) => atItsMaker(model);
 const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -52,7 +55,7 @@ const keep = async ({ model, table }: Records, record_id: string, space: string,
   if (sequelize.getDialect() !== "postgres") return;
   await sequelize
     .query(`UPDATE ${table} SET fast = :vector::vector WHERE record_id = :record_id AND model = :space`, {
-      replacements: { vector: JSON.stringify(vector), record_id, space },
+      replacements: { vector: vector.length ? JSON.stringify(vector) : null, record_id, space },
     })
     .catch((error) => logger.error(`Search data of ${record_id} can't be searched fast`, error));
 };
@@ -74,11 +77,13 @@ const prepareCandidates = async (searcher: Searcher, space: string, ids: string[
   const hashes = new Map(known.map(({ record_id, text_hash }) => [record_id, text_hash]));
   const texts = candidates.map((candidate) => ({ id: candidate.id, text: searchText(candidate) }));
 
-  const isSame = ({ id, text }: { id: string; text: string }) => hashes.get(id) === hashOf(text) || !text;
+  const isSame = ({ id, text }: { id: string; text: string }) => hashes.get(id) === hashOf(text);
   const unchanged = texts.filter(isSame).map(({ id }) => id);
   await CandidateVector.update({ checked_at: new Date() }, { where: { record_id: unchanged, model: space } });
 
-  const changed = texts.filter((one) => !isSame(one));
+  const due = texts.filter((one) => !isSame(one));
+  for (const { id } of due.filter(({ text }) => !text)) await keep(CANDIDATES, id, space, NOTHING.text, NOTHING.vector);
+  const changed = due.filter(({ text }) => text);
   for (let from = 0; from < changed.length; from += TEXTS_AT_ONCE) {
     const part = changed.slice(from, from + TEXTS_AT_ONCE);
     const { model, vectors } = await embed(
@@ -119,14 +124,17 @@ const findUnprepared = async (space: string, limit: number): Promise<string[]> =
   return rows.map(({ id }) => id);
 };
 
-/** How many candidates a search with this model can find, and how many there are. */
-export const progressOf = async (model: string): Promise<{ ready: number; total: number }> => {
-  const [row] = await sequelize.query<{ ready: string | number; total: string | number }>(
-    `SELECT COUNT(v.record_id) AS ready, COUNT(*) AS total FROM candidates c ${FINDABLE}
+/** How many candidates there are, how many a search with this model can find, and whose profile says nothing. */
+export const progressOf = async (model: string): Promise<{ total: number; ready: number; empty: number }> => {
+  const [row] = await sequelize.query<Record<"total" | "known" | "empty", string | number | null>>(
+    `SELECT COUNT(*) AS total, COUNT(v.record_id) AS known,
+       SUM(CASE WHEN v.text_hash = :nothing THEN 1 ELSE 0 END) AS empty
+     FROM candidates c ${FINDABLE}
      LEFT JOIN candidate_vectors v ON v.record_id = c.id AND v.model = :space`,
-    { replacements: { space: spaceOf(model) }, type: QueryTypes.SELECT },
+    { replacements: { space: spaceOf(model), nothing: hashOf(NOTHING.text) }, type: QueryTypes.SELECT },
   );
-  return { ready: Number(row.ready), total: Number(row.total) };
+  const empty = Number(row.empty);
+  return { total: Number(row.total), ready: Number(row.known) - empty, empty };
 };
 
 /** How many are prepared in one go, so that nothing else has to wait for long. */
@@ -156,13 +164,16 @@ const prepareAll = async () => {
       ["created_at", "ASC"],
     ],
   });
+  // Those with the same model share its numbers, so one of them is enough in each round.
+  const prepared = new Set<string>();
   for (const company of companies) {
     if ((resting.get(company.id) ?? 0) > Date.now()) continue;
     try {
       const model = await searchModelOf(company);
-      if (!model) continue;
+      if (!model || prepared.has(spaceOf(model))) continue;
       const ids = await findUnprepared(spaceOf(model), AT_ONCE);
       if (ids.length > 0) await prepareCandidates({ company }, spaceOf(model), ids);
+      prepared.add(spaceOf(model));
     } catch (error) {
       if (!(error instanceof AiError)) throw error;
       resting.set(company.id, Date.now() + REST);
@@ -173,7 +184,7 @@ const prepareAll = async () => {
 export interface Matches {
   /** With how alike they are, from 0 to 1, the most alike first. */
   matches: { id: string; likeness: number }[];
-  /** Candidates that can't be found yet, because their search data isn't ready. */
+  /** Candidates that can't be found, because their profile says nothing or isn't prepared yet. */
   skippedCount: number;
 }
 
