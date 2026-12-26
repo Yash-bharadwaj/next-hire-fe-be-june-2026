@@ -58,17 +58,9 @@ interface InterviewFieldsProps {
   isNew?: boolean;
   /** Empty until one is chosen. */
   submissionId: string;
-  /** The interview as it is saved, when it is being changed. */
-  saved?: Interview;
 }
 
-/** When a saved interview takes place, as a calendar tells it. */
-const spanOf = ({ scheduled_at, duration_minutes }: Interview) => ({
-  start: scheduled_at,
-  end: new Date(new Date(scheduled_at).getTime() + duration_minutes * 60_000).toISOString(),
-});
-
-const InterviewFields = ({ form, onChange, isNew, submissionId, saved }: InterviewFieldsProps) => {
+const InterviewFields = ({ form, onChange, isNew, submissionId }: InterviewFieldsProps) => {
   const lengths = [...new Set([...LENGTHS, form.minutes])].sort((a, b) => a - b);
   return (
     <>
@@ -106,7 +98,6 @@ const InterviewFields = ({ form, onChange, isNew, submissionId, saved }: Intervi
           date={form.date}
           time={form.time}
           minutes={form.minutes}
-          except={saved && spanOf(saved)}
         />
       )}
       {form.interview_type === "in_person" ? (
@@ -151,7 +142,8 @@ const InterviewFields = ({ form, onChange, isNew, submissionId, saved }: Intervi
         />
       </Field>
       <p className="text-xs text-muted-foreground">
-        The candidate receives an email with a calendar invitation, and an update when the time or place changes.
+        The candidate and the interviewer receive an email with a calendar invitation, and an update when the time or
+        place changes.
       </p>
     </>
   );
@@ -271,7 +263,6 @@ const EditForm = ({ interview, onClose, onDone }: InterviewDialogProps) => {
     >
       <InterviewFields
         submissionId={interview.submission_id}
-        saved={interview}
         form={form}
         onChange={(changes) => setForm({ ...form, ...changes })}
       />

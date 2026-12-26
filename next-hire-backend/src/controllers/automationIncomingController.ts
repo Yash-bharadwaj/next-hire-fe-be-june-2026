@@ -19,6 +19,7 @@ import {
 import { explain } from "../automations/problems";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
+import { apiAddress } from "../utils/apiAddress";
 import { AutomationTemplate } from "../models";
 
 /** What others reach without signing in: data of another system, and the clock. */
@@ -30,10 +31,7 @@ const importOf = async ({ params }: AuthRequest) => {
 };
 
 /** Where others reach this server with their data. */
-const baseOf = (req: AuthRequest) => {
-  const api = req.baseUrl.slice(0, req.baseUrl.lastIndexOf("/"));
-  return `${req.protocol}://${req.get("host")}${api}/incoming`;
-};
+const baseOf = (req: AuthRequest) => apiAddress(req, "incoming");
 
 const show = (req: AuthRequest) => describeIncoming(req.params.id, baseOf(req));
 

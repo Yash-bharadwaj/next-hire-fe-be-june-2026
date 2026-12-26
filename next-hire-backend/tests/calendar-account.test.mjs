@@ -107,7 +107,7 @@ test("busy times are for the person and those on the same job", async () => {
   const busy = async (more = "") =>
     (await get(recruiter, `/submissions/${submission_id}/busy-times?${times}${more}`)).busy;
   assert.deepEqual(await busy(), google.busy);
-  assert.equal(await busy(`&interviewer_id=${otherId}`), null);
+  assert.deepEqual(await busy(`&interviewer_id=${otherId}`), []);
   assert.equal((await call(other, `/submissions/${submission_id}/busy-times?${times}`)).status, 403);
   assert.equal((await call(recruiter, `/submissions/${submission_id}/busy-times?from=x&to=y`)).status, 400);
   const { test: result } = await get(recruiter, "/integrations/google-calendar/test", { method: "POST" });

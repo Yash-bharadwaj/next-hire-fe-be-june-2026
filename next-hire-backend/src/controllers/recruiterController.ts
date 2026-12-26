@@ -22,6 +22,7 @@ import {
 } from "../models";
 import { saveScheduledInterview, syncPlacement } from "../services/hiringService";
 import { emailInterviewLater } from "../services/interviewEmails";
+import { inviteTeamLater } from "../services/teamInvitations";
 import { zoneOf } from "../utils/timeZone";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthenticatedRequest } from "../middleware/auth";
@@ -1062,7 +1063,7 @@ export const scheduleInterview = asyncHandler(async (req: AuthenticatedRequest, 
     throw createError("Submission not found", 404);
   }
 
-  const { interview, isNew } = await saveScheduledInterview(
+  const { interview, before } = await saveScheduledInterview(
     submission,
     {
       interviewer_id,
@@ -1077,7 +1078,9 @@ export const scheduleInterview = asyncHandler(async (req: AuthenticatedRequest, 
 
   logger.info(`Interview scheduled/updated for submission ${submissionId} by user ${userId}`);
 
+  const isNew = !before;
   emailInterviewLater(interview.id, isNew ? "scheduled" : "moved", zoneOf(req), userId);
+  inviteTeamLater({ before, after: interview }, zoneOf(req), userId);
 
   res.status(isNew ? 201 : 200).json({
     success: true,

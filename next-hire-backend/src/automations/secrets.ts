@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes } from "node:crypto";
 
 const keyFrom = (source: string) => Buffer.from(hkdfSync("sha256", source, "", "automation-connections", 32));
 
@@ -38,6 +38,14 @@ export const readOldSecret = (stored: string): string | undefined => {
 };
 
 export const decrypt = (stored: string): string => readOldSecret(stored) ?? decryptWith(key(), stored);
+
+export const hashOf = (key: string) => createHash("sha256").update(key).digest("hex");
+
+/** The secret end of an address: encrypted to show it to its owner, and hashed to find it. */
+export const newAddressKey = () => {
+  const key = randomBytes(24).toString("base64url");
+  return { key: encrypt(key), key_hash: hashOf(key) };
+};
 
 /** A signing secret in the form of the Standard Webhooks specification. */
 export const newSigningSecret = () => `whsec_${randomBytes(32).toString("base64")}`;

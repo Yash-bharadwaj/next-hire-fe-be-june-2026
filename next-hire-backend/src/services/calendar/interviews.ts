@@ -4,11 +4,11 @@ import { Op } from "sequelize";
 import type { Transaction } from "sequelize";
 import { PROBLEMS } from "../../automations/problems";
 import type { RunProblem } from "../../automations/types";
-import { CalendarAccount, CalendarEntry, Candidate, Interview, Job, sequelize, Submission } from "../../models";
-import { appUrl } from "../../utils/appUrl";
+import { CalendarAccount, CalendarEntry, Interview, sequelize, Submission } from "../../models";
 import { runInBackground } from "../../utils/background";
 import { logger } from "../../utils/logger";
 import { isSignedIn, withCalendar } from "./accounts";
+import { describeInterview, SUBMISSION_FACTS, type Planned } from "./appointment";
 import { addEvent, changeEvent, isGoogleSetUp, readEvent, removeEvent, type Answer, type GoogleEvent } from "./google";
 
 /**
@@ -25,18 +25,6 @@ const LONGEST_WAIT = 24 * 3_600_000;
 const MOST_TRIES = 12;
 const AT_ONCE = 20;
 
-type Planned = Pick<
-  Interview,
-  | "id"
-  | "submission_id"
-  | "interviewer_id"
-  | "created_by"
-  | "scheduled_at"
-  | "duration_minutes"
-  | "location"
-  | "meeting_link"
->;
-
 const eventId = ({ id }: CalendarEntry) => id.replace(/-/g, "");
 
 const isStillAhead = ({ status, scheduled_at, duration_minutes }: Interview) =>
@@ -50,25 +38,20 @@ const accountFor = async ({ interviewer_id, created_by }: Pick<Planned, "intervi
 };
 
 const describe = async (interview: Planned, entry: CalendarEntry): Promise<GoogleEvent> => {
-  const submission = await Submission.findByPk(interview.submission_id, {
-    attributes: ["id"],
-    include: [
-      { model: Job, as: "job", attributes: ["title", "company_name"] },
-      { model: Candidate, as: "candidate", attributes: ["first_name", "last_name"] },
-    ],
-  });
-  const { job, candidate } = submission ?? {};
-  const name = [candidate?.first_name, candidate?.last_name].filter(Boolean).join(" ") || "Candidate";
-  const start = new Date(interview.scheduled_at);
-  const url = `${appUrl()}/dashboard/interviews/${interview.id}`;
+  const submission = await Submission.findByPk(interview.submission_id, SUBMISSION_FACTS);
   // Google shows its own link by itself.
-  const link = interview.meeting_link === entry.link ? undefined : interview.meeting_link;
+  const meeting_link = interview.meeting_link === entry.link ? undefined : interview.meeting_link;
+  const { title, notes, url } = describeInterview(
+    { id: interview.id, location: interview.location, meeting_link },
+    submission,
+  );
+  const start = new Date(interview.scheduled_at);
   return {
     id: eventId(entry),
     status: "confirmed",
-    summary: `Interview: ${name} for ${job?.title ?? "a job"}`,
-    description: [job?.company_name, link && `Join here: ${link}`, `Details: ${url}`].filter(Boolean).join("\n"),
-    location: link || interview.location || "",
+    summary: title,
+    description: notes,
+    location: meeting_link || interview.location || "",
     start: { dateTime: start.toISOString() },
     end: { dateTime: new Date(start.getTime() + interview.duration_minutes * 60_000).toISOString() },
     source: { title: "The Next Hire", url },

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, Clock, Plug, Plus, Send } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ConnectionDialog } from "@/components/automation/ConnectionDialog";
+import { CalendarLinkDialog } from "@/components/automation/integrations/CalendarLinkDialog";
 import {
   ConnectionList,
   type AccountAction,
@@ -28,6 +29,7 @@ import type { Account, Integration } from "@/services/integrationService";
 /** What is open on top of the page. */
 type Open =
   | { what: "connect"; integration: Integration }
+  | { what: "link"; integration: Integration }
   | { what: "edit"; integration: Integration; connection: Connection }
   | { what: "test"; integration: Integration; account: Pick<Account, "id" | "name"> };
 
@@ -71,12 +73,12 @@ const IntegrationList = () => {
   const available = integrations.filter((one) => {
     const isSetUp = one.accounts.some((account) => account.id || account.state !== "off");
     // These are only in the list: there is just one of each.
-    if (isSetUp && (one.by === "server" || one.by === "account" || isOwn(one))) return false;
+    if (isSetUp && (one.by === "server" || one.by === "account" || one.by === "link" || isOwn(one))) return false;
     return fits(one) && (state === ALL || (state === "none" && !isSetUp));
   });
   const accounts = integrations.flatMap((one) => one.accounts);
   const count = (wanted: Account["state"]) => accounts.filter((one) => one.state === wanted).length;
-  const senders = integrations.filter(({ by }) => by !== "account").flatMap((one) => one.accounts);
+  const senders = integrations.filter(({ by }) => by !== "account" && by !== "link").flatMap((one) => one.accounts);
   const messages = sumOf(senders.map(({ worked, failed }) => worked + failed));
   const savedCost = integrations.some(({ saved_cost }) => saved_cost !== null)
     ? sumOf(integrations.map(({ saved_cost }) => saved_cost ?? 0))
@@ -123,6 +125,18 @@ const IntegrationList = () => {
     if (await runAndConfirm(calendarAccountService.disconnect, messages)) await reload();
   };
 
+  const handleLinkOff = async () => {
+    const agreed = await confirm({
+      title: "Turn off the calendar link?",
+      description: "Your interviews no longer show in the calendars that use it.",
+      confirmText: "Turn Off",
+      variant: "destructive",
+    });
+    if (!agreed) return;
+    const messages = { success: "Calendar link turned off", failure: "Couldn't turn it off" };
+    if (await runAndConfirm(calendarAccountService.removeLink, messages)) await reload();
+  };
+
   const handleRemove = async ({ id, name }: Account) => {
     const agreed = await confirm({
       title: `Disconnect ${name}?`,
@@ -143,11 +157,17 @@ const IntegrationList = () => {
 
   const connect = (integration: Integration) => {
     if (integration.by === "account") return void signIn();
+    if (integration.by === "link") return setOpen({ what: "link", integration });
     if (isOwn(integration)) return navigate(integrationUrls.create);
     setOpen({ what: "connect", integration });
   };
 
   const handleAction = (what: AccountAction, { integration, account }: Connected) => {
+    if (integration.by === "link") {
+      if (what === "view") setOpen({ what: "link", integration });
+      if (what === "remove") void handleLinkOff();
+      return;
+    }
     const isPersonal = integration.by === "account";
     // It has no address of its own to send to, so it is checked like a service of the app.
     if (what === "test") setOpen({ what, integration, account: isPersonal ? { ...account, id: null } : account });
@@ -243,6 +263,15 @@ const IntegrationList = () => {
             void reload();
           }}
           onClose={() => setOpen(undefined)}
+        />
+      )}
+      {open?.what === "link" && (
+        <CalendarLinkDialog
+          integration={open.integration}
+          onClose={() => {
+            setOpen(undefined);
+            void reload();
+          }}
         />
       )}
       {open?.what === "test" && (

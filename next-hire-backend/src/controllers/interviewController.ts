@@ -24,6 +24,7 @@ import {
   isStillPlanned,
   occasionOf,
 } from "../services/interviewEmails";
+import { inviteTeamLater } from "../services/teamInvitations";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
 import { runInBackground } from "../utils/background";
@@ -374,7 +375,7 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
     throw createError("Submission not found", 404);
   }
 
-  const { interview, isNew } = await saveScheduledInterview(
+  const { interview, before } = await saveScheduledInterview(
     submission,
     {
       interviewer_id,
@@ -423,7 +424,9 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
     ],
   });
 
+  const isNew = !before;
   emailInterviewLater(interview.id, isNew ? "scheduled" : "moved", zoneOf(req), userId);
+  inviteTeamLater({ before, after: interview }, zoneOf(req), userId);
 
   res.status(isNew ? 201 : 200).json({
     success: true,
@@ -532,6 +535,7 @@ export const updateInterview = asyncHandler(async (req: AuthRequest, res: Respon
 
   const occasion = occasionOf(before, interview);
   if (occasion) emailInterviewLater(interview.id, occasion, zoneOf(req), req.user?.userId);
+  inviteTeamLater({ before, after: interview }, zoneOf(req), req.user?.userId);
 
   // Update submission status based on interview status
   if (status === "completed" && interview.submission) {
@@ -672,6 +676,7 @@ export const deleteInterview = asyncHandler(async (req: AuthRequest, res: Respon
   if (planned) {
     const sender = await findTeamMember(req.user!.userId);
     runInBackground("interview email", () => emailInterview(planned, "cancelled", zoneOf(req), sender));
+    inviteTeamLater({ before: planned }, zoneOf(req), req.user!.userId);
   }
 
   res.json({

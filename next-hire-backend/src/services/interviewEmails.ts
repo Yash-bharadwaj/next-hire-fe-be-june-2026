@@ -11,7 +11,7 @@ import { emailCandidate } from "./candidateEmails";
 
 export type Occasion = "scheduled" | "moved" | "cancelled" | "reminder";
 
-const TYPES: Record<Interview["interview_type"], string> = {
+export const TYPES: Record<Interview["interview_type"], string> = {
   phone: "Phone",
   video: "Video",
   in_person: "In person",
@@ -99,7 +99,7 @@ export const invitationOf = (
 };
 
 /** With the time zone, because the candidate can be somewhere else. */
-const whenOf = ({ scheduled_at }: Interview, timeZone = "UTC") =>
+export const whenOf = ({ scheduled_at }: Interview, timeZone = "UTC") =>
   new Intl.DateTimeFormat("en-US", {
     timeZone,
     weekday: "long",

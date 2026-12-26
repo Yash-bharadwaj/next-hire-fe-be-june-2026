@@ -1,4 +1,4 @@
-import { Pause, Pencil, Play, RefreshCw, Send, Unplug } from "lucide-react";
+import { Eye, Pause, Pencil, Play, RefreshCw, Send, Unplug } from "lucide-react";
 import { Link } from "react-router-dom";
 import { IconButton } from "@/components/shared/IconButton";
 import { SectionCard } from "@/components/shared/SectionCard";
@@ -9,7 +9,7 @@ import { formatCount, formatTimeAgo } from "@/lib/format";
 import type { Account, Integration } from "@/services/integrationService";
 import { IntegrationIcon } from "./IntegrationIcon";
 
-export type AccountAction = "test" | "connect" | "edit" | "switch" | "remove";
+export type AccountAction = "test" | "connect" | "view" | "edit" | "switch" | "remove";
 
 export interface Connected {
   integration: Integration;
@@ -44,6 +44,9 @@ const Figures = ({ integration, account: { worked, failed } }: Connected) => {
   const total = worked + failed;
   if (integration.by === "account") {
     return <p className="text-xs tabular-nums text-muted-foreground">{formatCount(worked, "interview")} in 30 days</p>;
+  }
+  if (integration.by === "link") {
+    return <p className="text-xs tabular-nums text-muted-foreground">{formatCount(worked, "upcoming interview")}</p>;
   }
   if (!total) {
     return (
@@ -91,7 +94,13 @@ const ConnectionRow = ({
           {integration.by === "account" && problem && (
             <IconButton label="Connect Again" icon={RefreshCw} disabled={busy} onClick={act("connect")} />
           )}
-          {integration.by !== "mapping" && <IconButton label="Check Connection" icon={Send} onClick={act("test")} />}
+          {integration.by === "link" && (
+            <>
+              <IconButton label="View Address" icon={Eye} onClick={act("view")} />
+              <IconButton label="Turn Off" icon={Unplug} danger disabled={busy} onClick={act("remove")} />
+            </>
+          )}
+          {integration.test && <IconButton label="Check Connection" icon={Send} onClick={act("test")} />}
           {integration.by === "account" && (
             <IconButton label="Disconnect" icon={Unplug} danger disabled={busy} onClick={act("remove")} />
           )}

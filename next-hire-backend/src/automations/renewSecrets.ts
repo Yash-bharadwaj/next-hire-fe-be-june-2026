@@ -1,4 +1,4 @@
-import { AutomationConnection, CalendarAccount, IncomingAddress } from "../models";
+import { AutomationConnection, CalendarAccount, CalendarLink, IncomingAddress } from "../models";
 import { logger } from "../utils/logger";
 import { encrypt, readOldSecret } from "./secrets";
 
@@ -28,6 +28,10 @@ export const renewSecrets = async () => {
   for (const address of await IncomingAddress.findAll()) {
     const key = renew(address.key);
     if (key) await address.update({ key });
+  }
+  for (const link of await CalendarLink.findAll()) {
+    const key = renew(link.key);
+    if (key) await link.update({ key });
   }
   for (const account of await CalendarAccount.findAll()) {
     const refresh_token = account.refresh_token ? renew(account.refresh_token) : undefined;

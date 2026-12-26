@@ -23,6 +23,7 @@ import { JobProfitability } from "./JobProfitability";
 import { AppSetting } from "./AppSetting";
 import { CalendarAccount } from "./CalendarAccount";
 import { CalendarEntry } from "./CalendarEntry";
+import { CalendarLink } from "./CalendarLink";
 import { CalendarEvent } from "./CalendarEvent";
 import { Ticket } from "./Ticket";
 import {
@@ -229,6 +230,7 @@ export {
   CalendarAccount,
   CalendarEntry,
   CalendarEvent,
+  CalendarLink,
   Ticket,
   Automation,
   AutomationConnection,

@@ -1,6 +1,14 @@
 import { body } from "express-validator";
 import { accessRouter } from "../access/accessRouter";
-import { disconnect, finishConnecting, startConnecting } from "../controllers/calendarAccountController";
+import {
+  createLink,
+  deleteLink,
+  disconnect,
+  finishConnecting,
+  getFeed,
+  getLink,
+  startConnecting,
+} from "../controllers/calendarAccountController";
 import { testLimiter } from "../middleware/rateLimits";
 import { validate } from "../middleware/validate";
 
@@ -16,4 +24,13 @@ router.post("/sign-in", "calendarAccount.own", testLimiter, startConnecting);
 router.post("/", "calendarAccount.own", testLimiter, comeBack, finishConnecting);
 router.delete("/", "calendarAccount.own", disconnect);
 
+// The private address that calendars read. Creating one again closes the one before.
+router.get("/link", "calendarAccount.own", getLink);
+router.post("/link", "calendarAccount.own", testLimiter, createLink);
+router.delete("/link", "calendarAccount.own", deleteLink);
+
 export default router;
+
+/** Read by calendars, which can't sign in. The address itself holds the proof. */
+export const calendarFeedRoutes = accessRouter();
+calendarFeedRoutes.get("/:file", "calendar.read", getFeed);

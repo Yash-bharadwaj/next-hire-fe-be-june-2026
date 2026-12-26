@@ -18,7 +18,7 @@ export interface Integration {
    * mapping that gives the other system an address of ours, by signing in there
    * with an account of one's own, or on the server by whoever runs the app.
    */
-  by: "address" | "mapping" | "account" | "server";
+  by: "address" | "mapping" | "account" | "link" | "server";
   /** What to do in the other system, in order. */
   steps: string[];
   address?: {
@@ -76,6 +76,9 @@ const contact = (name: string, label: string, required?: true): OperationField =
 
 /** People sign in to it at Google. */
 export const GOOGLE_CALENDAR = "google-calendar";
+
+/** A private address that calendars read. */
+export const CALENDAR_LINK = "calendar-link";
 
 /** The one that people describe themselves. */
 export const OWN = "own";
@@ -265,6 +268,20 @@ export const INTEGRATIONS: Integration[] = [
       },
     ],
     test: "Adds a contact in HubSpot with the values you enter here.",
+  },
+  {
+    key: CALENDAR_LINK,
+    name: "Calendar Link",
+    category: "calendar",
+    icon: "calendar",
+    tone: "green",
+    description: "Shows your interviews in Google Calendar, Outlook or Apple Calendar through a private link.",
+    by: "link",
+    steps: [
+      'Google Calendar, on a computer: next to "Other calendars" press +, choose "From URL" and paste the address.',
+      'Outlook on the web: open the calendar, choose "Add calendar", then "Subscribe from web", and paste the address.',
+      'Apple Calendar on a Mac: choose "New Calendar Subscription" in the File menu. On an iPhone: Calendars, "Add Calendar", then "Add Subscription Calendar".',
+    ],
   },
   {
     key: GOOGLE_CALENDAR,

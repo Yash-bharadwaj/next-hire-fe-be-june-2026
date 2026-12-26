@@ -103,18 +103,15 @@ const fold = (line: string): string => {
   return [...parts, part].join("\r\n ");
 };
 
-export const writeInvitation = (appointment: Appointment): Invitation => {
+const HEAD = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//The Next Hire//Interviews//EN", "CALSCALE:GREGORIAN"];
+
+const fileOf = (lines: string[]) => `${[...HEAD, ...lines, "END:VCALENDAR"].map(fold).join("\r\n")}\r\n`;
+
+const describe = (appointment: Appointment) => {
   const { id, version, title, start, minutes, timeZone, place, link, notes, isCancelled, organizer, guest } =
     appointment;
-  const method = isCancelled ? "CANCEL" : guest ? "REQUEST" : "PUBLISH";
   const { zone, times } = period(start, new Date(start.getTime() + minutes * 60_000), timeZone);
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//The Next Hire//Interviews//EN",
-    "CALSCALE:GREGORIAN",
-    `METHOD:${method}`,
-    ...zone,
+  const event = [
     "BEGIN:VEVENT",
     `UID:${id}@thenexthire`,
     `SEQUENCE:${version}`,
@@ -129,7 +126,22 @@ export const writeInvitation = (appointment: Appointment): Invitation => {
     person("ORGANIZER", organizer),
     ...(guest ? [person("ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE", guest)] : []),
     "END:VEVENT",
-    "END:VCALENDAR",
   ];
-  return { method, content: `${lines.map(fold).join("\r\n")}\r\n` };
+  return { zone, event };
 };
+
+export const writeInvitation = (appointment: Appointment): Invitation => {
+  const { zone, event } = describe(appointment);
+  const method = appointment.isCancelled ? "CANCEL" : appointment.guest ? "REQUEST" : "PUBLISH";
+  return { method, content: fileOf([`METHOD:${method}`, ...zone, ...event]) };
+};
+
+/** A whole calendar, which other calendars read again and again. Its times are in UTC, which each one translates. */
+export const writeCalendar = (name: string, appointments: Omit<Appointment, "timeZone" | "guest">[]): string =>
+  fileOf([
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${plain(name)}`,
+    "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+    "X-PUBLISHED-TTL:PT1H",
+    ...appointments.flatMap((appointment) => describe(appointment).event),
+  ]);

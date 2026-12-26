@@ -56,6 +56,7 @@ export const RULES = {
   "account.enter": "visitor", // signing up, signing in and resetting a password
   "account.own": EVERYONE_SIGNED_IN,
   "location.view": "visitor",
+  "calendar.read": "visitor", // the calendar of a recruiter, whose address holds its own proof
   "candidate.stopEmails": "visitor", // from the link in an email, which holds its own proof
   "automation.sendData": "visitor", // another system, whose address holds its own proof
   "automation.tick": "visitor", // the clock of AWS, which brings a key

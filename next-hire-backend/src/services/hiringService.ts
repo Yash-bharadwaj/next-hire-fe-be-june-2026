@@ -29,7 +29,7 @@ const newMeetingLink = (submissionId: string) => `https://meet.jit.si/next-hire-
 /**
  * Schedules a submission's interview, or moves the one already scheduled, and
  * moves the submission along with it. Fields left undefined keep their value
- * when an interview is moved.
+ * when an interview is moved, and `before` is how it was then.
  */
 export const saveScheduledInterview = async (
   submission: Submission,
@@ -44,10 +44,11 @@ export const saveScheduledInterview = async (
     notes?: string;
   },
   userId: string,
-): Promise<{ interview: Interview; isNew: boolean }> => {
+): Promise<{ interview: Interview; before?: Interview }> => {
   const existing = await Interview.findOne({
     where: { submission_id: submission.id, status: "scheduled" },
   });
+  const before = existing?.get({ plain: true }) as Interview | undefined;
   const interviewType = values.interview_type || existing?.interview_type || "phone";
   const id = existing?.id ?? randomUUID();
   const details = {
@@ -76,7 +77,7 @@ export const saveScheduledInterview = async (
     }
     return saved;
   });
-  return { interview, isNew: !existing };
+  return { interview, before };
 };
 
 /** Whether a candidate can start somewhere follows from whether they work in a placement of ours. */

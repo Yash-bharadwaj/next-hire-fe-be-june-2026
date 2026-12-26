@@ -62,6 +62,7 @@ const EXPECTED = [
      GET /email-choice/:token
      PUT /email-choice/:token
      POST /incoming/:key
+     GET /calendar-feed/:file
      POST /automation-clock`,
   ],
   [
@@ -156,6 +157,9 @@ const EXPECTED = [
      POST /calendar-account/sign-in
      POST /calendar-account
      DELETE /calendar-account
+     GET /calendar-account/link
+     POST /calendar-account/link
+     DELETE /calendar-account/link
      GET /integrations
      POST /integrations/:key/test
      GET /automation-templates/logos
@@ -457,6 +461,9 @@ const newRecords = async () => {
     json: { is_active: true },
   });
 
+  // Of someone without interviews, because whoever has the address may read them.
+  const { url: calendar } = await get(stranger.token, "/calendar-account/link", { method: "POST" });
+
   const resume = new FormData();
   resume.append("resume", new Blob(["%PDF-1.4 resume"], { type: "application/pdf" }), "resume.pdf");
   await get(candidate, "/candidate/resume/upload", { form: resume });
@@ -503,6 +510,7 @@ const newRecords = async () => {
     attachmentId: () => nobodysId,
     resumeId: () => nobodysId,
     key: () => open.url.split("/").at(-1),
+    file: () => calendar.split("/").at(-1),
     token: () => stopLinkOf(pooled.candidate_id),
   };
   return {

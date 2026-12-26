@@ -9,10 +9,12 @@ import {
   CalendarEntry,
   IncomingAddress,
   IncomingMessage,
+  Interview,
 } from "../models";
 import { AI_IS_SET_UP } from "../services/aiParsingService";
 import { findAccount, isSignedIn } from "../services/calendar/accounts";
 import { isGoogleSetUp } from "../services/calendar/google";
+import { findLink } from "../services/calendar/link";
 import { getHourlyCostOf } from "../services/settingsService";
 import { canSendEmail } from "../utils/email";
 import { CHOICES } from "./choices";
@@ -148,6 +150,29 @@ const describeIncoming = async (created_by: string): Promise<Account[]> => {
   );
 };
 
+/** The link that the person's calendar reads. Its figure is what is still to come in it. */
+const describeCalendarLink = async (userId: string): Promise<Account[]> => {
+  const link = await findLink(userId);
+  if (!link) return [];
+  const worked = await Interview.count({
+    where: { interviewer_id: userId, status: "scheduled", scheduled_at: { [Op.gte]: new Date() } },
+  });
+  return [
+    {
+      id: link.id,
+      name: "Calendar Link",
+      address: null,
+      state: link.last_read_at ? "connected" : "untested",
+      problem: null,
+      is_paused: false,
+      last_used: link.last_read_at ?? null,
+      worked,
+      failed: 0,
+      used_by: [],
+    },
+  ];
+};
+
 /** The person's own calendar. Its figures are the interviews of the last 30 days in it. */
 const describeCalendar = async (userId: string): Promise<Account[]> => {
   const account = await findAccount(userId);
@@ -216,12 +241,13 @@ export const connectionStates = async (userId: string, connections: AutomationCo
 
 /** Every integration with what the person connected, and how that is doing. */
 export const listIntegrations = async (userId: string) => {
-  const [steps, automations, connections, incoming, calendars, hourlyCost] = await Promise.all([
+  const [steps, automations, connections, incoming, calendars, links, hourlyCost] = await Promise.all([
     stepsOf(userId),
     Automation.findAll({ where: { created_by: userId }, order: [["name", "ASC"]] }),
     AutomationConnection.findAll({ where: { created_by: userId }, order: [["name", "ASC"]] }),
     describeIncoming(userId),
     describeCalendar(userId),
+    describeCalendarLink(userId),
     getHourlyCostOf(userId),
   ]);
   const sent = steps.filter(({ kind }) => kind === "webhook" || kind === "call");
@@ -243,6 +269,7 @@ export const listIntegrations = async (userId: string) => {
     const { key, by, name } = integration;
     if (by === "server") return [describe(integration, [describeService(key, name, steps)])];
     if (by === "mapping") return [describe(integration, incoming)];
+    if (by === "link") return [describe(integration, links)];
     // Nobody can sign in before whoever runs the app has a project at Google.
     if (by === "account") return isGoogleSetUp() ? [describe(integration, calendars)] : [];
     const own = connections.filter((connection) => connection.integration === key);

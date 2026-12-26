@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from "node:crypto";
 import { UniqueConstraintError } from "sequelize";
 import { RULES } from "../access/rules";
 import { createError } from "../middleware/errorHandler";
@@ -8,7 +7,7 @@ import { actAs } from "./actor";
 import { bringIn } from "./mappings/importer";
 import { findTarget } from "./mappings/targets";
 import { explain } from "./problems";
-import { decrypt, encrypt } from "./secrets";
+import { decrypt, hashOf, newAddressKey } from "./secrets";
 
 /*
  * Another system can send its data here by itself instead of someone bringing
@@ -18,18 +17,11 @@ import { decrypt, encrypt } from "./secrets";
  * then serves as the example.
  */
 
-const hash = (key: string) => createHash("sha256").update(key).digest("hex");
-
-const newKey = () => {
-  const key = randomBytes(24).toString("base64url");
-  return { key: encrypt(key), key_hash: hash(key) };
-};
-
 /** How data gets into this mapping. Made the first time, and closed until someone opens it. */
 export const incomingOf = async ({ id, created_by }: AutomationTemplate) => {
   const [address] = await IncomingAddress.findOrCreate({
     where: { template_id: id },
-    defaults: { template_id: id, created_by, is_active: false, ...newKey() },
+    defaults: { template_id: id, created_by, is_active: false, ...newAddressKey() },
   });
   return address;
 };
@@ -52,8 +44,11 @@ export const takeOverFirst = async (template: AutomationTemplate) => {
 
 /** An address that waits for a first message. A new one closes the one before. */
 export const waitForFirst = async (created_by: string) => {
-  const [first] = await FirstMessage.findOrCreate({ where: { created_by }, defaults: { created_by, ...newKey() } });
-  return first.update({ ...newKey(), text: null });
+  const [first] = await FirstMessage.findOrCreate({
+    where: { created_by },
+    defaults: { created_by, ...newAddressKey() },
+  });
+  return first.update({ ...newAddressKey(), text: null });
 };
 
 export const findFirst = (created_by: string) => FirstMessage.findOne({ where: { created_by } });
@@ -64,7 +59,7 @@ const LONGEST_FIRST = 1_000_000;
 
 /** Keeps the newest message at an address that waits for one. False: there is no such address. */
 export const receiveFirst = async (key: string, data: unknown): Promise<boolean> => {
-  const first = await FirstMessage.findOne({ where: { key_hash: hash(key) } });
+  const first = await FirstMessage.findOne({ where: { key_hash: hashOf(key) } });
   if (!first) return false;
   const text = JSON.stringify(data);
   if (text.length > LONGEST_FIRST) throw createError("This is too long for an example. Send one or a few records", 413);
@@ -76,7 +71,7 @@ export const receiveFirst = async (key: string, data: unknown): Promise<boolean>
 export const replaceKey = async ({ id }: AutomationTemplate) => {
   const address = await IncomingAddress.findOne({ where: { template_id: id } });
   if (!address) throw createError("Turn the address on first", 409);
-  return address.update(newKey());
+  return address.update(newAddressKey());
 };
 
 /** How data gets into a mapping, and what came lately. `base` is where this server is reached. */
@@ -142,7 +137,7 @@ const assertMaySend = async (address: IncomingAddress | null): Promise<Automatio
 
 const findAddress = (key: string) =>
   IncomingAddress.findOne({
-    where: { key_hash: hash(key) },
+    where: { key_hash: hashOf(key) },
     include: [{ model: AutomationTemplate, as: "template" }],
   });
 
