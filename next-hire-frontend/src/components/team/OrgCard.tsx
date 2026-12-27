@@ -1,6 +1,6 @@
-import { useState, type DragEvent } from "react";
 import { ChevronDown, ChevronUp, Users } from "lucide-react";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { useMovable } from "@/components/team/moving";
 import { TONE_DOTS, type Tone } from "@/lib/status";
 import { formatPeople, levelHint, levelLabel } from "@/lib/team";
 import { cn } from "@/lib/utils";
@@ -12,16 +12,6 @@ const DEPARTMENT_TONES: Tone[] = ["blue", "purple", "orange", "emerald", "indigo
 export const departmentTone = (id: string | undefined, departmentIds: string[]): Tone =>
   id ? DEPARTMENT_TONES[Math.max(0, departmentIds.indexOf(id)) % DEPARTMENT_TONES.length] : "gray";
 
-/** What makes a card one that can be moved, and that others can be dropped on. Left out: only to look at. */
-export interface Moving {
-  /** The person being moved right now. */
-  moving: Member | null;
-  onStart: (person: Member) => void;
-  onEnd: () => void;
-  mayDropOn: (person: Member) => boolean;
-  onDrop: (person: Member) => void;
-}
-
 export type OrgCardProps = {
   person: Member;
   tone: Tone;
@@ -32,7 +22,6 @@ export type OrgCardProps = {
   onSelect: () => void;
   /** Left out for someone without a team. */
   onToggle?: () => void;
-  move?: Moving;
   className?: string;
 };
 
@@ -45,41 +34,22 @@ export const OrgCard = ({
   isOpen,
   onSelect,
   onToggle,
-  move,
   className,
 }: OrgCardProps) => {
-  const [isOver, setIsOver] = useState(false);
-  const isTarget = !!move?.moving && move.mayDropOn(person);
-  const isMoving = move?.moving?.id === person.id;
+  const { ref, listeners, isMovable, isMoved, isTarget, isOver } = useMovable(person);
   const ToggleIcon = isOpen ? ChevronUp : ChevronDown;
-
-  const handleDrop = (event: DragEvent) => {
-    event.preventDefault();
-    setIsOver(false);
-    if (isTarget) move.onDrop(person);
-  };
 
   return (
     <div
+      ref={ref}
+      {...listeners}
       className={cn(
-        "relative h-[92px] w-[236px] transition-opacity",
-        (isDimmed || isMoving) && "opacity-35",
+        "relative h-[92px] w-[236px] select-none transition-opacity",
+        // The canvas moves when its background is dragged, not when a card is.
+        isMovable && "nopan",
+        (isDimmed || isMoved) && "opacity-35",
         className,
       )}
-      draggable={!!move}
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", person.name);
-        move?.onStart(person);
-      }}
-      onDragEnd={move?.onEnd}
-      onDragOver={(event) => {
-        if (!isTarget) return;
-        event.preventDefault();
-        setIsOver(true);
-      }}
-      onDragLeave={() => setIsOver(false)}
-      onDrop={handleDrop}
     >
       <button
         type="button"
@@ -89,7 +59,7 @@ export const OrgCard = ({
         className={cn(
           "flex h-full w-full flex-col justify-between overflow-hidden rounded-xl border bg-card p-3 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           person.status === "invited" && "border-dashed",
-          move && "cursor-grab active:cursor-grabbing",
+          isMovable && "cursor-grab active:cursor-grabbing",
           isSelected && "border-primary ring-2 ring-primary/30",
           isTarget && "border-primary/50",
           isOver && "border-primary bg-primary/5 ring-2 ring-primary",

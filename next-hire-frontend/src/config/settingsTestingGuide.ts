@@ -119,12 +119,18 @@ const PEOPLE: Step[] = [
       {
         image: "set-chart",
         title: "The chart",
+        lead: "Whoever reports to nobody and leads nobody is under Not Placed Yet. The others are in the chart.",
         points: ["Take somebody with the mouse", "Drop them on their manager"],
       },
       { image: "set-move", title: "It asks first", points: ["Move"] },
     ],
     result: "They stand below their manager, and their level has changed.",
     cases: [
+      {
+        attempt: "Drag somebody onto another person under Not Placed Yet",
+        answer: "It asks first. Then both are in the chart, one below the other",
+      },
+      { attempt: "Click somebody under Not Placed Yet", answer: "Choose their manager there, without dragging" },
       {
         attempt: "Edit a Team Lead, and open Reports To",
         answer: "The people in their own team aren't offered",
@@ -269,6 +275,14 @@ const EXTENSIBILITY: Step[] = [
     ],
     result: "The task is there, with the name of the candidate.",
     cases: [
+      {
+        attempt: "Save and Turn On, and look at the Task Planner at once",
+        answer: "No task yet. It is made when somebody is shortlisted, not when you save the event",
+      },
+      {
+        attempt: "Use the suggestion “Good candidates drop out while they wait”",
+        answer: "The task comes after a submission has kept the same status for 3 days",
+      },
       {
         attempt: "Shortlist somebody for a job in another city",
         answer: "No task. In Event Manager it says Conditions Not Met",

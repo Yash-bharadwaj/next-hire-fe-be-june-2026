@@ -16,10 +16,9 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { departmentTone, OrgCard, type Moving, type OrgCardProps } from "@/components/team/OrgCard";
+import { departmentTone, OrgCard, type OrgCardProps } from "@/components/team/OrgCard";
 import { CARD_HEIGHT, CARD_WIDTH, layOutOrg } from "@/lib/orgLayout";
 import { lineTo } from "@/lib/team";
-import { cn } from "@/lib/utils";
 import type { Member } from "@/services/teamService";
 
 type CardNode = Node<OrgCardProps, "person">;
@@ -30,8 +29,7 @@ const HIDDEN_HANDLE = "pointer-events-none !h-px !min-h-0 !w-px !min-w-0 !border
 const PersonNode = ({ data }: NodeProps<CardNode>) => (
   <>
     <Handle type="target" position={Position.Top} isConnectable={false} className={HIDDEN_HANDLE} />
-    {/* The canvas moves when its background is dragged, not when a card is. */}
-    <OrgCard {...data} className={cn("pointer-events-auto", data.move && "nopan")} />
+    <OrgCard {...data} className="pointer-events-auto" />
     <Handle type="source" position={Position.Bottom} isConnectable={false} className={HIDDEN_HANDLE} />
   </>
 );
@@ -63,7 +61,6 @@ interface OrgChartProps {
   isDimmed: (person: Member) => boolean;
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
-  move?: Moving;
 }
 
 const Canvas = ({
@@ -76,7 +73,6 @@ const Canvas = ({
   isDimmed,
   onSelect,
   onToggle,
-  move,
 }: OrgChartProps) => {
   const { getViewport, setViewport, setCenter, getZoom } = useReactFlow();
   const width = useStore((state) => state.width);
@@ -141,7 +137,6 @@ const Canvas = ({
         isOpen: open.has(person.id),
         onSelect: () => onSelect(person.id),
         onToggle: teams.has(person.id) ? () => toggle(person.id, position) : undefined,
-        move,
       },
     };
   });

@@ -38,7 +38,7 @@ export interface FirstAdministrator {
   key: string;
   email: string;
   first_name: string;
-  last_name: string;
+  last_name: string | null;
   /** Hashed already. */
   password: string;
   /** Whether it is the password of an account. */

@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { Building2, ChevronsDownUp, ChevronsUpDown, List, Network, UserPlus } from "lucide-react";
 import { ALL, FilterSelect } from "@/components/shared/FilterBar";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState, ErrorState } from "@/components/shared/States";
-import { UserAvatar } from "@/components/shared/UserAvatar";
 import { RowsSkeleton } from "@/components/Skeletons";
 import { DepartmentsView } from "@/components/team/DepartmentsView";
-import type { Moving } from "@/components/team/OrgCard";
+import { MovableChip, MovePeople, TopArea } from "@/components/team/moving";
 import { MARGIN, OrgChart, SMALLEST_AT_FIRST } from "@/components/team/OrgChart";
 import { OrgList } from "@/components/team/OrgList";
 import { PersonPanel } from "@/components/team/PersonPanel";
@@ -69,7 +69,6 @@ const OrgHierarchy = () => {
   const [focus, setFocus] = useState<{ id: string | null }>({ id: null });
   const [departmentId, setDepartmentId] = useState(ALL);
   const [open, setOpen] = useState<ReadonlySet<string> | null>(null);
-  const [moving, setMoving] = useState<Member | null>(null);
   /** People without a manager or a team who were put in the chart to build a team under them. */
   const [started, setStarted] = useState<string[]>([]);
 
@@ -129,6 +128,10 @@ const OrgHierarchy = () => {
   }, [askedFor, people]);
 
   const moveTo = async (person: Member, manager: Member) => {
+    if (idsBelow(person.id, people).has(manager.id)) {
+      toast.error(`${manager.name} is in the team of ${person.name}. Move ${manager.name} out of it first.`);
+      return;
+    }
     const isSure = await confirm({
       title: `Move ${person.name} to ${manager.name}?`,
       description: `${person.name} will report to ${manager.name} and be ${levelLabel((manager.level ?? 0) + 1)}.${
@@ -146,28 +149,16 @@ const OrgHierarchy = () => {
     await refresh();
   };
 
-  const notUnder = useMemo(
-    () => new Set(moving ? [moving.id, moving.manager?.id, ...idsBelow(moving.id, people)] : []),
-    [moving, people],
+  const notUnder = useCallback(
+    (person: Member) => new Set([person.id, person.manager?.id ?? "", ...idsBelow(person.id, people)]),
+    [people],
   );
-  const move: Moving | undefined = actions.mayManage
-    ? {
-        moving,
-        onStart: setMoving,
-        onEnd: () => setMoving(null),
-        mayDropOn: ({ id }) => !notUnder.has(id),
-        onDrop: (manager) => {
-          setMoving(null);
-          if (moving) void moveTo(moving, manager);
-        },
-      }
-    : undefined;
-
   const isDimmed = (person: Member) =>
     departmentId !== ALL && !isWithin(person.department?.id, departmentId, departments);
   const selected = people.find(({ id }) => id === selectedId);
   const shared = { people, tops, open: opened, selectedId, isDimmed, onSelect: openPanel, onToggle: toggle };
   const departmentIds = departments.map(({ id }) => id);
+  const showsAlone = alone.length > 0 && (actions.mayManage || tops.length > 0);
   const levels = Math.max(0, ...people.map(({ level }) => level ?? 0)) + 1;
 
   return (
@@ -179,6 +170,7 @@ const OrgHierarchy = () => {
           people={people}
           actions={actions}
           onSelect={show}
+          onMove={moveTo}
           onClose={() => setHasPanel(false)}
         />
       )}
@@ -258,33 +250,49 @@ const OrgHierarchy = () => {
       ) : missing ? (
         <ErrorState title="Couldn't load the org hierarchy" message={error} onRetry={reload} />
       ) : (
-        <>
+        <MovePeople
+          people={people}
+          mayMove={actions.mayManage}
+          notUnder={notUnder}
+          onMove={moveTo}
+          onPutOnTop={({ id }) => show(id)}
+        >
           {tops.length === 0 ? (
-            <Card>
-              <EmptyState
-                icon={Network}
-                title="Nobody reports to anyone yet"
-                description={
-                  actions.mayManage
-                    ? "Start with whoever leads the company. Then drag people from the list below onto their manager."
-                    : "The org hierarchy appears once an administrator has set who reports to whom."
-                }
-                action={
-                  actions.mayManage && (
-                    <Combobox
-                      aria-label="Who leads the company"
-                      className="w-64"
-                      placeholder="Choose who leads the company"
-                      options={people.map(({ id, name }) => ({ value: id, label: name }))}
-                      onChange={(id) => setStarted([id])}
-                    />
-                  )
-                }
-              />
+            <Card className="overflow-hidden">
+              <TopArea>
+                <EmptyState
+                  icon={Network}
+                  title="Nobody reports to anyone yet"
+                  description={
+                    actions.mayManage
+                      ? "Drag whoever leads the company here, or choose them. Then drag the others onto their manager."
+                      : "The org hierarchy appears once an administrator has set who reports to whom."
+                  }
+                  action={
+                    actions.mayManage && (
+                      <Combobox
+                        aria-label="Who leads the company"
+                        className="w-64"
+                        placeholder="Choose who leads the company"
+                        options={people.map(({ id, name }) => ({ value: id, label: name }))}
+                        onChange={(id) => setStarted([id])}
+                      />
+                    )
+                  }
+                />
+              </TopArea>
             </Card>
           ) : view === "chart" ? (
-            <Card className="h-[max(26rem,calc(100dvh-19rem))] overflow-hidden bg-surface">
-              <OrgChart {...shared} departmentIds={departmentIds} focus={focus} move={move} />
+            <Card
+              className={cn(
+                "overflow-hidden bg-surface",
+                // Leaves room for the people below it, who are dragged into it.
+                showsAlone ? "h-[max(20rem,calc(100dvh-27rem))]" : "h-[max(26rem,calc(100dvh-19rem))]",
+              )}
+            >
+              <TopArea className="h-full">
+                <OrgChart {...shared} departmentIds={departmentIds} focus={focus} />
+              </TopArea>
             </Card>
           ) : (
             <Card className="overflow-hidden">
@@ -292,42 +300,25 @@ const OrgHierarchy = () => {
             </Card>
           )}
 
-          {alone.length > 0 && (actions.mayManage || tops.length > 0) && (
+          {showsAlone && (
             <Card className="space-y-3 p-4">
               <div>
                 <h2 className="text-sm font-semibold">Not Placed Yet ({alone.length})</h2>
                 <p className="text-xs text-muted-foreground">
                   They report to nobody and lead nobody.
-                  {move && tops.length > 0 && view === "chart" && " Drag them onto their manager in the chart."}
+                  {actions.mayManage && " Drag them onto their manager, here or above, or click them to choose one."}
                 </p>
               </div>
               <ul className="flex max-h-44 flex-wrap gap-2 overflow-y-auto">
                 {alone.map((person) => (
                   <li key={person.id}>
-                    <button
-                      type="button"
-                      onClick={() => openPanel(person.id)}
-                      draggable={!!move}
-                      onDragStart={(event) => {
-                        event.dataTransfer.setData("text/plain", person.name);
-                        move?.onStart(person);
-                      }}
-                      onDragEnd={move?.onEnd}
-                      className={cn(
-                        "flex items-center gap-2 rounded-full border bg-card py-1 pl-1 pr-3 text-sm shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        move && "cursor-grab active:cursor-grabbing",
-                        isDimmed(person) && "opacity-40",
-                      )}
-                    >
-                      <UserAvatar size="xs" name={person.name} src={person.profile_image_url} />
-                      {person.name}
-                    </button>
+                    <MovableChip person={person} isDimmed={isDimmed(person)} onSelect={() => openPanel(person.id)} />
                   </li>
                 ))}
               </ul>
             </Card>
           )}
-        </>
+        </MovePeople>
       )}
     </div>
   );

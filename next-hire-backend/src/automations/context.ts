@@ -1,6 +1,6 @@
 import { appUrl } from "../utils/appUrl";
-import { MODULES, findField, plainFields, type ModuleKey } from "./catalogue";
-import type { AutomationContext, Condition, FieldType, RecordedChanges, Timing } from "./types";
+import { MODULES, findField, plainFields, type ModuleField, type ModuleKey } from "./catalogue";
+import type { AutomationContext, Condition, RecordedChanges, Timing } from "./types";
 
 /** The record's own fields as they were, with those of what it belongs to as they are now. */
 export const buildContext = async (
@@ -62,7 +62,17 @@ const isEmpty = (value: unknown) =>
   value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
 const lower = (value: unknown) => String(value).trim().toLowerCase();
 
-const isMet = ({ operator, value }: Condition, actual: unknown, type: FieldType = "text"): boolean => {
+const placeParts = (value: unknown) =>
+  lower(value)
+    .split(/\s*,\s*/)
+    .filter(Boolean);
+/** A job in "Hyderabad, Telangana, India" is in Hyderabad, in Telangana and in India. */
+const isIn = (actual: unknown, wanted: unknown) => {
+  const parts = placeParts(actual);
+  return placeParts(wanted).every((part) => parts.includes(part));
+};
+
+const isMet = ({ operator, value }: Condition, actual: unknown, field?: ModuleField): boolean => {
   if (operator === "is_empty") return isEmpty(actual);
   if (operator === "is_not_empty") return !isEmpty(actual);
   // Nothing known is "not" everything, but neither more, less, before nor after.
@@ -72,13 +82,17 @@ const isMet = ({ operator, value }: Condition, actual: unknown, type: FieldType 
     Array.isArray(actual)
       ? actual.some((entry) => lower(entry) === lower(value))
       : lower(actual).includes(lower(value));
+  const isSame = () => {
+    if (field?.type === "number") return Number(actual) === Number(value);
+    return field?.isPlace ? isIn(actual, value) : lower(actual) === lower(value);
+  };
   const compare = () =>
-    type === "date" ? Date.parse(String(actual)) - Date.parse(String(value)) : Number(actual) - Number(value);
+    field?.type === "date" ? Date.parse(String(actual)) - Date.parse(String(value)) : Number(actual) - Number(value);
   switch (operator) {
     case "is":
-      return type === "number" ? Number(actual) === Number(value) : lower(actual) === lower(value);
+      return isSame();
     case "is_not":
-      return type === "number" ? Number(actual) !== Number(value) : lower(actual) !== lower(value);
+      return !isSame();
     case "contains":
       return contains();
     case "not_contains":
@@ -101,7 +115,7 @@ export const checkConditions = (
   const checks = conditions.map((condition) => {
     const [part, name] = condition.field.split(".");
     const actual = context[part]?.[name] ?? null;
-    return { condition, actual, met: isMet(condition, actual, findField(module, condition.field)?.type) };
+    return { condition, actual, met: isMet(condition, actual, findField(module, condition.field)) };
   });
   const met = checks.length === 0 || (match === "any" ? checks.some((check) => check.met) : checks.every((c) => c.met));
   return { checks, met };

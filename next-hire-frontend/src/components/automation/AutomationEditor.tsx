@@ -48,6 +48,7 @@ import {
   toOptions,
   withEvent,
   withAction,
+  turnedOnText,
 } from "@/lib/automations";
 import { removeAt, replaceAt } from "@/lib/lists";
 import {
@@ -158,7 +159,7 @@ const AutomationForm = ({
   const handleSave = async (is_active: boolean) => {
     if (!isComplete()) return;
     const saved = await saving.run(() => store(is_active), {
-      success: is_active ? "Saved, and turned on" : "Saved. It is turned off.",
+      success: is_active ? turnedOnText(catalogue, form) : "Saved. It is turned off.",
       failure: "Couldn't save the event",
     });
     if (saved) navigate(automationUrls.list);

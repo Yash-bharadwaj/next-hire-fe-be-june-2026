@@ -7,10 +7,11 @@ import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { ReportingLine } from "@/components/team/ReportingLine";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { PopUpBody, PopUpHeading } from "@/components/ui/pop-up";
-import { formatPeople, levelHint, levelLabel, lineTo, teamUrls } from "@/lib/team";
+import { formatPeople, levelHint, levelLabel, lineTo, managerOptions, teamUrls } from "@/lib/team";
 import type { Member } from "@/services/teamService";
 import type { usePersonActions } from "./usePersonActions";
 
@@ -19,11 +20,12 @@ interface PersonPanelProps {
   people: Member[];
   actions: ReturnType<typeof usePersonActions>;
   onSelect: (id: string) => void;
+  onMove: (person: Member, manager: Member) => void;
   onClose: () => void;
 }
 
 /** Someone of the org hierarchy beside the chart: who they are, who is above them and who is in their team. */
-export const PersonPanel = ({ person, people, actions, onSelect, onClose }: PersonPanelProps) => {
+export const PersonPanel = ({ person, people, actions, onSelect, onMove, onClose }: PersonPanelProps) => {
   const team = people.filter(({ manager }) => manager?.id === person.id);
   return (
     <Sheet open onOpenChange={onClose}>
@@ -72,6 +74,18 @@ export const PersonPanel = ({ person, people, actions, onSelect, onClose }: Pers
           <section className="space-y-3">
             <h3 className="text-sm font-semibold">Reporting Line</h3>
             <ReportingLine line={lineTo(person.id, people)} />
+            {actions.mayManage && !person.manager && (
+              <Combobox
+                aria-label={`Who ${person.name} reports to`}
+                placeholder="Choose their manager"
+                searchPlaceholder="Type a name"
+                options={managerOptions(people, [person.id]).filter(({ value }) => value)}
+                onChange={(id) => {
+                  const manager = people.find((one) => one.id === id);
+                  if (manager) onMove(person, manager);
+                }}
+              />
+            )}
           </section>
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">{team.length ? `Team (${team.length})` : "Team"}</h3>

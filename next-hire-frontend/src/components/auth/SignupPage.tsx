@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AuthSplitLayout, type AuthPitch, type AuthTheme } from "@/components/auth/AuthSplitLayout";
 import { CheckField } from "@/components/shared/CheckField";
-import { Field } from "@/components/shared/Field";
+import { Field, OptionalLabel } from "@/components/shared/Field";
 import { IconInput, PasswordInput } from "@/components/shared/IconInput";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -161,11 +161,7 @@ export const SignupPage = ({
             {row.map(({ name, label, icon, type, placeholder, optional }) => (
               <Field
                 key={name}
-                label={
-                  <>
-                    {label} {optional && <span className="font-normal text-muted-foreground">(opt.)</span>}
-                  </>
-                }
+                label={optional ? <OptionalLabel>{label}</OptionalLabel> : label}
                 htmlFor={name}
                 error={errors[name]}
               >

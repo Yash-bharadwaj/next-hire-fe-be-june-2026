@@ -14,6 +14,7 @@ import {
   savedText,
   toShownText,
   toStoredText,
+  turnedOnText,
   unknownDetail,
   unusedIdeas,
   withAction,
@@ -169,6 +170,16 @@ describe("automations", () => {
     const forPerson = withEvent(catalogue, { ...automation, actions: [email] }, "job.created");
     expect(forPerson.actions).toEqual([{ ...email, to: "me" }]);
     expect(gapOf({ ...forPerson, conditions: [] })).toContain("candidate.phone");
+  });
+
+  it("says when an event will run once it is turned on", () => {
+    const phrased = {
+      ...catalogue,
+      events: catalogue.events.map((event) => ({ ...event, phrase: `${event.module} news arrives` })),
+    };
+    expect(turnedOnText(phrased, { event_type: "job.created" })).toBe("Turned on. It runs when job news arrives.");
+    const timing: Timing = { amount: 1, unit: "days", direction: "before" };
+    expect(turnedOnText(catalogue, { event_type: "task.due", timing })).toBe("Turned on. It runs 1 day before a task.");
   });
 
   it("puts time and several actions in words", () => {

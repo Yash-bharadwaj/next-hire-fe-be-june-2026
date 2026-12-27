@@ -72,7 +72,13 @@ const joinValidation = [
   keyValidation,
   body("password").isLength({ min: 8 }).withMessage("Password must be at least 8 characters"),
   body("first_name").isString().trim().isLength({ min: 1, max: 60 }).withMessage("First name is required"),
-  body("last_name").isString().trim().isLength({ min: 1, max: 60 }).withMessage("Last name is required"),
+  // Many people have one name only.
+  body("last_name")
+    .optional({ values: "falsy" })
+    .isString()
+    .trim()
+    .isLength({ max: 60 })
+    .withMessage("Last name can have up to 60 characters"),
 ];
 const setUpValidation = [...joinValidation, accountEmailValidation()];
 

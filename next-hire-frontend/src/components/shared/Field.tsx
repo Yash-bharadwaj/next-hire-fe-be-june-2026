@@ -48,3 +48,10 @@ export const Field = ({ label, required, labelAction, hint, error, htmlFor, clas
     </div>
   );
 };
+
+/** The label of something that may stay empty. */
+export const OptionalLabel = ({ children }: { children: ReactNode }) => (
+  <>
+    {children} <span className="font-normal text-muted-foreground">(opt.)</span>
+  </>
+);

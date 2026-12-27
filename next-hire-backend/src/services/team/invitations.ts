@@ -190,7 +190,7 @@ export const readInvitation = async (key: string) => {
 /** Opens the account with the password its owner chose, and gives back its id. */
 export const acceptInvitation = (
   key: string,
-  { password, first_name, last_name }: { password: string; first_name: string; last_name: string },
+  { password, first_name, last_name }: { password: string; first_name: string; last_name: string | null },
 ): Promise<string> =>
   changeTeam(async (transaction) => {
     const person = await findInvited(key, transaction);

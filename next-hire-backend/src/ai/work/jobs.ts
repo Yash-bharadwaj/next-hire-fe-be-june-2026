@@ -38,7 +38,9 @@ export interface ParsedJobDescription {
   positions_available?: number;
 }
 
-const SKILLS = "Each skill once, with its usual capital letters";
+const EACH = "Each skill once, with its usual capital letters";
+const PRIMARY = `What nobody can do this job without: what the title names, and what the text calls required, mandatory, a must or strong. ${EACH}`;
+const SECONDARY = `What helps beside those: what the text calls preferred, a plus, good or nice to have, and what it only mentions as knowledge of, exposure to or familiarity with something. Ways of working, supporting tools and personal skills such as communication belong here too, unless the text demands them. Nothing that is among the required skills. ${EACH}`;
 
 const SHAPE: ObjectShape = {
   type: "object",
@@ -60,8 +62,8 @@ const SHAPE: ObjectShape = {
     salary_currency: { type: "text", about: "Its three letters, such as INR or USD, if the text allows to tell" },
     experience_min_years: { type: "number" },
     experience_max_years: { type: "number", about: 'Only if the text names an upper limit: "2 years" has none' },
-    required_skills: { type: "list", of: { type: "text" }, about: SKILLS },
-    preferred_skills: { type: "list", of: { type: "text" }, about: SKILLS },
+    required_skills: { type: "list", of: { type: "text" }, about: PRIMARY },
+    preferred_skills: { type: "list", of: { type: "text" }, about: SECONDARY },
     education_requirements: { type: "text" },
     description: {
       type: "text",

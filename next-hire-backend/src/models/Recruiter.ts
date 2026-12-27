@@ -16,7 +16,7 @@ export interface RecruiterAttributes {
   id: string;
   user_id: string;
   first_name?: string;
-  last_name?: string;
+  last_name?: string | null;
   phone?: string;
   company_name?: string;
   company_website?: string;
@@ -42,7 +42,7 @@ export class Recruiter extends Model<RecruiterAttributes, RecruiterCreationAttri
   public id!: string;
   public user_id!: string;
   public first_name?: string;
-  public last_name?: string;
+  public last_name?: string | null;
   public phone?: string;
   public company_name?: string;
   public company_website?: string;

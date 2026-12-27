@@ -192,7 +192,7 @@ export const signup = asyncHandler(async (req: Request, res: Response) => {
         {
           ...profile,
           company_name,
-          contact_person_name: contact_name || (first_name && last_name ? `${first_name} ${last_name}` : undefined),
+          contact_person_name: contact_name || [first_name, last_name].filter(Boolean).join(" ") || undefined,
         },
         { transaction },
       );
@@ -283,7 +283,7 @@ export const getInvitation = asyncHandler(async (req: Request, res: Response) =>
 
 export const joinTeam = asyncHandler(async (req: Request, res: Response) => {
   const { key, password, first_name, last_name } = req.body;
-  const details = { password: await hashPassword(password), first_name, last_name };
+  const details = { password: await hashPassword(password), first_name, last_name: last_name || null };
   await enterAs(res, await acceptInvitation(key, details), "Welcome to the team");
 });
 
@@ -298,7 +298,7 @@ export const setUp = asyncHandler(async (req: Request, res: Response) => {
     key,
     email,
     first_name,
-    last_name,
+    last_name: last_name || null,
     password: await hashPassword(password),
     opens: (user) => bcrypt.compare(password, user.password),
   });

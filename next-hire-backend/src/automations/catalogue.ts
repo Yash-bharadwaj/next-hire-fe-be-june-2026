@@ -34,6 +34,8 @@ export interface ModuleField {
   isPrivate?: boolean;
   /** Kept on another record, such as a candidate's email on their account. A change of it is no event. */
   isElsewhere?: boolean;
+  /** Written as "Hyderabad, Telangana, India". */
+  isPlace?: boolean;
 }
 
 export interface Module {
@@ -94,6 +96,7 @@ const describe = (
       name,
       label: fieldLabel,
       ...typeOf(model, name),
+      ...(name === "location" && { isPlace: true }),
       ...(privateFields.includes(name) && { isPrivate: true }),
     })),
     ...elsewhere.map((field) => ({ ...field, isElsewhere: true })),

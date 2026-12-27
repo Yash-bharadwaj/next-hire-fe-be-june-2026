@@ -4,7 +4,7 @@ import { SignupPage, type SignupField } from "@/components/auth/SignupPage";
 const ROWS: SignupField[][] = [
   [
     { name: "firstName", label: "First Name", icon: User, placeholder: "John" },
-    { name: "lastName", label: "Last Name", icon: User, placeholder: "Doe" },
+    { name: "lastName", label: "Last Name", icon: User, placeholder: "Doe", optional: true },
   ],
   [{ name: "companyName", label: "Company Name", icon: Building2, placeholder: "Acme Staffing" }],
   [{ name: "email", label: "Work Email", icon: Mail, type: "email", placeholder: "you@company.com" }],

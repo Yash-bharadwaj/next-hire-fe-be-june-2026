@@ -122,6 +122,13 @@ test("an invitation: emailed, accepted once, replaced by a new one, taken back",
   await refused(409, /already joined/, boss, `/team/${invitation.id}/invitation`, post());
   await refused(409, /already in the team/, boss, "/team", post({ ...details, email: "meera.iyer@example.com" }));
 
+  // Many people have one name only.
+  const { last_name: _, ...oneName } = { ...details, first_name: "Mahesh", email: "mahesh@example.com" };
+  const { invitation: mahesh } = await get(boss, "/team", post(oneName));
+  const mine = { key: mahesh.link.split("key=")[1], password: PASSWORD, first_name: "Mahesh", last_name: "" };
+  const { user } = await get(null, "/auth/invitation/accept", post(mine));
+  assert.deepEqual([user.first_name, user.last_name], ["Mahesh", null]);
+
   const { invitation: third } = await get(boss, "/team", post({ ...details, email: "gone@example.com" }));
   await runSql("UPDATE recruiters SET invite_expires_at = ? WHERE user_id = ?", [
     "2020-01-01 00:00:00.000 +00:00",

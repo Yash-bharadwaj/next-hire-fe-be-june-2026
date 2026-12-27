@@ -310,6 +310,23 @@ const actionText = (catalogue: Catalogue, action: Action, { connections, team }:
 const joinWithAnd = (texts: string[]) =>
   texts.length > 1 ? `${texts.slice(0, -1).join(", ")} and ${texts.at(-1)}` : (texts[0] ?? "");
 
+const triggerText = (catalogue: Catalogue, { event_type, timing }: Pick<AutomationInput, "event_type" | "timing">) => {
+  const event = findEvent(catalogue, event_type);
+  return {
+    text: event?.time ? timedText(event.time, timing) : (event?.phrase ?? event?.label),
+    isMoment: event?.time?.kind === "date",
+  };
+};
+
+/** Says after saving when it will run, so that nobody looks for a task that isn't due yet. */
+export const turnedOnText = (
+  catalogue: Catalogue,
+  automation: Pick<AutomationInput, "event_type" | "timing">,
+): string => {
+  const { text, isMoment } = triggerText(catalogue, automation);
+  return `Turned on. It runs ${isMoment ? "" : "when "}${text}.`;
+};
+
 /** The parts of "When …, if …, then …". */
 export const automationParts = (
   catalogue: Catalogue,
@@ -322,12 +339,10 @@ export const automationParts = (
     actions,
   }: Pick<AutomationInput, "event_type" | "timing" | "match" | "conditions" | "actions">,
 ) => {
-  const event = findEvent(catalogue, event_type);
-  const isMoment = event?.time?.kind === "date";
-  const time = event?.time && timedText(event.time, timing);
+  const { text, isMoment } = triggerText(catalogue, { event_type, timing });
   return {
     // "1 day before an interview" starts the sentence, everything else follows the word "When".
-    event: time ? (isMoment ? capitalize(time) : time) : (event?.phrase ?? event?.label),
+    event: isMoment && text ? capitalize(text) : text,
     isMoment,
     conditions: conditions
       .map((condition) => conditionText(catalogue, condition))

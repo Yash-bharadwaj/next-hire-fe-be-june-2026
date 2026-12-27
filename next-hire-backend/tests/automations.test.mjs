@@ -129,6 +129,22 @@ test("a save that changes nothing is no event, and one that fails leaves none", 
   assert.equal((await runs()).length, 1);
 });
 
+test('a job in "Hyderabad, Telangana, India" is in Hyderabad', async () => {
+  const where = (operator, value) =>
+    automate("submission.created", { conditions: [{ field: "job.location", operator, value }] });
+  const met = await Promise.all([
+    where("is", "Hyderabad"),
+    where("is", "hyderabad, india"),
+    where("is", "Hyderabad, Telangana, India"),
+    where("is_not", "Pune"),
+  ]);
+  // Only whole names count: this is no other place that starts the same way.
+  const unmet = await Promise.all([where("is", "Hyder"), where("is", "Pune, India"), where("is_not", "Hyderabad")]);
+  const job = await newJob({ status: "active", location: "Hyderabad, Telangana, India" });
+  await get(candidate, `/candidate/jobs/${job.id}/apply`, { json: {} });
+  await Promise.all([...met.map(({ run }) => run("done")), ...unmet.map(({ run }) => run("not_met"))]);
+});
+
 test("conditions decide, also on what a record belongs to, and a run shows why it stopped", async () => {
   const high = { field: "job.priority", operator: "is", value: "high" };
   const pune = { field: "job.location", operator: "contains", value: "pune" };

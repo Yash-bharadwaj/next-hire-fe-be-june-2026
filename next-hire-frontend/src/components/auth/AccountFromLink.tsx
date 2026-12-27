@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { AUTH_BUTTONS, AuthCardLayout } from "@/components/auth/AuthCardLayout";
 import { ChoosePassword, isGoodPassword } from "@/components/auth/ChoosePassword";
-import { Field } from "@/components/shared/Field";
+import { Field, OptionalLabel } from "@/components/shared/Field";
 import { FormSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,7 +77,7 @@ export const AccountFromLink = ({
     last_name: typed.last_name ?? known.data?.last_name ?? "",
     email: typed.email ?? known.data?.email ?? "",
   };
-  const isComplete = Object.values(values).every((value) => value.trim()) && isGoodPassword(chosen);
+  const isComplete = !!values.first_name.trim() && !!values.email.trim() && isGoodPassword(chosen);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -92,13 +92,13 @@ export const AccountFromLink = ({
     }
   };
 
-  const renderInput = (name: keyof LinkAccount, label: string, isFixed = false) => (
-    <Field label={label}>
+  const renderInput = (name: keyof LinkAccount, label: string, { isFixed = false, isOptional = false } = {}) => (
+    <Field label={isOptional ? <OptionalLabel>{label}</OptionalLabel> : label}>
       <Input
         type={name === "email" ? "email" : "text"}
         value={values[name]}
         disabled={isFixed}
-        required
+        required={!isOptional}
         onChange={(event) => setTyped({ ...typed, [name]: event.target.value })}
       />
     </Field>
@@ -112,9 +112,9 @@ export const AccountFromLink = ({
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
             {renderInput("first_name", "First Name")}
-            {renderInput("last_name", "Last Name")}
+            {renderInput("last_name", "Last Name", { isOptional: true })}
           </div>
-          {renderInput("email", "Email", hasFixedEmail)}
+          {renderInput("email", "Email", { isFixed: hasFixedEmail })}
           <ChoosePassword value={chosen} onChange={setChosen} hint={passwordHint} />
           <Button
             type="submit"
