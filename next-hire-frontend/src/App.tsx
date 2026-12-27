@@ -106,6 +106,7 @@ const routes = createRoutesFromElements(
     {/* Open to everyone: jobs, and the guide for testers */}
     <Route element={<PublicLayout />}>
       <Route path="/testing" element={<TestingGuide />} />
+      <Route path="/testing/settings" element={<TestingGuide />} />
       <Route path="/jobs" element={<JobSearch />} />
       <Route path="/job/:id" element={<JobDetailNew />} />
       <Route

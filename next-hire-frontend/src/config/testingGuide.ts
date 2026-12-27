@@ -1,8 +1,11 @@
-/**
- * What the page /testing shows: how to try out the app from the first sign-in
- * to a hire, starting with nothing but the administrator. The arrows with the
- * numbers are part of the pictures, and `points` says what each number means.
+import { KeyRound, Mail, PanelsTopLeft, type LucideIcon } from "lucide-react";
+
+/*
+ * What the pages under /testing show: how to try out the app, in pictures. The
+ * arrows with the numbers are part of the pictures, and `points` says what each
+ * number means.
  */
+
 export interface Picture {
   /** Name of the file in assets/testing. */
   image: string;
@@ -12,18 +15,39 @@ export interface Picture {
   points: string[];
 }
 
+/** Something to try, and what the app should do then. */
+export interface Case {
+  attempt: string;
+  answer: string;
+}
+
 export interface Step {
   id: string;
   title: string;
   /** Who is signed in. */
   person: "Administrator" | "Recruiter" | "Candidate" | "Vendor";
   hint?: string;
+  /** A text to copy into the app. */
+  sample?: { title: string; text: string };
   pictures: Picture[];
   /** What the tester should see at the end. */
   result: string;
+  cases?: Case[];
 }
 
-export const STEPS: Step[] = [
+export interface Guide {
+  path: string;
+  /** In the switch between the guides. */
+  name: string;
+  title: string;
+  intro: string;
+  needs: { icon: LucideIcon; title: string; text: string }[];
+  parts: { title?: string; steps: Step[] }[];
+  wrongWays?: Case[];
+}
+
+/** From the first sign-in to a hire, starting with nothing but the administrator. */
+const STEPS: Step[] = [
   {
     id: "sign-in",
     title: "Sign In",
@@ -250,8 +274,8 @@ export const STEPS: Step[] = [
   },
 ];
 
-/** Things that shouldn't work, and what the app should do then. */
-export const WRONG_WAYS: { attempt: string; answer: string }[] = [
+/** Things that shouldn't work. */
+const WRONG_WAYS: Case[] = [
   { attempt: "Create a job with a Max Salary below the Min Salary", answer: "It says so, and doesn't go on" },
   { attempt: "Add a candidate with the phone number “call me”", answer: "It asks for a valid phone number" },
   { attempt: "Add two candidates with the same email address", answer: "The second one is refused" },
@@ -269,6 +293,20 @@ export const WRONG_WAYS: { attempt: string; answer: string }[] = [
     answer: "New candidates and vendors no longer find it",
   },
 ];
+
+export const HIRE_GUIDE: Guide = {
+  path: "/testing",
+  name: "One Hire",
+  title: "How to Test the App",
+  intro: "From an empty app to the first hire, in about 30 minutes. Follow the red numbers.",
+  needs: [
+    { icon: KeyRound, title: "The Admin Login", text: "You got it together with this page" },
+    { icon: PanelsTopLeft, title: "Two Browser Windows", text: "A normal and a private one, one person in each" },
+    { icon: Mail, title: "The Test Email Address", text: "You got it together with this page" },
+  ],
+  parts: [{ steps: STEPS }],
+  wrongWays: WRONG_WAYS,
+};
 
 /** What a report of a problem needs, so that somebody else can see the same. */
 export const REPORT = [

@@ -1,12 +1,17 @@
-import { useEffect } from "react";
-import { ArrowRight, Check, ExternalLink, KeyRound, Mail, PanelsTopLeft } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, Check, Copy, ExternalLink } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
 import { Banner } from "@/components/shared/Banner";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { ToneBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { REPORT, STEPS, WRONG_WAYS, type Picture, type Step } from "@/config/testingGuide";
+import { SETTINGS_GUIDE } from "@/config/settingsTestingGuide";
+import { HIRE_GUIDE, REPORT, type Case, type Picture, type Step } from "@/config/testingGuide";
 import type { Tone } from "@/lib/status";
+import { cn } from "@/lib/utils";
+
+const GUIDES = [HIRE_GUIDE, SETTINGS_GUIDE];
 
 const IMAGES = import.meta.glob<string>("../assets/testing/*.webp", { eager: true, import: "default", query: "?url" });
 const imageOf = (name: string) => IMAGES[`../assets/testing/${name}.webp`];
@@ -18,12 +23,6 @@ const PERSON_TONES: Record<Step["person"], Tone> = {
   Candidate: "purple",
   Vendor: "blue",
 };
-
-const NEEDS = [
-  { icon: KeyRound, title: "The Admin Login", text: "You got it together with this page" },
-  { icon: PanelsTopLeft, title: "Two Browser Windows", text: "A normal and a private one, one person in each" },
-  { icon: Mail, title: "The Test Email Address", text: "You got it together with this page" },
-];
 
 /** The number of an arrow, as it looks in the pictures. */
 const Marker = ({ number }: { number: number }) => (
@@ -66,6 +65,42 @@ const Screenshot = ({ image, title, lead, points }: Picture) => (
   </figure>
 );
 
+/** Something to copy into the app. */
+const Sample = ({ title, text }: { title: string; text: string }) => {
+  const [isCopied, setIsCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard.writeText(text);
+    setIsCopied(true);
+  };
+  return (
+    <figure className="overflow-hidden rounded-xl border bg-white">
+      <figcaption className="flex items-center justify-between gap-3 border-b px-4 py-2 text-sm font-medium">
+        {title}
+        <Button variant="outline" size="sm" onClick={() => void copy()}>
+          {isCopied ? <Check /> : <Copy />}
+          {isCopied ? "Copied" : "Copy"}
+        </Button>
+      </figcaption>
+      <pre className="max-h-56 overflow-auto p-4 text-xs leading-5 text-foreground">{text}</pre>
+    </figure>
+  );
+};
+
+/** Things to do, each with what should happen then. */
+const Cases = ({ cases }: { cases: Case[] }) => (
+  <ul className="divide-y rounded-xl border bg-white">
+    {cases.map(({ attempt, answer }) => (
+      <li key={attempt} className="grid gap-1 p-4 text-sm sm:grid-cols-2 sm:gap-6">
+        <span className="font-medium text-foreground">{attempt}</span>
+        <span className="flex items-start gap-2 text-muted-foreground">
+          <Check className="mt-0.5 size-4 shrink-0 text-green-600" aria-hidden />
+          {answer}
+        </span>
+      </li>
+    ))}
+  </ul>
+);
+
 const StepSection = ({ step, number }: { step: Step; number: number }) => (
   <section id={step.id} aria-labelledby={`${step.id}-title`} className="scroll-mt-6 space-y-6 border-t pt-10">
     <div className="space-y-3">
@@ -80,6 +115,7 @@ const StepSection = ({ step, number }: { step: Step; number: number }) => (
       </div>
       {step.hint && <Banner>{step.hint}</Banner>}
     </div>
+    {step.sample && <Sample {...step.sample} />}
     <div className="space-y-10">
       {step.pictures.map((picture) => (
         <Screenshot key={picture.image} {...picture} />
@@ -88,24 +124,58 @@ const StepSection = ({ step, number }: { step: Step; number: number }) => (
     <Banner tone="success" title="You should see">
       {step.result}
     </Banner>
+    {step.cases && (
+      <div className="space-y-3">
+        <h3 className="font-semibold text-foreground">Use Cases to Try</h3>
+        <Cases cases={step.cases} />
+      </div>
+    )}
   </section>
 );
 
+const NAV_LINK = "flex gap-2 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-green-50 hover:text-green-700";
+
 /** How to try out the app, in pictures. For the people who test it: open to everyone with the link, without signing in. */
 const TestingGuide = () => {
+  const { pathname, hash } = useLocation();
+  const guide = GUIDES.find(({ path }) => path === pathname.replace(/\/$/, "")) ?? HIRE_GUIDE;
+  // The numbers go on from one part to the next.
+  const steps = guide.parts.flatMap((part) => part.steps);
+  const numberOf = (step: Step) => steps.indexOf(step) + 1;
+
   useEffect(() => {
     // It is for those who get the link, not for search engines.
     const robots = Object.assign(document.createElement("meta"), { name: "robots", content: "noindex" });
     document.head.append(robots);
-    // The pictures come later than the address, so the browser didn't find the step of a link by itself.
-    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     return () => robots.remove();
   }, []);
 
+  useEffect(() => {
+    // The page comes later than its address, so the browser doesn't find the step of a link by itself.
+    const step = document.getElementById(hash.slice(1));
+    if (step) step.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [guide, hash]);
+
   return (
     <div className="mx-auto max-w-6xl">
-      <header className="flex items-center justify-between gap-4 pb-8">
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-8">
         <BrandLogo />
+        <nav aria-label="Guides" className="flex gap-1 rounded-lg border bg-white p-1 text-sm font-medium">
+          {GUIDES.map(({ path, name }) => (
+            <Link
+              key={path}
+              to={path}
+              aria-current={path === guide.path ? "page" : undefined}
+              className={cn(
+                "rounded-md px-3 py-1.5",
+                path === guide.path ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-green-50",
+              )}
+            >
+              {name}
+            </Link>
+          ))}
+        </nav>
         <Button asChild>
           <a href="/auth/login" target="_blank" rel="noreferrer">
             <ExternalLink />
@@ -116,40 +186,41 @@ const TestingGuide = () => {
 
       <div className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-12">
         <nav aria-label="Steps" className="hidden lg:block">
-          <ol className="sticky top-6 space-y-0.5 text-sm">
-            {STEPS.map(({ id, title }, index) => (
-              <li key={id}>
-                <a
-                  href={`#${id}`}
-                  className="flex gap-2 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-green-50 hover:text-green-700"
-                >
-                  <span className="w-5 shrink-0 text-right tabular-nums">{index + 1}</span>
-                  {title}
-                </a>
-              </li>
+          <div className="sticky top-6 max-h-[calc(100vh-3rem)] space-y-4 overflow-y-auto text-sm">
+            {guide.parts.map((part) => (
+              <div key={part.steps[0].id}>
+                {part.title && (
+                  <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-green-800">{part.title}</p>
+                )}
+                <ol className="space-y-0.5">
+                  {part.steps.map((step) => (
+                    <li key={step.id}>
+                      <a href={`#${step.id}`} className={NAV_LINK}>
+                        <span className="w-5 shrink-0 text-right tabular-nums">{numberOf(step)}</span>
+                        {step.title}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             ))}
-            <li>
-              <a
-                href="#wrong-ways"
-                className="flex gap-2 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-green-50 hover:text-green-700"
-              >
+            {guide.wrongWays && (
+              <a href="#wrong-ways" className={NAV_LINK}>
                 <span className="w-5 shrink-0" />
                 Try to Break It
               </a>
-            </li>
-          </ol>
+            )}
+          </div>
         </nav>
 
         <article className="min-w-0 space-y-10">
           <div className="space-y-6">
             <div className="space-y-2">
-              <h1 className="text-3xl font-semibold tracking-tight text-foreground">How to Test the App</h1>
-              <p className="text-muted-foreground">
-                From an empty app to the first hire, in about 30 minutes. Follow the red numbers.
-              </p>
+              <h1 className="text-3xl font-semibold tracking-tight text-foreground">{guide.title}</h1>
+              <p className="text-muted-foreground">{guide.intro}</p>
             </div>
             <ul className="grid gap-3 sm:grid-cols-3">
-              {NEEDS.map(({ icon: Icon, title, text }) => (
+              {guide.needs.map(({ icon: Icon, title, text }) => (
                 <li key={title} className="rounded-xl border bg-white p-4">
                   <Icon className="mb-3 size-5 text-green-600" aria-hidden />
                   <p className="font-medium text-foreground">{title}</p>
@@ -159,26 +230,22 @@ const TestingGuide = () => {
             </ul>
           </div>
 
-          {STEPS.map((step, index) => (
-            <StepSection key={step.id} step={step} number={index + 1} />
+          {steps.map((step) => (
+            <StepSection key={step.id} step={step} number={numberOf(step)} />
           ))}
 
-          <section id="wrong-ways" aria-labelledby="wrong-ways-title" className="scroll-mt-6 space-y-5 border-t pt-10">
-            <h2 id="wrong-ways-title" className="text-xl font-semibold text-foreground">
-              Try to Break It
-            </h2>
-            <ul className="divide-y rounded-xl border bg-white">
-              {WRONG_WAYS.map(({ attempt, answer }) => (
-                <li key={attempt} className="grid gap-1 p-4 text-sm sm:grid-cols-2 sm:gap-6">
-                  <span className="font-medium text-foreground">{attempt}</span>
-                  <span className="flex items-start gap-2 text-muted-foreground">
-                    <Check className="mt-0.5 size-4 shrink-0 text-green-600" aria-hidden />
-                    {answer}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {guide.wrongWays && (
+            <section
+              id="wrong-ways"
+              aria-labelledby="wrong-ways-title"
+              className="scroll-mt-6 space-y-5 border-t pt-10"
+            >
+              <h2 id="wrong-ways-title" className="text-xl font-semibold text-foreground">
+                Try to Break It
+              </h2>
+              <Cases cases={guide.wrongWays} />
+            </section>
+          )}
 
           <section aria-labelledby="report-title" className="space-y-5 border-t pt-10">
             <h2 id="report-title" className="text-xl font-semibold text-foreground">

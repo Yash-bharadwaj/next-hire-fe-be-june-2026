@@ -1,0 +1,570 @@
+import { KeyRound, ListChecks, Mail } from "lucide-react";
+import type { Guide, Step } from "@/config/testingGuide";
+
+/** Jobs as another system might send them. "kind" is the one field that the app can't link by itself. */
+const SAMPLE_JOBS = [
+  {
+    ref: "EXT-101",
+    role: "Warehouse Lead",
+    about: "Runs the night shift.",
+    employer: "Sunrise Foods",
+    city: "Chennai",
+    kind: "Full-time",
+    pay_from: 700000,
+    pay_to: 950000,
+    pay_currency: "INR",
+  },
+  {
+    ref: "EXT-102",
+    role: "Delivery Driver",
+    about: "Drives the morning tour.",
+    employer: "Sunrise Foods",
+    city: "Pune",
+    kind: "Contract",
+    pay_from: 300000,
+    pay_to: 400000,
+    pay_currency: "INR",
+  },
+];
+
+const SAMPLE_REQUEST = `curl -X POST https://api.example.com/v1/people \\
+  -H 'Authorization: Bearer YOUR_TOKEN' \\
+  -H 'Content-Type: application/json' \\
+  -d '{"first_name":"Nina","email":"nina@example.com"}'`;
+
+const PEOPLE: Step[] = [
+  {
+    id: "departments",
+    title: "Create Departments",
+    person: "Administrator",
+    pictures: [
+      {
+        image: "set-departments",
+        title: "The departments",
+        lead: "Press the wheel at the top right, then All Settings.",
+        points: ["Org Hierarchy", "Departments", "Create Department"],
+      },
+      {
+        image: "set-department",
+        title: "Creating a department",
+        points: ["Name", "The department above it, if there is one", "Create Department"],
+      },
+    ],
+    result: "The department is in the list, with the one above it under Part Of.",
+    cases: [
+      { attempt: "Create a second one with the same name", answer: "“There is already one named …”" },
+      { attempt: "Delete a department with people in it", answer: "It first asks where its people go" },
+    ],
+  },
+  {
+    id: "users",
+    title: "Add and Manage Users",
+    person: "Administrator",
+    hint: "Make up the addresses, such as tara@example.com. Copy the invitation link of each person to sign in as them.",
+    pictures: [
+      {
+        image: "set-user",
+        title: "Adding one person",
+        lead: "Open Users and press Add User.",
+        points: ["Role: what they may do", "Department", "Reports To: their manager", "Send Invitation"],
+      },
+      {
+        image: "set-import",
+        title: "Adding many people from a file",
+        lead: "In Users, press Import.",
+        points: ["Example File. Fill in your people", "Choose your file", "Add People"],
+      },
+      {
+        image: "set-users",
+        title: "Changing people",
+        points: [
+          "Users",
+          "Select several, and change their role, department or manager at once",
+          "Edit User",
+          "Deactivate",
+        ],
+      },
+      {
+        image: "set-deactivate",
+        title: "When somebody leaves",
+        points: ["Who goes on with their work", "Deactivate"],
+      },
+    ],
+    result: "Everyone is in the list with their role, department, manager and level.",
+    cases: [
+      {
+        attempt: "Add a Team Lead who reports to you, and a Recruiter who reports to the Team Lead",
+        answer: "Their levels are L1 and L2",
+      },
+      {
+        attempt: "Put a wrong email address in one line of the file",
+        answer: "It names the line, and adds nobody until the file is right",
+      },
+      {
+        attempt: "Press New Invitation for somebody who is still Invited, and open their old link",
+        answer: "“This Link Doesn't Work”",
+      },
+      {
+        attempt: "Deactivate a recruiter, and give their work to a colleague",
+        answer: "They are signed out and can't sign in. Their open jobs belong to the colleague",
+      },
+      { attempt: "Activate them again", answer: "They can sign in again" },
+    ],
+  },
+  {
+    id: "hierarchy",
+    title: "Move People in the Org Hierarchy",
+    person: "Administrator",
+    pictures: [
+      {
+        image: "set-chart",
+        title: "The chart",
+        points: ["Take somebody with the mouse", "Drop them on their manager"],
+      },
+      { image: "set-move", title: "It asks first", points: ["Move"] },
+    ],
+    result: "They stand below their manager, and their level has changed.",
+    cases: [
+      {
+        attempt: "Edit a Team Lead, and open Reports To",
+        answer: "The people in their own team aren't offered",
+      },
+      { attempt: "Choose a name in Find Someone", answer: "The chart goes to that person, with everyone above them" },
+      { attempt: "Choose a department at the top", answer: "Only its people stand out" },
+      {
+        attempt: "Sign in as the Team Lead, and open Jobs",
+        answer: "Their own jobs and those of the people below them. Nobody else's",
+      },
+    ],
+  },
+  {
+    id: "roles",
+    title: "Create a Role",
+    person: "Administrator",
+    hint: "The example is a Junior Recruiter, who does the same as a Recruiter but never sees pay.",
+    pictures: [
+      {
+        image: "set-roles",
+        title: "The roles",
+        points: ["Roles", "Create Role starts with nothing", "Copy starts with what this role has"],
+      },
+      { image: "set-role", title: "The role", points: ["Name", "Whose work they see"] },
+      {
+        image: "set-role-pay",
+        title: "What they may do",
+        lead: "Scroll down in the same window.",
+        points: ["Turn off View Rates and Margins", "View Reports goes off with it", "Create Role"],
+      },
+    ],
+    result: "The role is in the list. Give it to somebody with Edit User.",
+    cases: [
+      {
+        attempt: "Give it to a recruiter, sign in as them, and open a candidate",
+        answer: "No expected salary, and no Reports in the menu",
+      },
+      { attempt: "Delete a role that somebody has", answer: "It first asks which role they get instead" },
+      {
+        attempt: "Press Make Default on another role, and set it back afterwards",
+        answer: "The label Default moves. New companies that sign up get this role",
+      },
+    ],
+  },
+  {
+    id: "permissions",
+    title: "Check the Permissions",
+    person: "Administrator",
+    pictures: [
+      {
+        image: "set-permissions",
+        title: "Who may do what",
+        points: ["Permissions", "The menu of a role, to change it", "A line: this role may not do it"],
+      },
+      {
+        image: "set-interviewer",
+        title: "The same, seen by an interviewer",
+        lead: "Sign in as somebody with the role Interviewer.",
+        points: ["Only what the role allows is in the menu"],
+      },
+    ],
+    result: "The menu of each person matches the table.",
+    cases: [
+      {
+        attempt: "As the interviewer, open app.thenexthire.ai/dashboard/jobs",
+        answer: "“You don't have access to this page”",
+      },
+      { attempt: "As the interviewer, open Interviews", answer: "Only the interviews that they hold" },
+      {
+        attempt: "Turn on a permission for the role, and reload the page of the interviewer",
+        answer: "The new entry is in their menu",
+      },
+    ],
+  },
+  {
+    id: "companies",
+    title: "Let Another Company In",
+    person: "Administrator",
+    hint: "First sign up as a Company on the sign-in page, with the test address and +company1.",
+    pictures: [
+      {
+        image: "set-companies",
+        title: "The companies",
+        points: ["Companies", "A new company has no AI", "Edit"],
+      },
+      { image: "set-company", title: "Letting them use our AI", points: ["Allow Our AI Key", "Save"] },
+    ],
+    result: "The company is in the list with its owner.",
+    cases: [
+      {
+        attempt: "Sign in as the new company, and open Jobs",
+        answer: "The jobs of others aren't there",
+      },
+      {
+        attempt: "As the new company, open AI Models before you allow our key",
+        answer: "It asks for a key of their own",
+      },
+      { attempt: "Allow our key with 5 under Cost per Month", answer: "“Our key, up to $5”" },
+    ],
+  },
+];
+
+const EXTENSIBILITY: Step[] = [
+  {
+    id: "create-event",
+    title: "Create an Event",
+    person: "Administrator",
+    hint: "The example: when a candidate is shortlisted for a job in Hyderabad, create a task to call them.",
+    pictures: [
+      {
+        image: "set-events",
+        title: "Event Binding",
+        lead: "In Settings, open Extensibility.",
+        points: ["Event Binding", "Create Event", "Or start with a suggestion"],
+      },
+      {
+        image: "set-event-when",
+        title: "When and If",
+        points: [
+          "About: Submission",
+          "What Happens: Submission Shortlisted",
+          "Add Condition: Job: Location is Hyderabad. This part can stay empty",
+        ],
+      },
+      {
+        image: "set-event-then",
+        title: "Then",
+        lead: "Press Create a Task.",
+        points: ["What the task says", "Insert a detail: Candidate: First Name", "Save and Turn On"],
+      },
+      {
+        image: "set-event-task",
+        title: "It works by itself",
+        lead: "Now shortlist a candidate for a job in Hyderabad.",
+        points: ["Task Planner", "The task that the event made"],
+      },
+      {
+        image: "set-event-list",
+        title: "Your events",
+        points: ["On or off", "What it did", "Edit"],
+      },
+    ],
+    result: "The task is there, with the name of the candidate.",
+    cases: [
+      {
+        attempt: "Shortlist somebody for a job in another city",
+        answer: "No task. In Event Manager it says Conditions Not Met",
+      },
+      { attempt: "Turn the event off, and shortlist somebody in Hyderabad", answer: "No task" },
+      {
+        attempt: "Press Save and Run Now in any event",
+        answer: "It runs once with your newest record. Emails, tasks and notices go only to you",
+      },
+    ],
+  },
+  {
+    id: "event-ideas",
+    title: "Try More Events",
+    person: "Administrator",
+    hint: "An event can also ask before it does something. Use a candidate with the test address: emails only arrive there.",
+    pictures: [
+      {
+        image: "set-event-ask",
+        title: "An email that waits for you",
+        lead: "Create an event for Submission Rejected, with Send an Email.",
+        points: ["Ask me before it is done"],
+      },
+      {
+        image: "set-waiting",
+        title: "Where it waits",
+        lead: "Reject a candidate, then open Event Manager.",
+        points: ["Outputs", "Waits for Your Yes", "Open it by its number"],
+      },
+      { image: "set-approve", title: "Your decision", points: ["Approve: it goes out", "Reject: it never goes out"] },
+    ],
+    result: "The candidate gets the email after you approve it, not before.",
+    cases: [
+      {
+        attempt: "Submission Received → Send an Email to the candidate. Then apply as a candidate with the test address",
+        answer: "The email is in the test inbox",
+      },
+      {
+        attempt: "Candidate Hired → Change a Record: Job: Status becomes Closed. Then hire somebody",
+        answer: "The job is closed",
+      },
+      {
+        attempt: "Submission Status Changed → Notify a Person, with Wait First set to 1 minute",
+        answer: "It is in the Job Queue first, and under the bell a minute later",
+      },
+      {
+        attempt: "Offer Made → Create a Document. Make the template first, in “Create a Template”",
+        answer: "The letter is under Outputs, ready to print or download",
+      },
+      {
+        attempt: "Use the suggestion “Applications pile up unread”. Then add a candidate to a job",
+        answer: "An AI answer about the candidate under Outputs, and a notice under the bell",
+      },
+      {
+        attempt: "Use “A job goes cold and nobody notices”, and press Save and Run Now",
+        answer: "The notice comes at once, without waiting 7 days",
+      },
+    ],
+  },
+  {
+    id: "event-manager",
+    title: "See What Your Events Did",
+    person: "Administrator",
+    pictures: [
+      {
+        image: "set-activity",
+        title: "Everything that happened",
+        points: ["Event Manager", "The event ran", "The event had nothing to do"],
+      },
+      {
+        image: "set-simulator",
+        title: "Trying it without doing it",
+        points: ["Simulator", "What would happen", "What your events would do, and why"],
+      },
+      {
+        image: "set-connection",
+        title: "An address that doesn't exist",
+        lead: "To see an error, go to the bottom of Event Binding and press Add Connection.",
+        points: ["Name", "A made-up address", "Add Connection"],
+      },
+      {
+        image: "set-failed",
+        title: "What an error looks like",
+        lead: "Create an event for Offer Made with Send a Webhook to Payroll. Make an offer, then open Outputs.",
+        points: ["It tries again by itself", "Retry Now doesn't wait"],
+      },
+    ],
+    result: "Every event is in the list, with what it did or why it didn't.",
+    cases: [
+      { attempt: "Open a line in Activity by its number", answer: "What changed, who did it, and what came out" },
+      { attempt: "Open Job Queue while it tries again", answer: "The next try, with its time" },
+      { attempt: "Press Create Ticket on the error", answer: "A ticket that is filled in already" },
+      {
+        attempt: "In Triggers, add one for Job and Priority. Use it in an event, and change a priority",
+        answer: "The event runs",
+      },
+    ],
+  },
+  {
+    id: "mapping-in",
+    title: "Bring In Jobs with a Mapping",
+    person: "Administrator",
+    hint: "A mapping says which field of another system goes into which field here. These are two jobs to try it with.",
+    sample: { title: "Two jobs from another system", text: JSON.stringify(SAMPLE_JOBS, null, 2) },
+    pictures: [
+      {
+        image: "set-mapping-start",
+        title: "Mapping Builder",
+        points: ["Mapping Builder", "Create Mapping, once you have some", "Empty Incoming Mapping"],
+      },
+      { image: "set-mapping-data", title: "The data", points: ["Name", "Paste the two jobs", "Read Data"] },
+      {
+        image: "set-mapping-link",
+        title: "The links",
+        lead: "Most fields are linked already. One is still needed.",
+        points: ["Press kind", "Then press the field beside Job Type"],
+      },
+      { image: "set-mapping-save", title: "Saving", points: ["Save and Import 2 Records"] },
+      { image: "set-mapping-check", title: "The check", points: ["Two new jobs", "Import 2 Jobs"] },
+      {
+        image: "set-mapping-again",
+        title: "The same file, changed",
+        lead: "In Mapping Builder, press the import button of your mapping. This file has a new salary and a job without a title.",
+        points: ["Only this will be changed", "Nothing to do", "What is wrong"],
+      },
+    ],
+    result: "Both jobs are in Jobs, as drafts.",
+    cases: [
+      { attempt: "Import the same text again", answer: "“Here already” for both. Nothing is there twice" },
+      { attempt: "Change pay_to of the first job, and import", answer: "Only the salary of that job changes" },
+      { attempt: 'Empty a role, so that it says ""', answer: "“Title is needed”. The other job still comes in" },
+      { attempt: "Make pay_from higher than pay_to", answer: "“The maximum salary is below the minimum”" },
+      { attempt: "Delete the last bracket", answer: "“This isn't valid JSON”" },
+      { attempt: "Save without a link for Job Type", answer: "It says which link is missing" },
+    ],
+  },
+  {
+    id: "mapping-out",
+    title: "Send Data Out with a Mapping",
+    person: "Administrator",
+    pictures: [
+      {
+        image: "set-mapping-out",
+        title: "What another system gets",
+        lead: "Press Create Mapping, then New Employee for Payroll. Save it.",
+        points: ["Our field for their first_name", "Choose another one here"],
+      },
+    ],
+    result: "The mapping is in the list as Outgoing.",
+    cases: [
+      {
+        attempt: "Placement Created → Send a Webhook, with this mapping under What to Send. Then make an offer",
+        answer: "The output shows the data with the names of the other system, under Result",
+      },
+    ],
+  },
+];
+
+const TOOLS: Step[] = [
+  {
+    id: "templates",
+    title: "Create a Template",
+    person: "Administrator",
+    pictures: [
+      {
+        image: "set-templates",
+        title: "Communication Manager",
+        points: ["Communication Manager", "Create Template, once you have some", "Offer Letter"],
+      },
+      {
+        image: "set-template",
+        title: "Writing it",
+        points: ["Insert a detail, such as the job title", "The preview uses a real candidate", "Save"],
+      },
+      {
+        image: "set-document",
+        title: "The finished letter",
+        lead: "Create an event for Offer Made with Create a Document. Make an offer, then open Outputs.",
+        points: ["Result", "PDF. Print and HTML are beside it"],
+      },
+    ],
+    result: "The letter has the name of the candidate and of the job.",
+    cases: [
+      { attempt: "Change the text, and save", answer: "The next letter has the new text. The old one stays as it was" },
+      {
+        attempt: "Create an email from “Interview Invitation”, and press Save and Email Me",
+        answer: "It goes only to you",
+      },
+      { attempt: "Choose the template in an event with Send an Email", answer: "The email looks like the preview" },
+    ],
+  },
+  {
+    id: "integrations",
+    title: "Connect Another System",
+    person: "Administrator",
+    hint: "Slack, Teams, HubSpot, Twilio and Zapier need an account there. Anything with an API can be tried like this.",
+    sample: { title: "An example request", text: SAMPLE_REQUEST },
+    pictures: [
+      {
+        image: "set-integrations",
+        title: "Integrations",
+        points: ["Integrations", "Create Integration, for any system with an API", "Connect, for a known one"],
+      },
+      { image: "set-integration", title: "From an example", points: ["Paste the request", "Read Data"] },
+      {
+        image: "set-integration-read",
+        title: "What it filled in",
+        points: ["The address, the way to sign in and the fields", "Run tries it"],
+      },
+    ],
+    result: "The address, Access Token and both fields are filled in.",
+    cases: [
+      {
+        attempt: "Type any word as the Token, press Run, and Run again in the window",
+        answer: "“The receiver could not be reached”, because the address is made up. It shows what was sent",
+      },
+      {
+        attempt: "Connect Calendar Link, and add the address to your Google Calendar",
+        answer: "Your interviews are in that calendar. It can take a few hours",
+      },
+      {
+        attempt: "Connect Slack, and use it in an event",
+        answer: "The message is in the channel that you chose",
+      },
+    ],
+  },
+  {
+    id: "agents",
+    title: "Let an AI Agent Work",
+    person: "Administrator",
+    pictures: [
+      {
+        image: "set-agents",
+        title: "AI Workbench",
+        points: ["AI Workbench", "On or off", "Configure Agent: what it does and what it answers"],
+      },
+      {
+        image: "set-agent-answer",
+        title: "What it answered",
+        lead: "Turn on Candidate Matcher, and use the suggestion “Applications pile up unread” in Event Binding. Then add a candidate to a job, and open Outputs.",
+        points: ["Result"],
+      },
+    ],
+    result: "A score with reasons, what is missing, and questions to ask.",
+    cases: [
+      { attempt: "Turn the agent off while an event uses it", answer: "It says which event that is, and stays on" },
+      { attempt: "Open View on the agent after a few answers", answer: "How many, how fast, and what they cost" },
+    ],
+  },
+  {
+    id: "ai-models",
+    title: "Choose AI Models and Set Limits",
+    person: "Administrator",
+    pictures: [
+      {
+        image: "set-models",
+        title: "A model for each use",
+        points: ["AI Models", "Edit: another model, or off", "Try It: a made-up example"],
+      },
+      {
+        image: "set-limits",
+        title: "Limits",
+        lead: "Scroll down, and press Edit beside the limits.",
+        points: ["For the company", "For each person", "Save"],
+      },
+      { image: "set-usage", title: "What was used", points: ["Usage"] },
+    ],
+    result: "Try It shows an answer, with its time, tokens and cost.",
+    cases: [
+      {
+        attempt: "Set 1 token per day for each person, and press Try It. Remove the limit afterwards",
+        answer: "No answer. It says that the limit is reached, and who can raise it",
+      },
+      {
+        attempt: "Turn off Write Emails, and draft an email with AI in Email Center",
+        answer: "It says that this is off",
+      },
+      { attempt: "Open History", answer: "Who changed what, and when" },
+    ],
+  },
+];
+
+/** Everything under Settings: how to set it up, and what to try with it. */
+export const SETTINGS_GUIDE: Guide = {
+  path: "/testing/settings",
+  name: "Settings and Extensibility",
+  title: "How to Test the Settings",
+  intro: "How to set up each part, and what to try with it. Do them in any order.",
+  needs: [
+    { icon: KeyRound, title: "The Admin Login", text: "You got it together with this page" },
+    { icon: ListChecks, title: "One Hire First", text: "It gives you a recruiter, a client and a job" },
+    { icon: Mail, title: "The Test Email Address", text: "For everyone who has to get an email" },
+  ],
+  parts: [
+    { title: "People and Access", steps: PEOPLE },
+    { title: "Extensibility", steps: EXTENSIBILITY },
+    { title: "Templates, Integrations and AI", steps: TOOLS },
+  ],
+};
