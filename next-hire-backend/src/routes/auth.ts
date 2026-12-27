@@ -23,12 +23,13 @@ import {
 import { validate } from "../middleware/validation";
 import { avatarUpload } from "../middleware/upload";
 import { codeLimiter, emailSendLimiter, loginLimiter, passwordLimiter } from "../middleware/rateLimits";
+import { accountEmailValidation } from "../validators/emailValidator";
 
 const router = accessRouter();
 
 // Validation rules
 const signupValidation = [
-  body("email").isEmail().normalizeEmail().withMessage("Valid email is required"),
+  accountEmailValidation(),
   body("password").isLength({ min: 8 }).withMessage("Password must be at least 8 characters"),
   body("role").isIn(["candidate", "recruiter", "vendor"]).withMessage("Valid role is required"),
   body("first_name").optional().isString().trim().withMessage("First name must be a string"),
@@ -44,20 +45,17 @@ const signupValidation = [
 ];
 
 const verifyOTPValidation = [
-  body("email").isEmail().normalizeEmail().withMessage("Valid email is required"),
+  accountEmailValidation(),
   body("otp").isLength({ min: 6, max: 6 }).withMessage("OTP must be 6 digits"),
 ];
 
-const resendOTPValidation = [body("email").isEmail().normalizeEmail().withMessage("Valid email is required")];
+const resendOTPValidation = [accountEmailValidation()];
 
-const loginValidation = [
-  body("email").isEmail().normalizeEmail().withMessage("Valid email is required"),
-  body("password").notEmpty().withMessage("Password is required"),
-];
+const loginValidation = [accountEmailValidation(), body("password").notEmpty().withMessage("Password is required")];
 
 const refreshTokenValidation = [body("refreshToken").notEmpty().withMessage("Refresh token is required")];
 
-const forgotPasswordValidation = [body("email").isEmail().normalizeEmail().withMessage("Valid email is required")];
+const forgotPasswordValidation = [accountEmailValidation()];
 
 const resetPasswordValidation = [
   body("token").notEmpty().withMessage("Reset token is required"),
@@ -76,10 +74,7 @@ const joinValidation = [
   body("first_name").isString().trim().isLength({ min: 1, max: 60 }).withMessage("First name is required"),
   body("last_name").isString().trim().isLength({ min: 1, max: 60 }).withMessage("Last name is required"),
 ];
-const setUpValidation = [
-  ...joinValidation,
-  body("email").isEmail().normalizeEmail().withMessage("Valid email is required"),
-];
+const setUpValidation = [...joinValidation, accountEmailValidation()];
 
 // Routes
 router.post("/signup", "account.enter", signupValidation, validate, signup);

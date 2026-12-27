@@ -14,6 +14,7 @@ import {
   deleteCandidate,
 } from "../controllers/vendorController";
 import { validate } from "../middleware/validation";
+import { accountEmailValidation } from "../validators/emailValidator";
 import { currencyValidation, phoneValidation } from "../validators/phoneValidator";
 
 const router = accessRouter();
@@ -76,7 +77,7 @@ const getSubmissionsValidation = [
 const submissionStatusValidation = [param("submissionId").isUUID().withMessage("Valid submission ID is required")];
 
 const createCandidateValidation = [
-  body("email").isEmail().normalizeEmail().withMessage("Valid email is required"),
+  accountEmailValidation(),
   body("first_name")
     .notEmpty()
     .isLength({ max: 100 })

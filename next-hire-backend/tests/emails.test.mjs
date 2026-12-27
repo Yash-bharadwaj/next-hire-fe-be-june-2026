@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, test } from "node:test";
-import { startMailServer, startServer } from "./helpers.mjs";
+import { PASSWORD, startMailServer, startServer, TEST_OTP } from "./helpers.mjs";
 
 /** Stands in for Gemini. */
 const asked = [];
@@ -157,4 +157,29 @@ test("interview emails are listed, and a candidate can stop what people write in
   assert.equal((await send()).status, 409);
   await runSql("UPDATE candidates SET stopped_emails_at = NULL WHERE id = ?", [about.candidate_id]);
   assert.deepEqual([(await send()).status, (await send()).status, (await send()).status], [201, 201, 429]);
+});
+
+test("one inbox can have several accounts, and the code goes to the address as it was written", async () => {
+  mails.length = 0;
+  const profile = { password: PASSWORD, first_name: "Sam", last_name: "Lee", company_name: "Supply Co" };
+  const people = [
+    ["candidate", "Sam.Lee+one@gmail.com"],
+    ["vendor", "sam.lee+two@gmail.com"],
+    ["candidate", "sam.lee@gmail.com"],
+  ];
+  for (const [index, [role, email]] of people.entries()) {
+    const { signupToken } = await get(null, "/auth/signup", { json: { email, role, ...profile } });
+    assert.match(mails[index], new RegExp(`^To: ${email.toLowerCase().replaceAll(/[.+]/g, "\\$&")}\r?$`, "m"));
+    await get(null, "/auth/verify-otp", { json: { email, otp: TEST_OTP, signupToken } });
+  }
+  for (const [role, email] of people) {
+    // Capitals make no difference, all the rest does.
+    const { user } = await get(null, "/auth/login", { json: { email: email.toUpperCase(), password: PASSWORD } });
+    assert.deepEqual([user.role, user.email], [role, email.toLowerCase()]);
+    assert.equal((await call(null, "/auth/signup", { json: { email, role, ...profile } })).status, 409);
+  }
+  assert.equal(
+    (await call(null, "/auth/login", { json: { email: "samlee@gmail.com", password: PASSWORD } })).status,
+    401,
+  );
 });

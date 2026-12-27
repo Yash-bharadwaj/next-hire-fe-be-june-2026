@@ -1,5 +1,4 @@
 import type { Request } from "express";
-import { normalizeEmail } from "validator";
 import { candidateOfLink } from "../automations/stopEmails";
 import { hashOf } from "../automations/secrets";
 import { DATABASES, inDatabase, type DatabaseName } from "../config/database";
@@ -29,8 +28,8 @@ const whereFound = async (look: () => Promise<unknown>): Promise<DatabaseName> =
  * that a recruiter adds get an account that nobody has used yet.
  */
 const databaseOfAddress = async (address: unknown): Promise<DatabaseName> => {
-  // Written the same way as in the account, see the validation in routes/auth.ts.
-  const email = typeof address === "string" && normalizeEmail(address);
+  // Written the same way as in the account, see accountEmailValidation.
+  const email = typeof address === "string" && address.toLowerCase();
   if (!email) return "live";
   if (isDemoLogin(email)) return "demo";
   return whereFound(async () => {

@@ -21,6 +21,7 @@ import {
   sendNewInvitation,
 } from "../controllers/teamController";
 import { validate } from "../middleware/validate";
+import { accountEmailValidation } from "../validators/emailValidator";
 import { isPhoneNumber } from "../validators/phoneValidator";
 
 const MAX_IMPORT = 500;
@@ -43,8 +44,7 @@ const needed = (field: string, label: string, max: number) =>
     .withMessage(`${label} is required`)
     .isLength({ max })
     .withMessage(`${label} can have up to ${max} characters`);
-/** The same way as when signing in, or the address wouldn't be found there. */
-const address = (field: string) => body(field).isEmail().withMessage("Enter a valid email address").normalizeEmail();
+const address = (field: string) => accountEmailValidation(field, "Enter a valid email address");
 const phone = () =>
   body("phone")
     .customSanitizer((value) => (value === "" ? null : value))
@@ -88,10 +88,10 @@ team.post(
   [
     body("rows").isArray({ min: 1, max: MAX_IMPORT }).withMessage(`A file can hold up to ${MAX_IMPORT} people`),
     // What is wrong with a line is told per line, by importPeople.
-    body("rows.*.email").normalizeEmail(),
+    body("rows.*.email").toLowerCase(),
     body("rows.*.manager_email")
       .if((value: unknown) => !!value)
-      .normalizeEmail(),
+      .toLowerCase(),
     body("is_trial").optional().isBoolean(),
   ],
   validate,

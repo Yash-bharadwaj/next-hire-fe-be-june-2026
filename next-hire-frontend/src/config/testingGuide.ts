@@ -106,7 +106,7 @@ export const STEPS: Step[] = [
     id: "apply",
     title: "Apply as a Candidate",
     person: "Candidate",
-    hint: "You need an email address that was confirmed for this test. No other address gets the code yet. If you have none, go to the next step.",
+    hint: "Take the test address you got, and put a + and a word of your own before the @, such as +candidate1. All codes arrive in that one inbox.",
     pictures: [
       {
         image: "candidate-start",
@@ -117,7 +117,7 @@ export const STEPS: Step[] = [
       {
         image: "candidate-details",
         title: "Signing up as a candidate",
-        points: ["Name", "Your confirmed email address", "Agree to the terms", "Create Account"],
+        points: ["Name", "The test address, with your own word after the +", "Agree to the terms", "Create Account"],
       },
       { image: "code", title: "The code", points: ["The 6 digits from the email", "Verify Email"] },
       { image: "find-jobs", title: "The open jobs", points: ["Find Jobs", "Apply"] },
@@ -238,7 +238,7 @@ export const STEPS: Step[] = [
     id: "vendor",
     title: "Try It as a Vendor",
     person: "Vendor",
-    hint: "On the sign-in page, press Vendor. The code goes to a confirmed email address, as for candidates.",
+    hint: "On the sign-in page, press Vendor. Use the test address again, with another word, such as +vendor1.",
     pictures: [
       {
         image: "vendor",

@@ -22,7 +22,7 @@ const PERSON_TONES: Record<Step["person"], Tone> = {
 const NEEDS = [
   { icon: KeyRound, title: "The Admin Login", text: "You got it together with this page" },
   { icon: PanelsTopLeft, title: "Two Browser Windows", text: "A normal and a private one, one person in each" },
-  { icon: Mail, title: "A Confirmed Email Address", text: "Only to sign up as a candidate or vendor" },
+  { icon: Mail, title: "The Test Email Address", text: "You got it together with this page" },
 ];
 
 /** The number of an arrow, as it looks in the pictures. */

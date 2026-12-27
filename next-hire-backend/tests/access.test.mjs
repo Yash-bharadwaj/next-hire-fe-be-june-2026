@@ -24,6 +24,16 @@ test("signing up can't remove or take over a candidate a vendor added", async ()
   assert.deepEqual(await pool(), [added.candidate_id]);
 });
 
+test("a candidate that a recruiter added gets into that profile, also with a dot in the address", async () => {
+  const email = "Ann.Lee+work@gmail.com";
+  const { candidate: added } = await get(recruiter, "/candidate-search", {
+    json: { email, first_name: "Ann", last_name: "Lee" },
+  });
+  await get(null, "/auth/login-otp/request", { json: { email } });
+  const { accessToken } = await get(null, "/auth/login-otp/verify", { json: { email, otp: TEST_OTP } });
+  assert.equal((await get(accessToken, "/auth/me")).profile.id, added.id);
+});
+
 test("nobody can slip their own password into someone else's sign-up", async () => {
   const email = "owner@example.com";
   const verify = (signupToken) => call(null, "/auth/verify-otp", { json: { email, otp: TEST_OTP, signupToken } });
