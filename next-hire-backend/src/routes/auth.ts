@@ -18,6 +18,7 @@ import {
   joinTeam,
   checkSetup,
   setUp,
+  openDemo,
 } from "../controllers/authController";
 import { validate } from "../middleware/validation";
 import { avatarUpload } from "../middleware/upload";
@@ -87,15 +88,16 @@ router.post("/resend-otp", "account.enter", emailSendLimiter, resendOTPValidatio
 router.post("/login", "account.enter", loginLimiter, loginValidation, validate, login);
 router.post("/login-otp/request", "account.enter", emailSendLimiter, resendOTPValidation, validate, requestLoginOTP);
 router.post("/login-otp/verify", "account.enter", codeLimiter, verifyOTPValidation, validate, loginWithOTP);
-router.post("/invitation", "account.enter", loginLimiter, keyValidation, validate, getInvitation);
-router.post("/invitation/accept", "account.enter", loginLimiter, joinValidation, validate, joinTeam);
+router.post("/invitation", "account.join", loginLimiter, keyValidation, validate, getInvitation);
+router.post("/invitation/accept", "account.join", loginLimiter, joinValidation, validate, joinTeam);
 router.post("/set-up/check", "account.setUp", loginLimiter, keyValidation, validate, checkSetup);
 router.post("/set-up", "account.setUp", loginLimiter, setUpValidation, validate, setUp);
-router.post("/refresh-token", "account.enter", refreshTokenValidation, validate, refreshToken);
+router.post("/refresh-token", "account.stay", refreshTokenValidation, validate, refreshToken);
 router.post("/forgot-password", "account.enter", emailSendLimiter, forgotPasswordValidation, validate, forgotPassword);
-router.post("/reset-password", "account.enter", loginLimiter, resetPasswordValidation, validate, resetPassword);
+router.post("/reset-password", "account.resetPassword", loginLimiter, resetPasswordValidation, validate, resetPassword);
 router.post("/change-password", "account.own", passwordLimiter, changePasswordValidation, validate, changePassword);
 router.post("/logout", "account.own", logout);
+router.post("/demo", "demo.open", openDemo);
 router.get("/me", "account.own", getCurrentUserProfile);
 router.post("/me/avatar", "account.own", avatarUpload.single("avatar"), uploadAvatar);
 

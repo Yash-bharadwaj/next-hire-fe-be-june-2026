@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { QueryTypes, type Includeable } from "sequelize";
+import { perDatabase } from "../config/database";
 import {
   Candidate,
   CandidateSkill,
@@ -144,15 +145,16 @@ const resting = new Map<string, number>();
 /** For a company that has just changed something, which can have solved the problem. */
 export const stopResting = (companyId: string) => resting.delete(companyId);
 
-let preparing: Promise<void> | undefined;
+const round = perDatabase((): { preparing?: Promise<void> } => ({}));
 
 /**
  * Prepares what is missing for every company that searches with AI. It pays for
  * that itself. Whoever comes while it is under way waits for the same round.
  */
 export const prepareDue = (): Promise<void> => {
-  preparing ??= prepareAll().finally(() => (preparing = undefined));
-  return preparing;
+  const current = round();
+  current.preparing ??= prepareAll().finally(() => (current.preparing = undefined));
+  return current.preparing;
 };
 
 const prepareAll = async () => {

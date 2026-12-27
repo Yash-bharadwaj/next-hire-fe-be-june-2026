@@ -16,11 +16,8 @@ import {
   sequelize,
 } from "../models";
 import { createError } from "../middleware/errorHandler";
+import { USE_FIELDS, usesAccount } from "./accounts/usesAccount";
 import { deleteStoredDocument } from "./storageService";
-
-/** Has signed in, or confirmed the email later on. One a recruiter adds counts as confirmed from the start. */
-const usesAccount = ({ last_login_at, email_verified_at, created_at }: User) =>
-  !!last_login_at || (!!email_verified_at && email_verified_at.getTime() - created_at!.getTime() > 60_000);
 
 /**
  * Refuses for someone who uses the account themselves or has applied to a job.
@@ -29,9 +26,7 @@ const usesAccount = ({ last_login_at, email_verified_at, created_at }: User) =>
 export const deleteCandidateRecords = async (candidate: Candidate): Promise<void> => {
   const ofCandidate = { candidate_id: candidate.id };
   const [user, resumes, submissions] = await Promise.all([
-    User.findByPk(candidate.user_id, {
-      attributes: ["profile_image_url", "last_login_at", "email_verified_at", "created_at"],
-    }),
+    User.findByPk(candidate.user_id, { attributes: ["profile_image_url", ...USE_FIELDS] }),
     CandidateResume.findAll({ where: ofCandidate, attributes: ["file_url"] }),
     Submission.count({ where: ofCandidate }),
   ]);

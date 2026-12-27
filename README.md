@@ -11,7 +11,8 @@ A recruitment platform for recruiters, candidates and vendors.
 ## Run it on your computer
 
 You need Node.js 22 (`.nvmrc`). Nothing else: without other settings, the API
-keeps its data in the file `next-hire-backend/database.sqlite`.
+keeps its data in two files in `next-hire-backend/`: `database.sqlite` for the demo logins and `database-live.sqlite` for
+everyone who signs up.
 
 ```bash
 cd next-hire-backend

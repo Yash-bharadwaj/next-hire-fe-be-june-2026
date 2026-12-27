@@ -68,6 +68,8 @@ export const startServer = async (settings = {}) => {
     NODE_ENV: "test",
     PORT: String(port),
     SQLITE_FILE: databaseFile,
+    // Most tests let the demo accounts and new ones work together. See databases.test.mjs for the two databases.
+    ONE_DATABASE: "true",
     UPLOADS_DIR: join(folder, "uploads"),
     DB_HOST: "",
     ...postgres,
@@ -86,31 +88,48 @@ export const startServer = async (settings = {}) => {
     ...settings,
   };
   execFileSync(process.execPath, [TS_NODE, "-T", "src/scripts/seedDemoData.ts"], { cwd: root, env, stdio: "pipe" });
-  const server = spawn(process.execPath, [TS_NODE, "-T", "src/server.ts"], {
-    cwd: root,
-    env,
-    stdio: ["ignore", "pipe", "ignore"],
-  });
+
+  const origin = `http://localhost:${port}`;
+  let server;
   let log = "";
-  server.stdout.on("data", (part) => (log += part));
-  after(async () => {
+  const start = async () => {
+    const starting = spawn(process.execPath, [TS_NODE, "-T", "src/server.ts"], {
+      cwd: root,
+      env,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    server = starting;
+    starting.stdout.on("data", (part) => (log += part));
+    for (let attempt = 0; ; attempt++) {
+      const up = await fetch(`${origin}/health`).then(
+        (reply) => reply.ok,
+        () => false,
+      );
+      if (up) break;
+      assert(attempt < 100 && starting.exitCode === null, "the server did not start");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  };
+  const stop = async () => {
     const stopped = new Promise((resolve) => server.once("exit", resolve));
     // A server that ended before has nothing left to wait for.
     if (server.exitCode === null && server.kill()) await stopped;
+  };
+  /** Starts it again on the same data, with other settings, as an update does. */
+  const restart = async (changed = {}) => {
+    await stop();
+    Object.assign(env, changed);
+    await start();
+  };
+  after(async () => {
+    await stop();
     rmSync(folder, { recursive: true, force: true });
-    if (postgres) await runOnPostgres("postgres", `DROP DATABASE ${postgres.DB_NAME} WITH (FORCE)`);
+    if (!postgres) return;
+    for (const name of [postgres.DB_NAME, `${postgres.DB_NAME}_live`]) {
+      await runOnPostgres("postgres", `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    }
   });
-
-  const origin = `http://localhost:${port}`;
-  for (let attempt = 0; ; attempt++) {
-    const up = await fetch(`${origin}/health`).then(
-      (reply) => reply.ok,
-      () => false,
-    );
-    if (up) break;
-    assert(attempt < 100 && server.exitCode === null, "the server did not start");
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
+  await start();
 
   /** Sends a request as the owner of `token` (null: nobody) and gives back the status and the answer. */
   const call = async (token, path, { method, json, form } = {}) => {
@@ -139,25 +158,28 @@ export const startServer = async (settings = {}) => {
     return reply.body.data;
   };
 
-  /** Changes the database directly, for what no route can do yet, such as suspending someone. */
-  const runSql = (sql, values = []) => {
+  /**
+   * Changes the database directly, for what no route can do yet, such as suspending someone.
+   * With `live` it is the one that new accounts are in, when there are two.
+   */
+  const runSql = (sql, values = [], { live = false } = {}) => {
     if (postgres) {
       let position = 0;
       return runOnPostgres(
-        postgres.DB_NAME,
+        live ? `${postgres.DB_NAME}_live` : postgres.DB_NAME,
         sql.replace(/\?/g, () => `$${++position}`),
         values,
       );
     }
     return new Promise((resolve, reject) => {
-      const database = new sqlite3.Database(databaseFile);
+      const database = new sqlite3.Database(live ? databaseFile.replace(".sqlite", "-live.sqlite") : databaseFile);
+      database.configure("busyTimeout", 5_000);
       database.all(sql, values, (error, rows) => database.close(() => (error ? reject(error) : resolve(rows))));
     });
   };
 
   /** A new account with its email confirmed, linked to nothing yet. */
-  const newAccount = async (role) => {
-    const email = `${role}${randomUUID()}@example.com`;
+  const newAccount = async (role, email = `${role}${randomUUID()}@example.com`) => {
     const profile = { first_name: "New", last_name: "Person", company_name: "New Co" };
     const { signupToken } = await get(null, "/auth/signup", { json: { email, password: PASSWORD, role, ...profile } });
     const { accessToken, refreshToken, user } = await get(null, "/auth/verify-otp", {
@@ -177,7 +199,20 @@ export const startServer = async (settings = {}) => {
       runs.filter(({ automation }) => automation.id === automationId).map((run) => ({ ...run, event })),
     );
   };
-  return { origin, log: () => log, call, get, login, newAccount, runSql, runsOf, recruiter, candidate, vendor };
+  return {
+    origin,
+    log: () => log,
+    restart,
+    call,
+    get,
+    login,
+    newAccount,
+    runSql,
+    runsOf,
+    recruiter,
+    candidate,
+    vendor,
+  };
 };
 
 /** A mail server that keeps what it gets, and the settings with which the app uses it. */

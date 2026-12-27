@@ -1,5 +1,5 @@
 import { RequestHandler, Router } from "express";
-import { requireAccess } from "../middleware/auth";
+import { inTheirName, requireAccess } from "../middleware/auth";
 import type { RuleName } from "./rules";
 
 type AddRoute = (path: string, rule: RuleName, ...handlers: (RequestHandler | RequestHandler[])[]) => void;
@@ -24,7 +24,7 @@ export const accessRouter = () => {
     (method: "get" | "post" | "put" | "patch" | "delete"): AddRoute =>
     (path, rule, ...handlers) => {
       defined.push({ method: method.toUpperCase(), path, rule });
-      routes[method](path, requireAccess(rule), ...handlers.flat());
+      routes[method](path, requireAccess(rule), ...handlers.flat().map(inTheirName));
     };
   return {
     routes,

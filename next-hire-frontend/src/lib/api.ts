@@ -2,6 +2,7 @@ import axios, { AxiosRequestConfig, InternalAxiosRequestConfig, AxiosInstance, A
 import { getErrorStatus } from "@/lib/errors";
 import { signInUrl } from "@/lib/signIn";
 import { queryClient } from "@/lib/queryClient";
+import { endSession, saveTokens, storedRefreshToken, storedToken } from "@/lib/session";
 
 // API Configuration
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001";
@@ -23,7 +24,7 @@ const api: AxiosInstance = axios.create({
 // Request interceptor to add auth token
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("token");
+    const token = storedToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -100,27 +101,26 @@ api.interceptors.response.use(
 
       let accessToken: string;
       try {
-        const storedRefreshToken = localStorage.getItem("refreshToken");
-        if (!storedRefreshToken)
-          throw new AxiosError("No refresh token", undefined, undefined, undefined, error.response);
+        const refreshToken = storedRefreshToken();
+        if (!refreshToken) throw new AxiosError("No refresh token", undefined, undefined, undefined, error.response);
 
         // Use a raw axios call — not the intercepted `api` instance — to avoid loops
         const response = await axios.post(`${API_BASE_URL}/api/${API_VERSION}/auth/refresh-token`, {
-          refreshToken: storedRefreshToken,
+          refreshToken,
         });
 
         // Backend returns { accessToken, refreshToken } (not { token })
         accessToken = response.data.data.accessToken;
-        localStorage.setItem("token", accessToken);
-        if (response.data.data.refreshToken) localStorage.setItem("refreshToken", response.data.data.refreshToken);
+        // Meanwhile another tab can have gone on as somebody else.
+        if (storedRefreshToken() === refreshToken) {
+          saveTokens({ token: accessToken, refreshToken: response.data.data.refreshToken ?? refreshToken });
+        }
         processQueue(null, accessToken);
       } catch (refreshError) {
         processQueue(refreshError, null);
         // Only a refused sign-in has ended. A server that restarts or a lost connection comes back.
         if (isRefused(refreshError)) {
-          localStorage.removeItem("token");
-          localStorage.removeItem("refreshToken");
-          localStorage.removeItem("user");
+          endSession();
           const { pathname, search } = window.location;
           window.location.href = `${signInUrl(pathname + search)}&signed-out`;
         }

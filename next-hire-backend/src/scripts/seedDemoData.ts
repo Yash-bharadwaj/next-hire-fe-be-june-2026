@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import bcrypt from "bcrypt";
+import { inDatabase } from "../config/database";
 import { User, Candidate, Recruiter, Vendor, Job, Submission, Interview, Placement, TeamRole } from "../models";
 import { runMigrations } from "../migrations";
 import { hostCompany } from "../services/companies";
@@ -166,7 +167,7 @@ async function main() {
   logger.info(`Placement: ${placement.placement_id}`);
 }
 
-main()
+inDatabase("demo", main)
   .then(() => {
     logger.info("Demo data ready. Default password: Password@123");
     process.exit(0);

@@ -18,7 +18,9 @@ const { call, get, login, newAccount, runSql, recruiter, candidate, vendor } = a
 });
 
 const [colleague, interviewer, stranger, otherCandidate, otherVendor, admin, boss] = await Promise.all(
-  ["recruiter", "recruiter", "recruiter", "candidate", "vendor", "recruiter", "recruiter"].map(newAccount),
+  ["recruiter", "recruiter", "recruiter", "candidate", "vendor", "recruiter", "recruiter"].map((role) =>
+    newAccount(role),
+  ),
 );
 await runSql("UPDATE users SET role = 'admin' WHERE id = ?", [admin.user.id]);
 
@@ -205,7 +207,8 @@ const EXPECTED = [
   ],
   [
     "boss",
-    `GET /companies
+    `POST /auth/demo
+     GET /companies
      PUT /companies/:id
      POST /companies/:id/people
      POST /team

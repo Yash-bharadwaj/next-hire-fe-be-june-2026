@@ -206,8 +206,8 @@ export const PERMISSIONS: Record<PermissionKey, Permission> = {
   "companies.manage": {
     group: "Administration",
     label: "Manage Companies",
-    description: "See which companies use the app, who owns them and whether they may use our AI key",
-    rules: ["company.manage"],
+    description: "See which companies use the app and whether they may use our AI key, and open the demo data",
+    rules: ["company.manage", "demo.open"],
   },
 };
 

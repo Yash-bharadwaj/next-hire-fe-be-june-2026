@@ -1,7 +1,18 @@
 import { useAccess } from "@/hooks/useAccess";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
-import { User, ChevronDown, Settings, Bot, MoreHorizontal, FileText, Home, LogOut } from "lucide-react";
+import {
+  User,
+  ChevronDown,
+  Database,
+  Settings,
+  Bot,
+  MoreHorizontal,
+  FileText,
+  Home,
+  LogOut,
+  Undo2,
+} from "lucide-react";
 import { IconButton } from "@/components/shared/IconButton";
 import { MayaChatbot } from "@/components/MayaChatbot";
 import { Button } from "@/components/ui/button";
@@ -17,12 +28,13 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/api";
 import { capitalize } from "@/lib/format";
+import { hasOwnSession } from "@/lib/session";
 
 export function TopNavbar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout, user } = useAuth();
-  const { mayOpen } = useAccess();
+  const { logout, openDemo, leaveDemo, user } = useAuth();
+  const { may, mayOpen } = useAccess();
   const isSettingsPage =
     location.pathname.startsWith("/dashboard/settings") ||
     location.pathname === "/dashboard/org-hierarchy" ||
@@ -45,6 +57,12 @@ export function TopNavbar() {
 
       {/* Right side */}
       <div className="flex items-center gap-1 sm:gap-2">
+        {user?.is_demo && (
+          <ToneBadge tone="yellow" className="hidden sm:inline-flex">
+            Demo Data
+          </ToneBadge>
+        )}
+
         {/* Home Button - Show only on settings page */}
         {isSettingsPage && <IconButton label="Home" icon={Home} size="icon" onClick={() => navigate("/dashboard")} />}
 
@@ -120,6 +138,28 @@ export function TopNavbar() {
                   <span>MyAccount</span>
                 </button>
               </DropdownMenuItem>
+              {may("demo.open") && user?.has_demo && !user.is_demo && (
+                <DropdownMenuItem className="p-0 hover:bg-green-50 focus:bg-green-50">
+                  <button
+                    className="w-full flex items-center gap-3 px-4 py-3 text-foreground/80 hover:text-green-700"
+                    onClick={openDemo}
+                  >
+                    <Database className="size-5 text-green-600" />
+                    <span>Open Demo Data</span>
+                  </button>
+                </DropdownMenuItem>
+              )}
+              {user?.is_demo && hasOwnSession() && (
+                <DropdownMenuItem className="p-0 hover:bg-green-50 focus:bg-green-50">
+                  <button
+                    className="w-full flex items-center gap-3 px-4 py-3 text-foreground/80 hover:text-green-700"
+                    onClick={leaveDemo}
+                  >
+                    <Undo2 className="size-5 text-green-600" />
+                    <span>Back to Your Data</span>
+                  </button>
+                </DropdownMenuItem>
+              )}
             </div>
 
             {/* Logout Button */}

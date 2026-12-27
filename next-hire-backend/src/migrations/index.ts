@@ -1,4 +1,5 @@
 import { DataTypes, ModelAttributeColumnOptions, QueryTypes } from "sequelize";
+import { createMissingDatabase, DATABASES, inDatabase } from "../config/database";
 import { applyAssociations, sequelize } from "../models";
 import { logger } from "../utils/logger";
 import { baseline } from "./0001-baseline";
@@ -30,9 +31,11 @@ import { companies } from "./0026-companies";
 import { searchVectors } from "./0027-search-vectors";
 import { fastSearch } from "./0028-fast-search";
 import { commissionAmounts } from "./0029-commission-amounts";
+import { liveAccounts } from "./0030-live-accounts";
 
 /**
- * Database changes, each applied once per database and in this order.
+ * Database changes, each applied once per database and in this order. There are
+ * two databases (see config/database.ts), and each gets every change.
  *
  * To change the database: add a file here with the next number, then add it to
  * the end of the list. Never edit or reorder one that has already been deployed.
@@ -81,6 +84,7 @@ const migrations: Migration[] = [
   searchVectors,
   fastSearch,
   commissionAmounts,
+  liveAccounts,
 ];
 
 const TABLE = "schema_migrations";
@@ -118,7 +122,7 @@ const applyPending = async () => {
   }
 };
 
-/** Applies every change this database doesn't have yet. Throws if one fails. */
+/** Applies every change the chosen database doesn't have yet. Throws if one fails. */
 export const runMigrations = async () => {
   applyAssociations();
   if (sequelize.getDialect() !== "postgres") return applyPending();
@@ -147,4 +151,20 @@ export const findMissingColumns = async (): Promise<string[]> => {
     }
   }
   return missing;
+};
+
+/**
+ * Brings every database up to date, and does `also` for each. The demo data
+ * goes first, because the live database takes its first accounts from there.
+ */
+export const prepareDatabases = async (also: () => Promise<unknown>) => {
+  await createMissingDatabase();
+  for (const database of [...DATABASES].reverse()) {
+    await inDatabase(database, async () => {
+      await sequelize.authenticate();
+      logger.info(`Connected to the ${database} database`);
+      await runMigrations();
+      await also();
+    });
+  }
 };

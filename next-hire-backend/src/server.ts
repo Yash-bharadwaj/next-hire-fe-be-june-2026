@@ -8,7 +8,7 @@ import compression from "compression";
 import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 
-import { sequelize } from "./models";
+import { closeDatabases, inDatabase } from "./config/database";
 import { appOrigins, isAppOrigin } from "./utils/appUrl";
 import { loggedUrl } from "./utils/loggedUrl";
 import { logger } from "./utils/logger";
@@ -17,7 +17,7 @@ import { notFoundHandler } from "./middleware/notFoundHandler";
 import { apiLimiter } from "./middleware/rateLimits";
 import { isValidLocalLink } from "./services/storageService";
 import { assertJwtConfig } from "./utils/jwt";
-import { findMissingColumns, runMigrations } from "./migrations";
+import { findMissingColumns, prepareDatabases } from "./migrations";
 import { renewSecrets } from "./automations/renewSecrets";
 import { startEngine, stopEngine } from "./automations/engine";
 import { startRecording } from "./automations/recorder";
@@ -118,25 +118,24 @@ Object.entries(API).forEach(([path, { routes }]) => app.use(`/api/${API_VERSION}
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-// Database connection and server start
+// Databases and server start
 const startServer = async () => {
   try {
     assertJwtConfig();
-    await sequelize.authenticate();
-    logger.info("Database connection has been established successfully.");
 
     // Stops the start if a change fails: a deployment then keeps the previous
     // version running instead of serving errors from a half-updated database.
-    await runMigrations();
-    if (process.env.NODE_ENV !== "production") {
-      const missing = await findMissingColumns();
-      if (missing.length) {
-        logger.error(`Columns without a migration (see src/migrations/index.ts): ${missing.join(", ")}`);
+    await prepareDatabases(async () => {
+      if (process.env.NODE_ENV !== "production") {
+        const missing = await findMissingColumns();
+        if (missing.length) {
+          logger.error(`Columns without a migration (see src/migrations/index.ts): ${missing.join(", ")}`);
+        }
       }
-    }
+      await renewSecrets();
+    });
 
-    await renewSecrets();
-    await logSetupLink();
+    await inDatabase("live", logSetupLink);
     startRecording();
     startFollowingInterviews();
     startEngine();
@@ -171,7 +170,7 @@ process.on("SIGTERM", async () => {
   // Whatever is still busy by then is picked up after the restart.
   setTimeout(() => process.exit(0), 10_000).unref();
   stopEngine();
-  await sequelize.close();
+  await closeDatabases();
   process.exit(0);
 });
 

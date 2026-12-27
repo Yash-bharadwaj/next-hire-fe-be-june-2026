@@ -101,13 +101,18 @@ export const senderOf = () => ({
 /** Where an email to someone really goes. */
 export const inboxOf = (address: string) => TEST_INBOX || address;
 
-/**
- * Addresses nobody reads: the accounts of the demo data, at a domain that belongs to somebody else, and the
- * names that are kept free for examples (RFC 2606). Sending there would only bounce, and count against us.
- */
-const NO_MAILBOX = /_demo@next-hire\.com$|[@.]example\.(com|net|org)$|\.(example|invalid|test|localhost)$/i;
+/** The logins of the demo data, at a domain that belongs to somebody else. */
+const DEMO_LOGIN = /_demo@next-hire\.com$/i;
+/** Names that are kept free for examples (RFC 2606). */
+const EXAMPLE = /[@.]example\.(com|net|org)$|\.(example|invalid|test|localhost)$/i;
 
-export const isDemoAddress = (address: string) => process.env.NODE_ENV === "production" && NO_MAILBOX.test(address);
+export const isDemoLogin = (address: string) => DEMO_LOGIN.test(address);
+
+/** Whether somebody can read what is sent there. Sending elsewhere would only bounce, and count against us. */
+export const hasMailbox = (address: string) => !DEMO_LOGIN.test(address) && !EXAMPLE.test(address);
+
+/** On a developer's computer and in tests these are the usual accounts. */
+export const isDemoAddress = (address: string) => process.env.NODE_ENV === "production" && !hasMailbox(address);
 
 const ADDRESS = /[^\s<>@,;:]+@[^\s<>@,;:]+/g;
 

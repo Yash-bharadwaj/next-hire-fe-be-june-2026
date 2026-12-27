@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Request, Response } from "express";
-import { wakeEngine } from "../automations/engine";
+import { wakeAll, wakeEngine } from "../automations/engine";
 import { fetchNow, saveFetch } from "../automations/fetching";
 import {
   addressAt,
@@ -111,6 +111,6 @@ const isKey = (given: string, key: string) =>
 export const tick = asyncHandler(async (req: Request, res: Response) => {
   const key = process.env.AUTOMATION_CLOCK_KEY;
   if (!key || !isKey(req.get("x-clock-key") ?? "", key)) throw createError("Not found", 404);
-  await Promise.race([wakeEngine(), sleep(LONGEST_ROUND, undefined, { ref: false })]);
+  await Promise.race([wakeAll(), sleep(LONGEST_ROUND, undefined, { ref: false })]);
   res.json({ success: true });
 });

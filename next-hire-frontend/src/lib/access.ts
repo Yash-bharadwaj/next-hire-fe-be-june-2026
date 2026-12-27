@@ -22,6 +22,7 @@ export const RULE_NAMES = [
   "client.manage",
   "client.view",
   "company.manage",
+  "demo.open",
   "department.manage",
   "email.list",
   "interview.comment",

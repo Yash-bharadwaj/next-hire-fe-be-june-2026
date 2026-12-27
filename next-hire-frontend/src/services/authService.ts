@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api";
+import { endSession, saveTokens, saveUser, startDemo, startSession, type Session } from "@/lib/session";
 import {
   SignupRequest,
   SignupResponse,
@@ -12,7 +13,6 @@ import {
   ForgotPasswordRequest,
   ResetPasswordRequest,
   ChangePasswordRequest,
-  User,
   AuthProfileResponse,
 } from "@/types/auth";
 
@@ -121,8 +121,8 @@ class AuthService {
   async changePassword(data: ChangePasswordRequest): Promise<void> {
     // Ends every sign-in from before, so this device gets a new one.
     const response = await apiClient.post<{ accessToken: string; refreshToken: string }>("/auth/change-password", data);
-    localStorage.setItem("token", response.data.data.accessToken);
-    localStorage.setItem("refreshToken", response.data.data.refreshToken);
+    const { accessToken, refreshToken } = response.data.data;
+    saveTokens({ token: accessToken, refreshToken });
   }
 
   /**
@@ -136,7 +136,7 @@ class AuthService {
       throw new Error("Invalid profile response");
     }
 
-    localStorage.setItem("user", JSON.stringify(profileData.user));
+    saveUser(profileData.user);
 
     return profileData;
   }
@@ -153,51 +153,29 @@ class AuthService {
     return response.data.data!;
   }
 
-  /**
-   * Get current user from token/storage
-   */
-  getCurrentUser(): User | null {
-    try {
-      const userStr = localStorage.getItem("user");
-      return userStr ? JSON.parse(userStr) : null;
-    } catch (error) {
-      console.error("Error parsing user data:", error);
-      return null;
-    }
+  /** Signs whoever runs the app in to the demo data. Their own sign-in waits until they go back. */
+  async openDemo(): Promise<void> {
+    startDemo(this.sessionOf((await apiClient.post<AuthReply>("/auth/demo")).data.data));
   }
 
-  /**
-   * Get stored access token
-   */
-  getToken(): string | null {
-    return localStorage.getItem("token");
-  }
-
-  /**
-   * Get stored refresh token
-   */
-  getRefreshToken(): string | null {
-    return localStorage.getItem("refreshToken");
+  private sessionOf({ token, accessToken, refreshToken, user }: AuthReply): Session {
+    return { token: token ?? accessToken ?? "", refreshToken, user };
   }
 
   /**
    * Store authentication data
    */
   private storeAuthData(data: AuthReply): LoginResponse {
-    const token = data.token ?? data.accessToken ?? "";
-    localStorage.setItem("token", token);
-    localStorage.setItem("refreshToken", data.refreshToken);
-    localStorage.setItem("user", JSON.stringify(data.user));
-    return { token, refreshToken: data.refreshToken, user: data.user };
+    const session = this.sessionOf(data);
+    startSession(session);
+    return session;
   }
 
   /**
    * Clear authentication data
    */
   clearAuthData(): void {
-    localStorage.removeItem("token");
-    localStorage.removeItem("refreshToken");
-    localStorage.removeItem("user");
+    endSession();
   }
 }
 

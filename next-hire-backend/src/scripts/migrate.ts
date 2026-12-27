@@ -1,14 +1,15 @@
 // Applies pending database changes without starting the server: npm run migrate
-import { findMissingColumns, runMigrations } from "../migrations";
-import { sequelize } from "../models";
+import { closeDatabases } from "../config/database";
+import { findMissingColumns, prepareDatabases } from "../migrations";
 import { logger } from "../utils/logger";
 
-runMigrations()
-  .then(findMissingColumns)
-  .then((missing) => {
-    if (missing.length) throw new Error(`No migration adds: ${missing.join(", ")}`);
-    logger.info("Database is up to date");
-    return sequelize.close();
+prepareDatabases(async () => {
+  const missing = await findMissingColumns();
+  if (missing.length) throw new Error(`No migration adds: ${missing.join(", ")}`);
+})
+  .then(() => {
+    logger.info("The databases are up to date");
+    return closeDatabases();
   })
   .catch((error) => {
     logger.error("Database update failed", error);

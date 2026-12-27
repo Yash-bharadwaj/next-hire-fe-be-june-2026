@@ -1,4 +1,5 @@
 import { literal, Op, type ModelStatic, type Transaction } from "sequelize";
+import { currentDatabase, DATABASES, inDatabase, perDatabase } from "../config/database";
 import {
   Automation,
   AutomationCounter,
@@ -430,39 +431,54 @@ const removeOld = async () => {
   await removeOldUsage();
 };
 
+interface Rounds {
+  working?: Promise<void>;
+  isWokenAgain: boolean;
+  lastCleanUp: number;
+  lastLookAtTime: number;
+  lastCalendarSync: number;
+  lastCareForAi: number;
+}
+
 let isStarted = false;
-let working: Promise<void> | undefined;
-let isWokenAgain = false;
 let lookTimer: NodeJS.Timeout | undefined;
-let lastCleanUp = 0;
-let lastLookAtTime = 0;
-let lastCalendarSync = 0;
-let lastCareForAi = 0;
+/** Each database is looked after on its own, so that neither waits for the other. */
+const roundsOf = perDatabase<Rounds>(() => ({
+  isWokenAgain: false,
+  lastCleanUp: 0,
+  lastLookAtTime: 0,
+  lastCalendarSync: 0,
+  lastCareForAi: 0,
+}));
 
 const workUntilDone = async () => {
-  do isWokenAgain = false;
-  while ((await workOnce()) || isWokenAgain);
+  const rounds = roundsOf();
+  do rounds.isWokenAgain = false;
+  while ((await workOnce()) || rounds.isWokenAgain);
 };
 
 /** Not at every look, because hardly ever anything is left over. */
 const syncCalendars = async () => {
-  if (Date.now() - lastCalendarSync < LOOK_AT_TIME_EVERY) return;
-  lastCalendarSync = Date.now();
+  const rounds = roundsOf();
+  if (Date.now() - rounds.lastCalendarSync < LOOK_AT_TIME_EVERY) return;
+  rounds.lastCalendarSync = Date.now();
   await syncDue();
 };
 
 /** What the AI needs from time to time: its books in order, search data of new and changed candidates, and the newest models. */
 const lookAfterAi = async () => {
-  if (Date.now() - lastCareForAi < LOOK_AT_TIME_EVERY) return;
-  lastCareForAi = Date.now();
+  const rounds = roundsOf();
+  if (Date.now() - rounds.lastCareForAi < LOOK_AT_TIME_EVERY) return;
+  rounds.lastCareForAi = Date.now();
   await closeLostUsage();
   await Promise.all([prepareDue(), lookForModels()]);
 };
 
 const lookForWork = async () => {
+  const rounds = roundsOf();
   try {
-    if (Date.now() - lastLookAtTime > LOOK_AT_TIME_EVERY) {
-      lastLookAtTime = Date.now();
+    if (Date.now() - rounds.lastLookAtTime > LOOK_AT_TIME_EVERY) {
+      rounds.lastLookAtTime = Date.now();
       await forEachDue(startTimed);
     }
     // The others don't wait for a slow system. What it brings starts automations too.
@@ -470,32 +486,38 @@ const lookForWork = async () => {
     await workUntilDone();
     await fetching;
     await workUntilDone();
-    if (Date.now() - lastCleanUp > CLEAN_UP_EVERY) {
-      lastCleanUp = Date.now();
+    if (Date.now() - rounds.lastCleanUp > CLEAN_UP_EVERY) {
+      rounds.lastCleanUp = Date.now();
       await removeOld();
     }
   } catch (error) {
-    logger.error("Automation engine: could not look for work", error);
+    logger.error(`Automation engine: could not look for work in the ${currentDatabase()} database`, error);
   } finally {
-    working = undefined;
+    rounds.working = undefined;
   }
 };
 
 /**
- * Looks for work now, and is over when there is none left. Does nothing outside
- * the server, such as in a script.
+ * Looks for work in this database now, and is over when there is none left.
+ * Does nothing outside the server, such as in a script.
  */
 export const wakeEngine = async (): Promise<void> => {
   if (!isStarted) return;
-  if (working) isWokenAgain = true;
-  else working = lookForWork();
-  await working;
+  const rounds = roundsOf();
+  if (rounds.working) rounds.isWokenAgain = true;
+  else rounds.working = lookForWork();
+  await rounds.working;
+};
+
+/** The same in every database. */
+export const wakeAll = async (): Promise<void> => {
+  await Promise.all(DATABASES.map((database) => inDatabase(database, wakeEngine)));
 };
 
 export const startEngine = () => {
   isStarted = true;
-  lookTimer = setInterval(() => void wakeEngine(), process.env.NODE_ENV === "test" ? 100 : LOOK_EVERY);
-  void wakeEngine();
+  lookTimer = setInterval(() => void wakeAll(), process.env.NODE_ENV === "test" ? 100 : LOOK_EVERY);
+  void wakeAll();
 };
 
 export const stopEngine = () => {

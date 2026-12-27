@@ -1,4 +1,5 @@
 import jwt, { type SignOptions } from "jsonwebtoken";
+import type { DatabaseName } from "../config/database";
 import { logger } from "./logger";
 
 export interface JWTPayload {
@@ -7,6 +8,8 @@ export interface JWTPayload {
   role: "candidate" | "recruiter" | "vendor" | "admin";
   /** The account's session_version when this sign-in was given. */
   session?: number;
+  /** Where the account is. Sign-ins from before there were two databases don't say. */
+  database?: DatabaseName;
   iat?: number;
   exp?: number;
 }

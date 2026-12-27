@@ -5,7 +5,9 @@ import bcrypt from "bcrypt";
 import { Op } from "sequelize";
 import { User, Candidate, Department, Recruiter, TeamRole, Vendor, sequelize } from "../models";
 import { viewerOf } from "../access/viewer";
-import { generateTokens, getJwtSecret } from "../utils/jwt";
+import { currentDatabase, hasDemo, inDatabase } from "../config/database";
+import { copyAccount } from "../services/accounts/copyAccount";
+import { generateTokens, getJwtSecret, verifyToken } from "../utils/jwt";
 import { generateOTP, generateOTPExpiry, isOTPExpired, generateSecureToken } from "../utils/otp";
 import { sendOTPEmail, sendPasswordResetEmail } from "../services/accountEmails";
 import { createError, asyncHandler } from "../middleware/errorHandler";
@@ -52,6 +54,8 @@ const PROFILES = [
   { model: Vendor, as: "vendorProfile" },
 ];
 
+const isInDemo = () => currentDatabase() === "demo";
+
 /** What the app knows about the person who is signed in. Load the user with PROFILES. */
 const signedInUser = async (user: User) => ({
   id: user.id,
@@ -66,11 +70,20 @@ const signedInUser = async (user: User) => ({
   last_login_at: user.last_login_at,
   /** Their role in the team, for people who are in it. */
   team_role: user.recruiterProfile?.teamRole?.name ?? null,
+  /** Whether they are looking at the demo data, and whether this server has any. */
+  is_demo: isInDemo(),
+  has_demo: hasDemo,
   may: rulesFor(await viewerOf(user)),
 });
 
 const signIn = (user: User) =>
-  generateTokens({ userId: user.id, email: user.email, role: user.role, session: user.session_version });
+  generateTokens({
+    userId: user.id,
+    email: user.email,
+    role: user.role,
+    session: user.session_version,
+    database: currentDatabase(),
+  });
 
 const hashPassword = (password: string) => bcrypt.hash(password, 12);
 
@@ -292,6 +305,17 @@ export const setUp = asyncHandler(async (req: Request, res: Response) => {
   await enterAs(res, userId, "You are the administrator now");
 });
 
+/** Signs whoever runs the app in to the demo data. Their account there is made the first time. */
+export const openDemo = asyncHandler(async (req: AuthRequest, res: Response) => {
+  if (!hasDemo || isInDemo()) throw createError("There is no other data to open", 409);
+  const { userId, email } = req.user!;
+  const findThere = () => inDatabase("demo", () => User.findOne({ where: { email } }));
+  if (!(await findThere())) await copyAccount(userId, "demo");
+  const { id, status, email_verified } = (await findThere())!;
+  if (status !== "active" || !email_verified) throw createError("Your account in the demo data is closed", 409);
+  await inDatabase("demo", () => enterAs(res, id, "This is the demo data"));
+});
+
 // Resend OTP
 export const resendOTP = asyncHandler(async (req: Request, res: Response) => {
   const user = await User.findOne({ where: { email: req.body.email.toLowerCase() } });
@@ -407,7 +431,7 @@ export const refreshToken = asyncHandler(async (req: Request, res: Response) => 
     throw createError("Refresh token is required", 400);
   }
 
-  const user = await findSignedIn(refreshToken, true);
+  const user = await findSignedIn(verifyToken(refreshToken, true));
   if (!user) {
     throw createError("Invalid refresh token", 401);
   }

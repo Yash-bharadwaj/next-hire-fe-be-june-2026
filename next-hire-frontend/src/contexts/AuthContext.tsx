@@ -2,6 +2,7 @@ import { getErrorMessage, getErrorStatus } from "@/lib/errors";
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { queryClient } from "@/lib/queryClient";
+import { endDemo, isSomeoneElse, saveUser, storedToken, storedUser } from "@/lib/session";
 import { authService } from "@/services/authService";
 import {
   User,
@@ -40,7 +41,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // Set user helper
   const setUserData = useCallback((userData: User) => {
     setUser(userData);
-    localStorage.setItem("user", JSON.stringify(userData));
+    saveUser(userData);
   }, []);
 
   // Load latest profile from backend
@@ -54,23 +55,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   useEffect(() => {
     const initializeAuth = async () => {
       try {
-        const storedUser = authService.getCurrentUser();
-        const storedToken = authService.getToken();
+        const known = storedUser();
+        const knownToken = storedToken();
 
         // What was stored before people came with their access can't open a page yet.
-        if (storedUser?.may && storedToken) {
+        if (known?.may && knownToken) {
           // Show the page straight away; the profile is refreshed behind it.
-          setUserData(storedUser);
-          setToken(storedToken);
+          setUserData(known);
+          setToken(knownToken);
           setIsLoading(false);
         }
 
-        if (!storedToken) {
+        if (!knownToken) {
           setIsLoading(false);
           return;
         }
 
-        setToken(storedToken);
+        setToken(knownToken);
         await loadProfile();
       } catch (error) {
         console.error("Error initializing auth:", error);
@@ -86,6 +87,31 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     initializeAuth();
   }, [loadProfile, setUserData]);
+
+  // All tabs share one sign-in. What this one shows, or is about to save, would be somebody else's now.
+  useEffect(() => {
+    if (!user) return;
+    const followOtherTabs = ({ key }: StorageEvent) => {
+      if (key === "user" && isSomeoneElse(user, storedUser())) window.location.assign("/dashboard");
+    };
+    window.addEventListener("storage", followOtherTabs);
+    return () => window.removeEventListener("storage", followOtherTabs);
+  }, [user]);
+
+  // The page loads anew, so that nothing of the other data is left.
+  const openDemo = useCallback(async () => {
+    try {
+      await authService.openDemo();
+      window.location.assign("/dashboard");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Couldn't open the demo data"));
+    }
+  }, []);
+
+  const leaveDemo = useCallback(() => {
+    endDemo();
+    window.location.assign("/dashboard");
+  }, []);
 
   // Signup
   const signup = useCallback(async (data: SignupRequest) => {
@@ -289,6 +315,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       loginWithOTP,
       requestLoginOTP,
       logout,
+      openDemo,
+      leaveDemo,
       forgotPassword,
       resetPassword,
       changePassword,
@@ -310,6 +338,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       loginWithOTP,
       requestLoginOTP,
       logout,
+      openDemo,
+      leaveDemo,
       forgotPassword,
       resetPassword,
       changePassword,

@@ -11,10 +11,10 @@ Express and TypeScript. To run it, see the [main README](../README.md).
 | `npm test`          | Tests only. They start their own server with a new, temporary database |
 | `npm run routes`    | Lists every route with the rule that guards it                         |
 | `npm run seed:demo` | Adds the demo records and logins                                       |
-| `npm run migrate`   | Updates the database. The server also does this when it starts         |
+| `npm run migrate`   | Updates both databases. The server also does this when it starts       |
 | `npm run build`     | Compiles to `dist/`; `npm start` runs that                             |
 
-To start over with an empty local database, stop the API and delete `database.sqlite`.
+To start over, stop the API and delete `database.sqlite` (the demo data) or `database-live.sqlite` (everyone else's).
 
 ## Structure
 
@@ -37,11 +37,27 @@ and `?facet=status` gives the values to choose from in that column's filter.
 
 `env.example` lists them all. The API reads them from `.env`.
 
-- **Database:** SQLite unless `DB_HOST` is set. With `DB_HOST`, it connects to Postgres over SSL.
+- **Databases:** SQLite unless `DB_HOST` is set. With `DB_HOST`, it connects to Postgres over SSL. There are two of them,
+  see below.
 - **Logins:** `JWT_SECRET` and `JWT_REFRESH_SECRET` are required.
 - **Email:** without `FROM_EMAIL` no email is sent. Set `FIXED_TEST_OTP=123456` to sign up locally with that code.
 - **AI:** without `GEMINI_API_KEY`, AI search and reading of files are off; everything else works.
 - **Files:** kept in `uploads/`, or in S3 with `STORAGE_PROVIDER=s3` and `DOCUMENTS_BUCKET`.
+
+## Demo data and live data
+
+There are two databases with the same tables on the same server. `demo` (`DB_NAME`) holds the demo accounts and the records
+they show. `live` (`DB_NAME` with `_live` behind it) holds everyone else's, and the server makes it when it isn't there.
+
+- **An account is in one of them**, and signing in finds it there. New sign-ups always go to `live`.
+- **`src/access/databases.ts` decides** for every request, before anything is read: the sign-in says it, or else the address,
+  key or link that came along. A new route that is open to visitors doesn't compile without its line there.
+- **`src/config/database.ts` does it:** the models are the same for both, and `inDatabase()` decides which one they use, with
+  all that follows from it. Without it a query is refused, so the two can't get mixed up.
+- **What the server keeps in memory** about records belongs in `perDatabase()`.
+- **Whoever runs the app** can open the demo data from the account menu. It never gives a sign-in for the live data.
+
+`ONE_DATABASE=true` keeps everything in one, as most tests do. `tests/databases.test.mjs` is about the two.
 
 ## Who may do what
 

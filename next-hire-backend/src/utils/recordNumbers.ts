@@ -1,8 +1,9 @@
 import { col, fn, Model, ModelStatic, Op } from "sequelize";
+import { perDatabase } from "../config/database";
 
 // Highest number handed out by this process, per prefix. Two records created
 // at the same moment would otherwise both read the same "last" number.
-const lastIssued = new Map<string, number>();
+const lastIssued = perDatabase(() => new Map<string, number>());
 
 /**
  * Next human-readable record number, e.g. nextRecordNumber(Job, "job_id", "JOB-2026-", 3).
@@ -27,7 +28,7 @@ export const nextRecordNumber = async (
   })) as unknown as Record<string, unknown> | null;
   const highest = last ? parseInt(String(last[field]).slice(prefix.length), 10) || 0 : 0;
   const key = `${model.name}:${prefix}`;
-  const next = Math.max(highest, lastIssued.get(key) ?? 0) + 1;
-  lastIssued.set(key, next);
+  const next = Math.max(highest, lastIssued().get(key) ?? 0) + 1;
+  lastIssued().set(key, next);
   return `${prefix}${String(next).padStart(width, "0")}`;
 };

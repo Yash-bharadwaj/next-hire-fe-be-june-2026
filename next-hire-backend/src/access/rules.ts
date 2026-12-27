@@ -73,7 +73,10 @@ const madeIt = (record: { created_by?: string | null }, { userId }: Viewer) => r
  */
 export const RULES = {
   // Accounts
-  "account.enter": "visitor", // signing up, signing in and resetting a password
+  "account.enter": "visitor", // signing up and signing in, with an email address
+  "account.stay": "visitor", // renewing a sign-in
+  "account.join": "visitor", // with the link in an invitation
+  "account.resetPassword": "visitor", // with the link in an email
   "account.setUp": "visitor", // the first administrator, whose link holds its own proof
   "account.own": EVERYONE_SIGNED_IN,
   "location.view": "visitor",
@@ -167,6 +170,7 @@ export const RULES = {
   "ai.view": RECRUITER, // which AI does what for their company, and what they used of it themselves
   "ai.manage": RECRUITER, // the keys, models and limits of their own company, never of another one
   "company.manage": RECRUITER, // which companies there are, for whoever runs the app
+  "demo.open": RECRUITER, // the demo data, for whoever runs the app
   "calendarAccount.own": RECRUITER,
   "vendor.ownProfile": VENDOR,
   "client.list": RECRUITER,

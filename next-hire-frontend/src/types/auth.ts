@@ -18,6 +18,10 @@ export interface User {
   team_role?: string | null;
   /** The rules that let this person in, for menus, pages and buttons. */
   may?: string[];
+  /** They are looking at the demo data. */
+  is_demo?: boolean;
+  /** There is demo data, for whoever may open it. */
+  has_demo?: boolean;
 }
 
 // Authentication request/response types
@@ -133,6 +137,9 @@ export interface AuthContextType {
   loginWithOTP: (data: LoginOTPRequest) => Promise<LoginResponse>;
   requestLoginOTP: (data: ResendOTPRequest) => Promise<void>;
   logout: () => Promise<void>;
+  openDemo: () => Promise<void>;
+  /** Back to their own data. */
+  leaveDemo: () => void;
   forgotPassword: (data: ForgotPasswordRequest) => Promise<void>;
   resetPassword: (data: ResetPasswordRequest) => Promise<void>;
   changePassword: (data: ChangePasswordRequest) => Promise<void>;
