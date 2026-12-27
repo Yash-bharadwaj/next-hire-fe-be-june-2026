@@ -303,7 +303,8 @@ const EXTENSIBILITY: Step[] = [
     result: "The candidate gets the email after you approve it, not before.",
     cases: [
       {
-        attempt: "Submission Received → Send an Email to the candidate. Then apply as a candidate with the test address",
+        attempt:
+          "Submission Received → Send an Email to the candidate. Then apply as a candidate with the test address",
         answer: "The email is in the test inbox",
       },
       {
