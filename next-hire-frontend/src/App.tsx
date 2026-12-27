@@ -57,6 +57,7 @@ const Settings = lazyPage(() => import("./pages/Settings"));
 const AccountManagement = lazyPage(() => import("./pages/AccountManagement"));
 const AcceptInvitation = lazyPage(() => import("./pages/AcceptInvitation"));
 const SetUp = lazyPage(() => import("./pages/SetUp"));
+const TestingGuide = lazyPage(() => import("./pages/TestingGuide"));
 const OrgHierarchy = lazyPage(() => import("./pages/OrgHierarchy"));
 const CommunicationManager = lazyPage(() => import("./pages/CommunicationManager"));
 const Login = lazyPage(() => import("./pages/Login"));
@@ -102,8 +103,9 @@ const routes = createRoutesFromElements(
     <Route path="/set-up" element={<SetUp />} />
     <Route path="/stop-emails/:token" element={<StopEmails />} />
 
-    {/* Public Job Routes */}
+    {/* Open to everyone: jobs, and the guide for testers */}
     <Route element={<PublicLayout />}>
+      <Route path="/testing" element={<TestingGuide />} />
       <Route path="/jobs" element={<JobSearch />} />
       <Route path="/job/:id" element={<JobDetailNew />} />
       <Route

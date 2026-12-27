@@ -214,19 +214,21 @@ export default function JobApplication() {
 
               <Separator />
 
-              <div>
-                <h4 className="font-medium text-foreground mb-2">Required Skills</h4>
-                <div className="flex flex-wrap gap-1">
-                  {job.required_skills.slice(0, 6).map((skill, index) => (
-                    <Badge key={index} variant="secondary">
-                      {skill}
-                    </Badge>
-                  ))}
-                  {job.required_skills.length > 6 && (
-                    <Badge variant="secondary">+{job.required_skills.length - 6} more</Badge>
-                  )}
+              {job.required_skills.length > 0 && (
+                <div>
+                  <h4 className="font-medium text-foreground mb-2">Required Skills</h4>
+                  <div className="flex flex-wrap gap-1">
+                    {job.required_skills.slice(0, 6).map((skill, index) => (
+                      <Badge key={index} variant="secondary">
+                        {skill}
+                      </Badge>
+                    ))}
+                    {job.required_skills.length > 6 && (
+                      <Badge variant="secondary">+{job.required_skills.length - 6} more</Badge>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="flex items-center gap-2">
                 <StatusBadge kind="job" value={job.status} />
@@ -317,7 +319,7 @@ export default function JobApplication() {
                     <li>Make sure your profile is complete and up to date.</li>
                     <li>Upload your latest resume in your profile.</li>
                     <li>Read the job requirements carefully.</li>
-                    <li>You can follow your application under My Submissions.</li>
+                    <li>You can follow your application under My Applications.</li>
                   </ul>
                 </Banner>
               </form>

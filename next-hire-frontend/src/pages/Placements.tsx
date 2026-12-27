@@ -178,10 +178,11 @@ const Placements = () => {
     clearOpenWork();
   };
   const count = (value?: number) => (value ?? 0).toString();
-  // Amounts can't be added across currencies, so the server leaves them out
-  // when placements don't all share one.
+  // Offers don't count yet. Amounts can't be added across currencies, so the
+  // server leaves them out when placements don't all share one.
+  const hired = (stats?.activePlacements ?? 0) + (stats?.completedPlacements ?? 0);
   const cardMoney = (value?: number | null, currency?: string | null) => {
-    if (!stats?.totalPlacements) return "—";
+    if (!hired) return "—";
     return currency ? formatCompactCurrency(value, currency) || "—" : "Mixed";
   };
 
