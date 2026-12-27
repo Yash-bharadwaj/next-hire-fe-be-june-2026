@@ -4,6 +4,7 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { Field } from "@/components/shared/Field";
 import { RemovableChip } from "@/components/shared/RemovableChip";
 import { OptionSelect } from "@/components/shared/OptionSelect";
+import { PhoneInput } from "@/components/shared/PhoneInput";
 import { StarRating } from "@/components/shared/StarRating";
 import { TagInput } from "@/components/shared/TagInput";
 import { Combobox } from "@/components/ui/combobox";
@@ -74,6 +75,8 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
             options={field.options ?? []}
           />
         );
+      case "phone":
+        return <PhoneInput value={value} onChange={change} disabled={disabled} placeholder={placeholder} />;
       case "rating":
         return (
           <StarRating value={Number(value)} onChange={disabled ? undefined : (rating) => change(`${rating || ""}`)} />

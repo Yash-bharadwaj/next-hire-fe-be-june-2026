@@ -287,6 +287,7 @@ const STEPS: Step[] = [
 const WRONG_WAYS: Case[] = [
   { attempt: "Create a job with a Max Salary below the Min Salary", answer: "It says so, and doesn't go on" },
   { attempt: "Add a candidate with the phone number “call me”", answer: "It asks for a valid phone number" },
+  { attempt: "Add a candidate with a phone number but no country code", answer: "It asks for the country code" },
   { attempt: "Add two candidates with the same email address", answer: "The second one is refused" },
   { attempt: "Open the invitation link a second time", answer: "“This Link Doesn't Work”" },
   {

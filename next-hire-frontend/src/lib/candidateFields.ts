@@ -7,7 +7,7 @@ const NAME: FormField[] = [
 ];
 const EMAIL: FormField = { name: "email", label: "Email", type: "email", required: true };
 const CONTACT: FormField[] = [
-  { name: "phone", label: "Phone", placeholder: "+1 555 000 0000" },
+  { name: "phone", label: "Phone", type: "phone" },
   { name: "location", label: "Location", placeholder: "City, State" },
 ];
 const AVAILABILITY: FormField = {

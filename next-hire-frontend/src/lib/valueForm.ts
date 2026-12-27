@@ -1,3 +1,4 @@
+import { findPhoneProblem } from "@/lib/phone";
 import type { Tone } from "@/lib/status";
 
 /** What is typed in a form: text, or a list of words. */
@@ -13,6 +14,8 @@ export interface FormField {
     | "text"
     | "email"
     | "url"
+    /** With a list of country codes. */
+    | "phone"
     | "number"
     | "date"
     | "multiline"
@@ -78,3 +81,15 @@ export const findMissing = (fields: FormField[], values: FormValues) =>
     const value = values[name];
     return required && (Array.isArray(value) ? value : value.trim()).length === 0;
   });
+
+/**
+ * What to tell someone before the form can be saved. A phone number that was there before may stay
+ * as it is, so an old one without a country code doesn't get in the way of another change.
+ */
+export const findProblem = (fields: FormField[], values: FormValues, record?: object): string | undefined => {
+  const missing = findMissing(fields, values);
+  if (missing) return `${missing.label} is required`;
+  const before = toFormValues(fields, record);
+  const changed = fields.filter(({ name, type }) => type === "phone" && values[name] && values[name] !== before[name]);
+  return changed.map(({ name }) => findPhoneProblem(String(values[name]))).find(Boolean);
+};

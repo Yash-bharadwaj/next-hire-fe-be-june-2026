@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAction } from "@/hooks/useAction";
 import { CANDIDATE_FIELDS, fieldsFor } from "@/lib/candidateFields";
-import { findMissing, toFormValues, toServerValues } from "@/lib/valueForm";
+import { findProblem, toFormValues, toServerValues } from "@/lib/valueForm";
 import { candidateSearchService, type CandidateProfile } from "@/services/candidateSearchService";
 import { useAccess } from "@/hooks/useAccess";
 
@@ -22,9 +22,9 @@ export const EditCandidateSheet = ({ candidate, onClose, onSaved }: EditCandidat
   const { busy, runAndConfirm } = useAction();
 
   const handleSave = async () => {
-    const missing = findMissing(fields, values);
-    if (missing) {
-      toast.error(`${missing.label} is required`);
+    const problem = findProblem(fields, values, candidate);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     const saved = await runAndConfirm(

@@ -12,6 +12,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 export interface ComboboxOption {
   value: string;
   label: string;
+  /** What the button shows once it is chosen, when the label is too long for it. */
+  shortLabel?: string;
 }
 
 interface ComboboxProps {
@@ -66,7 +68,7 @@ export function Combobox({
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
 
-  const selected = React.useMemo(
+  const selected = React.useMemo<ComboboxOption | undefined>(
     () =>
       options.find((o) => o.value === value) ?? (value && selectedLabel ? { value, label: selectedLabel } : undefined),
     [options, value, selectedLabel],
@@ -105,7 +107,7 @@ export function Combobox({
             className,
           )}
         >
-          <span className="truncate">{selected ? selected.label : placeholder}</span>
+          <span className="truncate">{selected ? (selected.shortLabel ?? selected.label) : placeholder}</span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>

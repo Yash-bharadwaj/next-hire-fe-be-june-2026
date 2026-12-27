@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { ValueFields } from "@/components/shared/ValueFields";
-import { findMissing, toFormValues, toServerValues, type FormField } from "@/lib/valueForm";
+import { findProblem, toFormValues, toServerValues, type FormField } from "@/lib/valueForm";
 
 interface ValueFormDialogProps {
   title: string;
@@ -36,8 +36,8 @@ export const ValueFormDialog = ({
   const [values, setValues] = useState(() => toFormValues(fields, record));
 
   const handleConfirm = () => {
-    const missing = findMissing(fields, values);
-    if (missing) toast.error(`${missing.label} is required`);
+    const problem = findProblem(fields, values, record);
+    if (problem) toast.error(problem);
     else onSave(toServerValues(fields, values));
   };
 
