@@ -1,5 +1,6 @@
 import { Briefcase, Building2, Clock, Banknote, MapPin } from "lucide-react";
 import { IconLine } from "@/components/shared/Facts";
+import { ToneBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { formatExperienceRange, formatSalaryRange, formatTimeAgo } from "@/lib/format";
 
@@ -42,3 +43,30 @@ export const JobSkills = ({ skills }: { skills?: string[] }) =>
       {skills.length > SKILLS_SHOWN && <Badge variant="outline">+{skills.length - SKILLS_SHOWN} more</Badge>}
     </div>
   );
+
+interface JobSkillListsProps {
+  job: { required_skills?: string[]; preferred_skills?: string[] };
+}
+
+/** All skills of a job: those it can't be done without, and those that are good to have. */
+export const JobSkillLists = ({ job }: JobSkillListsProps) => {
+  const lists = [
+    { label: "Primary Skills", skills: job.required_skills, tone: "green" },
+    { label: "Secondary Skills", skills: job.preferred_skills, tone: "blue" },
+  ] as const;
+  return lists.map(
+    ({ label, skills, tone }) =>
+      !!skills?.length && (
+        <div key={label}>
+          <h4 className="mb-2 font-medium text-foreground">{label}</h4>
+          <div className="flex flex-wrap gap-2">
+            {skills.map((skill) => (
+              <ToneBadge key={skill} tone={tone}>
+                {skill}
+              </ToneBadge>
+            ))}
+          </div>
+        </div>
+      ),
+  );
+};

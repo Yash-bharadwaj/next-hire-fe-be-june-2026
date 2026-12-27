@@ -243,7 +243,7 @@ export default function JobMarketplace() {
 
                       {job.required_skills && job.required_skills.length > 0 && (
                         <div className="mb-4">
-                          <p className="text-sm font-medium text-foreground/80 mb-2">Required Skills:</p>
+                          <p className="text-sm font-medium text-foreground/80 mb-2">Primary Skills:</p>
                           <div className="flex flex-wrap gap-1">
                             {job.required_skills.slice(0, 6).map((skill, index) => (
                               <Badge key={index} variant="secondary">

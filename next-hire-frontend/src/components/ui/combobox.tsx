@@ -3,6 +3,7 @@ import * as React from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 
 import { useFieldProps } from "@/components/ui/field-context";
+import { findOptions } from "@/lib/findOptions";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -75,30 +76,10 @@ export function Combobox({
     onSearch?.(text);
   };
 
-  const filtered = React.useMemo(() => {
-    if (!search.trim() || onSearch) return options.slice(0, maxResults);
-    const q = search.trim().toLowerCase();
-    // Without the colon that someone wouldn't type, "candidate email" finds "Candidate: Email".
-    const words = q.split(/[^\p{L}\p{M}\p{N}@.+#]+/u).filter(Boolean);
-    // What starts with the text comes first: "India" before "British Indian Ocean Territory".
-    const [starting, others, byWord]: ComboboxOption[][] = [[], [], []];
-    for (const option of options) {
-      const label = option.label.toLowerCase();
-      const at = label.indexOf(q);
-      if (at === 0) starting.push(option);
-      else if (at > 0 && others.length < maxResults) others.push(option);
-      else if (
-        at < 0 &&
-        byWord.length < maxResults &&
-        words.length > 0 &&
-        words.every((word) => label.includes(word))
-      ) {
-        byWord.push(option);
-      }
-      if (starting.length >= maxResults) break;
-    }
-    return [...starting, ...others, ...byWord].slice(0, maxResults);
-  }, [options, search, onSearch, maxResults]);
+  const filtered = React.useMemo(
+    () => findOptions(options, onSearch ? "" : search, maxResults),
+    [options, search, onSearch, maxResults],
+  );
 
   return (
     <Popover

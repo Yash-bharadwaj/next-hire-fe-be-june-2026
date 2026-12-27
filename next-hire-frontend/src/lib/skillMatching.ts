@@ -1,5 +1,5 @@
 import { capitalize } from "@/lib/format";
-// Deterministic skill comparison between a job's required/preferred skills and
+// Deterministic skill comparison between a job's primary/secondary skills and
 // a candidate's real recorded skills (CandidateSkill rows when available,
 // falling back to the plain skills[] list). Unlike a fabricated "required
 // level vs candidate level" table, this only shows proficiency/experience the
@@ -7,7 +7,7 @@ import { capitalize } from "@/lib/format";
 
 export interface SkillComparisonRow {
   skill: string;
-  requirement: "Required" | "Preferred";
+  requirement: "Primary" | "Secondary";
   category: string;
   candidateLevel: string;
   yearsExperience?: number;
@@ -47,7 +47,7 @@ export const computeSkillMatrix = (job?: JobSkillsInput, candidate?: CandidateSk
   const findCandidateSkill = (name: string) =>
     candidateSkills.find((s) => s.skill_name.toLowerCase() === name.toLowerCase());
 
-  const buildRow = (name: string, requirement: "Required" | "Preferred"): SkillComparisonRow => {
+  const buildRow = (name: string, requirement: "Primary" | "Secondary"): SkillComparisonRow => {
     const match = findCandidateSkill(name);
     const proficiency = match?.proficiency_level;
     const score = !match ? 0 : proficiency ? (PROFICIENCY_SCORE[proficiency] ?? 60) : 60;
@@ -63,8 +63,8 @@ export const computeSkillMatrix = (job?: JobSkillsInput, candidate?: CandidateSk
   };
 
   return [
-    ...(job?.required_skills || []).map((s) => buildRow(s, "Required")),
-    ...(job?.preferred_skills || []).map((s) => buildRow(s, "Preferred")),
+    ...(job?.required_skills || []).map((s) => buildRow(s, "Primary")),
+    ...(job?.preferred_skills || []).map((s) => buildRow(s, "Secondary")),
   ];
 };
 

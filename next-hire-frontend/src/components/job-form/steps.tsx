@@ -1,5 +1,5 @@
-import { DateField, JobField, SelectField, SwitchField, TextField } from "@/components/job-form/fields";
-import { TagInput } from "@/components/shared/TagInput";
+import { DateField, SelectField, SwitchField, TextField } from "@/components/job-form/fields";
+import { SkillsField } from "@/components/job-form/SkillsField";
 
 const toOptions = (values: string[]) => values.map((value) => ({ value, label: value }));
 
@@ -50,14 +50,8 @@ export const JobRequirementsStep = () => (
         options={WORK_SCHEDULES}
       />
       <TextField name="education" label="Education Requirements" placeholder="e.g. Bachelor's in Computer Science" />
-      <JobField name="requiredSkills" label="Primary Skills">
-        {(field) => <TagInput value={field.value} onChange={field.onChange} placeholder="Add a skill" />}
-      </JobField>
-      <JobField name="preferredSkills" label="Secondary Skills">
-        {(field) => (
-          <TagInput value={field.value} onChange={field.onChange} placeholder="Add a secondary skill" tone="blue" />
-        )}
-      </JobField>
+      <SkillsField name="requiredSkills" />
+      <SkillsField name="preferredSkills" />
       <TextField name="spokenLanguages" label="Spoken Languages" placeholder="e.g. English, Spanish" />
       <TextField name="documentsRequired" label="Required Documents" placeholder="e.g. Resume, Portfolio, References" />
     </div>

@@ -1,3 +1,4 @@
+import { withoutTags } from "@/lib/tags";
 import { DESCRIPTION_LINES, LINE_KEYS, splitExternalDescription } from "@/lib/jobDescription";
 import { z } from "zod";
 import type { CreateJobRequest, Job, JobPriority, JobStatus, JobType, WorkSchedule } from "@/services/recruiterService";
@@ -166,7 +167,7 @@ export const toJobForm = (job: Job): JobForm => {
     workSchedule: toText(job.work_schedule),
     education: toText(job.education_requirements),
     requiredSkills: job.required_skills ?? [],
-    preferredSkills: job.preferred_skills ?? [],
+    preferredSkills: withoutTags(job.preferred_skills ?? [], job.required_skills ?? []),
     spokenLanguages: lines.spokenLanguages ?? "",
     documentsRequired: lines.documentsRequired ?? "",
     positions: toText(job.positions_available) || "1",

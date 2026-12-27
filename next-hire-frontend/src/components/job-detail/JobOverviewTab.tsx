@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Banner } from "@/components/shared/Banner";
 import { Fact, FactGrid } from "@/components/shared/Facts";
 import { SectionCard } from "@/components/shared/SectionCard";
+import { JobSkillLists } from "@/components/jobs/JobFacts";
 import { publicDescription } from "@/lib/jobDescription";
 import { useAction } from "@/hooks/useAction";
 import { isAllowed } from "@/lib/access";
@@ -9,7 +10,6 @@ import { getErrorMessage } from "@/lib/errors";
 import { useState } from "react";
 import { Bot, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { ExpandableBadgeList } from "@/components/ExpandableBadgeList";
 import { ExpandableText } from "@/components/ExpandableText";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -184,35 +184,16 @@ export const JobOverviewTab = ({ job, view, hiredCount, onChanged }: JobOverview
         </Card>
       )}
 
-      {/* Skills Required */}
-      <Card className="card-gradient border-blue-200/50 shadow-lg">
-        <CardHeader>
-          <CardTitle>Skills Required</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div>
-              <h3 className="font-semibold mb-3 text-foreground/80">Primary Skills</h3>
-              <ExpandableBadgeList
-                items={view.primarySkills}
-                initialCount={8}
-                badgeClassName="bg-gradient-to-r from-green-500 to-green-600 text-white shadow-md"
-              />
-            </div>
-            {view.secondarySkills.length > 0 && (
-              <div>
-                <h3 className="font-semibold mb-3 text-foreground/80">Secondary Skills</h3>
-                <ExpandableBadgeList
-                  items={view.secondarySkills}
-                  initialCount={8}
-                  badgeVariant="outline"
-                  badgeClassName="border-green-300 text-green-700 hover:bg-green-50"
-                />
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      {view.primarySkills.length + view.secondarySkills.length > 0 && (
+        <Card className="card-gradient border-blue-200/50 shadow-lg">
+          <CardHeader>
+            <CardTitle>Skills</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <JobSkillLists job={{ required_skills: view.primarySkills, preferred_skills: view.secondarySkills }} />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };

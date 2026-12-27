@@ -4,6 +4,7 @@ import { IconButton } from "@/components/shared/IconButton";
 import { RemovableChip } from "@/components/shared/RemovableChip";
 import { Input } from "@/components/ui/input";
 import type { Tone } from "@/lib/status";
+import { addTags } from "@/lib/tags";
 
 interface TagInputProps {
   value: string[];
@@ -18,11 +19,8 @@ export const TagInput = ({ value, onChange, placeholder, tone }: TagInputProps) 
 
   const add = () => {
     if (!draft.trim()) return;
-    const tags = [...value];
-    for (const tag of draft.split(/[,;\n]/).map((part) => part.trim())) {
-      if (tag && !tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())) tags.push(tag);
-    }
-    if (tags.length > value.length) onChange(tags);
+    const tags = addTags(value, draft);
+    if (tags !== value) onChange(tags);
     setDraft("");
   };
 

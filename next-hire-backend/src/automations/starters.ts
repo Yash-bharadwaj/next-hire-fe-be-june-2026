@@ -57,7 +57,7 @@ export const STARTERS: Starter[] = [
       permission: "candidates.view",
       description: "Compares a candidate with the job they applied for: how well they fit, why, and what to ask.",
       instructions:
-        "Compare the candidate with the job. Look at the required skills first, then at the years of experience and what they did. Give examples from their experience. Say clearly what is missing or not known.",
+        "Compare the candidate with the job. Look at the primary skills first, then at the years of experience and what they did. Give examples from their experience. Say clearly what is missing or not known.",
       readings: JOB_AND_CAREER,
       answers: [
         { key: "fit", label: "Fit", type: "choice", options: ["Strong", "Possible", "Weak"] },
@@ -65,7 +65,7 @@ export const STARTERS: Starter[] = [
           key: "score",
           label: "Score",
           type: "number",
-          hint: "0 to 100. Below 70 when a required skill is missing",
+          hint: "0 to 100. Below 70 when a primary skill is missing",
         },
         { key: "reasons", label: "Reasons", type: "text", hint: "Three short sentences" },
         { key: "missing", label: "Missing Information", type: "text", hint: "Empty when nothing is" },

@@ -60,7 +60,7 @@ export const SubmissionMatchingTab = ({ submission, skillMatrix, scoring, onScor
             Skill Coverage
           </CardTitle>
           <CardDescription>
-            Based on the candidate's recorded skills against this job's required and preferred skills.
+            Based on the candidate's recorded skills against this job's primary and secondary skills.
           </CardDescription>
         </CardHeader>
         <CardContent>

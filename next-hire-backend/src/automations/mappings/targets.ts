@@ -106,7 +106,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       country: { longest: 255, hint: "Left empty, it is read from the end of the location, if it is there." },
       remote_work_allowed: {},
       required_skills: {},
-      preferred_skills: { label: "Preferred Skills" },
+      preferred_skills: {},
       experience_min: {},
       experience_max: {},
       education_requirements: { label: "Education", longest: 255 },

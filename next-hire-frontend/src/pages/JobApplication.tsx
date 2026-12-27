@@ -1,6 +1,7 @@
 import { isAxiosError } from "axios";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { getErrorMessage } from "@/lib/errors";
+import { JobSkillLists } from "@/components/jobs/JobFacts";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Banner } from "@/components/shared/Banner";
 import { Field } from "@/components/shared/Field";
@@ -214,21 +215,7 @@ export default function JobApplication() {
 
               <Separator />
 
-              {job.required_skills.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-foreground mb-2">Required Skills</h4>
-                  <div className="flex flex-wrap gap-1">
-                    {job.required_skills.slice(0, 6).map((skill, index) => (
-                      <Badge key={index} variant="secondary">
-                        {skill}
-                      </Badge>
-                    ))}
-                    {job.required_skills.length > 6 && (
-                      <Badge variant="secondary">+{job.required_skills.length - 6} more</Badge>
-                    )}
-                  </div>
-                </div>
-              )}
+              <JobSkillLists job={job} />
 
               <div className="flex items-center gap-2">
                 <StatusBadge kind="job" value={job.status} />

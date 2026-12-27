@@ -69,8 +69,8 @@ const EXAMPLES: Record<FeatureKey, { question: string; run: (userId: string) => 
         line("Title", job.title),
         line("Company", job.company_name),
         line("Location", job.location),
-        line("Required skills", job.required_skills),
-        line("Preferred skills", job.preferred_skills),
+        line("Primary skills", job.required_skills),
+        line("Secondary skills", job.preferred_skills),
         line("Salary", `${job.salary_min?.toLocaleString("en-US")} to ${job.salary_max?.toLocaleString("en-US")}`),
         line("Positions", job.positions_available),
       ];

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 /** The skills a job asks for, next to what the candidate has on file. */
 export const SkillMatrixTable = ({ rows }: { rows: SkillComparisonRow[] }) =>
   rows.length === 0 ? (
-    <EmptyState compact title="This job has no required or preferred skills listed" />
+    <EmptyState compact title="This job has no primary or secondary skills listed" />
   ) : (
     <SimpleTable
       rows={rows}

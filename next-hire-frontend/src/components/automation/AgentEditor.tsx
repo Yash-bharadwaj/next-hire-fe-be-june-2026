@@ -202,7 +202,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
                 value={content.instructions ?? ""}
                 onChange={({ target }) => setContent({ instructions: target.value })}
                 maxLength={5000}
-                placeholder="Compare the candidate with the job. Look at the required skills first…"
+                placeholder="Compare the candidate with the job. Look at the primary skills first…"
               />
             </Field>
           </SectionCard>

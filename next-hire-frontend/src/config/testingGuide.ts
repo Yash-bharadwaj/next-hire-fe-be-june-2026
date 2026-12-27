@@ -120,7 +120,16 @@ const STEPS: Step[] = [
       {
         image: "job-description",
         title: "Creating a job: Details",
-        points: ["For your team only. It has to be filled in", "What candidates read. Then press Next twice"],
+        points: ["For your team only. It has to be filled in", "What candidates read. Then press Next"],
+      },
+      {
+        image: "job-skills",
+        title: "Creating a job: Requirements",
+        points: [
+          "What the job can't be done without. Choose from the list, or type your own",
+          "Skills that are good to have. A skill can be in one list only",
+          "Next",
+        ],
       },
       { image: "job-create", title: "Creating a job: Terms", points: ["Create Job"] },
     ],

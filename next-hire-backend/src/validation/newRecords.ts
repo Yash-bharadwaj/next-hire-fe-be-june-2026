@@ -56,8 +56,8 @@ export const newJobRules = [
     .optional({ values: "null" })
     .isInt({ min: 0 })
     .withMessage("Maximum experience must be non-negative"),
-  body("required_skills").optional({ values: "null" }).isArray().withMessage("Required skills must be an array"),
-  body("preferred_skills").optional({ values: "null" }).isArray().withMessage("Preferred skills must be an array"),
+  body("required_skills").optional({ values: "null" }).isArray().withMessage("Primary skills must be a list"),
+  body("preferred_skills").optional({ values: "null" }).isArray().withMessage("Secondary skills must be a list"),
   body("work_schedule")
     .optional({ values: "null" })
     .isIn(["day_shift", "night_shift", "rotating_shift", "flexible"])

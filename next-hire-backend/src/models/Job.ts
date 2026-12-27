@@ -29,8 +29,10 @@ export interface JobAttributes {
   bill_rate_max?: number;
   experience_min?: number;
   experience_max?: number;
-  required_skills: string[]; // Array of required skills
-  preferred_skills?: string[]; // Array of preferred skills
+  /** The primary skills: what the job can't be done without. */
+  required_skills: string[];
+  /** The secondary skills: good to have. None of them is primary too. */
+  preferred_skills?: string[];
   education_requirements?: string;
   work_schedule?: "day_shift" | "night_shift" | "rotating_shift" | "flexible";
   // AI-estimated market pay/bill rate range (see aiPayRateService) - kept
@@ -396,6 +398,13 @@ Job.init(
         if (job.isNewRecord && !job.job_id) {
           job.job_id = await nextRecordNumber(Job, "job_id", `JOB-${new Date().getFullYear()}-`, 3);
         }
+      },
+      // However the job comes in, a skill is primary or secondary, never both.
+      beforeSave: (job: Job) => {
+        const primary = new Set((job.required_skills ?? []).map((skill) => skill.toLowerCase()));
+        const secondary = job.preferred_skills ?? [];
+        const left = secondary.filter((skill) => !primary.has(skill.toLowerCase()));
+        if (left.length < secondary.length) job.preferred_skills = left;
       },
     },
     indexes: [

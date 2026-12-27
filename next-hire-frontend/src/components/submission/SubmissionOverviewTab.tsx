@@ -16,6 +16,7 @@ import {
 import { EmailComposer } from "@/components/email/EmailComposer";
 import { Fact, FactGrid, IconLine } from "@/components/shared/Facts";
 import { IconCard } from "@/components/shared/IconCard";
+import { JobSkillLists } from "@/components/jobs/JobFacts";
 import { ContactLines, ProfileLinks, SkillsFact, TextFact } from "@/components/shared/PersonFacts";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { ScoreBadge } from "@/components/shared/StatusBadge";
@@ -34,8 +35,7 @@ const JobCard = ({ submission: { job, job_id } }: { submission: Submission }) =>
     <IconLine icon={Building2}>{job?.company_name}</IconLine>
     <IconLine icon={MapPin}>{job?.location}</IconLine>
     <IconLine icon={Banknote}>{job ? formatPay(job) : null}</IconLine>
-    <SkillsFact label="Required Skills" skills={job?.required_skills} />
-    <SkillsFact label="Preferred Skills" skills={job?.preferred_skills} />
+    {job && <JobSkillLists job={job} />}
     <TextFact label="Description" text={job?.description} />
     <Button asChild variant="link" className="h-auto px-0">
       <Link to={`/dashboard/jobs/${job_id}`}>View Job Details</Link>

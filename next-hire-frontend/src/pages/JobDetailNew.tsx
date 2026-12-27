@@ -1,6 +1,7 @@
 import { signInUrl } from "@/lib/signIn";
 import { useAccess } from "@/hooks/useAccess";
 import { useGoBack } from "@/hooks/useGoBack";
+import { JobSkillLists } from "@/components/jobs/JobFacts";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { publicDescription } from "@/lib/jobDescription";
 import { ErrorState } from "@/components/shared/States";
@@ -168,31 +169,7 @@ export default function JobDetail() {
               <CardTitle>Skills & Requirements</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {job.required_skills.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-foreground mb-2">Required Skills</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {job.required_skills.map((skill, index) => (
-                      <ToneBadge tone="green" key={index}>
-                        {skill}
-                      </ToneBadge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {job.preferred_skills && job.preferred_skills.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-foreground mb-2">Preferred Skills</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {job.preferred_skills.map((skill, index) => (
-                      <ToneBadge tone="blue" key={index}>
-                        {skill}
-                      </ToneBadge>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <JobSkillLists job={job} />
 
               {job.education_requirements && (
                 <div>

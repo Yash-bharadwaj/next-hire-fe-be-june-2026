@@ -120,7 +120,7 @@ test("a document is filled in, and comes as a page and as a PDF on the paper ask
   assert.equal(step.request.title, "Offer for Paper job");
   const places = Object.fromEntries(step.request.places.map(({ name, value }) => [name, value]));
   assert.equal(places["Job: Title"], "Paper job");
-  assert.equal(places["Job: Required Skills"], "2 entries");
+  assert.equal(places["Job: Primary Skills"], "2 entries");
   assert.equal(places["Submission Interviews"], null);
 
   const path = `/automation-outputs/${step.id}/document`;

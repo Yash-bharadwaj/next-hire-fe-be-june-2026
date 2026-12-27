@@ -52,6 +52,15 @@ test("skills are kept once each, and only what is a skill", async () => {
   assert.deepEqual(required_skills, ["React", "Node.js"]);
 });
 
+test("a skill is primary or secondary, never both", async () => {
+  const given = { required_skills: ["HTML", "CSS"], preferred_skills: ["html", "Figma"] };
+  const job = await get(owner, "/recruiter/jobs", { json: { ...JOB, ...given } });
+  assert.deepEqual([job.required_skills, job.preferred_skills], [["HTML", "CSS"], ["Figma"]]);
+  // Also when only the primary ones are sent.
+  const later = await get(owner, `/recruiter/jobs/${job.id}`, put({ required_skills: ["Figma"] }));
+  assert.deepEqual([later.required_skills, later.preferred_skills], [["Figma"], []]);
+});
+
 test("the contact of a job works for its client, and goes with the client", async () => {
   const newClient = async (name) => (await get(owner, "/business-partners", { json: { name } })).businessPartner;
   const [acme, globex] = [await newClient("Acme"), await newClient("Globex")];
