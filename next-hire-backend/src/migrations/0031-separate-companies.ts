@@ -1,11 +1,10 @@
 import { DataTypes } from "sequelize";
 import { sequelize } from "../models";
-import { settleCompanies } from "../services/companyRecords";
 import { addColumnIfMissing, type Migration } from ".";
 
 const OWNED = ["jobs", "business_partners", "candidates", "team_roles", "departments"];
 
-/** Every company has its own records, roles and departments, see models/ownership.ts. */
+/** Every company has its own records, roles and departments, see models/ownership.ts. The next update hands them out. */
 export const separateCompanies: Migration = {
   id: "0031-separate-companies",
   up: async () => {
@@ -25,6 +24,5 @@ export const separateCompanies: Migration = {
         `CREATE UNIQUE INDEX IF NOT EXISTS ${table}_company_name ON ${table} (company_id, ${inAnyCase})`,
       );
     }
-    await settleCompanies();
   },
 };

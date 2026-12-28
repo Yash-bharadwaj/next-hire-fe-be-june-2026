@@ -1,7 +1,11 @@
 import { DataTypes } from "sequelize";
+import { settleCompanies } from "../services/companyRecords";
 import { addColumnIfMissing, type Migration } from ".";
 
-/** What a company says about itself when it signs up. Until its address is confirmed, that waits with its founder. */
+/**
+ * What a company says about itself when it signs up. Until its address is confirmed, that waits with its founder.
+ * Then everything that was there before gets the company that it belongs to.
+ */
 export const companyDetails: Migration = {
   id: "0032-company-details",
   up: async () => {
@@ -21,5 +25,7 @@ export const companyDetails: Migration = {
       await addColumnIfMissing("companies", name, { type: DataTypes.STRING(length), allowNull: true });
     }
     await addColumnIfMissing("recruiters", "company_details", { type: DataTypes.JSON, allowNull: true });
+    // Not a moment earlier: this reads companies and recruiters with all their columns.
+    await settleCompanies();
   },
 };

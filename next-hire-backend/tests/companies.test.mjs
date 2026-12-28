@@ -281,6 +281,14 @@ test("a ticket stays in the company, and those of candidates go to whoever runs 
   assert.match(await refusal(south.token, `/tickets/${ofCandidate.id}`, put({ status: "closed" })), /^404/);
 });
 
+/** What the updates after "separate companies" add to tables that were there before. */
+const ADDED_LATER = {
+  companies: "industry size website phone country state city address postal_code tax_id",
+  recruiters: "company_details",
+  ai_settings: "default_model default_backup",
+  jobs: "client_job_id salary_period tax_terms payment_terms expenses_paid spoken_languages documents_required",
+};
+
 test("the update gives every record to the company of whoever made it", async () => {
   const seen = async () =>
     Promise.all(
@@ -305,7 +313,13 @@ test("the update gives every record to the company of whoever made it", async ()
     `UPDATE recruiters SET manager_id = ?, department_id = (SELECT id FROM departments LIMIT 1) WHERE user_id = ?`,
     [boss.user.id, north.user.id],
   );
-  await runSql("DELETE FROM schema_migrations WHERE id = '0031-separate-companies'");
+  // Nothing that a later update adds is there either, so each of them has to do with what it finds.
+  await runSql("DROP INDEX jobs_client_job_id");
+  await runSql("DROP TABLE agent_reports");
+  for (const [table, columns] of Object.entries(ADDED_LATER)) {
+    for (const column of columns.split(" ")) await runSql(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+  }
+  await runSql("DELETE FROM schema_migrations WHERE id >= '0031'");
   await restart();
 
   assert.deepEqual(await seen(), before);
