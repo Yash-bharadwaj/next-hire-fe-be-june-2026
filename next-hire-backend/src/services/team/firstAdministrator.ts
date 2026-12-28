@@ -1,11 +1,12 @@
 import { createHmac } from "node:crypto";
+import { inCompany } from "../../config/company";
 import { createError } from "../../middleware/errorHandler";
-import { Recruiter, TeamRole, User } from "../../models";
+import { Recruiter, User } from "../../models";
 import { appUrl } from "../../utils/appUrl";
 import { isDemoAddress } from "../../utils/email";
 import { getJwtSecret } from "../../utils/jwt";
 import { logger } from "../../utils/logger";
-import { hostCompany } from "../companies";
+import { ADMINISTRATOR, hostCompany, roleIn } from "../companies";
 import { remember } from "./changes";
 import { sameText } from "./invitations";
 import { changeTeam, loadTeam, statusOf } from "./members";
@@ -17,8 +18,11 @@ import { changeTeam, loadTeam, statusOf } from "./members";
  */
 const setupKey = () => createHmac("sha256", getJwtSecret()).update("first-administrator").digest("base64url");
 
+/** The people of the company that runs the app. */
+const loadOurTeam = async () => inCompany(await hostCompany(), loadTeam);
+
 const hasAdministrator = async () =>
-  (await loadTeam()).some((one) => one.teamRole?.is_administrator && statusOf(one) === "active");
+  (await loadOurTeam()).some((one) => one.teamRole?.is_administrator && statusOf(one) === "active");
 
 export const assertMaySetUp = async (key: string) => {
   if (!sameText(key, setupKey()) || (await hasAdministrator())) {
@@ -27,7 +31,7 @@ export const assertMaySetUp = async (key: string) => {
 };
 
 export const logSetupLink = async () => {
-  const team = await loadTeam();
+  const team = await loadOurTeam();
   const count = (status: string) => team.filter((one) => statusOf(one) === status).length;
   logger.info(`Team: ${count("active")} active, ${count("invited")} invited, ${count("deactivated")} deactivated`);
   if (await hasAdministrator()) return;
@@ -59,7 +63,6 @@ export const setUpAdministrator = async ({ key, email, opens, ...details }: Firs
 
   return changeTeam(async (transaction) => {
     await assertMaySetUp(key);
-    const role = await TeamRole.findOne({ where: { is_administrator: true }, rejectOnEmpty: true, transaction });
     const { password, first_name, last_name } = details;
     const isOpen = { status: "active", email_verified: true, last_login_at: new Date() } as const;
     let user = known;
@@ -73,6 +76,7 @@ export const setUpAdministrator = async ({ key, email, opens, ...details }: Firs
     }
     // Whoever runs the server can open the link, so they belong to the company that runs the app.
     const host = await hostCompany(transaction);
+    const role = await roleIn(host.id, ADMINISTRATOR, transaction);
     const profile = {
       first_name,
       last_name,

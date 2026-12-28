@@ -23,6 +23,7 @@ import {
 import { validate } from "../middleware/validation";
 import { avatarUpload } from "../middleware/upload";
 import { codeLimiter, emailSendLimiter, loginLimiter, passwordLimiter } from "../middleware/rateLimits";
+import { companyDetailRules } from "../validation/companyDetails";
 import { accountEmailValidation } from "../validators/emailValidator";
 
 const router = accessRouter();
@@ -41,6 +42,13 @@ const signupValidation = [
     .trim()
     .isLength({ max: 120 })
     .withMessage("Company name can have up to 120 characters"),
+  body("job_title")
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage("Job title can have up to 100 characters"),
+  ...companyDetailRules("company."),
   body("contact_name").optional().isString().trim().withMessage("Contact name must be a string"),
 ];
 

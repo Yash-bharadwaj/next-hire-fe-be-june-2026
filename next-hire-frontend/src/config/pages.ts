@@ -39,6 +39,7 @@ const PAGES: Record<string, RuleName> = {
   "/dashboard/settings?tab=application-usage": "team.manage",
   "/dashboard/settings?tab=integrations": "automation.use",
   "/dashboard/settings?tab=ai-models": "ai.view",
+  "/dashboard/settings?tab=company": "company.editOwn",
   "/dashboard/settings?tab=companies": "company.manage",
   "/dashboard/settings?tab=ai-workbench": "automation.use",
   "/dashboard/settings?tab=event-binding": "automation.use",

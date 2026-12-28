@@ -10,7 +10,7 @@ import { importPeople } from "../services/team/importing";
 import { invite, inviteAgain, withdrawInvitation } from "../services/team/invitations";
 import { activate, countOpenWork, deactivate } from "../services/team/leaving";
 import { loadTeam, toMembers, type Member } from "../services/team/members";
-import { createRole, deleteRole, listRoles, PERMISSION_CATALOGUE, updateRole } from "../services/team/roles";
+import { createRole, deleteRole, listRoles, permissionCatalogue, updateRole } from "../services/team/roles";
 import { userNames } from "../utils/userNames";
 
 const mayManage = (req: AuthRequest) => mayUse(req.user!, "team.manage");
@@ -124,8 +124,9 @@ export const removeDepartment = asyncHandler(async (req: AuthRequest, res: Respo
   res.json({ success: true, message: "Department deleted" });
 });
 
-export const getRoles = asyncHandler(async (_req: AuthRequest, res: Response) => {
-  res.json({ success: true, data: { roles: await listRoles(), permissions: PERMISSION_CATALOGUE } });
+export const getRoles = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const permissions = permissionCatalogue(req.user!);
+  res.json({ success: true, data: { roles: await listRoles(req.user!), permissions } });
 });
 
 const roleEdit = ({ body: { name, description, permissions, reach, is_default } }: AuthRequest) => ({

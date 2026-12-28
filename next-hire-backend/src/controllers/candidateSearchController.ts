@@ -1,7 +1,7 @@
 import { mapLimited } from "../utils/mapLimited";
 import { Response } from "express";
 import { Includeable, Op, literal } from "sequelize";
-import { createCandidateFor, unknownPassword } from "../services/newRecords";
+import { createCandidateFor, KNOWN_ELSEWHERE, unknownPassword } from "../services/newRecords";
 import fs from "fs/promises";
 import {
   Interview,
@@ -15,6 +15,7 @@ import {
   Job,
 } from "../models";
 import { sequelize } from "../config/database";
+import { ownedSql } from "../models/ownership";
 import { findableCandidates } from "../utils/findableCandidates";
 import { containing } from "../utils/searchOperators";
 import { createError, asyncHandler } from "../middleware/errorHandler";
@@ -38,10 +39,13 @@ import { runInBackground } from "../utils/background";
 import { normalizeNotesHistory } from "../utils/notesAndAttachments";
 import { countSubmissionsBy } from "../utils/submissionCounts";
 import type { Conditions } from "../types/records";
-import { knownTo, type Viewer } from "../access/viewer";
+import { knownTo, lookedAfterBy, type Viewer } from "../access/viewer";
 import { listFieldsFor, maySeePay } from "../access/payFields";
 
-const candidateListFields: ListFields = {
+/** For a query by hand: leaves out what a candidate does for other companies. */
+const onOwnJobs = ({ company }: Viewer) => `"job_id" IN (${ownedSql.jobs(company!)})`;
+
+const candidateListFields = (viewer: Viewer): ListFields => ({
   candidate_id: { path: "candidate_id", filterable: false },
   name: { path: "first_name", sort: ["first_name", "last_name"], filterable: false },
   location: { path: "location" },
@@ -51,13 +55,17 @@ const candidateListFields: ListFields = {
   salary: { path: "expected_salary", filterable: false },
   submissions: {
     path: "id",
-    sort: [literal('(SELECT COUNT(*) FROM "submissions" WHERE "submissions"."candidate_id" = "Candidate"."id")')],
+    sort: [
+      literal(
+        `(SELECT COUNT(*) FROM "submissions" WHERE "submissions"."candidate_id" = "Candidate"."id" AND ${onOwnJobs(viewer)})`,
+      ),
+    ],
     filterable: false,
   },
   rating: { path: "rating", filterable: false },
   updated_at: { path: "updated_at", filterable: false },
   created_at: { path: "created_at", filterable: false },
-};
+});
 
 // What a row or result card shows of a candidate. A function, because Sequelize changes the include objects it is given.
 const candidateListIncludes = (): Includeable[] => [
@@ -108,7 +116,9 @@ const inStage = async (stage: Stage, viewer: Viewer): Promise<Conditions> => {
     return { id: { [Op.in]: planned.map(({ submission }) => submission!.candidate_id) } };
   }
   // Whoever works in a placement of ours. An offer isn't one yet, and one that ended isn't one any more.
-  const working = literal(`(SELECT "candidate_id" FROM "placements" WHERE "status" = 'active')`);
+  const working = literal(
+    `(SELECT "candidate_id" FROM "placements" WHERE "status" = 'active' AND ${onOwnJobs(viewer)})`,
+  );
   return { id: { [stage === "placed" ? Op.in : Op.notIn]: working } };
 };
 
@@ -121,7 +131,7 @@ export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Respo
   if (req.query.facet) {
     const options = await getFacetOptions(
       Candidate,
-      candidateListFields,
+      candidateListFields(req.user!),
       String(req.query.facet),
       findableCandidates(),
       [{ model: User, as: "user", attributes: [] }],
@@ -131,7 +141,7 @@ export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Respo
   }
 
   const { page, limit, offset, order, filterConditions } = parseListQuery(req.query, {
-    fields: listFieldsFor(req.user!, candidateListFields),
+    fields: listFieldsFor(req.user!, candidateListFields(req.user!)),
   });
 
   // Build where conditions for candidates
@@ -259,8 +269,8 @@ export const getCandidateDetails = asyncHandler(async (req: AuthRequest, res: Re
     throw createError("Candidate not found", 404);
   }
 
-  // The profile is for every recruiter. What happened on a job, with its notes
-  // and feedback, is for the recruiters on that job.
+  // The profile is for everyone in the company. What happened on a job, with its
+  // notes and feedback, is for the recruiters on that job.
   const allSubmissions = await Submission.count({ where: { candidate_id: id, ...knownTo(req.user!, "job_id") } });
   const { rows: submissions, count: visibleSubmissions } = await Submission.findAndCountAll({
     where: { candidate_id: id },
@@ -364,7 +374,7 @@ export const getCandidateStats = asyncHandler(async (req: AuthRequest, res: Resp
     Submission.count({ include: [{ model: Job, as: "job", attributes: [], where: jobStaffScope(req.user!) }] }),
     Candidate.findOne({
       attributes: [[sequelize.fn("AVG", sequelize.col("rating")), "average"]],
-      where: { rating: { [Op.ne]: null } },
+      where: { rating: { [Op.ne]: null }, ...lookedAfterBy(req.user!) },
       raw: true,
     }) as unknown as Promise<{ average: number | string | null } | null>,
   ]);
@@ -451,8 +461,9 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
   if (existingUser) {
     await cleanupTempFile();
 
-    if (existingUser.role === "candidate") {
-      const existingCandidate = await Candidate.findOne({ where: { user_id: existingUser.id } });
+    const existingCandidate = await Candidate.findOne({ where: { user_id: existingUser.id } });
+    if (existingUser.role === "candidate" && !existingCandidate) throw createError(KNOWN_ELSEWHERE, 409);
+    if (existingCandidate) {
       const isListed = await Candidate.count({
         where: { [Op.and]: [{ user_id: existingUser.id }, findableCandidates()] },
       });
@@ -461,7 +472,7 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
         message: isListed
           ? `A candidate with the email address ${email} is here already.`
           : `Someone with the email address ${email} is known here, but hasn't confirmed the address yet. They appear in the list as soon as they do, or when a vendor submits them.`,
-        data: { existing_candidate_id: existingCandidate?.id || null },
+        data: { existing_candidate_id: existingCandidate.id },
       });
       return;
     }

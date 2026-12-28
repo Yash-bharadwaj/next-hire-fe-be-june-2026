@@ -119,7 +119,7 @@ describe("sign-up", () => {
 
   it("says what is wrong in each field", () => {
     expect(findSignupErrors({ email: "a@b", password: "short", confirmPassword: "other" }, ["email", "name"])).toEqual({
-      email: "Invalid email",
+      email: "Enter a valid email address",
       password: "Min. 8 characters",
       confirmPassword: "Doesn't match",
       name: "Required",

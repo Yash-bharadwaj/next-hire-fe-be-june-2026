@@ -2,6 +2,17 @@
 import { sequelize } from "../config/database";
 
 import { keepFieldsFitting } from "./fieldRules";
+import {
+  belongsToCompany,
+  byCandidate,
+  byClient,
+  byCompany,
+  byInterviewedJob,
+  byJob,
+  byPeople,
+  byReporter,
+  keepToCompany,
+} from "./ownership";
 import { User } from "./User";
 import { Candidate } from "./Candidate";
 import { Recruiter } from "./Recruiter";
@@ -52,6 +63,29 @@ import {
 import { Notification } from "./Notification";
 
 keepFieldsFitting(sequelize);
+
+// Whose each record is. Left out are accounts, which are of the app as a whole, and what a query
+// always asks for by its owner: calendars, emails, notifications, and what events and the AI keep.
+[Job, BusinessPartner, Department, TeamRole].forEach((model) => {
+  keepToCompany(model, byCompany);
+  belongsToCompany(model);
+});
+keepToCompany(Recruiter, byCompany);
+[Submission, Placement, JobTeamMember, JobProfitability].forEach((model) => keepToCompany(model, byJob));
+keepToCompany(Interview, byInterviewedJob);
+keepToCompany(BusinessPartnerContact, byClient);
+keepToCompany(Task, byPeople("created_by", "assigned_to"));
+keepToCompany(Ticket, byReporter);
+keepToCompany(TeamChange, byPeople("user_id"));
+[Automation, AutomationConnection, AutomationEventType, AutomationTemplate].forEach((model) =>
+  keepToCompany(model, byPeople("created_by")),
+);
+// Somebody can apply to jobs of several companies. Each of them sees the person, and only its own applications.
+keepToCompany(Candidate, byCandidate("id"), { isShared: true });
+belongsToCompany(Candidate);
+[Experience, Education, CandidateSkill, CandidateResume].forEach((model) =>
+  keepToCompany(model, byCandidate("candidate_id"), { isShared: true }),
+);
 
 let associationsApplied = false;
 

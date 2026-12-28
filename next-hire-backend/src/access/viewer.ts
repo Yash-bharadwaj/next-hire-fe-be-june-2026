@@ -1,6 +1,7 @@
 import { Op, QueryTypes } from "sequelize";
 import { Company, Recruiter, sequelize, TeamRole, User } from "../models";
-import { companyFor } from "../services/companies";
+import { acrossCompanies, inCompany, type CompanyScope } from "../config/company";
+import { companyFor, companyOf } from "../services/companies";
 import { PERMISSION_KEYS, type PermissionKey } from "./permissionList";
 
 export type Role = User["role"];
@@ -62,11 +63,15 @@ const findIds = async (query: string, replacements: Record<string, unknown>): Pr
   return new Set(rows.map(({ id }) => id));
 };
 
-const findHiddenJobs = async (userId: string, role: Role): Promise<Set<string>> => {
+const findHiddenJobs = async (userId: string, role: Role, company: Company | null): Promise<Set<string>> => {
   const known = KNOWS_JOB[role];
   if (!known) return new Set();
+  const isTheirs = company ? "company_id = :companyId AND" : "";
   // An empty column makes the comparison unknown instead of false, and an unknown one counts as "not on it".
-  return findIds(`SELECT id FROM jobs WHERE is_confidential AND NOT COALESCE((${known}), FALSE)`, { userId });
+  return findIds(`SELECT id FROM jobs WHERE ${isTheirs} is_confidential AND NOT COALESCE((${known}), FALSE)`, {
+    userId,
+    companyId: company?.id,
+  });
 };
 
 const findJoinedJobs = (team: readonly string[]) =>
@@ -87,17 +92,30 @@ const permissionsOf = (userId: string, role: TeamRole | null, company: Company |
   return permissions;
 };
 
-/** Load the account with viewerInclude. */
-export const viewerOf = async (user: User): Promise<Viewer> => {
+/** Without a company, someone of the team sees nothing at all. */
+const NO_COMPANY: CompanyScope = { id: "00000000-0000-0000-0000-000000000000", is_host: false };
+
+/** The company whose records this person's work is about. Null: other rules say what they reach. */
+const companyScopeOf = ({ role, company }: Pick<Viewer, "role" | "company">): CompanyScope | null =>
+  role === "recruiter" ? (company ?? NO_COMPANY) : null;
+
+/** Runs something for whoever asks, on the records of their company. */
+export const inCompanyOf = <Result>(viewer: Pick<Viewer, "role" | "company"> | null | undefined, work: () => Result) =>
+  inCompany(viewer && companyScopeOf(viewer), work);
+
+/** The same for what somebody's events do while they aren't here, also once their account is closed. */
+export const inCompanyOfUser = async <Result>(userId: string, work: () => Promise<Result>): Promise<Result> =>
+  inCompanyOf({ role: "recruiter", company: await companyOf(userId) }, work);
+
+const readViewer = async (user: User, company: Company | null): Promise<Viewer> => {
   const { id: userId, role } = user;
   const teamRole =
     role === "recruiter"
       ? (user.recruiterProfile?.teamRole ?? (await TeamRole.findOne({ where: { is_default: true } })))
       : null;
   const team = teamRole?.reach === "all" ? null : teamRole?.reach === "team" ? await teamBelow(userId) : [userId];
-  const company = role === "recruiter" && user.recruiterProfile ? await companyFor(user.recruiterProfile) : null;
   const [hiddenJobs, joinedJobs] = await Promise.all([
-    teamRole?.is_administrator ? new Set<string>() : findHiddenJobs(userId, role),
+    teamRole?.is_administrator ? new Set<string>() : findHiddenJobs(userId, role, company),
     // Whoever sees everyone's work sees these anyway.
     teamRole && team ? findJoinedJobs(team) : new Set<string>(),
   ]);
@@ -113,9 +131,19 @@ export const viewerOf = async (user: User): Promise<Viewer> => {
   };
 };
 
+/** Load the account with viewerInclude. */
+export const viewerOf = async (user: User): Promise<Viewer> => {
+  const { role, recruiterProfile } = user;
+  const company = role === "recruiter" && recruiterProfile ? await companyFor(recruiterProfile) : null;
+  return inCompanyOf({ role, company }, () => readViewer(user, company));
+};
+
 /** The same for someone who isn't here right now, or null when their account is closed. */
 export const findViewer = async (userId: string): Promise<Viewer | null> => {
-  const user = await User.findByPk(userId, { attributes: ["id", "role", "status"], include: [viewerInclude()] });
+  // It can be about someone of another company, such as whoever looks after its AI.
+  const user = await acrossCompanies(() =>
+    User.findByPk(userId, { attributes: ["id", "role", "status"], include: [viewerInclude()] }),
+  );
   return user?.status === "active" ? viewerOf(user) : null;
 };
 
@@ -126,6 +154,19 @@ export const covers = ({ team }: Viewer, ...people: (string | null | undefined)[
 /** The same as a query condition: records where one of these columns names somebody they cover. */
 export const coveredBy = ({ team }: Viewer, ...columns: string[]) =>
   team === null ? {} : { [Op.or]: columns.map((column) => ({ [column]: team })) };
+
+/**
+ * Whether the company of this person looks after a candidate: it added them, or
+ * they signed up themselves and it runs the app. Others who know them, because
+ * they applied to one of their jobs, only read the profile.
+ */
+export const looksAfterCandidate = ({ company }: Viewer, { company_id }: { company_id?: string | null }): boolean =>
+  company_id ? company_id === company?.id : !!company?.is_host;
+
+/** The same as a query condition. */
+export const lookedAfterBy = ({ company }: Viewer) => ({
+  company_id: company?.is_host ? { [Op.or]: [company.id, null] } : (company?.id ?? null),
+});
 
 /** Of records with a job: those of a job this person may know of, and those that name them in one of these columns. */
 export const knownTo = ({ userId, hiddenJobs }: Viewer, jobColumn: string, ...columns: string[]) =>

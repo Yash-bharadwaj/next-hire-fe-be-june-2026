@@ -66,6 +66,8 @@ export interface AiChoice {
   key: string;
   backup: NamedModel | null;
   may_have_backup: boolean;
+  /** Whether it has another model or backup than the default. */
+  is_exception: boolean;
   longest_answer: number;
   month_tokens: number | null;
   month_cost: number | null;
@@ -93,6 +95,10 @@ export interface AiManagement {
   providers: AiProvider[];
   models: AiModel[];
   choices: AiChoice[];
+  /** What does all the work with texts that has no model of its own. Null while no key can. */
+  defaults: { model: string; backup: string | null } | null;
+  /** What the app would choose with the keys that there are. */
+  suggested: { model: string | null; backup: string | null; search_model: string | null };
   limits: AiLimits;
   /** Those that have stopped someone. */
   reached: (keyof AiLimits)[];
@@ -123,6 +129,15 @@ export interface AiChoiceInput {
   month_tokens: number | null;
   month_cost: number | null;
   others: string[];
+}
+
+export interface AiDefaultsInput {
+  model: string;
+  backup: string | null;
+  /** The uses that have a model of their own. All others get the default. */
+  exceptions: Record<string, string>;
+  /** For finding matching candidates. Null: it stays as it is. */
+  search_model: string | null;
 }
 
 export interface AiSum {
@@ -176,6 +191,7 @@ export const aiService = {
     ),
   savePrice: (model: string, price: AiPrice) => apiClient.put("/ai/prices", { model, ...price }),
   saveChoice: (feature: string, choice: AiChoiceInput) => apiClient.put(`/ai/features/${feature}`, choice),
+  saveDefaults: (defaults: AiDefaultsInput) => apiClient.put("/ai/defaults", defaults),
   tryFeature: async (feature: string) =>
     (await read(apiClient.post<{ example: AiExample }>(`/ai/features/${feature}/try`, {}, AI_TIMEOUT_MS))).example,
   saveLimits: (limits: AiLimits, time_zone: string) => apiClient.put("/ai/limits", { ...limits, time_zone }),

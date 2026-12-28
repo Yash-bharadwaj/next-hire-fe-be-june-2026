@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { QueryTypes, type Includeable } from "sequelize";
+import { acrossCompanies, inCompany } from "../config/company";
 import { perDatabase } from "../config/database";
 import {
   Candidate,
@@ -14,7 +15,7 @@ import {
 } from "../models";
 import { companyOf } from "../services/companies";
 import { logger } from "../utils/logger";
-import { JOIN_FINDABLE } from "../utils/findableCandidates";
+import { joinFindable } from "../utils/findableCandidates";
 import { atItsMaker, knownModel } from "./catalogue";
 import { embedTexts, searchModelOf, TEXTS_AT_ONCE } from "./gateway";
 import { AiError } from "./types";
@@ -114,7 +115,7 @@ const IS_NEWER = [
 
 const findUnprepared = async (space: string, limit: number): Promise<string[]> => {
   const rows = await sequelize.query<{ id: string }>(
-    `SELECT c.id FROM candidates c ${JOIN_FINDABLE}
+    `SELECT c.id FROM candidates c ${joinFindable()}
      LEFT JOIN candidate_vectors v ON v.record_id = c.id AND v.model = :space
      WHERE v.record_id IS NULL OR ${IS_NEWER}
      LIMIT :limit`,
@@ -128,7 +129,7 @@ export const progressOf = async (model: string): Promise<{ total: number; ready:
   const [row] = await sequelize.query<Record<"total" | "known" | "empty", string | number | null>>(
     `SELECT COUNT(*) AS total, COUNT(v.record_id) AS known,
        SUM(CASE WHEN v.text_hash = :nothing THEN 1 ELSE 0 END) AS empty
-     FROM candidates c ${JOIN_FINDABLE}
+     FROM candidates c ${joinFindable()}
      LEFT JOIN candidate_vectors v ON v.record_id = c.id AND v.model = :space`,
     { replacements: { space: spaceOf(model), nothing: hashOf(NOTHING.text) }, type: QueryTypes.SELECT },
   );
@@ -153,7 +154,7 @@ const round = perDatabase((): { preparing?: Promise<void> } => ({}));
  */
 export const prepareDue = (): Promise<void> => {
   const current = round();
-  current.preparing ??= prepareAll().finally(() => (current.preparing = undefined));
+  current.preparing ??= acrossCompanies(prepareAll).finally(() => (current.preparing = undefined));
   return current.preparing;
 };
 
@@ -164,16 +165,16 @@ const prepareAll = async () => {
       ["created_at", "ASC"],
     ],
   });
-  // Those with the same model share its numbers, so one of them is enough in each round.
-  const prepared = new Set<string>();
   for (const company of companies) {
     if ((resting.get(company.id) ?? 0) > Date.now()) continue;
     try {
       const model = await searchModelOf(company);
-      if (!model || prepared.has(spaceOf(model))) continue;
-      const ids = await findUnprepared(spaceOf(model), AT_ONCE);
-      if (ids.length > 0) await prepareCandidates({ company }, spaceOf(model), ids);
-      prepared.add(spaceOf(model));
+      if (!model) continue;
+      // Each pays for its own candidates. Whoever is known to two with the same model is only prepared once.
+      await inCompany(company, async () => {
+        const ids = await findUnprepared(spaceOf(model), AT_ONCE);
+        if (ids.length > 0) await prepareCandidates({ company }, spaceOf(model), ids);
+      });
     } catch (error) {
       if (!(error instanceof AiError)) throw error;
       resting.set(company.id, Date.now() + REST);
@@ -211,7 +212,7 @@ const alikeness = (one: number[], other: number[]): number => {
 const searchFast = (space: string, vector: number[], limit: number) =>
   sequelize.query<{ id: string; alike: string | number }>(
     `SELECT c.id, 1 - (v.fast <=> :vector::vector) AS alike
-     FROM candidate_vectors v JOIN candidates c ON c.id = v.record_id ${JOIN_FINDABLE}
+     FROM candidate_vectors v JOIN candidates c ON c.id = v.record_id ${joinFindable()}
      WHERE v.model = :space AND v.fast IS NOT NULL
      ORDER BY v.fast <=> :vector::vector LIMIT :limit`,
     { replacements: { vector: JSON.stringify(vector), space, limit }, type: QueryTypes.SELECT },
@@ -220,7 +221,7 @@ const searchFast = (space: string, vector: number[], limit: number) =>
 /** Without the extension of Postgres for this, the app compares them itself. */
 const searchHere = async (space: string, vector: number[], limit: number) => {
   const rows = await CandidateVector.findAll({ where: { model: space } });
-  const findable = await sequelize.query<{ id: string }>(`SELECT c.id FROM candidates c ${JOIN_FINDABLE}`, {
+  const findable = await sequelize.query<{ id: string }>(`SELECT c.id FROM candidates c ${joinFindable()}`, {
     type: QueryTypes.SELECT,
   });
   const ids = new Set(findable.map(({ id }) => id));

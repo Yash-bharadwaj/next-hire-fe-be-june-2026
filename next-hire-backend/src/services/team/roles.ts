@@ -2,7 +2,7 @@ import type { Transaction } from "sequelize";
 import { ADMINISTRATION, PERMISSION_KEYS, PERMISSIONS, withNeeds } from "../../access/permissionList";
 import type { Viewer } from "../../access/viewer";
 import { createError } from "../../middleware/errorHandler";
-import { Recruiter, TeamRole } from "../../models";
+import { TeamRole } from "../../models";
 import type { Reach } from "../../models/TeamRole";
 import { applyEdit } from "./changes";
 import { saveNamed } from "./departments";
@@ -17,14 +17,19 @@ export interface RoleEdit {
   is_default?: boolean;
 }
 
+/** What roles can allow in this person's company. The other companies are for whoever runs the app. */
+const permissionsIn = ({ company }: Viewer) =>
+  PERMISSION_KEYS.filter((key) => key !== "companies.manage" || company?.is_host);
+
 /** Everything a role can allow, for the pages where that is chosen. */
-export const PERMISSION_CATALOGUE = PERMISSION_KEYS.map((key) => {
-  const { group, label, description, needs } = PERMISSIONS[key];
-  return { key, group, label, description, needs: needs ?? [] };
-});
+export const permissionCatalogue = (viewer: Viewer) =>
+  permissionsIn(viewer).map((key) => {
+    const { group, label, description, needs } = PERMISSIONS[key];
+    return { key, group, label, description, needs: needs ?? [] };
+  });
 
 /** How many people each role has. Who left doesn't count, but does keep the role for when they return. */
-export const listRoles = async () => {
+export const listRoles = async (viewer: Viewer) => {
   const [roles, team] = await Promise.all([TeamRole.findAll(), loadTeam()]);
   const people = (id: string) => team.filter((one) => one.role_id === id && statusOf(one) !== "deactivated").length;
   return roles
@@ -35,7 +40,7 @@ export const listRoles = async () => {
       reach: role.reach,
       is_default: role.is_default,
       is_administrator: role.is_administrator,
-      permissions: role.is_administrator ? PERMISSION_KEYS : withNeeds(role.permissions),
+      permissions: role.is_administrator ? permissionsIn(viewer) : withNeeds(role.permissions),
       people: people(role.id),
       updated_at: role.updated_at,
     }))
@@ -51,9 +56,12 @@ const findRole = async (id: string, transaction: Transaction): Promise<TeamRole>
 const cleaned = (edit: RoleEdit) => {
   const permissions = withNeeds(edit.permissions);
   if (permissions.length === 0) throw createError("Choose at least one permission", 400);
-  // Everybody who signs up by themselves gets the default role.
+  // It is given without anybody choosing it, such as for a file of people without roles.
   if (edit.is_default && permissions.some((key) => ADMINISTRATION.includes(key))) {
-    throw createError("The default role goes to everyone who signs up, so it can't manage users or roles", 409);
+    throw createError(
+      "The default role goes to everyone who is added without another one, so it can't manage users or roles",
+      409,
+    );
   }
   return { ...edit, permissions };
 };
@@ -105,7 +113,5 @@ export const deleteRole = (viewer: Viewer, id: string, moveTo?: string) =>
     if (moveTo === id) throw createError("Choose another role for its people", 409);
     const usual = await TeamRole.findOne({ where: { is_default: true }, transaction, rejectOnEmpty: true });
     for (const person of people) await applyEdit(team, actor, person, { role_id: moveTo ?? usual.id }, transaction);
-    // Whoever only began to sign up isn't part of the team yet, but has a role too.
-    await Recruiter.update({ role_id: usual.id }, { where: { role_id: id }, transaction });
     await role.destroy({ transaction });
   });

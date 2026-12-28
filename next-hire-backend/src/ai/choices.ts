@@ -1,5 +1,5 @@
-import { AiChoice, type Company } from "../models";
-import { partsOf } from "./catalogue";
+import { AiChoice, AiSettings, type Company } from "../models";
+import { knownModel, partsOf } from "./catalogue";
 import { FEATURE_KEYS, FEATURES } from "./features";
 import { usableKeys, type UsableKey } from "./keys";
 import { modelsFor, usualModels, type ModelInfo } from "./models";
@@ -14,19 +14,39 @@ export type Choice = Pick<
   model: string | null;
 };
 
+/** What does all the work with texts that has no model of its own. */
+export interface Defaults {
+  model: string;
+  /** Asked when the first one can't answer. */
+  backup: string | null;
+}
+
 /** All that decides how the AI of a company works. */
 export interface Setup {
   company: Company;
   keys: Map<ProviderKey, UsableKey>;
   models: Map<string, ModelInfo>;
   choices: Map<FeatureKey, Choice>;
+  /** Null while no key can do the work. */
+  defaults: Defaults | null;
 }
 
-/** The numbers of two models can't be compared, so nothing can stand in for the one that searches. */
-export const mayHaveBackup = (feature: FeatureKey) => FEATURES[feature].kind !== "search";
+/** Searching takes another kind of model, which can do nothing else. */
+export const isTextWork = (feature: FeatureKey) => FEATURES[feature].kind === "text";
 
-const usualChoice = (feature: FeatureKey, models: Map<string, ModelInfo>, providers: ProviderKey[]): Choice => {
-  const usual = usualModels(FEATURES[feature].kind, models, providers);
+/** The numbers of two models can't be compared, so nothing can stand in for the one that searches. */
+export const mayHaveBackup = isTextWork;
+
+export const nameOfModel = ({ models }: Pick<Setup, "models">, id: string) =>
+  models.get(id)?.label ?? knownModel(id)?.label ?? partsOf(id).name;
+
+const usualChoice = (
+  feature: FeatureKey,
+  models: Map<string, ModelInfo>,
+  providers: ProviderKey[],
+  chosen: Defaults | null = null,
+): Choice => {
+  const usual = (isTextWork(feature) && chosen) || usualModels(FEATURES[feature].kind, models, providers);
   return {
     feature,
     is_on: true,
@@ -39,21 +59,42 @@ const usualChoice = (feature: FeatureKey, models: Map<string, ModelInfo>, provid
   };
 };
 
+/** As long as nobody has chosen the default: what most uses have. */
+const mostUsed = (choices: Iterable<Choice>, models: Map<string, ModelInfo>): Defaults | null => {
+  const found = new Map<string, Defaults & { count: number }>();
+  for (const { feature, model, backup } of choices) {
+    if (!isTextWork(feature) || !model || !models.has(model)) continue;
+    const same = found.get(`${model} ${backup}`) ?? { model, backup: backup ?? null, count: 0 };
+    found.set(`${model} ${backup}`, { ...same, count: same.count + 1 });
+  }
+  const [most] = [...found.values()].sort((one, other) => other.count - one.count);
+  return most ? { model: most.model, backup: most.backup } : null;
+};
+
+/** Whether this work has something else than the default. */
+export const isException = ({ defaults }: Setup, { feature, model, backup }: Choice) =>
+  !!defaults && isTextWork(feature) && (model !== defaults.model || (backup ?? null) !== defaults.backup);
+
 export const setupOf = async (company: Company): Promise<Setup> => {
-  const [keys, rows] = await Promise.all([
+  const [keys, rows, settings] = await Promise.all([
     usableKeys(company),
     AiChoice.findAll({ where: { company_id: company.id } }),
+    AiSettings.findByPk(company.id, { attributes: ["default_model", "default_backup"] }),
   ]);
   const models = await modelsFor(company.id, keys);
+  const { default_model, default_backup } = settings ?? {};
+  // Its key may have been removed since it was chosen.
+  const chosen =
+    default_model && models.has(default_model) ? { model: default_model, backup: default_backup ?? null } : null;
   const choices = new Map(
     FEATURE_KEYS.map((feature): [FeatureKey, Choice] => {
       const row = rows.find((one) => one.feature === feature);
       // As plain data: what is read here must stay the same while the row is changed.
       const known = row && (row.get({ plain: true }) as Choice);
-      return [feature, known ?? usualChoice(feature, models, [...keys.keys()])];
+      return [feature, known ?? usualChoice(feature, models, [...keys.keys()], chosen)];
     }),
   );
-  return { company, keys, models, choices };
+  return { company, keys, models, choices, defaults: chosen ?? mostUsed(choices.values(), models) };
 };
 
 /**

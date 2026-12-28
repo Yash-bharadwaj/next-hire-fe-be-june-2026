@@ -1,10 +1,11 @@
-import { QueryTypes } from "sequelize";
 import type { Viewer } from "../access/viewer";
 import { remember } from "../ai/settings";
 import { usedBy } from "../ai/limits";
-import { AiKey, Company, Recruiter, sequelize, User } from "../models";
+import { AiKey, Company, Department, Recruiter, sequelize, User } from "../models";
 import { createError } from "../utils/appError";
 import { userNames } from "../utils/userNames";
+import { ADMINISTRATOR, roleIn } from "./companies";
+import { moveRecords } from "./companyRecords";
 
 /*
  * The companies that use the app, for whoever runs it. Of another company's AI
@@ -94,6 +95,11 @@ export const changeCompany = async (viewer: Viewer, id: string, edit: CompanyEdi
   }
   const before = { ...company.get() };
   await company.update(edit);
+  if (!company.is_host && edit.owner_id && edit.owner_id !== before.owner_id) {
+    // Whoever owns a company decides about everything in it.
+    const { id: role_id } = await roleIn(id, ADMINISTRATOR);
+    await Recruiter.update({ role_id }, { where: { user_id: edit.owner_id } });
+  }
   // The company itself can read there what was changed about its AI.
   if (before.owner_id !== edit.owner_id && edit.owner_id) {
     const name = (await userNames([edit.owner_id])).get(edit.owner_id);
@@ -117,14 +123,18 @@ export const movePerson = async (viewer: Viewer, companyId: string, userId: stri
   if (person.company_id === companyId) throw createError(`They already belong to ${company.name}`, 409);
   if (userId === viewer.userId) throw createError("You can't move yourself. Ask another administrator to do it", 403);
   const old = person.company_id ? await Company.findByPk(person.company_id) : null;
-  if (old?.owner_id === userId) {
-    const [{ others }] = await sequelize.query<{ others: string | number }>(
-      `SELECT COUNT(*) AS others FROM recruiters JOIN users ON users.id = recruiters.user_id
-       WHERE company_id = :id AND user_id <> :userId AND users.status = 'active'`,
-      { replacements: { id: old.id, userId }, type: QueryTypes.SELECT },
-    );
-    if (Number(others) > 0) throw createError(`They own ${old.name}. Choose another owner for it first`, 409);
-    await old.update({ owner_id: null });
+  const others = old ? (await peopleIn(old.id)).filter(({ id }) => id !== userId) : [];
+  if (old?.owner_id === userId && others.some((one) => one.is_active)) {
+    throw createError(`They own ${old.name}. Choose another owner for it first`, 409);
   }
-  await person.update({ company_id: companyId });
+  // Whoever had a company of their own decided about everything there. Here they start like everybody else.
+  const { id: role_id } = await roleIn(companyId);
+  await sequelize.transaction(async (transaction) => {
+    if (old?.owner_id === userId) await old.update({ owner_id: null }, { transaction });
+    await Recruiter.update({ manager_id: null }, { where: { manager_id: userId }, transaction });
+    await Department.update({ head_id: null }, { where: { head_id: userId }, transaction });
+    await person.update({ company_id: companyId, role_id, department_id: null, manager_id: null }, { transaction });
+    // Nobody is left there who could look after what they had, so they bring it along.
+    if (old && !old.is_host && others.length === 0) await moveRecords(old.id, companyId, transaction);
+  });
 };

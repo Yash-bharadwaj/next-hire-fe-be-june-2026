@@ -1,6 +1,7 @@
 import { Op, UniqueConstraintError, type Transaction } from "sequelize";
 import { Automation, AutomationTimer } from "../models";
 import { logger } from "../utils/logger";
+import { inCompanyOfUser } from "../access/viewer";
 import { maySee } from "./access";
 import { EVENTS, MODULES, plainFields, type EventDefinition, type TimedEvent } from "./catalogue";
 import { TIME_UNITS, type RecordedChanges, type Timing } from "./types";
@@ -121,9 +122,11 @@ export const forEachDue = async (start: (due: TimedStart) => Promise<void>) => {
   const automations = await Automation.findAll({ where: { is_active: true, event_type: [...timed.keys()] } });
   for (const automation of automations) {
     try {
-      for (const due of await startsOf(automation, timed.get(automation.event_type)!)) {
-        await start(due).catch(ignoreTaken);
-      }
+      await inCompanyOfUser(automation.created_by, async () => {
+        for (const due of await startsOf(automation, timed.get(automation.event_type)!)) {
+          await start(due).catch(ignoreTaken);
+        }
+      });
     } catch (error) {
       logger.error(`Automation ${automation.id}: could not look at the time`, error);
     }

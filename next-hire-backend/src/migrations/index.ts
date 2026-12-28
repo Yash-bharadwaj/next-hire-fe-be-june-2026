@@ -32,6 +32,9 @@ import { searchVectors } from "./0027-search-vectors";
 import { fastSearch } from "./0028-fast-search";
 import { commissionAmounts } from "./0029-commission-amounts";
 import { liveAccounts } from "./0030-live-accounts";
+import { separateCompanies } from "./0031-separate-companies";
+import { companyDetails } from "./0032-company-details";
+import { defaultModels } from "./0033-default-models";
 
 /**
  * Database changes, each applied once per database and in this order. There are
@@ -85,6 +88,9 @@ const migrations: Migration[] = [
   fastSearch,
   commissionAmounts,
   liveAccounts,
+  separateCompanies,
+  companyDetails,
+  defaultModels,
 ];
 
 const TABLE = "schema_migrations";

@@ -7,6 +7,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { formatTokens } from "@/lib/ai";
 import { formatCount, formatExactCurrency } from "@/lib/format";
 import { aiService, type AiManagement, type AiProvider, type AiSetup } from "@/services/aiService";
+import { DefaultsDialog } from "./DefaultsDialog";
 import { FeaturesCard } from "./FeaturesCard";
 import { KeyDialog, RemoveKeyDialog } from "./KeyDialog";
 import { LimitsCard } from "./LimitsCard";
@@ -67,7 +68,7 @@ const modelsOf = ({ models }: AiManagement, provider: string) =>
     .filter((model) => model.provider === provider)
     .sort((one, other) => Number(!!other.price) - Number(!!one.price) || one.label.localeCompare(other.label));
 
-type Open = { what: "key" | "remove" | "models"; provider: AiProvider };
+type Open = { what: "key" | "remove" | "models"; provider: AiProvider } | { what: "defaults" };
 
 interface ModelsViewProps {
   ai: AiSetup;
@@ -83,7 +84,7 @@ export const ModelsView = ({ ai, manage, onDone }: ModelsViewProps) => {
   const hasKey = providers.some(({ source }) => source);
   const close = () => setOpen(undefined);
   // What is open shows the newest state, also after something in it was saved.
-  const shown = open && providers.find(({ key }) => key === open.provider.key);
+  const shown = open && "provider" in open ? providers.find(({ key }) => key === open.provider.key) : undefined;
 
   const handleLoadModels = async (provider: AiProvider) => {
     setLoading(provider.key);
@@ -104,8 +105,8 @@ export const ModelsView = ({ ai, manage, onDone }: ModelsViewProps) => {
       {!hasKey && (
         <Banner title="Add an API key to use AI">
           <p>
-            Choose a provider below and paste your company's key. A suitable model is then set for each use, and you can
-            change it at any time. The provider bills your company directly.
+            Choose a provider below and paste your company's key. You then choose the default model and its backup, and
+            can change them at any time. The provider bills your company directly.
           </p>
         </Banner>
       )}
@@ -127,9 +128,19 @@ export const ModelsView = ({ ai, manage, onDone }: ModelsViewProps) => {
           ))}
         </div>
       </section>
-      <FeaturesCard features={ai.features} manage={manage} onDone={onDone} />
+      <FeaturesCard
+        features={ai.features}
+        manage={manage}
+        onDone={onDone}
+        onChooseDefaults={() => setOpen({ what: "defaults" })}
+      />
       <LimitsCard manage={manage} onDone={onDone} />
-      {open?.what === "key" && shown && <KeyDialog provider={shown} onDone={onDone} onClose={close} />}
+      {open?.what === "key" && shown && (
+        <KeyDialog provider={shown} onDone={onDone} onClose={close} onAdded={() => setOpen({ what: "defaults" })} />
+      )}
+      {open?.what === "defaults" && (
+        <DefaultsDialog features={ai.features} manage={manage} onDone={onDone} onClose={close} />
+      )}
       {open?.what === "remove" && shown && (
         <RemoveKeyDialog provider={shown} features={ai.features} onDone={onDone} onClose={close} />
       )}

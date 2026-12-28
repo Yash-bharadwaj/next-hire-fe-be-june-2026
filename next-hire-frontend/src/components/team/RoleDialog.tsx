@@ -145,7 +145,7 @@ export const RoleDialog = ({ role, isNew, permissions, onClose }: RoleDialogProp
         onChange={setIsDefault}
         // Another role takes this over when it becomes the default itself.
         disabled={!isNew && role?.is_default}
-        label="Default role, for everyone who signs up without an invitation"
+        label="Default role, for everyone who is added without another one"
       />
     </ValueFormDialog>
   );

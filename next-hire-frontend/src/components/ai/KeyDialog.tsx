@@ -31,7 +31,7 @@ const PasswordField = ({ value, onChange }: { value: string; onChange: (value: s
 );
 
 /** Adds the company's key for a provider, or puts another one in its place. */
-export const KeyDialog = ({ provider, onDone, onClose }: KeyDialogProps) => {
+export const KeyDialog = ({ provider, onDone, onClose, onAdded }: KeyDialogProps & { onAdded: () => void }) => {
   const [key, setKey] = useState("");
   const [password, setPassword] = useState("");
   const { busy, runAndConfirm } = useAction();
@@ -43,8 +43,10 @@ export const KeyDialog = ({ provider, onDone, onClose }: KeyDialogProps) => {
       failure: "Couldn't save the key",
     });
     if (!isSaved) return;
+    const isNew = provider.source !== "own";
     await onDone();
-    onClose();
+    if (isNew) onAdded();
+    else onClose();
   };
 
   return (

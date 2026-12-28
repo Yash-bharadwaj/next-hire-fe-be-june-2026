@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Pencil, Play, Sparkles } from "lucide-react";
+import { Pencil, Play, SlidersHorizontal, Sparkles } from "lucide-react";
 import { RowActionsTrigger } from "@/components/ActionsMenuTrigger";
 import { IconCard } from "@/components/shared/IconCard";
 import { SimpleTable, type SimpleColumn } from "@/components/shared/SimpleTable";
 import { ToneBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,10 +37,11 @@ interface FeaturesCardProps {
   /** Only for whoever manages the AI. Without it the table can only be read. */
   manage: AiManagement | null;
   onDone: () => Promise<void>;
+  onChooseDefaults?: () => void;
 }
 
 /** Everything in the app that uses AI, each with the model that does it. */
-export const FeaturesCard = ({ features, manage, onDone }: FeaturesCardProps) => {
+export const FeaturesCard = ({ features, manage, onDone, onChooseDefaults }: FeaturesCardProps) => {
   const [open, setOpen] = useState<{ what: "edit" | "try"; feature: AiFeature }>();
   const choiceOf = (feature: AiFeature) => manage?.choices.find(({ key }) => key === feature.key);
 
@@ -56,10 +58,17 @@ export const FeaturesCard = ({ features, manage, onDone }: FeaturesCardProps) =>
     {
       header: "Model",
       cell: (feature) => {
-        const backup = choiceOf(feature)?.backup;
+        const { backup, is_exception } = choiceOf(feature) ?? {};
         return (
           <>
-            <p>{feature.model?.label ?? "–"}</p>
+            <p className="flex flex-wrap items-center gap-2">
+              {feature.model?.label ?? "–"}
+              {is_exception && (
+                <ToneBadge tone="blue" title="It doesn't use the default models">
+                  Exception
+                </ToneBadge>
+              )}
+            </p>
             {backup && <p className="text-xs text-muted-foreground">Backup: {backup.label}</p>}
           </>
         );
@@ -132,6 +141,14 @@ export const FeaturesCard = ({ features, manage, onDone }: FeaturesCardProps) =>
     <IconCard
       icon={Sparkles}
       title="Models for Each Use"
+      action={
+        !!manage?.models.length && (
+          <Button variant="outline" size="sm" onClick={onChooseDefaults}>
+            <SlidersHorizontal />
+            Default Models
+          </Button>
+        )
+      }
       description={
         manage && "A low-cost model is enough for reading. Judging and writing gain from a more capable one."
       }

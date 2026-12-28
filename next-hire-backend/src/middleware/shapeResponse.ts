@@ -5,6 +5,7 @@ import { User } from "../models";
 import { addPermissions } from "../access/permissions";
 import { AuthRequest } from "./auth";
 import { maySeePay, PAY_FIELDS } from "../access/payFields";
+import { looksAfterCandidate } from "../access/viewer";
 
 /** What the agency earns, thinks or charges. Only recruiters may see these, on a job only those working on it. */
 const INTERNAL_FIELDS = new Set([
@@ -112,6 +113,14 @@ const isJob = (record: Record<string, unknown>) => "vendor_eligible" in record |
 
 const isInterview = (record: Record<string, unknown>) => "interview_type" in record;
 
+const isCandidate = (record: Record<string, unknown>) => "availability_status" in record;
+
+/** What the company of a candidate thinks of them, and which company that is, isn't for another one. */
+const isAboutTheirCompany = (key: string, record: unknown, viewer: AuthRequest["user"]) =>
+  isPlainObject(record) &&
+  isCandidate(record) &&
+  (key === "company_id" || (key === "rating" && !(viewer && looksAfterCandidate(viewer, record))));
+
 /** A job this recruiter doesn't work on. One sent without all its staff can't be judged, so its route has to. */
 const isSomeoneElsesJob = (record: unknown, viewer: AuthRequest["user"]) =>
   isPlainObject(record) &&
@@ -130,6 +139,7 @@ const withoutInternalFields = (body: unknown, viewer: AuthRequest["user"]): stri
     if (key === "notes_history" && Array.isArray(value)) {
       value = value.filter((note) => !note?.isPrivate || (!!viewer && note.by === viewer.userId));
     }
+    if (isAboutTheirCompany(key, this, viewer)) return undefined;
     if (hidesPay && PAY_FIELDS.has(key)) return undefined;
     if (viewer?.role === "recruiter" && !isSomeoneElsesJob(this, viewer)) return value;
     if (INTERNAL_FIELDS.has(key)) return undefined;

@@ -11,11 +11,14 @@ import { generateTokens, getJwtSecret, verifyToken } from "../utils/jwt";
 import { generateOTP, generateOTPExpiry, isOTPExpired, generateSecureToken } from "../utils/otp";
 import { sendOTPEmail, sendPasswordResetEmail } from "../services/accountEmails";
 import { createError, asyncHandler } from "../middleware/errorHandler";
+import { createFieldError } from "../utils/appError";
+import { canSendEmail } from "../utils/email";
+import { takesEmails } from "../utils/mailDomain";
 import { deleteStoredDocument } from "../services/storageService";
 import { assertMaySetUp, setUpAdministrator } from "../services/team/firstAdministrator";
+import { readDetails } from "../services/companyProfile";
 import { acceptInvitation, readInvitation } from "../services/team/invitations";
 import { runInBackground } from "../utils/background";
-import { logger } from "../utils/logger";
 import { AuthRequest, findSignedIn } from "../middleware/auth";
 
 /** The candidate, recruiter or vendor profile that belongs to this person's role. */
@@ -57,24 +60,28 @@ const PROFILES = [
 const isInDemo = () => currentDatabase() === "demo";
 
 /** What the app knows about the person who is signed in. Load the user with PROFILES. */
-const signedInUser = async (user: User) => ({
-  id: user.id,
-  email: user.email,
-  role: user.role,
-  status: user.status,
-  email_verified: user.email_verified,
-  ...nameOf(profileOf(user)),
-  profile_image_url: user.profile_image_url || null,
-  created_at: user.created_at,
-  updated_at: user.updated_at,
-  last_login_at: user.last_login_at,
-  /** Their role in the team, for people who are in it. */
-  team_role: user.recruiterProfile?.teamRole?.name ?? null,
-  /** Whether they are looking at the demo data, and whether this server has any. */
-  is_demo: isInDemo(),
-  has_demo: hasDemo,
-  may: rulesFor(await viewerOf(user)),
-});
+const signedInUser = async (user: User) => {
+  // The first time, this also gives them a company and a role in it.
+  const viewer = await viewerOf(user);
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    status: user.status,
+    email_verified: user.email_verified,
+    ...nameOf(profileOf(user)),
+    profile_image_url: user.profile_image_url || null,
+    created_at: user.created_at,
+    updated_at: user.updated_at,
+    last_login_at: user.last_login_at,
+    /** Their role in the team, for people who are in it. */
+    team_role: user.recruiterProfile?.teamRole?.name ?? null,
+    /** Whether they are looking at the demo data, and whether this server has any. */
+    is_demo: isInDemo(),
+    has_demo: hasDemo,
+    may: rulesFor(viewer),
+  };
+};
 
 const signIn = (user: User) =>
   generateTokens({
@@ -125,9 +132,13 @@ const isAddedByOthers = (user: User | null) =>
 const isInvited = async (user_id: string) =>
   (await Recruiter.count({ where: { user_id, invite_hash: { [Op.ne]: null } } })) > 0;
 
+const NOT_AN_ADDRESS = "Enter a valid email address. This one can't receive emails";
+const NOT_REACHED = "We couldn't send a code to this address. Check it, or use another one";
+
 // Sign up with OTP verification
 export const signup = asyncHandler(async (req: Request, res: Response) => {
-  const { email, password, role, first_name, last_name, phone, company_name, contact_name } = req.body;
+  const { email, password, role, first_name, last_name, phone, company_name, contact_name, job_title, company } =
+    req.body;
 
   // Validate input
   if (!email || !password || !role) {
@@ -146,8 +157,10 @@ export const signup = asyncHandler(async (req: Request, res: Response) => {
     throw createError("You've been invited with this address. Open the link in your invitation to join", 409);
   }
   if (existingUser?.email_verified || (addedByOthers && role !== "candidate")) {
-    throw createError("User already exists with this email", 409);
+    throw createFieldError("email", "User already exists with this email", 409);
   }
+  // Said on the form, because the code would never arrive.
+  if (!(await takesEmails(email))) throw createFieldError("email", NOT_AN_ADDRESS);
 
   const hashedPassword = await hashPassword(password);
 
@@ -181,10 +194,17 @@ export const signup = asyncHandler(async (req: Request, res: Response) => {
     if (role === "candidate") {
       await Candidate.create({ ...profile, created_by: created.id, first_name, last_name, phone }, { transaction });
     } else if (role === "recruiter") {
-      const usual = await TeamRole.findOne({ where: { is_default: true }, attributes: ["id"], transaction });
       // Their company itself is made when they first come in, once the address is known to be theirs.
       await Recruiter.create(
-        { ...profile, first_name, last_name, company_name: company_name || undefined, role_id: usual?.id },
+        {
+          ...profile,
+          first_name,
+          last_name,
+          phone: phone || undefined,
+          job_title: job_title || undefined,
+          company_name: company_name || undefined,
+          company_details: company ? readDetails(company) : null,
+        },
         { transaction },
       );
     } else if (role === "vendor") {
@@ -200,36 +220,24 @@ export const signup = asyncHandler(async (req: Request, res: Response) => {
     return created;
   });
 
-  // Send OTP email
-  const emailSent = await sendOTPEmail(email, otp);
-
-  if (!emailSent) {
-    logger.error(`Failed to send OTP email to ${email}`);
-    // Still return success but warn about email failure
-    return res.status(201).json({
-      success: true,
-      message:
-        "User created successfully. However, we were unable to send the OTP email. Please contact support or try resending the OTP.",
-      data: {
-        userId: user.id,
-        email: user.email,
-        role: user.role,
-        signupToken: signupToken(user),
-        emailSent: false,
-        warning: "OTP email could not be sent. Please use the resend OTP feature.",
-      },
-    });
+  const problem = await sendOTPEmail(email, otp);
+  if (problem && canSendEmail()) {
+    // Nobody gets further without the code, so they stay on the form and can use another address.
+    if (!addedByOthers) await user.destroy();
+    if (problem === "unverified") throw createFieldError("email", NOT_REACHED);
+    throw createError("We couldn't send the code. Please try again in a few minutes", 502);
   }
 
   res.status(201).json({
     success: true,
-    message: "User created successfully. Please verify your email with the OTP sent.",
+    message: "Account created",
     data: {
       userId: user.id,
       email: user.email,
       role: user.role,
       signupToken: signupToken(user),
-      emailSent: true,
+      // Without a mail server, such as on a developer's computer, the code is only in the database.
+      emailSent: !problem,
     },
   });
 });
@@ -323,7 +331,7 @@ export const resendOTP = asyncHandler(async (req: Request, res: Response) => {
 
   // Whoever is finishing their own sign-up may know whether the email went out. Anyone else gets the usual answer.
   if (req.body.signupToken !== signupToken(user)) await sendNewCode(user);
-  else if (!(await sendOTPEmail(user.email, await setNewCode(user)))) {
+  else if (await sendOTPEmail(user.email, await setNewCode(user))) {
     throw createError("We couldn't send the email. Please try again in a few minutes", 502);
   }
   res.json(CODE_SENT);

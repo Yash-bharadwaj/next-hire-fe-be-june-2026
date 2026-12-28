@@ -7,11 +7,8 @@ import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useAction } from "@/hooks/useAction";
-import { limitText, modelOptions, readLimit } from "@/lib/ai";
+import { limitText, modelOptions, NO_BACKUP, readLimit } from "@/lib/ai";
 import { aiService, type AiChoice, type AiFeature, type AiManagement } from "@/services/aiService";
-
-/** Can't be the name of a model. */
-const NO_BACKUP = "none";
 
 interface FeatureDialogProps {
   feature: AiFeature;

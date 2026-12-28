@@ -1,4 +1,5 @@
 import { col, fn, Model, ModelStatic, Op } from "sequelize";
+import { acrossCompanies } from "../config/company";
 import { perDatabase } from "../config/database";
 
 // Highest number handed out by this process, per prefix. Two records created
@@ -16,16 +17,19 @@ export const nextRecordNumber = async (
   prefix: string,
   width: number,
 ): Promise<string> => {
-  const last = (await model.findOne({
-    where: { [field]: { [Op.like]: `${prefix}%` } },
-    attributes: [field],
-    // Longest first: as text, "JOB-2026-999" sorts after "JOB-2026-1000".
-    order: [
-      [fn("LENGTH", col(field)), "DESC"],
-      [field, "DESC"],
-    ],
-    raw: true,
-  })) as unknown as Record<string, unknown> | null;
+  // No number is given twice, whichever company it goes to.
+  const last = (await acrossCompanies(() =>
+    model.findOne({
+      where: { [field]: { [Op.like]: `${prefix}%` } },
+      attributes: [field],
+      // Longest first: as text, "JOB-2026-999" sorts after "JOB-2026-1000".
+      order: [
+        [fn("LENGTH", col(field)), "DESC"],
+        [field, "DESC"],
+      ],
+      raw: true,
+    }),
+  )) as unknown as Record<string, unknown> | null;
   const highest = last ? parseInt(String(last[field]).slice(prefix.length), 10) || 0 : 0;
   const key = `${model.name}:${prefix}`;
   const next = Math.max(highest, lastIssued().get(key) ?? 0) + 1;

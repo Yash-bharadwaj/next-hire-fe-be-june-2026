@@ -15,6 +15,7 @@ import {
   User,
   sequelize,
 } from "../models";
+import { acrossCompanies } from "../config/company";
 import { createError } from "../middleware/errorHandler";
 import { USE_FIELDS, usesAccount } from "./accounts/usesAccount";
 import { deleteStoredDocument } from "./storageService";
@@ -23,7 +24,11 @@ import { deleteStoredDocument } from "./storageService";
  * Refuses for someone who uses the account themselves or has applied to a job.
  * Otherwise removes a candidate with their account, everything kept for them, and their files.
  */
-export const deleteCandidateRecords = async (candidate: Candidate): Promise<void> => {
+export const deleteCandidateRecords = (candidate: Candidate): Promise<void> =>
+  // They can have applied to another company, which the one that added them doesn't see.
+  acrossCompanies(() => deleteWithAll(candidate));
+
+const deleteWithAll = async (candidate: Candidate): Promise<void> => {
   const ofCandidate = { candidate_id: candidate.id };
   const [user, resumes, submissions] = await Promise.all([
     User.findByPk(candidate.user_id, { attributes: ["profile_image_url", ...USE_FIELDS] }),

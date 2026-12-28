@@ -67,6 +67,7 @@ export const errorHandler = (given: AppError, req: Request, res: Response, _next
   const response: Record<string, unknown> = {
     success: false,
     message: process.env.NODE_ENV === "production" && statusCode === 500 ? "Internal server error" : message,
+    ...(given.field && { errors: [{ field: given.field, message }] }),
     timestamp: new Date().toISOString(),
   };
 

@@ -75,6 +75,7 @@ export const startServer = async (settings = {}) => {
     ...postgres,
     GEMINI_API_KEY: "",
     EMAIL_PROVIDER: "",
+    MAIL_DNS: "off",
     EMAIL_TEST_INBOX: "",
     SMTP_HOST: "",
     SMTP_USER: "",
@@ -178,15 +179,35 @@ export const startServer = async (settings = {}) => {
     });
   };
 
-  /** A new account with its email confirmed, linked to nothing yet. */
-  const newAccount = async (role, email = `${role}${randomUUID()}@example.com`) => {
+  const newEmail = (role) => `${role}${randomUUID()}@example.com`;
+
+  /** Someone who signed up and confirmed their email. A recruiter begins a company of their own like this. */
+  const signUp = async (role, email, beforeTheyComeIn) => {
     const profile = { first_name: "New", last_name: "Person", company_name: "New Co" };
     const { signupToken } = await get(null, "/auth/signup", { json: { email, password: PASSWORD, role, ...profile } });
+    await beforeTheyComeIn?.();
     const { accessToken, refreshToken, user } = await get(null, "/auth/verify-otp", {
       json: { email, otp: TEST_OTP, signupToken },
     });
     return { email, user, token: accessToken, refreshToken };
   };
+
+  /** A company of its own, with the person who signed it up as its administrator. */
+  const newCompany = (email = newEmail("owner")) => signUp("recruiter", email);
+
+  /** A new account, linked to nothing yet. Recruiters are colleagues of the demo recruiter, with the usual role. */
+  const newAccount = (role, email = newEmail(role)) =>
+    signUp(role, email, async () => {
+      if (role !== "recruiter") return;
+      const host = "(SELECT id FROM companies WHERE is_host)";
+      await runSql(
+        `UPDATE recruiters SET company_id = ${host},
+           role_id = (SELECT id FROM team_roles WHERE is_default AND company_id = ${host})
+         WHERE user_id = (SELECT id FROM users WHERE email = ?)`,
+        [email],
+        { live: env.ONE_DATABASE !== "true" },
+      );
+    });
 
   const login = async (email) => (await get(null, "/auth/login", { json: { email, password: PASSWORD } })).accessToken;
   const [recruiter, candidate, vendor] = await Promise.all(
@@ -207,6 +228,7 @@ export const startServer = async (settings = {}) => {
     get,
     login,
     newAccount,
+    newCompany,
     runSql,
     runsOf,
     recruiter,

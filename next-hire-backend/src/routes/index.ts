@@ -1,5 +1,5 @@
 import type { AccessRouter } from "../access/accessRouter";
-import aiRoutes, { companyRoutes } from "./ai";
+import aiRoutes, { companyRoutes, ownCompanyRoutes } from "./ai";
 import authRoutes from "./auth";
 import candidateRoutes from "./candidate";
 import recruiterRoutes from "./recruiter";
@@ -40,6 +40,7 @@ export const API: Record<string, AccessRouter> = {
   "/auth": authRoutes,
   "/ai": aiRoutes,
   "/companies": companyRoutes,
+  "/company": ownCompanyRoutes,
   "/candidate": candidateRoutes,
   "/recruiter": recruiterRoutes,
   "/vendor": vendorRoutes,

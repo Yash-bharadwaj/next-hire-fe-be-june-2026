@@ -34,10 +34,10 @@ const searchValidation = [
 const candidateIdValidation = [param("id").isUUID().withMessage("Valid candidate ID is required")];
 
 // Search candidates (recruiters only)
-router.get("/search", "candidate.view", searchValidation, validate, searchCandidates);
+router.get("/search", "candidate.list", searchValidation, validate, searchCandidates);
 
 // Get candidate statistics (recruiters only)
-router.get("/stats", "candidate.view", getCandidateStats);
+router.get("/stats", "candidate.list", getCandidateStats);
 
 // Upload + AI-parse a resume and create a candidate from it (recruiters only)
 router.post(
@@ -61,7 +61,7 @@ router.get(
 // Rank candidates by similarity to free-form text (AI search box, recruiters only)
 router.post(
   "/match-text",
-  "candidate.view",
+  "candidate.list",
   aiLimiter,
   [body("text").trim().notEmpty().withMessage("Search text is required")],
   validate,

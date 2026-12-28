@@ -67,9 +67,9 @@ test("a record comes with what this person may do with it", async () => {
   assert.deepEqual(await mayInList(colleague, jobs, "jobs", job.id), shared);
 
   const people = "/candidate-search/search?limit=100";
-  assert.deepEqual(await mayInList(owner, people, "candidates", person.id), ["candidate.delete"]);
-  assert.deepEqual(await mayInList(other, people, "candidates", person.id), []);
-  assert.deepEqual(await mayOf(other, `/candidate-search/${person.id}`, "candidate"), []);
+  assert.deepEqual(await mayInList(owner, people, "candidates", person.id), ["candidate.delete", "candidate.edit"]);
+  assert.deepEqual(await mayInList(other, people, "candidates", person.id), ["candidate.edit"]);
+  assert.deepEqual(await mayOf(other, `/candidate-search/${person.id}`, "candidate"), ["candidate.edit"]);
 
   const interviewPath = `/interviews/${interview.id}`;
   const all = ["interview.comment", "interview.edit", "interview.manage"];

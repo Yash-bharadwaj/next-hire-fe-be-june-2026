@@ -55,6 +55,7 @@ export const JOB_LIST_ATTRIBUTES: (string | ProjectionAlias)[] = [
 export const CANDIDATE_LIST_ATTRIBUTES: (string | ProjectionAlias)[] = [
   "id",
   "user_id",
+  "company_id",
   "candidate_id",
   "first_name",
   "last_name",

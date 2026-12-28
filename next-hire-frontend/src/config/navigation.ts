@@ -2,6 +2,7 @@ import {
   BarChart3,
   Bot,
   Briefcase,
+  Building,
   Building2,
   Calendar,
   CalendarCheck,
@@ -108,6 +109,7 @@ const SETTINGS: RoleNavigation = {
     {
       label: "Settings",
       entries: [
+        { title: "Company Profile", url: "/dashboard/settings?tab=company", icon: Building },
         { title: "Org Hierarchy", url: "/dashboard/org-hierarchy", icon: Network },
         { title: "Permissions", url: "/dashboard/settings?tab=permissions", icon: Shield },
         { title: "Roles", url: "/dashboard/settings?tab=roles", icon: Crown },

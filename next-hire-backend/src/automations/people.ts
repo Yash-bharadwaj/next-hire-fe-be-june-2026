@@ -11,7 +11,8 @@ export const findTeamMember = async (id: string): Promise<KnownPerson | undefine
   const user = await User.findOne({
     where: { id, role: "recruiter", status: "active" },
     attributes: ["id", "email"],
-    include: [{ model: Recruiter, as: "recruiterProfile", attributes: ["first_name", "last_name"] }],
+    // Accounts are of the whole app. Only with a profile of their company they are colleagues.
+    include: [{ model: Recruiter, as: "recruiterProfile", attributes: ["first_name", "last_name"], required: true }],
   });
   if (!user) return undefined;
   const { first_name, last_name } = user.recruiterProfile ?? {};

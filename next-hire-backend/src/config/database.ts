@@ -3,6 +3,7 @@ import { QueryTypes, Sequelize, Transaction, type Options } from "sequelize";
 import dotenv from "dotenv";
 import type { ConnectionManager, GetConnectionOptions } from "sequelize/types/dialects/abstract/connection-manager";
 import { logger } from "../utils/logger";
+import { acrossCompanies } from "./company";
 
 dotenv.config();
 
@@ -118,9 +119,9 @@ const sequelize = new Sequelize(optionsFor(hasDemo ? "demo" : "live"));
 
 const chosen = new AsyncLocalStorage<DatabaseName>();
 
-/** Runs this, and all that follows from it, on one of the databases. */
+/** Runs this, and all that follows from it, on one of the databases. Each has its own companies, so none is chosen yet. */
 export const inDatabase = <Result>(database: DatabaseName, work: () => Result): Result =>
-  chosen.run(isTogether ? "live" : database, work);
+  chosen.run(isTogether ? "live" : database, () => acrossCompanies(work));
 
 /** Refuses instead of guessing, so that a forgotten choice can never mix the two. */
 export const currentDatabase = (): DatabaseName => {

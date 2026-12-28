@@ -62,6 +62,7 @@ const OrgHierarchy = lazyPage(() => import("./pages/OrgHierarchy"));
 const CommunicationManager = lazyPage(() => import("./pages/CommunicationManager"));
 const Login = lazyPage(() => import("./pages/Login"));
 const Signup = lazyPage(() => import("./pages/Signup"));
+const Welcome = lazyPage(() => import("./pages/Welcome"));
 const VerifyOTP = lazyPage(() => import("./pages/VerifyOTP"));
 const ForgotPassword = lazyPage(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazyPage(() => import("./pages/ResetPassword"));
@@ -95,6 +96,16 @@ const routes = createRoutesFromElements(
       <Route path="signup-vendor" element={<SignupVendor />} />
       <Route path="verify-otp" element={<VerifyOTP />} />
     </Route>
+
+    {/* The last step of a new company */}
+    <Route
+      path="/welcome"
+      element={
+        <ProtectedRoute>
+          <Welcome />
+        </ProtectedRoute>
+      }
+    />
 
     {/* Forgot/Reset Password Routes */}
     <Route path="/forgot-password" element={<ForgotPassword />} />

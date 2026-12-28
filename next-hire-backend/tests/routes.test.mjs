@@ -10,7 +10,7 @@ import { startMailServer, startServer } from "./helpers.mjs";
  * added to EXPECTED below, under the people it is for; until then this fails.
  */
 const { settings } = await startMailServer();
-const { call, get, login, newAccount, runSql, recruiter, candidate, vendor } = await startServer({
+const { call, get, login, newAccount, newCompany, runSql, recruiter, candidate, vendor } = await startServer({
   ...settings,
   RATE_LIMIT_ANONYMOUS_MAX: "100000",
   AUTH_RATE_LIMIT_MAX: "100000",
@@ -29,12 +29,13 @@ await runSql(
    company_id = (SELECT id FROM companies WHERE is_host) WHERE user_id = ?`,
   [boss.user.id],
 );
+const rival = await newCompany();
 
 /**
  * Everyone who might knock on the door. The colleague and the interviewer work
- * on the owner's records. The boss is an administrator of the company that runs
- * the app, to which the owner belongs too. The other three recruiters signed up
- * by themselves, so each has a company of their own.
+ * on the owner's records, the stranger only works at the same company. The boss
+ * is its administrator, and it is the one that runs the app. The rival is the
+ * administrator of another company, so to them none of these records exist.
  */
 const PEOPLE = {
   visitor: null,
@@ -48,12 +49,14 @@ const PEOPLE = {
   otherVendor: otherVendor.token,
   admin: await login(admin.email),
   boss: boss.token,
+  rival: rival.token,
 };
 
 const TEAM = "colleague owner";
-/** Whoever looks after the AI of their own company. */
-const AI_MANAGERS = "boss colleague interviewer stranger";
-const RECRUITERS = `${TEAM} interviewer stranger`;
+const COLLEAGUES = `${TEAM} interviewer stranger`;
+const RECRUITERS = `${COLLEAGUES} rival`;
+/** Each for their own company. */
+const ADMINISTRATORS = "boss rival";
 /** What stays with one person, also for the boss: their events, emails, calendar and tickets, and changing their notes. */
 const PERSONAL = /^\w+ .(automation|emails|calendar-events|tickets).|:noteId$/;
 const CANDIDATES = "candidate otherCandidate";
@@ -119,24 +122,17 @@ const EXPECTED = [
     RECRUITERS,
     `GET /dashboard/report
      GET /emails
-     GET /emails/receivers/:candidateId
      POST /emails
      POST /emails/draft
      POST /emails/draft-with-ai
      GET /business-partners
      GET /business-partners/stats
      POST /business-partners
-     GET /business-partners/:id/contacts
-     POST /business-partners/:id/contacts
      GET /candidate-search/search
      GET /candidate-search/stats
      POST /candidate-search/parse-resume
      POST /candidate-search/match-text
      POST /candidate-search
-     GET /candidate-search/:id
-     PUT /candidate-search/:id
-     POST /candidate-search/:id/resumes
-     DELETE /candidate-search/:id/resumes/:resumeId
      POST /jobs/ai-search
      POST /jobs/parse
      POST /jobs/parse-text
@@ -188,13 +184,23 @@ const EXPECTED = [
   [
     RECRUITERS,
     `GET /team
-     GET /team/:id
      GET /departments
      GET /roles`,
   ],
   [RECRUITERS, "GET /ai"],
   [
-    AI_MANAGERS,
+    COLLEAGUES,
+    `GET /emails/receivers/:candidateId
+     GET /business-partners/:id/contacts
+     POST /business-partners/:id/contacts
+     GET /candidate-search/:id
+     PUT /candidate-search/:id
+     POST /candidate-search/:id/resumes
+     DELETE /candidate-search/:id/resumes/:resumeId
+     GET /team/:id`,
+  ],
+  [
+    ADMINISTRATORS,
     `GET /ai/usage
      GET /ai/changes
      PUT /ai/keys/:provider
@@ -202,6 +208,7 @@ const EXPECTED = [
      POST /ai/keys/:provider/models
      PUT /ai/prices
      PUT /ai/features/:feature
+     PUT /ai/defaults
      POST /ai/features/:feature/try
      PUT /ai/limits`,
   ],
@@ -211,20 +218,25 @@ const EXPECTED = [
      GET /companies
      PUT /companies/:id
      POST /companies/:id/people
-     POST /team
-     PUT /team
-     POST /team/import
      PUT /team/:id
      POST /team/:id/invitation
      DELETE /team/:id/invitation
      POST /team/:id/deactivate
      POST /team/:id/activate
-     POST /departments
      PUT /departments/:id
      DELETE /departments/:id
-     POST /roles
      PUT /roles/:id
      DELETE /roles/:id`,
+  ],
+  [
+    ADMINISTRATORS,
+    `GET /company
+     PUT /company
+     POST /team
+     PUT /team
+     POST /team/import
+     POST /departments
+     POST /roles`,
   ],
   [
     TEAM,
@@ -627,12 +639,16 @@ const seen = [];
 /** Sends a request that says as little as it can: enough to get past the door, too little to change much. */
 const knock = async (route, name, { address, submissionFor }) => {
   const [method, path] = route.split(" ");
-  const names = ["POST /interviews", "POST /placements"].includes(route) ? { submission_id: submissionFor(name) } : {};
+  const names = {
+    ...(["POST /interviews", "POST /placements"].includes(route) && { submission_id: submissionFor(name) }),
+    // Enough for the records of others to be looked for.
+    ...(name === "rival" && { name: "Theirs", reach: "own", permissions: ["jobs.view"], text: "Every route" }),
+  };
   const reply = await call(PEOPLE[name], address(path, name), {
     method,
     json: method === "GET" ? undefined : names,
   });
-  if (method === "GET") seen.push({ name, route, text: reply.text });
+  if (method === "GET" || name === "rival") seen.push({ name, route, text: reply.text });
   return reply;
 };
 
@@ -688,6 +704,22 @@ test("nobody reads what isn't meant for them, wherever they look", async () => {
   assert.deepEqual(where(FOR_THE_INTERVIEWER, `${TEAM} interviewer boss`.split(" ")), []);
   assert.deepEqual(where(FOR_THE_OWNER, ["admin", "owner"]), []);
   assert.deepEqual(where(ABOUT_THE_CANDIDATE, `${RECRUITERS} boss candidate`.split(" ")), []);
+  // Another company finds nothing of this one, whatever its administrator opens.
+  const { jobs } = await get(recruiter, "/recruiter/jobs?limit=100");
+  const { businessPartners } = await get(recruiter, "/business-partners?limit=100");
+  const { candidates } = await get(recruiter, "/candidate-search/search?limit=100");
+  const { people } = await get(boss.token, "/team");
+  const ours = [
+    ...[jobs, businessPartners, candidates, people].flatMap((list) => list.map(({ id }) => id)),
+    ...[...candidates.map(({ user }) => user), ...people].map(({ email }) => email),
+  ];
+  assert(ours.length > 20);
+  const publicPage = "GET /jobs/:id/public";
+  const leaks = seen
+    .filter(({ name, route }) => name === "rival" && route !== publicPage)
+    .flatMap(({ route, text }) => ours.filter((value) => text.includes(value)).map((value) => `${route} ${value}`));
+  assert.deepEqual(leaks, []);
+  assert(readers(rival.email).includes("rival"));
   // Recruiters are a name to everyone else. Only a placement has the address of its recruiter.
   const { user: owner } = await get(recruiter, "/auth/me");
   const team = [owner, colleague.user, interviewer.user, stranger.user];

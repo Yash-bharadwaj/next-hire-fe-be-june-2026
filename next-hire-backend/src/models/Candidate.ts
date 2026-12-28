@@ -1,6 +1,7 @@
 import { keepTrue } from "./fieldRules";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
+import { companyColumn } from "./ownership";
 import { User } from "./User";
 import { currencyColumn, decimalColumn, jsonArrayColumn, phoneColumn, skillsColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
@@ -13,6 +14,8 @@ export interface CandidateAttributes {
   candidate_id: string; // Human readable ID like CAND-2026-0001
   user_id: string;
   created_by?: string | null;
+  /** The company that added them, and looks after the profile. Empty for whoever signed up themselves. */
+  company_id?: string | null;
   first_name?: string;
   last_name?: string;
   phone?: string;
@@ -47,6 +50,7 @@ export class Candidate extends Model<CandidateAttributes, CandidateCreationAttri
   public candidate_id!: string;
   public user_id!: string;
   public created_by?: string | null;
+  public company_id?: string | null;
   public first_name?: string;
   public last_name?: string;
   public phone?: string;
@@ -107,6 +111,7 @@ Candidate.init(
       },
       onDelete: "CASCADE",
     },
+    company_id: companyColumn(),
     created_by: {
       type: DataTypes.UUID,
       allowNull: true,
@@ -231,6 +236,9 @@ Candidate.init(
       },
       {
         fields: ["created_by"],
+      },
+      {
+        fields: ["company_id"],
       },
     ],
   },

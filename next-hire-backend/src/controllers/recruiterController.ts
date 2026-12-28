@@ -217,7 +217,8 @@ export const listTeamMembers = asyncHandler(async (_req: AuthenticatedRequest, r
         model: Recruiter,
         as: "recruiterProfile",
         attributes: ["first_name", "last_name"],
-        required: false,
+        // Accounts are of the whole app. Only with a profile of their company they are colleagues.
+        required: true,
       },
     ],
     order: [["email", "ASC"]],

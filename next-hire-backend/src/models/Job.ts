@@ -3,6 +3,7 @@ import { keepInOrder, keepTrue } from "./fieldRules";
 import { DEFAULT_COUNTRY } from "../utils/country";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
+import { companyColumn } from "./ownership";
 import { statusChangedAt, trackStatusChanges } from "./statusChangedAt";
 import { User } from "./User";
 import { currencyColumn, decimalColumn, jsonArrayColumn, skillsColumn } from "../utils/sequelizeFields";
@@ -57,6 +58,8 @@ export interface JobAttributes {
   application_deadline?: Date;
   deadline_passed?: boolean;
   created_by: string; // User ID of recruiter who created this job
+  /** Whose job it is, and with it its submissions, interviews and placements. */
+  company_id?: string | null;
   assigned_to?: string; // User ID of recruiter assigned to this job (shown as "Assigned To" in the header)
   business_partner_id?: string; // Client (BusinessPartner with is_client=true) this job is for
   client_contact_id?: string | null; // Contact at the client (BusinessPartnerContact)
@@ -127,6 +130,7 @@ export class Job extends Model<JobAttributes, JobCreationAttributes> implements 
   /** Its last day to apply is over, so only recruiters still see it. */
   public readonly deadline_passed?: boolean;
   public created_by!: string;
+  public company_id?: string | null;
   public assigned_to?: string;
   public business_partner_id?: string;
   public client_contact_id?: string | null;
@@ -334,6 +338,7 @@ Job.init(
         this.setDataValue("embedding", (value ? JSON.stringify(value) : null) as never);
       },
     },
+    company_id: companyColumn(),
     created_by: {
       type: DataTypes.UUID,
       allowNull: false,
@@ -423,6 +428,9 @@ Job.init(
       },
       {
         fields: ["created_by"],
+      },
+      {
+        fields: ["company_id"],
       },
       {
         fields: ["vendor_eligible"],

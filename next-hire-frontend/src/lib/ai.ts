@@ -13,8 +13,23 @@ const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 export const formatTokens = (tokens: number) =>
   tokens < 10_000 ? tokens.toLocaleString("en-US") : COMPACT.format(tokens);
 
+/** Stands for no backup in a list of models, because it can't be the name of one. */
+export const NO_BACKUP = "none";
+
+type Costs = Pick<AiChoice, "costs">;
+
+/** What a thousand of each of these uses cost together, for the models that can do them all. */
+export const costOfAll = (choices: Costs[]): Costs => {
+  const costs: Costs["costs"] = {};
+  for (const id of Object.keys(choices[0]?.costs ?? {})) {
+    const amounts = choices.map((choice) => choice.costs[id] ?? null);
+    costs[id] = amounts.includes(null) ? null : amounts.reduce((sum: number, one) => sum + (one ?? 0), 0);
+  }
+  return { costs };
+};
+
 const byCost =
-  ({ costs }: AiChoice) =>
+  ({ costs }: Costs) =>
   (one: AiModel, other: AiModel) =>
     (costs[one.id] ?? Infinity) - (costs[other.id] ?? Infinity) || one.label.localeCompare(other.label);
 
@@ -23,12 +38,7 @@ const byCost =
  * The cheapest come first, and those that the app knows before all others. One that is chosen but no longer offered stays in the
  * list, so that the form shows what is really set.
  */
-export const modelOptions = (
-  choice: AiChoice,
-  models: AiModel[],
-  providers: AiProvider[],
-  chosen: (string | null)[],
-) => {
+export const modelOptions = (choice: Costs, models: AiModel[], providers: AiProvider[], chosen: (string | null)[]) => {
   const usable = models.filter(({ id, price }) => id in choice.costs && price);
   const sorted = [
     ...usable.filter(({ is_known }) => is_known).sort(byCost(choice)),

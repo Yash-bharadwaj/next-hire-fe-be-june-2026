@@ -215,7 +215,7 @@ const planRows = async (template: AutomationTemplate, text: unknown, replacesEdi
       const same = await target.findSame(values);
       if (same) Object.assign(row, { record_id: same, status: "same" });
       else if (same === "")
-        problems.push({ label: "Email", text: "This address belongs to someone who isn't a candidate" });
+        problems.push({ label: "Email", text: "This address already belongs to somebody else's account" });
     }
     if (problems.length) row.status = "problem";
   }

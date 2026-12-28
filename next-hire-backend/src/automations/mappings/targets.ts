@@ -161,7 +161,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
       const user = await User.findOne({ where: { email: String(email).toLowerCase() }, attributes: ["id"] });
       if (!user) return undefined;
       const candidate = await Candidate.findOne({ where: { user_id: user.id }, attributes: ["id"] });
-      // Someone else's account, such as a colleague's, can't become a candidate.
+      // Someone else's account, such as a colleague's or that of a candidate of another company, can't be taken.
       return candidate?.id ?? "";
     },
   },

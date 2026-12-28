@@ -87,6 +87,10 @@ const CANDIDATE_DETAILS = [
   "bio",
 ] as const;
 
+/** For a candidate whom this company doesn't know yet: they signed up themselves, or another company added them. */
+export const KNOWN_ELSEWHERE =
+  "Someone with this email address already has an account. They appear in your list as soon as they apply to one of your jobs";
+
 /**
  * A candidate with an account. It is active at once, so that they appear in
  * search results without going through OTP verification.
@@ -98,8 +102,11 @@ export const createCandidateFor = async (
 ): Promise<Candidate> => {
   const given = input as Partial<CreationAttributes<Candidate>>;
   const email = String(input.email).toLowerCase();
-  if (await User.findOne({ where: { email }, attributes: ["id"], transaction: outer })) {
-    throw createError("A user with this email already exists", 409);
+  const known = await User.findOne({ where: { email }, attributes: ["id", "role"], transaction: outer });
+  if (known) {
+    const isElsewhere =
+      known.role === "candidate" && !(await Candidate.count({ where: { user_id: known.id }, transaction: outer }));
+    throw createError(isElsewhere ? KNOWN_ELSEWHERE : "A user with this email already exists", 409);
   }
   const hashedPassword = password ?? (await unknownPassword());
 

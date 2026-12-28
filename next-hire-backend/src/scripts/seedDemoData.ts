@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import bcrypt from "bcrypt";
+import { inCompany } from "../config/company";
 import { inDatabase } from "../config/database";
 import { User, Candidate, Recruiter, Vendor, Job, Submission, Interview, Placement, TeamRole } from "../models";
 import { runMigrations } from "../migrations";
@@ -29,9 +30,7 @@ async function upsertUser(email: string, role: "candidate" | "recruiter" | "vend
   return user;
 }
 
-async function main() {
-  await runMigrations();
-
+async function addRecords() {
   const recruiterUser = await upsertUser("recruiter_demo@next-hire.com", "recruiter");
   const candidateUser = await upsertUser("candidate_demo@next-hire.com", "candidate");
   const vendorUser = await upsertUser("vendor_demo@next-hire.com", "vendor");
@@ -165,6 +164,12 @@ async function main() {
   logger.info(`Submission: ${submission.id}`);
   logger.info(`Interview: ${interview.id}`);
   logger.info(`Placement: ${placement.placement_id}`);
+}
+
+/** The demo records belong to the company that runs the app. */
+async function main() {
+  await runMigrations();
+  await inCompany(await hostCompany(), addRecords);
 }
 
 inDatabase("demo", main)

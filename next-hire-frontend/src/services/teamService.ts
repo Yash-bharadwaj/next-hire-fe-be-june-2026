@@ -134,7 +134,7 @@ export interface TeamRole {
   name: string;
   description: string | null;
   reach: Reach;
-  /** Given to everyone who signs up by themselves. */
+  /** Given to everyone who is added without another one. */
   is_default: boolean;
   is_administrator: boolean;
   permissions: string[];

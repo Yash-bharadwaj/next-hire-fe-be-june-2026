@@ -6,7 +6,7 @@ import { createError } from "../utils/appError";
 import { runInBackground } from "../utils/background";
 import { userNames } from "../utils/userNames";
 import { partsOf } from "./catalogue";
-import { keepUsualChoices, leaveOurKey, mayHaveBackup, problemWith, setupOf, type Setup } from "./choices";
+import { keepUsualChoices, leaveOurKey, mayHaveBackup, nameOfModel, problemWith, type Setup, setupOf } from "./choices";
 import { FEATURES, LONGEST_ANSWER, SHORTEST_ANSWER } from "./features";
 import { examineKey } from "./gateway";
 import { sealKey } from "./keys";
@@ -46,7 +46,7 @@ export const remember = async (companyId: string, viewer: Viewer, text: string) 
   });
 
 /** After a change, what waited for it goes on right away. */
-const goOn = ({ company }: Manager) => {
+export const goOn = ({ company }: Manager) => {
   stopResting(company.id);
   runInBackground("prepare search data", prepareDue);
 };
@@ -171,7 +171,7 @@ export interface ChoiceEdit {
   others: string[];
 }
 
-const assertUsable = (setup: Setup, feature: FeatureKey, model: string) => {
+export const assertUsable = (setup: Setup, feature: FeatureKey, model: string) => {
   const known = setup.models.get(model);
   const problem = problemWith(setup, model);
   if (!known || problem) throw createError(AI_PROBLEMS[problem ?? "no_model"].title, 409);
@@ -183,7 +183,7 @@ const count = (tokens: number | null) => (tokens === null ? "none" : tokens.toLo
 
 /** What is different, in words for the history. */
 const differences = (setup: Setup, before: ChoiceEdit | undefined, after: ChoiceEdit): string[] => {
-  const label = (model: string | null) => (model ? (setup.models.get(model)?.label ?? partsOf(model).name) : "none");
+  const label = (model: string | null) => (model ? nameOfModel(setup, model) : "none");
   const parts: [string, string | undefined, string][] = [
     ["", before && (before.is_on ? "on" : "off"), after.is_on ? "on" : "off"],
     ["model", before && label(before.model), label(after.model)],

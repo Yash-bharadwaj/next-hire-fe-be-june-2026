@@ -8,6 +8,8 @@ import { Field, OptionalLabel } from "@/components/shared/Field";
 import { IconInput, PasswordInput } from "@/components/shared/IconInput";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSignupDraft } from "@/hooks/useSignupDraft";
+import { getFieldErrors } from "@/lib/errors";
 import { findSignupErrors } from "@/lib/signup";
 import { cn } from "@/lib/utils";
 import type { SignupRequest } from "@/types/auth";
@@ -29,6 +31,8 @@ const FORM_THEMES: Record<AuthTheme, { button: string; link: string; hover: stri
     hover: "hover:text-candidate-600",
   },
 };
+
+const SECRETS = ["password", "confirmPassword"];
 
 const ACCOUNT_KINDS: { theme: AuthTheme; label: string; to: string }[] = [
   { theme: "company", label: "Company", to: "/auth/signup" },
@@ -59,6 +63,27 @@ interface SignupPageProps {
   toAccount: (values: Record<string, string>) => Omit<SignupRequest, "email" | "password">;
 }
 
+/** The way to the sign-in, and to the other kinds of account. */
+export const SignupFooter = ({ theme }: { theme: AuthTheme }) => {
+  const { search } = useLocation();
+  const { link, hover } = FORM_THEMES[theme];
+  return (
+    <div className="flex items-center justify-between text-sm">
+      <Link to={`/auth/login${search}`} className={cn("font-medium transition-colors", link)}>
+        Sign in
+      </Link>
+      <p className="flex items-center gap-3 text-xs text-muted-foreground">
+        Sign up as
+        {ACCOUNT_KINDS.filter((kind) => kind.theme !== theme).map(({ label, to }) => (
+          <Link key={to} to={to + search} className={cn("font-medium transition-colors", hover)}>
+            {label}
+          </Link>
+        ))}
+      </p>
+    </div>
+  );
+};
+
 /** Creates an account of one kind, then asks for the code that was sent by email. */
 export const SignupPage = ({
   theme,
@@ -72,13 +97,15 @@ export const SignupPage = ({
 }: SignupPageProps) => {
   const navigate = useNavigate();
   // Holds the page to open once the account is there.
-  const { search } = useLocation();
+  const { search, pathname } = useLocation();
   const { signup } = useAuth();
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [draft, changeDraft] = useSignupDraft<Record<string, string>>(theme, {});
+  const [secret, setSecret] = useState<Record<string, string>>({});
+  const values: Record<string, string> = { ...draft, ...secret };
   const [accepted, setAccepted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const { button, link, hover } = FORM_THEMES[theme];
+  const { button, link } = FORM_THEMES[theme];
 
   useEffect(() => {
     document.title = `${pageTitle} | TNH`;
@@ -89,7 +116,9 @@ export const SignupPage = ({
     id: name,
     value: values[name] ?? "",
     onChange: (event: { target: { value: string } }) => {
-      setValues((known) => ({ ...known, [name]: event.target.value }));
+      const change = { [name]: event.target.value };
+      if (SECRETS.includes(name)) setSecret({ ...secret, ...change });
+      else changeDraft(change);
       clearError(name);
     },
   });
@@ -118,20 +147,21 @@ export const SignupPage = ({
           email,
           signupToken,
           theme,
+          changeAddressAt: pathname + search,
           noCodeSent: emailFailed,
           message: emailFailed
             ? "We couldn't send the email. Ask for a new code below."
             : "Please check your email for the verification code.",
         },
       });
-    } catch {
-      // signup() has already shown what went wrong.
+    } catch (error) {
+      // What isn't about one of the fields has been shown already.
+      setErrors(getFieldErrors(error));
     } finally {
       setBusy(false);
     }
   };
 
-  const otherKinds = ACCOUNT_KINDS.filter((kind) => kind.theme !== theme);
   return (
     <AuthSplitLayout
       theme={theme}
@@ -139,21 +169,7 @@ export const SignupPage = ({
       title={title}
       description={description}
       question="Already have an account?"
-      footer={
-        <div className="flex items-center justify-between text-sm">
-          <Link to={`/auth/login${search}`} className={cn("font-medium transition-colors", link)}>
-            Sign in
-          </Link>
-          <p className="flex items-center gap-3 text-xs text-muted-foreground">
-            Sign up as
-            {otherKinds.map(({ label, to }) => (
-              <Link key={to} to={to + search} className={cn("font-medium transition-colors", hover)}>
-                {label}
-              </Link>
-            ))}
-          </p>
-        </div>
-      }
+      footer={<SignupFooter theme={theme} />}
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {rows.map((row) => (

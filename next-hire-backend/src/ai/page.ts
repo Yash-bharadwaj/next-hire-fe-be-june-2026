@@ -3,12 +3,12 @@ import { AiChange, AiUsage, type Company } from "../models";
 import type { AiLimits } from "../models/Ai";
 import { todayFor } from "../services/companies";
 import { userNames } from "../utils/userNames";
-import { knownModel, mostItCosts, partsOf } from "./catalogue";
-import { mayHaveBackup, modelsToAsk, problemWith, setupOf, type Setup } from "./choices";
+import { mostItCosts, partsOf } from "./catalogue";
+import { isException, mayHaveBackup, modelsToAsk, nameOfModel, problemWith, setupOf, type Setup } from "./choices";
 import { FEATURE_KEYS, FEATURES, LONGEST_ANSWER, SHORTEST_ANSWER } from "./features";
 import { limitsOf, usedBy } from "./limits";
 import { reachedLimits } from "./limitWatch";
-import type { ModelInfo } from "./models";
+import { usualModels, type ModelInfo } from "./models";
 import { AI_PROBLEMS } from "./problems";
 import { PROVIDER_KEYS, PROVIDERS } from "./providers";
 import { progressOf } from "./searchData";
@@ -48,9 +48,6 @@ const describeFeatures = (setup: Setup) =>
       problem: is_on && !Array.isArray(asked) ? inWords(problemWith(setup, model) ?? asked) : null,
     };
   });
-
-const nameOfModel = ({ models }: Setup, id: string) =>
-  models.get(id)?.label ?? knownModel(id)?.label ?? partsOf(id).name;
 
 const forEveryone = async (company: Company, setup: Setup, userId: string) => {
   const [used, limits] = await Promise.all([usedBy(company, { userId }), limitsOf(company.id)]);
@@ -112,6 +109,8 @@ const forManagers = async (company: Company, setup: Setup) => {
       key,
       backup: backup && { id: backup, label: nameOfModel(setup, backup) },
       may_have_backup: mayHaveBackup(key),
+      /** Whether it has another model or backup than the default. */
+      is_exception: isException(setup, setup.choices.get(key)!),
       longest_answer,
       month_tokens,
       month_cost,
@@ -127,11 +126,18 @@ const forManagers = async (company: Company, setup: Setup) => {
       ),
     };
   });
+  const providers = [...setup.keys.keys()];
   const ourLimit = company.may_use_our_key ? company.our_key_limit : null;
   return {
     providers: describeProviders(setup),
     models: [...setup.models.values()],
     choices,
+    defaults: setup.defaults,
+    /** What the app would choose with the keys that there are. */
+    suggested: {
+      ...(usualModels("text", setup.models, providers) ?? { model: null, backup: null }),
+      search_model: usualModels("search", setup.models, providers)?.model ?? null,
+    },
     limits,
     /** Those that have stopped someone. */
     reached: (Object.keys(limits) as (keyof AiLimits)[]).filter((name) => isReached(name, limits[name])),

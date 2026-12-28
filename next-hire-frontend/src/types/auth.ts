@@ -1,3 +1,4 @@
+import type { CompanyDetails } from "@/lib/company";
 // User roles matching backend
 export type UserRole = "candidate" | "recruiter" | "vendor" | "admin" | "client";
 
@@ -34,6 +35,9 @@ export interface SignupRequest {
   phone?: string;
   company_name?: string;
   contact_name?: string;
+  job_title?: string;
+  /** What a new company says about itself. */
+  company?: Partial<CompanyDetails>;
 }
 
 export interface InvitedPerson {
@@ -56,8 +60,8 @@ export interface SignupResponse {
   role: UserRole;
   /** Shows that this browser chose the password. Goes along with the emailed code. */
   signupToken: string;
-  emailSent?: boolean;
-  warning?: string;
+  /** Whether the code went out. */
+  emailSent: boolean;
 }
 
 export interface LoginRequest {

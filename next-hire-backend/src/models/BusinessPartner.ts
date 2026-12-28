@@ -2,6 +2,7 @@ import { keepTrue } from "./fieldRules";
 import { keepWithTeam } from "./people";
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
+import { companyColumn } from "./ownership";
 import { User } from "./User";
 import { decimalColumn, jsonArrayColumn, phoneColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
@@ -53,6 +54,8 @@ export interface BusinessPartnerAttributes {
 
   // Tracking
   created_by: string; // User ID
+  /** The company whose client, lead or vendor this is. */
+  company_id?: string | null;
   assigned_to?: string; // User ID of account manager
   last_activity_at?: Date;
 
@@ -107,6 +110,7 @@ export class BusinessPartner
   public attachments?: StoredAttachment[];
 
   public created_by!: string;
+  public company_id?: string | null;
   public assigned_to?: string;
   public last_activity_at?: Date;
 
@@ -259,6 +263,7 @@ BusinessPartner.init(
     },
     notes_history: jsonArrayColumn("notes_history"),
     attachments: jsonArrayColumn("attachments"),
+    company_id: companyColumn(),
     created_by: {
       type: DataTypes.UUID,
       allowNull: false,
@@ -321,6 +326,9 @@ BusinessPartner.init(
       },
       {
         fields: ["created_by"],
+      },
+      {
+        fields: ["company_id"],
       },
       {
         fields: ["assigned_to"],

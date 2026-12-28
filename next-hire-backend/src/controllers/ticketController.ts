@@ -139,7 +139,8 @@ export const listAssignableUsers = asyncHandler(async (_req: AuthRequest, res: R
   const recruiters = await User.findAll({
     where: { role: "recruiter", status: "active" },
     attributes: ["id", "email"],
-    include: [{ model: Recruiter, as: "recruiterProfile", attributes: ["first_name", "last_name"] }],
+    // Accounts are of the whole app. Only with a profile of their company they are colleagues.
+    include: [{ model: Recruiter, as: "recruiterProfile", attributes: ["first_name", "last_name"], required: true }],
     order: [["email", "ASC"]],
   });
 

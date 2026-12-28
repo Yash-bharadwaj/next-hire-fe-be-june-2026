@@ -1,4 +1,4 @@
-import { getErrorMessage, getErrorStatus } from "@/lib/errors";
+import { getErrorMessage, getErrorStatus, getFieldErrors } from "@/lib/errors";
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { queryClient } from "@/lib/queryClient";
@@ -119,15 +119,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setIsLoading(true);
       const response = await authService.signup(data);
 
-      // Check if email was sent successfully
-      if (response.emailSent === false) {
-        toast.warning("Account created, but the email didn't go out");
-      } else {
-        toast.success("Account created. Check your email for the code");
-      }
+      // The next page says so itself when no code went out.
+      if (response.emailSent !== false) toast.success("Account created. Check your email for the code");
       return response;
     } catch (error) {
-      toast.error(getErrorMessage(error, "Couldn't create your account"));
+      // What is about a field is shown at that field.
+      if (Object.keys(getFieldErrors(error)).length === 0) {
+        toast.error(getErrorMessage(error, "Couldn't create your account"));
+      }
       throw error;
     } finally {
       setIsLoading(false);
@@ -140,6 +139,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       try {
         setIsLoading(true);
         const response = await authService.verifyOTP(data);
+        // Somebody else may have been signed in on this device.
+        queryClient.clear();
         setUserData(response.user);
         setToken(response.token);
         toast.success("Email verified");
@@ -191,6 +192,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       try {
         setIsLoading(true);
         const response = await authService.login(data);
+        queryClient.clear();
         setUserData(response.user);
         setToken(response.token);
         toast.success("Signed in");

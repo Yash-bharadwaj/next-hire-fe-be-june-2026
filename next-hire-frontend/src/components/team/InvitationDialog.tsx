@@ -14,18 +14,31 @@ import {
 import { Input } from "@/components/ui/input";
 import type { Invitation } from "@/services/teamService";
 
-/** After inviting someone: whether the email went out, and the link to pass on another way. */
-export const InvitationDialog = ({ invitation, onClose }: { invitation: Invitation; onClose: () => void }) => {
+/** The link of an invitation, to pass on another way than by email. */
+export const InvitationLink = ({ link }: { link: string }) => {
   const [isCopied, setIsCopied] = useState(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(invitation.link);
+      await navigator.clipboard.writeText(link);
       setIsCopied(true);
     } catch {
       toast.error("Couldn't copy the link. Select it and copy it yourself");
     }
   };
 
+  return (
+    <div className="flex gap-2">
+      <Input readOnly aria-label="Invitation link" value={link} onFocus={(event) => event.target.select()} />
+      <Button type="button" variant="outline" onClick={copy}>
+        {isCopied ? <Check /> : <Copy />}
+        {isCopied ? "Copied" : "Copy"}
+      </Button>
+    </div>
+  );
+};
+
+/** After inviting someone: whether the email went out, and the link to pass on another way. */
+export const InvitationDialog = ({ invitation, onClose }: { invitation: Invitation; onClose: () => void }) => {
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent>
@@ -42,18 +55,7 @@ export const InvitationDialog = ({ invitation, onClose }: { invitation: Invitati
             The invitation is ready. Only the email with it couldn't be sent.
           </Banner>
         )}
-        <div className="flex gap-2">
-          <Input
-            readOnly
-            aria-label="Invitation link"
-            value={invitation.link}
-            onFocus={(event) => event.target.select()}
-          />
-          <Button variant="outline" onClick={copy}>
-            {isCopied ? <Check /> : <Copy />}
-            {isCopied ? "Copied" : "Copy"}
-          </Button>
-        </div>
+        <InvitationLink link={invitation.link} />
         <p className="text-xs text-muted-foreground">
           It works once, for 7 days, and opens this person's account. Share it only with them.
         </p>

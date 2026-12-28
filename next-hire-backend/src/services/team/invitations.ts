@@ -5,6 +5,7 @@ import { layOutEmail } from "../../automations/documents/email";
 import { toPlainText } from "../../automations/documents/text";
 import type { FilledBlock } from "../../automations/types";
 import { hashOf } from "../../automations/secrets";
+import { acrossCompanies } from "../../config/company";
 import { createError } from "../../middleware/errorHandler";
 import { Recruiter, User } from "../../models";
 import { appUrl } from "../../utils/appUrl";
@@ -43,14 +44,15 @@ const ROLE_NAMES: Record<User["role"], string> = {
   admin: "platform administrator",
 };
 
-const assertFreeAddress = async (email: string, transaction: Transaction) => {
-  const known = await User.findOne({
-    where: { email },
-    include: [{ model: Recruiter, as: "recruiterProfile" }],
-    transaction,
-  });
+const assertFreeAddress = async (email: string, companyId: string | null | undefined, transaction: Transaction) => {
+  const known = await acrossCompanies(() =>
+    User.findOne({ where: { email }, include: [{ model: Recruiter, as: "recruiterProfile" }], transaction }),
+  );
   if (!known) return;
   const { recruiterProfile: profile, role, email_verified, status } = known;
+  if (profile?.company_id && profile.company_id !== companyId) {
+    throw createError(`${email} already has an account with another company. Use another email address`, 409);
+  }
   if (role === "recruiter" && status === "suspended") {
     throw createError(`${email} belongs to someone who was deactivated. Activate them instead`, 409);
   }
@@ -70,7 +72,8 @@ export const addPerson = async (
   { email, role_id, ...details }: NewPerson,
   transaction: Transaction,
 ) => {
-  await assertFreeAddress(email, transaction);
+  const { company_id } = actor.self;
+  await assertFreeAddress(email, company_id, transaction);
   const role = await findRole(role_id, transaction);
   assertMayGive(actor, role);
   const { key, fields } = newKey();
@@ -79,7 +82,6 @@ export const addPerson = async (
     { email, password: `!${randomBytes(24).toString("hex")}`, role: "recruiter", status: "inactive" },
     { transaction },
   );
-  const { company_id } = actor.self;
   const person = (await Recruiter.create(
     { user_id: user.id, role_id, company_id, ...fields },
     { transaction },
@@ -141,7 +143,7 @@ export const inviteAgain = async (viewer: Viewer, id: string, email?: string): P
     assertInvited(person);
     assertMayChange(actor, person);
     if (email && email !== person.user.email) {
-      await assertFreeAddress(email, transaction);
+      await assertFreeAddress(email, person.company_id, transaction);
       await person.user.update({ email }, { transaction });
     }
     const { key, fields } = newKey();

@@ -2,8 +2,38 @@ import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
 
+/** How many people work there. */
+export const COMPANY_SIZES = ["1-10", "11-50", "51-200", "201-500", "501+"] as const;
+
+/** What a company says about itself. */
+export interface CompanyDetails {
+  industry?: string | null;
+  size?: (typeof COMPANY_SIZES)[number] | null;
+  website?: string | null;
+  phone?: string | null;
+  country?: string | null;
+  state?: string | null;
+  city?: string | null;
+  address?: string | null;
+  postal_code?: string | null;
+  tax_id?: string | null;
+}
+
+export const COMPANY_DETAILS = [
+  "industry",
+  "size",
+  "website",
+  "phone",
+  "country",
+  "state",
+  "city",
+  "address",
+  "postal_code",
+  "tax_id",
+] as const satisfies readonly (keyof CompanyDetails)[];
+
 /** A company that uses the app. It pays for its own AI, with its own keys. */
-export interface CompanyAttributes {
+export interface CompanyAttributes extends CompanyDetails {
   id: string;
   name: string;
   /** Who signed it up, and looks after its AI. */
@@ -34,6 +64,16 @@ export class Company
   declare may_use_our_key: boolean;
   declare our_key_limit: number | null;
   declare time_zone: string;
+  declare industry: string | null;
+  declare size: CompanyDetails["size"];
+  declare website: string | null;
+  declare phone: string | null;
+  declare country: string | null;
+  declare state: string | null;
+  declare city: string | null;
+  declare address: string | null;
+  declare postal_code: string | null;
+  declare tax_id: string | null;
   declare readonly created_at: Date;
   declare readonly updated_at: Date;
 }
@@ -47,6 +87,16 @@ Company.init(
     may_use_our_key: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     our_key_limit: { type: DataTypes.DOUBLE, allowNull: true },
     time_zone: { type: DataTypes.STRING(60), allowNull: false, defaultValue: "UTC" },
+    industry: { type: DataTypes.STRING(60), allowNull: true },
+    size: { type: DataTypes.STRING(20), allowNull: true },
+    website: { type: DataTypes.STRING(255), allowNull: true },
+    phone: { type: DataTypes.STRING(40), allowNull: true },
+    country: { type: DataTypes.STRING(100), allowNull: true },
+    state: { type: DataTypes.STRING(100), allowNull: true },
+    city: { type: DataTypes.STRING(100), allowNull: true },
+    address: { type: DataTypes.STRING(255), allowNull: true },
+    postal_code: { type: DataTypes.STRING(20), allowNull: true },
+    tax_id: { type: DataTypes.STRING(40), allowNull: true },
   },
   { sequelize, modelName: "Company", tableName: "companies" },
 );

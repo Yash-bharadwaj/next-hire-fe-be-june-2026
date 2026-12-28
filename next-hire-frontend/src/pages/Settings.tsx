@@ -6,6 +6,7 @@ import { teamUrls } from "@/lib/team";
 import AIModels from "./AIModels";
 import AIWorkbench from "./AIWorkbench";
 import Companies from "./Companies";
+import CompanyProfile from "./CompanyProfile";
 import UserManagement from "./UserManagement";
 import Permissions from "./Permissions";
 import Roles from "./Roles";
@@ -16,6 +17,7 @@ import EventManager from "./EventManager";
 import MappingBuilder from "./MappingBuilder";
 
 const TABS: Record<string, ComponentType> = {
+  company: CompanyProfile,
   users: UserManagement,
   permissions: Permissions,
   roles: Roles,

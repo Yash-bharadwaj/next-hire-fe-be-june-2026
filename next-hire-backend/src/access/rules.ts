@@ -24,7 +24,7 @@ import {
   ticket,
   type RecordRule,
 } from "./records";
-import { covers, type Role, type Viewer } from "./viewer";
+import { covers, looksAfterCandidate, type Role, type Viewer } from "./viewer";
 
 /**
  * Who may use a route:
@@ -152,10 +152,14 @@ export const RULES = {
 
   // People and clients
   "candidate.ownProfile": CANDIDATE,
-  "candidate.view": RECRUITER,
+  "candidate.list": RECRUITER,
+  // All that their company knows of, see models/ownership.ts.
+  "candidate.view": on(candidate, { recruiter: () => true }),
   "candidate.add": RECRUITER,
-  "candidate.edit": RECRUITER,
-  "candidate.delete": on(candidate, { recruiter: (record, me) => covers(me, record.created_by) }),
+  "candidate.edit": on(candidate, { recruiter: (record, me) => looksAfterCandidate(me, record) }),
+  "candidate.delete": on(candidate, {
+    recruiter: (record, me) => looksAfterCandidate(me, record) && covers(me, record.created_by),
+  }),
   "candidate.manageOwnPool": VENDOR,
   "candidate.managePooled": on(candidate, { vendor: madeIt }),
   "candidate.ownSkill": on(skill, { candidate: (record, me) => record.candidate?.user_id === me.userId }),
@@ -169,6 +173,7 @@ export const RULES = {
   "report.view": RECRUITER,
   "ai.view": RECRUITER, // which AI does what for their company, and what they used of it themselves
   "ai.manage": RECRUITER, // the keys, models and limits of their own company, never of another one
+  "company.editOwn": RECRUITER, // the name, address and other details of their own company
   "company.manage": RECRUITER, // which companies there are, for whoever runs the app
   "demo.open": RECRUITER, // the demo data, for whoever runs the app
   "calendarAccount.own": RECRUITER,

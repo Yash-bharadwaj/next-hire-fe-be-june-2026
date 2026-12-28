@@ -146,7 +146,7 @@ export const candidate: RecordKind<Candidate> = {
   label: "candidate",
   param: "candidate",
   sentAs: ["candidate", "candidates"],
-  load: (where) => Candidate.findAll({ where, attributes: ["id", "user_id", "created_by"] }),
+  load: (where) => Candidate.findAll({ where, attributes: ["id", "user_id", "created_by", "company_id"] }),
 };
 
 export const skill: RecordKind<CandidateSkill> = {

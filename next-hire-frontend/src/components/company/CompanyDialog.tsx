@@ -43,7 +43,7 @@ export const CompanyDialog = ({ company, onDone, onClose }: DialogProps) => {
   return (
     <FormDialog
       title="Edit Company"
-      description="The owner looks after the company's AI: its keys, models and limits."
+      description="The owner is an administrator of the company, and looks after its AI: keys, models and limits."
       confirmText="Save"
       disabled={!name.trim()}
       busy={busy}
@@ -113,7 +113,7 @@ export const AddToCompanyDialog = ({ company, companies, onDone, onClose }: Dial
   return (
     <FormDialog
       title={`Add User to ${company.name}`}
-      description="They leave the company they are in now, and use the AI of this one from then on."
+      description="They leave the company they are in now, and start here with the default role. If nobody else is in it, its jobs, candidates and business partners come along."
       confirmText="Add User"
       disabled={!person}
       busy={busy}

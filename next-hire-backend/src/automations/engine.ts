@@ -1,4 +1,5 @@
 import { literal, Op, type ModelStatic, type Transaction } from "sequelize";
+import { acrossCompanies } from "../config/company";
 import { currentDatabase, DATABASES, inDatabase, perDatabase } from "../config/database";
 import {
   Automation,
@@ -13,6 +14,7 @@ import {
 } from "../models";
 import type { AutomationEventAttributes, RunStatus } from "../models/Automation";
 import { logger } from "../utils/logger";
+import { inCompanyOfUser } from "../access/viewer";
 import { maySee, contextFor } from "./access";
 import { namesOf, notDone, perform, type Done, type PutOff } from "./actions";
 import { actAs } from "./actor";
@@ -154,7 +156,9 @@ const startRuns = async (event: AutomationEvent) => {
     context && isModule(module)
       ? await Promise.all(
           allowed.map(async (automation) =>
-            planRun(automation, { module, record_id }, await contextFor(automation.created_by, context)),
+            inCompanyOfUser(automation.created_by, async () =>
+              planRun(automation, { module, record_id }, await contextFor(automation.created_by, context)),
+            ),
           ),
         )
       : [];
@@ -369,9 +373,12 @@ const takeStep = async (step: AutomationStep) => {
       { model: AutomationEvent, as: "event" },
     ],
   });
-  if (!run?.automation) return;
+  if (run?.automation) await inCompanyOfUser(run.automation.created_by, () => doStep(step, run));
+};
+
+const doStep = async (step: AutomationStep, run: AutomationRun) => {
   // Someone may have changed the connection, or the job may have another recruiter by now.
-  await step.update(await namesOf(step.action, { run, automation: run.automation }));
+  await step.update(await namesOf(step.action, { run, automation: run.automation! }));
   const failed = (error: Error) => {
     logger.error(`Automation step ${step.id} failed`, error);
     return notDone("internal");
@@ -505,7 +512,8 @@ export const wakeEngine = async (): Promise<void> => {
   if (!isStarted) return;
   const rounds = roundsOf();
   if (rounds.working) rounds.isWokenAgain = true;
-  else rounds.working = lookForWork();
+  // Whoever woke it, the work is that of everybody.
+  else rounds.working = acrossCompanies(lookForWork);
   await rounds.working;
 };
 

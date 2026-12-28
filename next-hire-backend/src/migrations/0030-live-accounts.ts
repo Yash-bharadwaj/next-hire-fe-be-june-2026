@@ -1,6 +1,7 @@
 import { currentDatabase, hasDemo, inDatabase } from "../config/database";
 import { User } from "../models";
 import { copyAccount } from "../services/accounts/copyAccount";
+import { settleCompanies } from "../services/companyRecords";
 import { USE_FIELDS, usesAccount } from "../services/accounts/usesAccount";
 import { hasMailbox } from "../utils/email";
 import { logger } from "../utils/logger";
@@ -16,6 +17,8 @@ export const liveAccounts: Migration = {
   id: "0030-live-accounts",
   up: async () => {
     if (!hasDemo || currentDatabase() !== "live") return;
+    // Whoever comes along gets a role of their company, so its roles have to be there.
+    await settleCompanies();
     const known = new Set((await User.findAll({ attributes: ["id"] })).map(({ id }) => id));
     await inDatabase("demo", async () => {
       const accounts = await User.findAll({

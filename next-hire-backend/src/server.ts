@@ -8,7 +8,7 @@ import compression from "compression";
 import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 
-import { closeDatabases, inDatabase } from "./config/database";
+import { closeDatabases, DATABASES, inDatabase } from "./config/database";
 import { appOrigins, isAppOrigin } from "./utils/appUrl";
 import { loggedUrl } from "./utils/loggedUrl";
 import { logger } from "./utils/logger";
@@ -21,6 +21,7 @@ import { findMissingColumns, prepareDatabases } from "./migrations";
 import { renewSecrets } from "./automations/renewSecrets";
 import { startEngine, stopEngine } from "./automations/engine";
 import { startRecording } from "./automations/recorder";
+import { settleCompanies } from "./services/companyRecords";
 import { logSetupLink } from "./services/team/firstAdministrator";
 import { startFollowingInterviews } from "./services/calendar/interviews";
 
@@ -118,6 +119,21 @@ Object.entries(API).forEach(([path, { routes }]) => app.use(`/api/${API_VERSION}
 app.use(notFoundHandler);
 app.use(errorHandler);
 
+/**
+ * While this version starts, the one before still takes requests, and it may
+ * not know yet that every record has a company. By now it has stopped.
+ */
+const settleLater = () =>
+  setTimeout(
+    () =>
+      DATABASES.forEach((database) =>
+        inDatabase(database, settleCompanies).catch((error) =>
+          logger.error(`Could not give the records in the ${database} database a company`, error),
+        ),
+      ),
+    10 * 60_000,
+  ).unref();
+
 // Databases and server start
 const startServer = async () => {
   try {
@@ -139,6 +155,7 @@ const startServer = async () => {
     startRecording();
     startFollowingInterviews();
     startEngine();
+    settleLater();
 
     // Start server
     app.listen(PORT, () => {

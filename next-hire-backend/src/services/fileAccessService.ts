@@ -47,7 +47,7 @@ export const canAccessFile = async (viewer: Viewer, key: string): Promise<boolea
     ...candidates.map((candidate) => candidate.id),
   ];
 
-  // The candidate pool, including résumés, is shared by all recruiters.
+  // Whoever sees a candidate sees the résumés. These are of candidates that their company knows of.
   if (role === "recruiter" && candidateIds.length > 0 && mayUse(viewer, "candidate.view")) return true;
 
   if (role === "candidate" || role === "vendor") {

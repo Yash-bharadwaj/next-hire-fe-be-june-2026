@@ -1,4 +1,5 @@
 import type { CreationAttributes, Transaction } from "sequelize";
+import { acrossCompanies } from "../../config/company";
 import { Candidate, type Job, Placement, sequelize, type Submission, User } from "../../models";
 import { createError } from "../../utils/appError";
 import { logger } from "../../utils/logger";
@@ -17,14 +18,15 @@ const findVendorId = async (submission: Submission): Promise<string | undefined>
   return submitter?.role === "vendor" ? submitter.id : undefined;
 };
 
-/** Whether a candidate can start somewhere follows from whether they work in a placement of ours. */
-const syncAvailability = async (candidateId: string, transaction: Transaction) => {
-  const [candidate, active] = await Promise.all([
-    Candidate.findByPk(candidateId, { transaction }),
-    Placement.count({ where: { candidate_id: candidateId, status: "active" }, transaction }),
-  ]);
-  await candidate?.update({ availability_status: active ? "not_available" : "available" }, { transaction });
-};
+/** Whether a candidate can start somewhere follows from whether they work in a placement, of whichever company. */
+const syncAvailability = (candidateId: string, transaction: Transaction) =>
+  acrossCompanies(async () => {
+    const [candidate, active] = await Promise.all([
+      Candidate.findByPk(candidateId, { transaction }),
+      Placement.count({ where: { candidate_id: candidateId, status: "active" }, transaction }),
+    ]);
+    await candidate?.update({ availability_status: active ? "not_available" : "available" }, { transaction });
+  });
 
 /** The planned start of the job, or today when that has passed or nobody said. */
 const firstDay = (job: Job, today: string) => {

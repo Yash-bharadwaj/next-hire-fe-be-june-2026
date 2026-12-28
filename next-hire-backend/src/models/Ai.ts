@@ -213,6 +213,9 @@ export type Fullness = Record<string, { period: string; state: "close" | "reache
 
 export interface AiSettingsAttributes extends AiLimits {
   company_id: string;
+  /** What does all the work with texts that has no model of its own. Empty: nobody has chosen it yet. */
+  default_model?: string | null;
+  default_backup?: string | null;
   fullness?: Fullness | null;
   updated_at?: Date;
 }
@@ -225,6 +228,8 @@ export class AiSettings extends Model<AiSettingsAttributes, Partial<AiSettingsAt
   declare day_cost: number | null;
   declare person_tokens: number | null;
   declare person_cost: number | null;
+  declare default_model: string | null;
+  declare default_backup: string | null;
   declare fullness: Fullness | null;
   declare readonly updated_at: Date;
 }
@@ -238,6 +243,8 @@ AiSettings.init(
     day_cost: optional(DataTypes.DOUBLE),
     person_tokens: optional(DataTypes.DOUBLE),
     person_cost: optional(DataTypes.DOUBLE),
+    default_model: optional(DataTypes.STRING(150)),
+    default_backup: optional(DataTypes.STRING(150)),
     fullness: optional(DataTypes.JSON),
   },
   { sequelize, modelName: "AiSettings", tableName: "ai_settings", createdAt: false },

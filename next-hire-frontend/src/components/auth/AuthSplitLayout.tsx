@@ -42,12 +42,16 @@ interface AuthSplitLayoutProps {
   theme?: AuthTheme;
   pitch: AuthPitch;
   title: string;
-  description: string;
+  description: ReactNode;
+  /** Above the title, such as how far someone is. */
+  above?: ReactNode;
+  /** For a form with two columns. */
+  isWide?: boolean;
   /** The form. */
   children: ReactNode;
   /** The question on the line below the form, and what follows it. */
-  question: string;
-  footer: ReactNode;
+  question?: string;
+  footer?: ReactNode;
 }
 
 /** Sign in and sign up: what the product offers on the left, the form on the right. */
@@ -56,6 +60,8 @@ export const AuthSplitLayout = ({
   pitch,
   title,
   description,
+  above,
+  isWide,
   children,
   question,
   footer,
@@ -112,8 +118,9 @@ export const AuthSplitLayout = ({
       </div>
 
       <div className="flex flex-1 overflow-y-auto bg-white px-8 py-8">
-        <div className="m-auto w-full max-w-sm space-y-6">
+        <div className={cn("m-auto w-full space-y-6", isWide ? "max-w-xl" : "max-w-sm")}>
           <BrandLogo className="lg:hidden" />
+          {above}
 
           <div className="space-y-1">
             <h2 className="text-xl font-semibold text-foreground">{title}</h2>
@@ -122,11 +129,13 @@ export const AuthSplitLayout = ({
 
           {children}
 
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            {question}
-            <span className="h-px flex-1 bg-border" />
-          </div>
+          {question && (
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              {question}
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          )}
           {footer}
         </div>
       </div>

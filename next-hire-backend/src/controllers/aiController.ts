@@ -1,5 +1,6 @@
 import type { Response } from "express";
 import { mayUse } from "../access/permissions";
+import { saveDefaults } from "../ai/defaults";
 import { tryFeature } from "../ai/examples";
 import { describeAi, listChanges, reportUsage } from "../ai/page";
 import {
@@ -60,6 +61,17 @@ export const putChoice = asyncHandler(async (req: AuthRequest, res: Response) =>
     others: others ?? [],
   };
   await saveChoice(await managerFor(req.user!), featureIn(req), edit);
+  res.json({ success: true, message: "Changes saved" });
+});
+
+export const putDefaults = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { model, backup, exceptions, search_model } = req.body;
+  await saveDefaults(await managerFor(req.user!), {
+    model,
+    backup: backup ?? null,
+    exceptions: exceptions ?? {},
+    search_model: search_model ?? null,
+  });
   res.json({ success: true, message: "Changes saved" });
 });
 

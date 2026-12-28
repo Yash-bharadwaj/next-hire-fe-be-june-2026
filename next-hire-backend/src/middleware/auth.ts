@@ -4,7 +4,7 @@ import { databaseFor } from "../access/databases";
 import type { RecordRule } from "../access/records";
 import { RULES, type Audience, type RuleName } from "../access/rules";
 import { mayUse } from "../access/permissions";
-import { viewerInclude, viewerOf, type Viewer } from "../access/viewer";
+import { inCompanyOf, viewerInclude, viewerOf, type Viewer } from "../access/viewer";
 import { actAs } from "../automations/actor";
 import { inDatabase } from "../config/database";
 import { User } from "../models";
@@ -39,14 +39,9 @@ export const findSignedIn = async (claims: JWTPayload | null): Promise<User | nu
 const namedRecord = ({ params, body }: Request, { param }: RecordRule): string =>
   params[`${param}Id`] ?? params.id ?? String(body?.[`${param}_id`] ?? "");
 
-/** Checks who is asking, whether the rule names them, and whether the record is theirs. */
-const admit = async (req: AuthenticatedRequest, rule: RuleName, claims: JWTPayload | null) => {
+/** Whether the rule names whoever is asking, and whether the record is theirs. */
+const admit = async (req: AuthenticatedRequest, rule: RuleName) => {
   const audience: Audience = RULES[rule];
-  const user = await findSignedIn(claims);
-  if (user) req.user = { ...(await viewerOf(user)), email: user.email };
-
-  // An expired sign-in still gets the visitor's view.
-  if (audience === "anyone") return;
   if (!req.headers.authorization) throw createError("Access token required", 401);
   if (!req.user) throw createError("Invalid or expired token", 401);
   if (!mayUse(req.user, rule)) throw createError("Your role doesn't allow this", 403);
@@ -56,24 +51,31 @@ const admit = async (req: AuthenticatedRequest, rule: RuleName, claims: JWTPaylo
 };
 
 /**
- * The one place that decides whether a request goes through, and on which
- * database. Used by accessRouter.
+ * The one place that decides whether a request goes through, on which database,
+ * and on the records of which company. Used by accessRouter.
  */
 export const requireAccess = (rule: RuleName) => {
   const isForVisitors = RULES[rule] === "visitor";
+  const isForAll = RULES[rule] === "anyone";
 
   return async (req: AuthenticatedRequest, _res: Response, next: NextFunction): Promise<void> => {
     try {
       const token = isForVisitors ? undefined : req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
       const claims = token ? verifyToken(token) : null;
       await inDatabase(await databaseFor(rule, req, claims), async () => {
-        if (!isForVisitors) await admit(req, rule, claims);
+        const user = isForVisitors ? null : await findSignedIn(claims);
+        if (user) req.user = { ...(await viewerOf(user)), email: user.email };
         const goOn = () => {
           req.inTheirName = AsyncLocalStorage.snapshot();
           next();
         };
-        if (req.user && RULES[rule] !== "anyone") actAs({ userId: req.user.userId }, goOn);
-        else goOn();
+        // Someone of the team only ever sees what is of their company, also of what is open to all.
+        await inCompanyOf(req.user, async () => {
+          // An expired sign-in still gets the visitor's view.
+          if (isForVisitors || isForAll) return goOn();
+          await admit(req, rule);
+          actAs({ userId: req.user!.userId }, goOn);
+        });
       });
     } catch (error) {
       next(error);

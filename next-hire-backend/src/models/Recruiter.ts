@@ -1,7 +1,7 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { phoneColumn } from "../utils/sequelizeFields";
-import { Company } from "./Company";
+import { Company, type CompanyDetails } from "./Company";
 import { Department } from "./Department";
 import { TeamRole } from "./TeamRole";
 import { User } from "./User";
@@ -19,6 +19,8 @@ export interface RecruiterAttributes {
   last_name?: string | null;
   phone?: string;
   company_name?: string;
+  /** Of the company they are signing up, until it is made. */
+  company_details?: CompanyDetails | null;
   company_website?: string;
   job_title?: string;
   bio?: string;
@@ -45,6 +47,7 @@ export class Recruiter extends Model<RecruiterAttributes, RecruiterCreationAttri
   public last_name?: string | null;
   public phone?: string;
   public company_name?: string;
+  public company_details?: CompanyDetails | null;
   public company_website?: string;
   public job_title?: string;
   public bio?: string;
@@ -96,6 +99,7 @@ Recruiter.init(
       type: DataTypes.STRING,
       allowNull: true,
     },
+    company_details: { type: DataTypes.JSON, allowNull: true },
     company_website: {
       type: DataTypes.STRING,
       allowNull: true,

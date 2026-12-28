@@ -1,6 +1,6 @@
 import { UniqueConstraintError } from "sequelize";
 import { mayUse } from "../access/permissions";
-import { findViewer } from "../access/viewer";
+import { findViewer, inCompanyOfUser } from "../access/viewer";
 import { createError } from "../middleware/errorHandler";
 import { AutomationTemplate, FirstMessage, IncomingAddress, IncomingMessage } from "../models";
 import { sequelize } from "../config/database";
@@ -148,7 +148,10 @@ export const receiveTest = async (key: string) => {
 
 /** Adds and changes records with what another system said, as if the owner had brought in a file. */
 export const takeIn = async (template: AutomationTemplate, text: string): Promise<Received> => {
-  const rows = await actAs({ userId: template.created_by, source: "incoming" }, () => bringIn(template, text));
+  const owner = template.created_by;
+  const rows = await inCompanyOfUser(owner, () =>
+    actAs({ userId: owner, source: "incoming" }, () => bringIn(template, text)),
+  );
   const count = (status: string) => rows.filter((row) => row.status === status).length;
   return {
     added: count("new"),

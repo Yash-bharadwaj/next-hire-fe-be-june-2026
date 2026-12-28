@@ -1,6 +1,7 @@
 import { Op, type Model, type ModelStatic, type SaveOptions } from "sequelize";
 import { createError } from "../utils/appError";
 import { isUuid } from "../utils/uuid";
+import { Recruiter } from "./Recruiter";
 import { User } from "./User";
 
 /**
@@ -15,7 +16,9 @@ export const keepWithTeam = <Record extends Model>(model: ModelStatic<Record>, .
     const known = people.every(isUuid)
       ? await User.findAll({ where: { id: { [Op.in]: people } }, attributes: ["role", "status"], transaction })
       : [];
-    if (known.length < people.length || known.some(({ role }) => role !== "recruiter")) {
+    // Within a company this counts only its own people.
+    const colleagues = await Recruiter.count({ where: { user_id: { [Op.in]: people.filter(isUuid) } }, transaction });
+    if (colleagues < people.length || known.some(({ role }) => role !== "recruiter")) {
       throw createError("Only a recruiter can be put on this record", 400);
     }
     if (known.some(({ status }) => status !== "active")) {

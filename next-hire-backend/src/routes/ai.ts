@@ -9,22 +9,23 @@ import {
   getUsage,
   loadModels,
   putChoice,
+  putDefaults,
   putKey,
   putLimits,
   putPrice,
   tryOne,
 } from "../controllers/aiController";
-import { addToCompany, getCompanies, putCompany } from "../controllers/companyController";
+import { addToCompany, getCompanies, getOwn, putCompany, putOwn } from "../controllers/companyController";
+import { companyDetailRules, companyNameRule } from "../validation/companyDetails";
 import { aiLimiter, passwordLimiter, testLimiter } from "../middleware/rateLimits";
 import { validate } from "../middleware/validate";
 
 const provider = param("provider").custom(isProvider).withMessage("Choose a provider from the list");
 const feature = param("feature").custom(isFeature).withMessage("Choose what the AI is for");
-const model = (field: string) =>
-  body(field)
-    .isString()
-    .matches(/^[a-z]+\/[\w./:@~-]{1,120}$/i)
-    .withMessage("Choose a model from the list");
+const MODEL = /^[a-z]+\/[\w./:@~-]{1,120}$/i;
+const isModel = (value: unknown) => typeof value === "string" && MODEL.test(value);
+const CHOOSE_MODEL = "Choose a model from the list";
+const model = (field: string) => body(field).custom(isModel).withMessage(CHOOSE_MODEL);
 const password = body("password").isString().notEmpty().withMessage("Enter your password");
 
 const isZone = (value: unknown) => {
@@ -94,6 +95,16 @@ ai.put(
   validate,
   putChoice,
 );
+ai.put(
+  "/defaults",
+  "ai.manage",
+  model("model"),
+  body(["backup", "search_model"]).optional({ values: "null" }).custom(isModel).withMessage(CHOOSE_MODEL),
+  body("exceptions").optional().isObject().withMessage("Choose the exceptions from the list"),
+  body("exceptions.*").custom(isModel).withMessage(CHOOSE_MODEL),
+  validate,
+  putDefaults,
+);
 ai.post("/features/:feature/try", "ai.manage", aiLimiter, feature, validate, tryOne);
 ai.put(
   "/limits",
@@ -110,6 +121,11 @@ ai.put(
 );
 export default ai;
 
+/** Their own company, for whoever looks after it. */
+export const ownCompanyRoutes = accessRouter();
+ownCompanyRoutes.get("/", "company.editOwn", getOwn);
+ownCompanyRoutes.put("/", "company.editOwn", companyNameRule(), companyDetailRules(), validate, putOwn);
+
 const knownId = param("id").isUUID().withMessage("This company no longer exists");
 
 export const companyRoutes = accessRouter();
@@ -118,13 +134,7 @@ companyRoutes.put(
   "/:id",
   "company.manage",
   knownId,
-  body("name")
-    .isString()
-    .trim()
-    .notEmpty()
-    .withMessage("Enter the name of the company")
-    .isLength({ max: 120 })
-    .withMessage("The name can have up to 120 characters"),
+  companyNameRule(),
   body("owner_id").optional({ values: "null" }).isUUID().withMessage("Choose the owner from the list"),
   yesOrNo("may_use_our_key"),
   money("our_key_limit"),

@@ -13,7 +13,17 @@ import { PASSWORD, startMailServer, startServer } from "./helpers.mjs";
 const ai = await startAiStandIn();
 const { settings } = await startMailServer();
 const OUR_KEY = "AIza-key-of-the-host-0000";
-const { call, get, log, newAccount, runSql, recruiter, candidate, vendor } = await startServer({
+const {
+  call,
+  get,
+  log,
+  newAccount,
+  newCompany: signUpCompany,
+  runSql,
+  recruiter,
+  candidate,
+  vendor,
+} = await startServer({
   ...settings,
   ...ai.settings,
   GEMINI_API_KEY: OUR_KEY,
@@ -50,9 +60,7 @@ const companyOwnedBy = async ({ user }) => (await companyList()).find(({ owner }
 
 /** A company that signed up by itself, with someone who only works there. */
 const newCompany = async () => {
-  const [owner, member] = [await newAccount("recruiter"), await newAccount("recruiter")];
-  await get(owner.token, "/ai");
-  await get(member.token, "/ai");
+  const [owner, member] = [await signUpCompany(), await signUpCompany()];
   const { id } = await companyOwnedBy(owner);
   await get(boss, `/companies/${id}/people`, post({ user_id: member.user.id }));
   return { id, owner: owner.token, member: member.token, ownerId: owner.user.id, memberId: member.user.id };
@@ -93,7 +101,7 @@ test("nobody but the gateway asks a provider", () => {
 });
 
 test("a company that signs up has no AI until it adds a key, and never gets ours by itself", async () => {
-  const { token } = await newAccount("recruiter");
+  const { token } = await signUpCompany();
   ai.forget();
   const { company, providers, features, manage } = await page(token);
   assert.equal(company.name, "New Co");
@@ -421,6 +429,96 @@ test("a use of AI can be turned off, and a model without a price has to get one 
   assert.ok(!names.some((name) => /image|latest/.test(name)), "only models that can do this work");
 });
 
+test("one model does everything, with another one behind it, unless a use has a model of its own", async () => {
+  const { owner, member } = await newCompany();
+  await addKey(owner, "openai", "sk-defaults-of-company-01");
+  const TEXTS = ["resumes", "jobs", "job_search", "scoring", "pay", "emails", "agents"];
+  const state = async () => {
+    const { features, manage } = await page(owner);
+    const of = (key) => manage.choices.find((one) => one.key === key);
+    return {
+      defaults: manage.defaults,
+      suggested: manage.suggested,
+      models: Object.fromEntries(features.map(({ key, model }) => [key, [model.id, of(key).backup?.id ?? null]])),
+      exceptions: manage.choices.filter(({ is_exception }) => is_exception).map(({ key }) => key),
+    };
+  };
+  // Before anybody chooses, it is what the key came with.
+  const start = await state();
+  assert.deepEqual(start.defaults, { model: start.models.jobs[0], backup: start.models.jobs[1] });
+  assert.deepEqual([start.suggested.model, start.exceptions], [start.defaults.model, []]);
+
+  const [model, backup] = ["openai/gpt-6.1-terra", "openai/gpt-6-luna"];
+  const save = (json) => call(owner, "/ai/defaults", put(json));
+  await choose(owner, "jobs", { longest_answer: 2000, month_cost: 7 });
+  assert.equal((await save({ model, backup, exceptions: { scoring: backup } })).status, 200);
+  const chosen = await state();
+  assert.deepEqual(chosen.defaults, { model, backup });
+  for (const key of TEXTS) assert.deepEqual(chosen.models[key], key === "scoring" ? [backup, model] : [model, backup]);
+  assert.deepEqual(chosen.exceptions, ["scoring"]);
+  assert.deepEqual(chosen.models.search_data, start.models.search_data, "it takes another kind of model");
+  const ofJobs = (await page(owner)).manage.choices.find(({ key }) => key === "jobs");
+  assert.deepEqual([ofJobs.longest_answer, ofJobs.month_cost], [2000, 7], "limits stay");
+  ai.forget();
+  await readJob(member);
+  assert.equal(ai.questions()[0].question.model, "gpt-6.1-terra");
+
+  // Choosing a model for one use makes it an exception, and choosing the default again ends that.
+  await choose(owner, "emails", { model: backup, backup: null });
+  assert.deepEqual((await state()).exceptions, ["scoring", "emails"]);
+  await choose(owner, "emails", { model, backup });
+  assert.deepEqual((await state()).exceptions, ["scoring"]);
+  // An exception that stays keeps its own backup, also when it has none.
+  await choose(owner, "scoring", { model: backup, backup: null });
+  await save({ model, backup, exceptions: { scoring: backup } });
+  assert.deepEqual((await state()).models.scoring, [backup, null]);
+  // All that aren't named follow the new default.
+  assert.equal((await save({ model: backup, backup: null, exceptions: {} })).status, 200);
+  const later = await state();
+  assert.deepEqual([later.defaults, later.exceptions], [{ model: backup, backup: null }, []]);
+  for (const key of TEXTS) assert.deepEqual(later.models[key], [backup, null]);
+  const { changes } = await get(owner, "/ai/changes");
+  assert.match(changes[0].text, /^default model .*Luna.*, backup none$/i);
+
+  // The backup can't be the same model, and nothing that can't do the work is taken.
+  await save({ model, backup: model });
+  assert.deepEqual((await state()).defaults, { model, backup: null });
+  const [search] = (await state()).models.search_data;
+  for (const [json, status] of [
+    [{ model: search }, 409],
+    [{ model: "google/gemini-3.5-flash-lite" }, 409],
+    [{ model, backup: search }, 409],
+    [{ model, exceptions: { scoring: search } }, 409],
+    [{ model, exceptions: { search_data: search } }, 400],
+    [{ model, exceptions: { nonsense: model } }, 400],
+    [{ model, exceptions: { scoring: 5 } }, 400],
+    [{ model, search_model: model }, 409],
+    [{ backup }, 400],
+  ]) {
+    assert.equal((await save(json)).status, status, JSON.stringify(json));
+  }
+  assert.deepEqual((await state()).defaults, { model, backup: null });
+  assert.equal((await call(member, "/ai/defaults", put({ model }))).status, 403);
+
+  // Another provider changes nothing until somebody says so.
+  await addKey(owner, "google", "AIza-defaults-of-company1");
+  assert.deepEqual((await state()).defaults, { model, backup: null });
+  const other = "google/gemini-3.5-flash-lite";
+  assert.equal((await save({ model, backup: other, search_model: "google/gemini-embedding-001" })).status, 200);
+  const both = await state();
+  assert.deepEqual(
+    [both.models.jobs, both.models.search_data],
+    [
+      [model, other],
+      ["google/gemini-embedding-001", null],
+    ],
+  );
+  // Without its key, a default is none.
+  await get(owner, "/ai/keys/openai", remove({ password: PASSWORD }));
+  const left = await state();
+  assert.deepEqual([left.defaults, left.suggested.model.split("/")[0]], [null, "google"]);
+});
+
 test("removing a key moves nothing to another provider by itself", async () => {
   const { owner } = await newCompany();
   await addKey(owner, "openai", "sk-to-be-removed-0000001");
@@ -592,6 +690,15 @@ test("candidates are found by what they do, with the model of the company, and w
   assert.ok(sent.includes("Pune"), "where someone lives counts in a search");
   assert.ok(!/Ada|Colette|Nadia|Zimmerfrau/.test(sent), "their names never do");
 
+  // Another company with the same model finds its own candidates only, and nothing of these is sent for it.
+  const other = await newCompany();
+  await addKey(other.owner, "openai", "sk-search-of-another-one1");
+  ai.forget();
+  const elsewhere = await get(other.owner, "/candidate-search/match-text", post({ text: "react typescript" }));
+  assert.deepEqual([elsewhere.candidates, elsewhere.skipped_count], [[], 0]);
+  assert.equal((await page(other.owner)).manage.search_data.total, 0);
+  assert.ok(!JSON.stringify(ai.questions()).includes("Pune"));
+
   // A changed profile gets new search data, and only that one.
   ai.forget();
   await get(owner, `/candidate-search/${cook}`, put({ skills: ["react", "cooking"], bio: "Now writes react apps" }));
@@ -681,15 +788,16 @@ test("whoever runs the app sees the companies, lends our key within a limit, and
   assert.match(await move(ownerId, other.id), /^409 They own Northwind/);
   assert.equal((await call(boss, `/companies/${id}`, put({ ...edit, owner_id: other.ownerId }))).status, 409);
   await get(boss, `/companies/${id}`, put({ ...edit, may_use_our_key: false, owner_id: memberId }));
-  assert.equal((await call(owner, "/ai/usage")).status, 403);
+  assert.equal((await call(owner, "/ai/usage")).status, 200, "still an administrator there");
   assert.equal((await call(member, "/ai/usage")).status, 200);
   assert.match(await move(ownerId, other.id), /^200/);
   assert.match(await move(hostAdministrator.user.id, other.id), /^403 You can't move yourself/);
 
   // An administrator of another company manages that company's AI, and sees no others.
   await runSql(
-    "UPDATE recruiters SET role_id = (SELECT id FROM team_roles WHERE name = 'Administrator') WHERE user_id = ?",
-    [memberId],
+    `UPDATE recruiters SET role_id = (SELECT id FROM team_roles WHERE is_administrator AND company_id = ?)
+     WHERE user_id = ?`,
+    [id, memberId],
   );
   assert.equal((await call(member, "/companies")).status, 403);
   assert.equal((await call(member, "/ai/usage")).status, 200);

@@ -171,7 +171,7 @@ const PEOPLE: Step[] = [
       { attempt: "Delete a role that somebody has", answer: "It first asks which role they get instead" },
       {
         attempt: "Press Make Default on another role, and set it back afterwards",
-        answer: "The label Default moves. New companies that sign up get this role",
+        answer: "The label Default moves. Whoever you import without a role gets this one",
       },
     ],
   },
@@ -209,20 +209,53 @@ const PEOPLE: Step[] = [
     id: "companies",
     title: "Let Another Company In",
     person: "Administrator",
-    hint: "First sign up as a Company on the sign-in page, with the test address and +company1.",
+    hint: "Sign up in a private window, so that you stay signed in as the administrator.",
     pictures: [
+      {
+        image: "set-new-company",
+        title: "Signing up a company",
+        lead: "On the sign-in page, press Company.",
+        points: ["The steps", "Name, industry, size and country have to be filled in", "Continue"],
+      },
+      {
+        image: "set-new-contact",
+        title: "Who looks after it",
+        points: ["First name", "The test address, with +company1 before the @", "Create Account"],
+      },
+      {
+        image: "set-new-team",
+        title: "After the code: inviting the team",
+        points: ["Name, email and role of a colleague", "Send Invitations", "Or go on without"],
+      },
       {
         image: "set-companies",
         title: "The companies",
+        lead: "Back in the window of the administrator.",
         points: ["Companies", "A new company has no AI", "Edit"],
       },
       { image: "set-company", title: "Letting them use our AI", points: ["Allow Our AI Key", "Save"] },
     ],
-    result: "The company is in the list with its owner.",
+    result: "The new company starts empty, and its founder is the administrator.",
     cases: [
       {
-        attempt: "Sign in as the new company, and open Jobs",
-        answer: "The jobs of others aren't there",
+        attempt: "Sign up with an address that can't exist, such as name@nothing-here-12345.com",
+        answer: "It stays on the form and asks for a valid email address",
+      },
+      {
+        attempt: "As the new company, open Candidates, Jobs and Users",
+        answer: "Nothing of another company is there, only the people you invited",
+      },
+      {
+        attempt: "Add a candidate as the new company, and look for them as the administrator",
+        answer: "They aren't there. Each company sees its own",
+      },
+      {
+        attempt: "Apply as a candidate to a job of the new company",
+        answer: "Now that company sees the candidate too, and can read the profile but not change it",
+      },
+      {
+        attempt: "As the new company, open Settings, then Company Profile",
+        answer: "All that was entered is there, and can be changed",
       },
       {
         attempt: "As the new company, open AI Models before you allow our key",
@@ -539,6 +572,17 @@ const TOOLS: Step[] = [
     person: "Administrator",
     pictures: [
       {
+        image: "set-default-models",
+        title: "The default models",
+        lead: "This opens by itself after you add an API key. Later, open AI Models and press Default Models.",
+        points: [
+          "Does all the work with texts",
+          "Asked when the first one can't answer",
+          "Another model for one use",
+          "Save",
+        ],
+      },
+      {
         image: "set-models",
         title: "A model for each use",
         points: ["AI Models", "Edit: another model, or off", "Try It: a made-up example"],
@@ -560,6 +604,10 @@ const TOOLS: Step[] = [
       {
         attempt: "Turn off Write Emails, and draft an email with AI in Email Center",
         answer: "It says that this is off",
+      },
+      {
+        attempt: "Choose another model for Score Candidates in Default Models",
+        answer: "The label Exception is beside it. All other uses keep the default",
       },
       { attempt: "Open History", answer: "Who changed what, and when" },
     ],

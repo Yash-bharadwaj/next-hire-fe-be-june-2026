@@ -36,6 +36,7 @@ export type PermissionKey =
   | "users.manage"
   | "roles.manage"
   | "ai.manage"
+  | "company.edit"
   | "companies.manage";
 
 /**
@@ -74,7 +75,7 @@ export const PERMISSIONS: Record<PermissionKey, Permission> = {
     group: "Candidates",
     label: "View Candidates",
     description: "Search candidates and open their profiles and resumes",
-    rules: ["candidate.view"],
+    rules: ["candidate.list", "candidate.view"],
   },
   "candidates.edit": {
     group: "Candidates",
@@ -203,6 +204,12 @@ export const PERMISSIONS: Record<PermissionKey, Permission> = {
     description: "Add API keys, choose which AI model does what, set limits and see what it costs",
     rules: ["ai.manage"],
   },
+  "company.edit": {
+    group: "Administration",
+    label: "Edit Company Profile",
+    description: "Change the company's name, address, contact details and tax ID",
+    rules: ["company.editOwn"],
+  },
   "companies.manage": {
     group: "Administration",
     label: "Manage Companies",
@@ -243,7 +250,7 @@ interface ReadyRole {
 export const ADMINISTRATION = PERMISSION_KEYS.filter((key) => PERMISSIONS[key].group === "Administration");
 const RECRUITING = PERMISSION_KEYS.filter((key) => !ADMINISTRATION.includes(key));
 
-/** The roles a new installation starts with. "Recruiter" allows what every recruiter could do before there were roles. */
+/** The roles every company starts with. "Recruiter" allows what every recruiter could do before there were roles. */
 export const READY_ROLES: ReadyRole[] = [
   {
     name: "Administrator",
