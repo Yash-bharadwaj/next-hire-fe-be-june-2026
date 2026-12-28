@@ -245,6 +245,7 @@ export const getPlacementById = asyncHandler(async (req: AuthenticatedRequest, r
           "salary_min",
           "salary_max",
           "salary_currency",
+          "salary_period",
           "bill_rate_min",
           "bill_rate_max",
         ],

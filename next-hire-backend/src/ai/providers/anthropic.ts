@@ -1,6 +1,7 @@
 import { toJsonSchema } from "../shape";
 import { AiError, type Provider, type Tokens } from "../types";
 import { addressOf, countOf, listOf, objectOf, request, textOf, type ReadRefusal } from "./request";
+import { createPages, MOST_SEARCHES, readingSearch } from "./webPages";
 
 /*
  * Anthropic Claude. From https://platform.claude.com/docs, read on 26 December
@@ -21,6 +22,12 @@ const read: ReadRefusal = (error, status) => {
   };
 };
 
+/** An administrator of the account can turn the web search off. */
+const readSearch = readingSearch(
+  read,
+  (error, status) => status === 400 && /web.?search|tool/i.test(textOf(error.message)),
+);
+
 const tokensOf = (value: unknown): Tokens | null => {
   if (!value) return null;
   const usage = objectOf(value);
@@ -32,6 +39,7 @@ const tokensOf = (value: unknown): Tokens | null => {
     cached,
     written,
     output: countOf(usage.output_tokens),
+    searches: countOf(objectOf(usage.server_tool_use).web_search_requests),
   };
 };
 
@@ -63,6 +71,34 @@ export const anthropic: Provider = {
     // What it thought can come before what it says.
     const said = listOf(reply.content).filter(({ type }) => type === "text");
     return { model: textOf(reply.model) || model, text: textOf(said.at(-1)?.text), tokens };
+  },
+
+  // From https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool, read on 28 December 2026.
+  searchPrice: 0.01,
+  lookUp: async ({ key, model, signal }, { rules, text }, longest) => {
+    const reply = await request(address("messages"), {
+      headers: headers(key),
+      signal,
+      read: readSearch,
+      body: {
+        model,
+        max_tokens: longest,
+        system: rules,
+        messages: [{ role: "user", content: text }],
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: MOST_SEARCHES }],
+      },
+    });
+    const tokens = tokensOf(reply.usage);
+    if (reply.stop_reason === "max_tokens") throw new AiError("cut_off", { tokens });
+    if (reply.stop_reason === "refusal") throw new AiError("refused", { tokens });
+    const { pages, numberOf } = createPages();
+    const said = listOf(reply.content)
+      .filter(({ type }) => type === "text")
+      .map(({ text: words, citations }) => {
+        const cited = new Set(listOf(citations).map(({ url, title }) => numberOf(textOf(url), textOf(title))));
+        return `${textOf(words)}${[...cited].join("")}`;
+      });
+    return { model: textOf(reply.model) || model, text: said.join(""), pages, tokens };
   },
 
   listModels: async (key, signal) => {

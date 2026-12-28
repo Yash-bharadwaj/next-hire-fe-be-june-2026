@@ -26,7 +26,8 @@ export interface CandidateProfile extends WithAccess {
   updated_at: string;
   user?: {
     id: string;
-    email: string;
+    /** Null for a draft: nobody knows the address yet. */
+    email: string | null;
     status: string;
     created_at: string;
     last_login_at?: string;
@@ -185,6 +186,8 @@ export interface CandidateStatsResponse {
     activeCount: number;
     availableCount: number;
     interviewingCount: number;
+    /** Without an email address. */
+    draftCount: number;
     placedCount: number;
     totalSubmissions: number;
     avgRating: number | null;

@@ -147,7 +147,7 @@ export const emailInterview = async (
     subject: page.title.replace(/\s+/g, " "),
     text: toPlainText(blocks),
     html: (await layOutEmail(page)).html,
-    replyTo: sender?.email,
+    replyTo: sender?.email ?? undefined,
     invitation,
   };
   const problem = await emailCandidate(message, {

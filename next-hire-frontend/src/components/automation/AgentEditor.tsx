@@ -12,7 +12,6 @@ import { SectionCard } from "@/components/shared/SectionCard";
 import { TagInput } from "@/components/shared/TagInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/useAction";
 import { moduleReadings, recordFields, templateUrls, toOptions } from "@/lib/automations";
 import { removeAt, replaceAt } from "@/lib/lists";
@@ -27,7 +26,9 @@ import {
   type TemplateInput,
 } from "@/services/templateService";
 import { AgentAnswers } from "./AgentAnswers";
+import { AgentReach, hasReach } from "./AgentReach";
 import { AiIsOff } from "./AiIsOff";
+import { DetailText } from "./DetailText";
 import { PrivateDetails } from "./PrivateDetails";
 import { VersionsCard } from "./VersionsCard";
 
@@ -69,6 +70,16 @@ const AnswerFieldset = ({ answer, catalogue, onChange, onRemove }: AnswerFieldse
           />
         </Field>
       )}
+      {answer.type === "table" && (
+        <Field label="Columns" required hint="Press Enter after each one." className="sm:col-span-2">
+          <TagInput
+            value={answer.columns ?? []}
+            onChange={(columns) => onChange({ ...answer, columns })}
+            placeholder="Such as: Date"
+            tone="blue"
+          />
+        </Field>
+      )}
       <Field label="Explanation" className="sm:col-span-2">
         <Input
           value={answer.hint ?? ""}
@@ -82,14 +93,15 @@ const AnswerFieldset = ({ answer, catalogue, onChange, onRemove }: AnswerFieldse
   </section>
 );
 
-/** An agent as it is saved: every answer with its key, and choices only where one can choose. */
+/** An agent as it is saved: every answer with its key, and choices or columns only where it has them. */
 const tidy = (form: TemplateInput): TemplateInput => ({
   ...form,
   content: {
     ...form.content,
-    answers: withKeys(form.content.answers ?? []).map(({ options, ...answer }) => ({
+    answers: withKeys(form.content.answers ?? []).map(({ options, columns, ...answer }) => ({
       ...answer,
       ...(answer.type === "choice" && { options }),
+      ...(answer.type === "table" && { columns }),
     })),
   },
 });
@@ -185,26 +197,32 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
               >
                 <OptionSelect
                   value={module}
-                  onChange={(next) => change({ module: next, content: { ...content, include: [], readings: [] } })}
+                  onChange={(next) =>
+                    change({
+                      module: next,
+                      content: { ...content, include: [], readings: [], search_web: undefined, shown_in: undefined },
+                    })
+                  }
                   options={toOptions(catalogue.modules)}
                   disabled={!!template}
                   placeholder="Choose what it is about"
                 />
               </Field>
             </div>
-            <Field
+            <DetailText
               label="Instructions"
               required
-              hint="Write it as you would to a new colleague: what to look at, what matters, and what to leave out."
-            >
-              <Textarea
-                rows={6}
-                value={content.instructions ?? ""}
-                onChange={({ target }) => setContent({ instructions: target.value })}
-                maxLength={5000}
-                placeholder="Compare the candidate with the job. Look at the primary skills first…"
-              />
-            </Field>
+              rows={6}
+              value={content.instructions ?? ""}
+              onChange={(instructions) => setContent({ instructions })}
+              fields={recordFields(catalogue, module)}
+              maxLength={5000}
+              hint="Write it as you would to a new colleague: what to look at, what matters, and what to leave out. A detail that you insert is filled in from the record."
+              placeholder="Compare the candidate with the job. Look at the primary skills first…"
+            />
+            {hasReach(catalogue, module) && (
+              <AgentReach module={module} content={content} catalogue={catalogue} onChange={setContent} />
+            )}
           </SectionCard>
 
           <SectionCard title="Answers" tone="blue" contentClassName="space-y-3">
@@ -286,7 +304,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
                     <p>{trial.problem.advice}</p>
                   </Banner>
                 )}
-                <AgentAnswers answers={trial.answers} data={trial.data} />
+                <AgentAnswers answers={trial.answers} data={trial.data} web={trial.web} />
               </>
             )}
           </SectionCard>

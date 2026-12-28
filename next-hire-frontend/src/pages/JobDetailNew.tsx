@@ -5,7 +5,7 @@ import { JobSkillLists } from "@/components/jobs/JobFacts";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { publicDescription } from "@/lib/jobDescription";
 import { ErrorState } from "@/components/shared/States";
-import { formatDay, formatTimeAgo, formatSalaryRange, formatExperienceRange } from "@/lib/format";
+import { formatDay, formatTimeAgo, formatSalary, formatExperienceRange } from "@/lib/format";
 import { getStatusLabel } from "@/lib/status";
 import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import { Link, useParams, useNavigate } from "react-router-dom";
@@ -124,9 +124,7 @@ export default function JobDetail() {
                   <Banknote className="size-5 text-green-600" />
                   <div>
                     <p className="text-sm text-muted-foreground">Salary</p>
-                    <p className="font-medium">
-                      {formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency)}
-                    </p>
+                    <p className="font-medium">{formatSalary(job)}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -170,6 +168,19 @@ export default function JobDetail() {
             </CardHeader>
             <CardContent className="space-y-4">
               <JobSkillLists job={job} />
+
+              {[
+                { label: "Languages", value: job.spoken_languages },
+                { label: "Documents You Need", value: job.documents_required?.join(", ") },
+              ].map(
+                ({ label, value }) =>
+                  value && (
+                    <div key={label}>
+                      <h4 className="font-medium text-foreground mb-2">{label}</h4>
+                      <p className="text-foreground/80">{value}</p>
+                    </div>
+                  ),
+              )}
 
               {job.education_requirements && (
                 <div>

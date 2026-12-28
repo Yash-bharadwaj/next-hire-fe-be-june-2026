@@ -8,6 +8,7 @@ import {
   updateGoals,
   createJob,
   updateJob,
+  findJobWithClientNumber,
   listJobs,
   getJobStats,
   exportJobsCsv,
@@ -44,7 +45,7 @@ import {
   updatePayRatePrompt,
   reestimateJobPayRate,
 } from "../controllers/recruiterController";
-import { newJobRules } from "../validation/newRecords";
+import { jobTermRules, newJobRules } from "../validation/newRecords";
 import { validate } from "../middleware/validation";
 import { currencyValidation, phoneValidation } from "../validators/phoneValidator";
 import { documentUpload, generalDocumentUpload } from "../middleware/upload";
@@ -108,6 +109,12 @@ const updateJobValidation = [
     .optional({ values: "null" })
     .isIn(["draft", "active", "paused", "closed"])
     .withMessage("Invalid status"),
+  ...jobTermRules,
+];
+
+const sameClientNumberValidation = [
+  query("client_job_id").trim().notEmpty().isLength({ max: 100 }).withMessage("Client Job ID is required"),
+  query("except").optional().isUUID().withMessage("Valid job ID is required"),
 ];
 
 const listJobsValidation = [
@@ -282,6 +289,7 @@ router.post("/jobs", "job.create", newJobRules, validate, createJob);
 router.get("/jobs", "job.list", listJobsValidation, validate, listJobs);
 router.get("/jobs/export", "job.list", listJobsValidation, validate, exportJobsCsv);
 router.get("/jobs/stats", "job.list", getJobStats);
+router.get("/jobs/with-client-number", "job.list", sameClientNumberValidation, validate, findJobWithClientNumber);
 router.get("/jobs/:jobId", "job.openAsStaff", jobDetailsValidation, validate, getJobDetails);
 router.put("/jobs/:jobId", "job.manage", updateJobValidation, validate, updateJob);
 router.post("/jobs/:jobId/notes", "job.manage", buildAddNoteValidation("job", "jobId"), validate, addJobNote);

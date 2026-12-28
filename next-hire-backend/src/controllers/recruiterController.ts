@@ -61,6 +61,8 @@ import {
 } from "../utils/listQuery";
 import { takeAmounts, takeCosts } from "../services/profitability";
 import { followClient } from "../services/jobClient";
+import { assertFreeClientNumber } from "../services/jobTerms";
+import { sameClientJob } from "../services/sameClientJob";
 import { JOB_LIST_ATTRIBUTES } from "../utils/listAttributes";
 import { withSubmissionCounts } from "../utils/submissionCounts";
 import { userNames } from "../utils/userNames";
@@ -257,6 +259,7 @@ async function estimatePayRateOf(jobId: string, userId: string): Promise<void> {
   const promptTemplate = await getPayRatePromptOf(userId);
   const instructions = fillTemplate(promptTemplate, {
     job_title: job.title || "this role",
+    job_type: job.job_type.replace("_", " "),
     location: job.location || "Not specified",
     currency,
     skills: (job.required_skills || []).join(", ") || "Not specified",
@@ -265,7 +268,7 @@ async function estimatePayRateOf(jobId: string, userId: string): Promise<void> {
     job_description: (job.description || "").slice(0, 3000),
   });
 
-  const estimate = await estimatePay(userId, instructions, currency);
+  const estimate = await estimatePay(userId, instructions, { currency, jobType: job.job_type });
 
   await job.update({
     ai_estimated_pay_min: estimate.min,
@@ -353,6 +356,7 @@ export const updateJob = asyncHandler(async (req: AuthenticatedRequest, res: Res
     throw createError("Only the people on this job and administrators can change whether it is confidential", 403);
   }
 
+  if (updateData.client_job_id) await assertFreeClientNumber(updateData.client_job_id, { except: jobId });
   await job.update({ ...updateData, ...(await followClient(updateData, job)) });
 
   const updatedJob = await Job.findByPk(jobId, { include: jobDetailIncludes });
@@ -362,6 +366,12 @@ export const updateJob = asyncHandler(async (req: AuthenticatedRequest, res: Res
     message: "Job updated successfully",
     data: updatedJob,
   });
+});
+
+/** Whether another job has the client's number for it already, and which one, so that nobody adds a job twice. */
+export const findJobWithClientNumber = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { client_job_id, except } = req.query as Record<string, string | undefined>;
+  res.json({ success: true, data: await sameClientJob(req.user!, client_job_id, except) });
 });
 
 const submissionCountSql = '(SELECT COUNT(*) FROM "submissions" WHERE "submissions"."job_id" = "Job"."id")';
@@ -402,7 +412,7 @@ const buildJobListWhere = (req: AuthenticatedRequest, filterConditions: Conditio
   if (status) conditions.push({ status });
   if (priority) conditions.push({ priority });
   if (job_type) conditions.push({ job_type });
-  if (search) conditions.push(searchAny(search, ["job_id", "title", "company_name", "location"]));
+  if (search) conditions.push(searchAny(search, ["job_id", "client_job_id", "title", "company_name", "location"]));
   return { [Op.and]: conditions };
 };
 
@@ -474,6 +484,7 @@ export const exportJobsCsv = asyncHandler(async (req: AuthenticatedRequest, res:
 
   const header = [
     "job_id",
+    "client_job_id",
     "title",
     "company_name",
     "location",
@@ -493,6 +504,7 @@ export const exportJobsCsv = asyncHandler(async (req: AuthenticatedRequest, res:
   const rows = jobs.map((job) =>
     [
       job.job_id,
+      job.client_job_id ?? "",
       job.title,
       job.company_name,
       job.location,
@@ -991,6 +1003,7 @@ export const getRelatedJobsForSubmission = asyncHandler(async (req: Authenticate
       "salary_min",
       "salary_max",
       "salary_currency",
+      "salary_period",
       "required_skills",
       "preferred_skills",
     ],

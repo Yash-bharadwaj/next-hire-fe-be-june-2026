@@ -76,6 +76,8 @@ const signedInUser = async (user: User) => {
     last_login_at: user.last_login_at,
     /** Their role in the team, for people who are in it. */
     team_role: user.recruiterProfile?.teamRole?.name ?? null,
+    /** Where their company is, and so most likely its jobs. */
+    company_country: viewer.company?.country ?? null,
     /** Whether they are looking at the demo data, and whether this server has any. */
     is_demo: isInDemo(),
     has_demo: hasDemo,
@@ -86,7 +88,7 @@ const signedInUser = async (user: User) => {
 const signIn = (user: User) =>
   generateTokens({
     userId: user.id,
-    email: user.email,
+    email: user.email!,
     role: user.role,
     session: user.session_version,
     database: currentDatabase(),
@@ -107,7 +109,7 @@ const setNewCode = async (user: User) => {
 /** Gives the account a new code and emails it. Not waited for: the time it takes would show there is an account. */
 const sendNewCode = async (user: User) => {
   const otp = await setNewCode(user);
-  runInBackground("sign-in code email", () => sendOTPEmail(user.email, otp));
+  runInBackground("sign-in code email", () => sendOTPEmail(user.email!, otp));
 };
 
 const hasValidCode = (user: User | null, otp: string): user is User =>
@@ -331,7 +333,7 @@ export const resendOTP = asyncHandler(async (req: Request, res: Response) => {
 
   // Whoever is finishing their own sign-up may know whether the email went out. Anyone else gets the usual answer.
   if (req.body.signupToken !== signupToken(user)) await sendNewCode(user);
-  else if (await sendOTPEmail(user.email, await setNewCode(user))) {
+  else if (await sendOTPEmail(user.email!, await setNewCode(user))) {
     throw createError("We couldn't send the email. Please try again in a few minutes", 502);
   }
   res.json(CODE_SENT);

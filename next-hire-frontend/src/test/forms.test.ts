@@ -1,8 +1,19 @@
-import { publicDescription, splitExternalDescription } from "@/lib/jobDescription";
+import { editFieldsOf, isDraft, missingOn } from "@/lib/candidateFields";
+import type { CandidateProfile } from "@/services/candidateSearchService";
+import { publicDescription } from "@/lib/jobDescription";
 import { describe, expect, it } from "vitest";
+import { paymentTermsFor, taxTermsFor, usualPeriod } from "@/config/jobTerms";
+import { formatPay, formatSalary } from "@/lib/format";
 import { EMPTY_JOB_FORM, jobFormSchema, toJobForm, toJobRequest } from "@/components/job-form/jobForm";
 import { changeTerms, placementFields } from "@/lib/placementFields";
-import { findMissing, toFormValues, toServerValues, type FormField, type FormValues } from "@/lib/valueForm";
+import {
+  findMissing,
+  findProblem,
+  toFormValues,
+  toServerValues,
+  type FormField,
+  type FormValues,
+} from "@/lib/valueForm";
 import type { Job } from "@/services/recruiterService";
 
 const FIELDS: FormField[] = [
@@ -71,19 +82,45 @@ describe("job form", () => {
       salaryMin: "10",
       salaryMax: "20",
       startDate: "2026-05-02",
+      documentsRequired: ["Resume"],
+      spokenLanguages: "English",
+      paymentTerms: "Net 30",
     };
     expect(toJobForm(toJobRequest(filled) as Job)).toEqual(filled);
   });
 
-  it("takes the labelled lines out of the external description", () => {
-    const { text, lines } = splitExternalDescription("Hello\n\nTax Terms: W2\nClient Contact: Someone");
-    expect(text).toBe("Hello");
-    expect(lines).toEqual({ taxTerms: "W2" });
+  it("keeps pay for a year, and shows it in the period of the job", () => {
+    const monthly = { ...form, salaryMin: "100000", salaryMax: "150000.5", salaryPeriod: "month" as const };
+    const request = toJobRequest(monthly);
+    expect([request.salary_min, request.salary_max, request.salary_period]).toEqual([1200000, 1800006, "month"]);
+    expect(toJobForm(request as Job)).toMatchObject({ salaryMin: "100000", salaryMax: "150000.5" });
+    // A contract has an hourly rate, and no salary at all.
+    const contract = toJobRequest({ ...monthly, jobType: "contract", billRateMin: "80" });
+    expect([contract.salary_min, contract.salary_period, contract.bill_rate_min]).toEqual([null, "year", 80]);
+  });
+
+  it("writes pay with the period that the job has", () => {
+    const pay = { salary_min: 1200000, salary_max: 1800000, salary_currency: "INR" };
+    expect(formatSalary({ ...pay, salary_period: "month" })).toBe("₹1,00,000 - ₹1,50,000 per month");
+    expect(formatSalary(pay)).toBe("₹12,00,000 - ₹18,00,000 per year");
+    expect(formatSalary({ salary_max: 90000 })).toBe("Up to $90,000 per year");
+    expect(formatSalary({})).toBe("Salary not specified");
+    expect(formatPay({ ...pay, salary_period: "month" })).toBe("₹1L/mo - ₹1.5L/mo");
+    expect(formatPay({ ...pay, job_type: "contract", bill_rate_min: 900 })).toBe("₹900/hr+");
+    expect(formatPay({})).toBe("");
+  });
+
+  it("offers the tax terms of the country, and how people are paid for the type of job", () => {
+    expect(taxTermsFor("United States")).toContain("W2");
+    expect(taxTermsFor("India")).not.toContain("W2");
+    expect(taxTermsFor("Peru")).toEqual(["Employee", "Independent Contractor", "Company to Company"]);
+    expect(paymentTermsFor("full_time")).toContain("Bi-Weekly");
+    expect(paymentTermsFor("contract")).toContain("Net 30");
+    expect([usualPeriod("full_time"), usualPeriod("contract")]).toEqual(["month", "year"]);
   });
 
   it("shows candidates only the external description", () => {
-    expect(publicDescription({ external_description: "Hello\n\nExpenses Paid: No" })).toBe("Hello");
-    expect(publicDescription({ external_description: "Expenses Paid: No" })).toBe("");
+    expect(publicDescription({ external_description: "Hello\n" })).toBe("Hello");
     expect(publicDescription({ external_description: null })).toBe("");
   });
 });
@@ -105,5 +142,31 @@ describe("the terms of a placement", () => {
     expect(names({ status: "active" })).not.toContain("termination_reason");
     expect(names({ status: "active" }, false)).not.toContain("salary");
     expect(names({ ...terms, status: "active" })).not.toContain("billing_rate");
+  });
+});
+
+describe("a candidate whose resume names no email address", () => {
+  const candidate = { id: "1", candidate_id: "CAND-1", created_at: "", updated_at: "" } as CandidateProfile;
+  const user = { id: "2", status: "active", created_at: "" };
+  const draft = { ...candidate, user: { ...user, email: null }, phone: "+91 98220 11223", experience_years: 0 };
+  const whole = { ...draft, user: { ...user, email: "ivo@example.com" } };
+  const names = (one: CandidateProfile) => editFieldsOf(one).map(({ name }) => name);
+
+  it("is a draft, and only then the address can be typed in", () => {
+    expect([isDraft(draft), isDraft(whole), isDraft(candidate)]).toEqual([true, false, false]);
+    expect(names(draft)).toContain("email");
+    expect(names(whole)).not.toContain("email");
+    // Other details can be saved while the address is still unknown.
+    expect(
+      findProblem(
+        editFieldsOf(draft),
+        toFormValues(editFieldsOf(draft), { ...draft, first_name: "Ivo", availability_status: "available" }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("says what else the resume left out", () => {
+    expect(missingOn(draft)).toEqual(["Email", "Location"]);
+    expect(missingOn(whole)).toEqual(["Location"]);
   });
 });

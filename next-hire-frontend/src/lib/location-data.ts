@@ -11,6 +11,16 @@ export async function getCountries(): Promise<ICountry[]> {
   return countryCache;
 }
 
+/** Short names that are no official code. */
+const ALSO_CALLED: Record<string, string> = { usa: "us", uk: "gb", uae: "ae", "united states of america": "us" };
+
+/** A country by its name, its two letters or a short name that people use. */
+export async function findCountry(text: string): Promise<ICountry | undefined> {
+  const typed = text.trim().toLowerCase();
+  const word = ALSO_CALLED[typed] ?? typed;
+  return (await getCountries()).find(({ name, isoCode }) => [name.toLowerCase(), isoCode.toLowerCase()].includes(word));
+}
+
 export async function getStates(country: string, signal?: AbortSignal): Promise<string[]> {
   const response = await apiClient.get<string[]>("/locations/states", { country }, undefined, signal);
   return response.data.data ?? [];
@@ -18,6 +28,18 @@ export async function getStates(country: string, signal?: AbortSignal): Promise<
 
 export async function getCities(country: string, state?: string, signal?: AbortSignal): Promise<string[]> {
   const response = await apiClient.get<string[]>("/locations/cities", { country, state }, undefined, signal);
+  return response.data.data ?? [];
+}
+
+export interface Place {
+  country: string;
+  state: string | null;
+  city: string | null;
+}
+
+/** Where a location is that somebody typed, such as "Hyderabad" or "Austin, TX": one place for each country that has it. */
+export async function findPlaces(text: string): Promise<Place[]> {
+  const response = await apiClient.get<Place[]>("/locations/find", { text });
   return response.data.data ?? [];
 }
 

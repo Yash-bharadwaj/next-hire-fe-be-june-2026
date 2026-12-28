@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Briefcase, FileText, Save, Settings, Target, X } from "lucide-react";
 import { FormProvider, useForm } from "react-hook-form";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { JobBasicsStep } from "@/components/job-form/JobBasicsStep";
-import { JobDetailsStep, JobRequirementsStep, JobTermsStep } from "@/components/job-form/steps";
+import { SameJobDialog } from "@/components/job-form/SameJobDialog";
+import { JobDetailsStep, JobRequirementsStep, JobTermsStep, type StepProps } from "@/components/job-form/steps";
+import { useClientNumber } from "@/components/job-form/useClientNumber";
 import { EMPTY_JOB_FORM, jobFormSchema, toJobForm, toJobRequest, type JobForm } from "@/components/job-form/jobForm";
 import { FormSkeleton } from "@/components/Skeletons";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -17,13 +19,15 @@ import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
-import { recruiterService, type Job } from "@/services/recruiterService";
+import { getFieldErrors } from "@/lib/errors";
+import { findCountry } from "@/lib/location-data";
+import { recruiterService, type Job, type SameClientJob } from "@/services/recruiterService";
 
 // `fields` are the ones that can stop someone from going to the next step.
 const STEPS: {
   title: string;
   icon: typeof Briefcase;
-  content: (props: { job?: Job }) => JSX.Element;
+  content: (props: StepProps) => JSX.Element;
   fields: (keyof JobForm)[];
 }[] = [
   {
@@ -36,16 +40,18 @@ const STEPS: {
     title: "Details",
     icon: FileText,
     content: JobDetailsStep,
-    fields: ["description", "startDate", "endDate", "applicationDeadline"],
+    fields: ["description", "startDate", "endDate", "applicationDeadline", "clientJobId"],
   },
   {
     title: "Requirements",
     icon: Target,
     content: JobRequirementsStep,
-    fields: ["experienceMin", "experienceMax"],
+    fields: ["experienceMin", "experienceMax", "spokenLanguages"],
   },
   { title: "Terms", icon: Settings, content: JobTermsStep, fields: ["positions", "maxSubmissions"] },
 ];
+
+const NUMBER_STEP = STEPS.findIndex(({ fields }) => fields.includes("clientJobId"));
 
 const JobFormPage = ({ job }: { job?: Job }) => {
   const navigate = useNavigate();
@@ -54,14 +60,41 @@ const JobFormPage = ({ job }: { job?: Job }) => {
   const [current, setCurrent] = useState(0);
   const form = useForm<JobForm>({
     resolver: zodResolver(jobFormSchema),
-    defaultValues: job ? toJobForm(job) : { ...EMPTY_JOB_FORM, primaryRecruiterId: user?.id ?? "" },
+    defaultValues: job
+      ? toJobForm(job)
+      : {
+          ...EMPTY_JOB_FORM,
+          primaryRecruiterId: user?.id ?? "",
+          country: user?.company_country || EMPTY_JOB_FORM.country,
+        },
   });
+  const { same, checkNumber, checkAgain, closeSame } = useClientNumber(form, job?.id);
+  // A draft that the AI made of a posting that is here already. See Jobs.tsx.
+  const { taken_number } = (useLocation().state ?? {}) as { taken_number?: string };
+  const [importedSame, setImportedSame] = useState<SameClientJob | null>(null);
+  useEffect(() => {
+    if (!taken_number) return;
+    // Without an answer there is only no popup.
+    void recruiterService.findJobWithClientNumber(taken_number).then(setImportedSame, () => undefined);
+  }, [taken_number]);
   const { leave } = useUnsavedChanges(form.watch());
   const step = STEPS[current];
   const isLastStep = current === STEPS.length - 1;
 
+  // A new job is most likely in the country of the company, and paid in its money.
+  const home = job ? null : user?.company_country;
+  const { getFieldState, setValue } = form;
+  useEffect(() => {
+    if (!home) return;
+    void findCountry(home).then((country) => {
+      if (country && !getFieldState("currency").isDirty) setValue("currency", country.currency);
+    });
+  }, [home, getFieldState, setValue]);
+
   const goToNextStep = async () => {
-    if (await form.trigger(step.fields, { shouldFocus: true })) setCurrent(current + 1);
+    const isValid = await form.trigger(step.fields, { shouldFocus: true });
+    if (!isValid || (step.fields.includes("clientJobId") && !(await checkNumber()))) return;
+    setCurrent(current + 1);
   };
 
   const save = form.handleSubmit(
@@ -69,7 +102,16 @@ const JobFormPage = ({ job }: { job?: Job }) => {
       run(
         async () => {
           const request = toJobRequest(values);
-          await (job ? recruiterService.updateJob(job.id, request) : recruiterService.createJob(request));
+          try {
+            await (job ? recruiterService.updateJob(job.id, request) : recruiterService.createJob(request));
+          } catch (error) {
+            // Somebody else used the number in the meantime.
+            if (getFieldErrors(error).client_job_id) {
+              setCurrent(NUMBER_STEP);
+              await checkAgain();
+            }
+            throw error;
+          }
           navigate("/dashboard/jobs");
         },
         job
@@ -116,7 +158,7 @@ const JobFormPage = ({ job }: { job?: Job }) => {
             <CardTitle>{step.title}</CardTitle>
           </CardHeader>
           <CardContent className="pt-6">
-            <step.content job={job} />
+            <step.content job={job} checkClientNumber={() => void checkNumber()} />
           </CardContent>
         </Card>
 
@@ -136,6 +178,17 @@ const JobFormPage = ({ job }: { job?: Job }) => {
           </div>
         </div>
       </form>
+      {same && (
+        <SameJobDialog same={same} closeLabel="Use Another Number" onClose={closeSame}>
+          Each Client Job ID can be used for one job only. Check whether you were about to add this job again.
+        </SameJobDialog>
+      )}
+      {importedSame && (
+        <SameJobDialog same={importedSame} closeLabel="Keep the Draft" onClose={() => setImportedSame(null)}>
+          The posting has the number of a job that you have already. The draft was saved without the number, so that you
+          can compare the two.
+        </SameJobDialog>
+      )}
     </FormProvider>
   );
 };

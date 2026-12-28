@@ -20,6 +20,7 @@ export interface Job extends WithAccess {
   salary_min?: number;
   salary_max?: number;
   salary_currency: string;
+  salary_period?: "month" | "year";
   bill_rate_min?: number;
   bill_rate_max?: number;
   experience_min?: number;
@@ -27,6 +28,8 @@ export interface Job extends WithAccess {
   required_skills: string[];
   preferred_skills?: string[];
   education_requirements?: string;
+  spoken_languages?: string | null;
+  documents_required?: string[];
   status: JobStatus;
   priority: JobPriority;
   positions_available: number;
@@ -41,6 +44,7 @@ export interface Job extends WithAccess {
   start_date?: string;
   end_date?: string;
   application_deadline?: string;
+  client_job_id?: string | null;
   /** The last day to apply is over: only recruiters still see the job. */
   deadline_passed?: boolean;
   created_by: string;
@@ -132,6 +136,7 @@ export interface ParsedJobDescriptionData {
   salary_min?: number;
   salary_max?: number;
   salary_currency?: string;
+  salary_period?: "month" | "year";
   experience_min_years?: number;
   experience_max_years?: number;
   required_skills: string[];
@@ -147,6 +152,8 @@ export interface ParseJobDescriptionResponse {
   data: {
     job: Job;
     parsed: ParsedJobDescriptionData;
+    /** The number of the client that the posting has, when another job has it already. */
+    taken_number?: string;
   };
 }
 

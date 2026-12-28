@@ -15,7 +15,7 @@ export interface Viewer {
   /** The role that always allows everything. */
   isAdministrator: boolean;
   /** The company they belong to. Null for everyone outside the team. */
-  company: Pick<Company, "id" | "name" | "is_host"> | null;
+  company: Pick<Company, "id" | "name" | "is_host" | "country"> | null;
   /** The people whose work is theirs too, themselves included. Null: everyone's. */
   team: readonly string[] | null;
   /** Confidential jobs that others are working on. To this person they don't exist. */

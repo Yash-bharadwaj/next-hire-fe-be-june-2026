@@ -68,8 +68,14 @@ const getIndex = () => {
   return indexPromise;
 };
 
-/** Short names that are no official code. */
-const ALSO_CALLED: Record<string, string> = { usa: "us", uk: "gb", uae: "ae", "united states of america": "us" };
+/** Short names that everybody knows. Most of them are no official code. */
+const ALSO_CALLED: Record<string, string> = {
+  us: "us",
+  usa: "us",
+  uk: "gb",
+  uae: "ae",
+  "united states of america": "us",
+};
 
 let countriesPromise: Promise<Map<string, CountryRow>> | null = null;
 
@@ -81,14 +87,119 @@ const readCountries = async () =>
     ]),
   );
 
-/** A country by its name or code, however it is written. */
-export const findCountry = async (text: string): Promise<CountryRow | undefined> => {
+const getCountries = () => {
   countriesPromise ??= readCountries().catch((error) => {
     countriesPromise = null;
     throw error;
   });
+  return countriesPromise;
+};
+
+/** A country by its name or code, however it is written. */
+export const findCountry = async (text: string): Promise<CountryRow | undefined> => {
   const word = text.trim().toLowerCase();
-  return (await countriesPromise).get(ALSO_CALLED[word] ?? word);
+  return (await getCountries()).get(ALSO_CALLED[word] ?? word);
+};
+
+/** Cities that many people call by another name than the list has. */
+const CITIES_ALSO_CALLED: Record<string, string> = {
+  bangalore: "bengaluru",
+  bombay: "mumbai",
+  gurugram: "gurgaon",
+  kochi: "cochin",
+  mangalore: "mangaluru",
+  mysore: "mysuru",
+  trivandrum: "thiruvananthapuram",
+  vizag: "visakhapatnam",
+};
+
+/** A country, or a state or city in it. */
+interface Spot {
+  countryCode: string;
+  state?: StateRow;
+  city?: string;
+  /** Only two or three letters say so, and they mean something else in other countries. */
+  isCode?: boolean;
+}
+
+const spotsNamed = async (name: string): Promise<Spot[]> => {
+  const { states, cities } = await getIndex();
+  const word = name.toLowerCase();
+  const city = CITIES_ALSO_CALLED[word] ?? word;
+  const country = await findCountry(name);
+  if (country && ALSO_CALLED[word]) return [{ countryCode: country.isoCode }];
+  const isCode = country?.isoCode.toLowerCase() === word;
+  const spots: Spot[] = country ? [{ countryCode: country.isoCode, isCode }] : [];
+  for (const [countryCode, rows] of states) {
+    for (const state of rows) {
+      if (state.name.toLowerCase() === word) spots.push({ countryCode, state });
+      else if (state.isoCode.toLowerCase() === word) spots.push({ countryCode, state, isCode: true });
+    }
+  }
+  for (const [countryCode, byState] of cities) {
+    for (const [stateCode, names] of byState) {
+      // The length first, because there are 150,000 of them.
+      const found = names.find((one) => one.length === city.length && one.toLowerCase() === city);
+      if (!found) continue;
+      const state = states.get(countryCode)?.find(({ isoCode }) => isoCode === stateCode);
+      spots.push({ countryCode, state, city: found });
+    }
+  }
+  return spots;
+};
+
+const isIn = (spot: Spot, wider: Spot) =>
+  spot.countryCode === wider.countryCode &&
+  (!wider.state || wider.state === spot.state) &&
+  (!wider.city || wider.city === spot.city);
+
+/** What all of them have in common. */
+const sameIn = <T>(values: (T | undefined)[]): T | null => {
+  const known = [...new Set(values.filter((value) => value !== undefined))];
+  return known.length === 1 ? known[0]! : null;
+};
+
+export interface Place {
+  country: string;
+  state: string | null;
+  city: string | null;
+}
+
+const MOST_PLACES = 5;
+
+/**
+ * Where a location is that somebody typed, such as "Hyderabad", "Austin, TX" or
+ * "Baner, Pune, India": one place for each country that has it. The country with
+ * the most cities comes first, because more people mean that one.
+ */
+export const findPlaces = async (text: string): Promise<Place[]> => {
+  const parts = text.split(/[,;/()]| - /).flatMap((part) => part.trim() || []);
+  let found: Spot[] = [];
+  // From the widest to the narrowest. A part that nobody knows, such as a street, changes nothing.
+  for (const part of parts.reverse()) {
+    const spots = await spotsNamed(part);
+    const within = spots.flatMap((spot) =>
+      found.some((wider) => isIn(spot, wider)) ? { ...spot, isCode: false } : [],
+    );
+    if (within.length > 0) found = within;
+    else if (found.every(({ isCode }) => isCode)) found = [...found, ...spots];
+  }
+
+  const { cities } = await getIndex();
+  const sizeOf = (countryCode: string) => [...(cities.get(countryCode)?.values() ?? [])].flat().length;
+  const countries = await getCountries();
+  const sure = found.filter(({ isCode }) => !isCode);
+  return [...new Set(sure.map(({ countryCode }) => countryCode))]
+    .sort((a, b) => sizeOf(b) - sizeOf(a))
+    .slice(0, MOST_PLACES)
+    .map((code) => {
+      const here = sure.filter(({ countryCode }) => countryCode === code);
+      return {
+        country: countries.get(code.toLowerCase())!.name,
+        state: sameIn(here.map(({ state }) => state))?.name ?? null,
+        city: sameIn(here.map(({ city }) => city)),
+      };
+    });
 };
 
 const sortedUnique = (names: string[]) => [...new Set(names)].sort((a, b) => a.localeCompare(b));

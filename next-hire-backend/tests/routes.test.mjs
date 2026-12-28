@@ -84,6 +84,7 @@ const EXPECTED = [
      GET /jobs/:id/public
      GET /locations/states
      GET /locations/cities
+     GET /locations/find
      GET /email-choice/:token
      PUT /email-choice/:token
      POST /incoming/:key
@@ -147,6 +148,7 @@ const EXPECTED = [
      GET /recruiter/jobs
      GET /recruiter/jobs/export
      GET /recruiter/jobs/stats
+     GET /recruiter/jobs/with-client-number
      POST /recruiter/tasks
      GET /recruiter/tasks
      GET /submissions
@@ -248,6 +250,8 @@ const EXPECTED = [
      GET /business-partners/:id/activity
      GET /business-partners/:id/revenue-trend
      GET /business-partners/:id/jobs
+     GET /business-partners/:id/reports
+     POST /business-partners/:id/reports/:agentId
      POST /business-partners/:id/notes
      POST /business-partners/:id/attachments
      DELETE /business-partners/:id/attachments/:attachmentId
@@ -595,6 +599,7 @@ const newRecords = async () => {
     ticketId: () => ticket.id,
     emailId: () => sent_emails[0].id,
     attachmentId: () => nobodysId,
+    agentId: () => nobodysId,
     resumeId: () => nobodysId,
     key: () => open.url.split("/").at(-1),
     file: () => calendar.split("/").at(-1),
@@ -677,7 +682,7 @@ test("everyone a route is for gets in", async () => {
     // Tests have no AI account and no mailbox.
     const isOffline = [502, 503].includes(status) && /ai-|parse|match|estimate|reminder/.test(route);
     // The clock only answers to a key. See automation-incoming.test.mjs.
-    const mayBeGone = status === 404 && /:(attachment|resume)Id|automation-clock/.test(route);
+    const mayBeGone = status === 404 && /:(attachment|resume|agent)Id|automation-clock/.test(route);
     const isIn = isOffline || mayBeGone || (status < 500 && ![401, 403, 404, 429].includes(status));
     if (!isIn) wrong.push(`${name} ${route}: ${status} ${text.slice(0, 120)}`);
   };

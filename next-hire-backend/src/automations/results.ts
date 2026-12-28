@@ -1,5 +1,6 @@
 import { col, fn } from "sequelize";
-import { Automation, AutomationRun, AutomationStep, type AutomationTemplate } from "../models";
+import type { AiUse } from "../ai/gateway";
+import { AgentReport, Automation, AutomationRun, AutomationStep, type AutomationTemplate } from "../models";
 import type { RunStatus } from "../models/Automation";
 import { CHOICES } from "./choices";
 import type { ActionKind, AgentContent } from "./types";
@@ -26,15 +27,20 @@ const DAY = 86_400_000;
 /** More than anyone's agent does in that time. See AUTOMATION_AI_PER_DAY. */
 const MOST_ROWS = 10_000;
 
-/** Answered before the app counted what the AI uses, or by a model without a known price. */
-const hasUnknownCost = ({ status, attempts }: AutomationStep) => {
-  const used = attempts.flatMap(({ ai }) => ai ?? []);
-  return used.some(({ cost }) => cost === null) || (status === "done" && used.length === 0);
-};
+/** One time that an agent worked, in an event or on the page of a client. */
+interface AgentTask {
+  isDone: boolean;
+  at: Date | null;
+  ms?: number;
+  ai: AiUse[];
+}
 
-/** How an agent did in the days that runs are kept. Tests don't count. */
-export const agentResultsOf = async ({ id, created_by, content }: AutomationTemplate, hourlyCost: number | null) => {
-  const rows = await AutomationStep.findAll({
+/** Answered before the app counted what the AI uses, or by a model without a known price. */
+const hasUnknownCost = ({ isDone, ai }: AgentTask) =>
+  ai.some(({ cost }) => cost === null) || (isDone && ai.length === 0);
+
+const tasksInEvents = async ({ id, created_by }: AutomationTemplate): Promise<AgentTask[]> => {
+  const steps = await AutomationStep.findAll({
     where: { kind: "agent", status: ["done", "failed"], action: { agent_id: id } },
     attributes: ["status", "finished_at", "attempts"],
     include: [
@@ -50,29 +56,50 @@ export const agentResultsOf = async ({ id, created_by, content }: AutomationTemp
     order: [["finished_at", "DESC"]],
     limit: MOST_ROWS,
   });
-  const answered = rows.filter(({ status }) => status === "done");
-  const times = answered.flatMap(({ attempts }) => attempts.at(-1)?.ms ?? []);
-  const { minutes_saved = MINUTES.get("agent") ?? 0 } = (content as AgentContent).parameters ?? {};
+  return steps.map(({ status, finished_at, attempts }) => ({
+    isDone: status === "done",
+    at: finished_at ?? null,
+    ms: attempts.at(-1)?.ms,
+    ai: attempts.flatMap(({ ai }) => ai ?? []),
+  }));
+};
+
+const tasksOnPages = async ({ id }: AutomationTemplate): Promise<AgentTask[]> => {
+  const reports = await AgentReport.findAll({
+    where: { agent_id: id },
+    attributes: ["status", "created_at", "ms", "ai"],
+    limit: MOST_ROWS,
+  });
+  return reports.map(({ status, created_at, ms, ai }) => ({ isDone: status === "done", at: created_at, ms, ai }));
+};
+
+/** How an agent did in the days that runs are kept. Tests don't count. */
+export const agentResultsOf = async (agent: AutomationTemplate, hourlyCost: number | null) => {
+  const tasks = (await Promise.all([tasksInEvents(agent), tasksOnPages(agent)])).flat();
+  const answered = tasks.filter(({ isDone }) => isDone);
+  const times = answered.flatMap(({ ms }) => ms ?? []);
+  const { minutes_saved = MINUTES.get("agent") ?? 0 } = (agent.content as AgentContent).parameters ?? {};
   const saved_minutes = answered.length * minutes_saved;
-  const costs = rows.flatMap(({ attempts }) => attempts.flatMap(({ ai }) => ai ?? [])).map(({ cost }) => cost);
+  const costs = tasks.flatMap(({ ai }) => ai).map(({ cost }) => cost);
+  const moments = tasks.flatMap(({ at }) => at?.getTime() ?? []);
   const today = Math.floor(Date.now() / DAY);
   const by_day = Array.from({ length: DAYS_KEPT }, () => 0);
-  for (const { finished_at } of rows) {
-    const ago = finished_at ? today - Math.floor(finished_at.getTime() / DAY) : DAYS_KEPT;
+  for (const moment of moments) {
+    const ago = today - Math.floor(moment / DAY);
     if (ago < DAYS_KEPT) by_day[DAYS_KEPT - 1 - ago] += 1;
   }
   return {
     done: answered.length,
-    failed: rows.length - answered.length,
+    failed: tasks.length - answered.length,
     average_ms: times.length ? Math.round(times.reduce((sum, ms) => sum + ms, 0) / times.length) : null,
-    last_used: rows[0]?.finished_at ?? null,
+    last_used: moments.length ? new Date(Math.max(...moments)) : null,
     saved_minutes,
     /** What that time is worth. Only when the owner said what an hour costs. */
     saved_cost: hourlyCost === null ? null : (saved_minutes / 60) * hourlyCost,
     /** What the AI cost, by the prices of Google. */
     ai_cost: costs.reduce<number>((sum, cost) => sum + (cost ?? 0), 0),
     /** Tasks that this leaves out. */
-    without_cost: rows.filter(hasUnknownCost).length,
+    without_cost: tasks.filter(hasUnknownCost).length,
     /** What it did on each day, today last. */
     by_day,
   };

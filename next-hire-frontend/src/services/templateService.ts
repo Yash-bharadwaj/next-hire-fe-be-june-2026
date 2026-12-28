@@ -65,8 +65,10 @@ export interface AgentAnswer {
   /** How texts refer to it. It never changes, so that automations keep working. */
   key: string;
   label: string;
-  type: "text" | "number" | "yes_no" | "choice";
+  type: "text" | "number" | "yes_no" | "choice" | "table";
   options?: string[];
+  /** Of a table. */
+  columns?: string[];
   /** What the AI should know about it, such as "0 to 100". */
   hint?: string;
 }
@@ -84,8 +86,13 @@ export interface TemplateContent {
   header?: string;
   footer?: string;
   paper?: Paper;
+  /** What an agent does. Details of the record can stand in it, as in "News about {{client.name}}". */
   instructions?: string;
   answers?: AgentAnswer[];
+  /** It looks things up on the web first. */
+  search_web?: true;
+  /** The page on which its answers are shown, such as "whats_new" of a business partner. */
+  shown_in?: string;
   /** Private details that the agent may read. */
   include?: string[];
   /** Longer texts that it may read. */
@@ -156,6 +163,15 @@ export interface Starter extends TemplateInput {
 export interface FilledPlace {
   name: string;
   value: string | null;
+  /** Of an answer that is a table, which `value` has as lines of text. */
+  table?: { columns: string[]; rows: string[][] };
+}
+
+/** What an agent read on the web for its answer. */
+export interface WebSources {
+  pages: { title: string; url: string; site: string }[];
+  /** A small page that the search service wants shown beside its results. */
+  suggestions?: string;
 }
 
 export interface Preview {
@@ -175,6 +191,7 @@ export interface AgentTrial {
   /** Exactly what it got to read. */
   data: string;
   answers: FilledPlace[];
+  web?: WebSources;
   problem?: RunProblem;
 }
 

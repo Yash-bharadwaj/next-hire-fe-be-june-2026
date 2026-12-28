@@ -1,5 +1,6 @@
 import { isAllowed } from "@/lib/access";
 import { useGoBack } from "@/hooks/useGoBack";
+import { PartnerNews } from "@/components/partner/PartnerNews";
 import { PartnerContactsTab } from "@/components/partner/PartnerContactsTab";
 import {
   PartnerActivityTab,
@@ -325,7 +326,8 @@ const BusinessPartnerDetail = () => {
           <PartnerSnapshotTab revenue={revenueTrend} loading={loadingPart.revenue} />
         </TabsContent>
 
-        <TabsContent value="whats-new">
+        <TabsContent value="whats-new" className="space-y-4">
+          {mayManage && <PartnerNews partnerId={partner.id} />}
           <PartnerJobsTab jobs={partnerJobs} loading={loadingPart.jobs} />
         </TabsContent>
       </Tabs>

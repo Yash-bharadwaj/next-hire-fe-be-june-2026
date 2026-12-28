@@ -1,3 +1,6 @@
+import { toShownSalary } from "@/lib/salary";
+import type { SalaryPeriod } from "@/services/recruiterService";
+
 type DateInput = string | Date | null | undefined;
 
 const toDate = (value: DateInput): Date | null => {
@@ -105,16 +108,27 @@ export const formatExactCurrency = (amount: number, currency: string = "USD"): s
   }).format(amount);
 };
 
-/** "$90,000 - $120,000", "From $90,000" or "Up to $120,000". */
-export const formatSalaryRange = (
-  min?: number | string | null,
-  max?: number | string | null,
-  currency: string = "USD",
-): string => {
-  const [low, high] = [Number(min) || 0, Number(max) || 0];
-  if (low && high) return `${formatCurrency(low, currency)} - ${formatCurrency(high, currency)}`;
-  if (low) return `From ${formatCurrency(low, currency)}`;
-  return high ? `Up to ${formatCurrency(high, currency)}` : "Salary not specified";
+interface Salary {
+  salary_min?: number | string | null;
+  salary_max?: number | string | null;
+  salary_currency?: string;
+  /** How the job names its pay. The amounts are for a year all the same. */
+  salary_period?: SalaryPeriod;
+}
+
+/** "$7,500 - $10,000 per month", "From $90,000 per year" or "Up to $120,000 per year". */
+export const formatSalary = ({
+  salary_min,
+  salary_max,
+  salary_currency = "USD",
+  salary_period = "year",
+}: Salary): string => {
+  const [low, high] = [salary_min, salary_max].map((yearly) => toShownSalary(yearly, salary_period) ?? 0);
+  const amount = (one: number) => formatCurrency(one, salary_currency);
+  if (!low && !high) return "Salary not specified";
+  const range =
+    low && high ? `${amount(low)} - ${amount(high)}` : low ? `From ${amount(low)}` : `Up to ${amount(high)}`;
+  return `${range} per ${salary_period}`;
 };
 
 // Compact currency, e.g. 120000 -> "$120K", 1500000 -> "$1.5M", 95 -> "$95".
@@ -180,20 +194,21 @@ export const formatCompactRange = (
   return "";
 };
 
-interface JobPay {
+interface JobPay extends Salary {
   job_type?: string;
   bill_rate_min?: number | null;
   bill_rate_max?: number | null;
-  salary_min?: number | null;
-  salary_max?: number | null;
-  salary_currency?: string;
 }
 
-/** What a job pays: an hourly bill rate for contracts, a yearly salary for the rest. */
-export const formatPay = (job: JobPay): string =>
-  job.job_type === "contract" && (job.bill_rate_min || job.bill_rate_max)
-    ? formatCompactRange(job.bill_rate_min, job.bill_rate_max, { suffix: "/hr", currency: job.salary_currency })
-    : formatCompactRange(job.salary_min, job.salary_max, { currency: job.salary_currency });
+/** What a job pays: an hourly bill rate for contracts, "$7.5K/mo - $10K/mo" or a yearly salary for the rest. */
+export const formatPay = (job: JobPay): string => {
+  const { salary_currency: currency, salary_period: period = "year" } = job;
+  if (job.job_type === "contract" && (job.bill_rate_min || job.bill_rate_max)) {
+    return formatCompactRange(job.bill_rate_min, job.bill_rate_max, { suffix: "/hr", currency });
+  }
+  const [low, high] = [job.salary_min, job.salary_max].map((yearly) => toShownSalary(yearly, period));
+  return formatCompactRange(low, high, { suffix: period === "month" ? "/mo" : "/yr", currency });
+};
 
 /** "3-5 years", "3+ years" or "Up to 5 years"; empty when unknown. */
 export const formatExperienceRange = (min?: number | null, max?: number | null): string => {

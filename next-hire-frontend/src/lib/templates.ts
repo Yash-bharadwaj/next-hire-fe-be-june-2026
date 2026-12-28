@@ -106,6 +106,14 @@ const textsOf = ({ title, content }: TemplateInput): string[] => [
   }),
 ];
 
+/** What is missing in the instructions of an agent, or said with a detail that isn't there. */
+export const instructionsGap = (catalogue: Catalogue, module: string, instructions = "") => {
+  const unknown = [...instructions.matchAll(/\{\{([^{}]+)\}\}/g)].find(
+    ([, path]) => !recordFields(catalogue, module).some((field) => field.path === path.trim()),
+  );
+  return unknown && `There is no detail ${unknown[0]}. Choose it under "Insert a detail".`;
+};
+
 const agentGap = ({ instructions, answers = [] }: TemplateContent): string | undefined => {
   if (!instructions?.trim()) return "Tell the agent what to do";
   if (!answers.length) return "Add an answer";
@@ -115,7 +123,9 @@ const agentGap = ({ instructions, answers = [] }: TemplateContent): string | und
   const open = answers.find(
     ({ type, options = [] }) => type === "choice" && options.filter((one) => one.trim()).length < 2,
   );
-  return open && `Give "${open.label}" at least two choices`;
+  if (open) return `Give "${open.label}" at least two choices`;
+  const table = answers.find(({ type, columns = [] }) => type === "table" && !columns.length);
+  return table && `Give the table "${table.label}" its columns`;
 };
 
 /** What keeps a template from being shown or saved, or undefined when it is complete. */
@@ -123,7 +133,7 @@ export const templateGap = (catalogue: Catalogue, template: TemplateInput): stri
   const { kind, module, title, content } = template;
   if (isMapping(kind)) return mappingGap(catalogue, template);
   if (!module) return "Choose what it is about";
-  if (kind === "agent") return agentGap(content);
+  if (kind === "agent") return agentGap(content) ?? instructionsGap(catalogue, module, content.instructions);
   if (!title.trim()) return kind === "email" ? "Write the subject" : "Give the document a title";
   if (!content.blocks?.length) return "Add a part";
   const open = content.blocks.map(blockGap).find(Boolean);

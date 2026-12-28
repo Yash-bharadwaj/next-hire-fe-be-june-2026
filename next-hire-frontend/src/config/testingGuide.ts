@@ -115,7 +115,13 @@ const STEPS: Step[] = [
         image: "job-basics",
         title: "Creating a job: Basic Info",
         lead: "In the side menu, press Create Job.",
-        points: ["Job title", "The client you added", "Job type", "Location. Then press Next"],
+        points: [
+          "Job title",
+          "The client you added",
+          "Job type",
+          "Location. Currency and tax terms follow its country",
+          "Which one it is, if several countries have a place with this name. Then press Next",
+        ],
       },
       {
         image: "job-description",
@@ -126,7 +132,7 @@ const STEPS: Step[] = [
         image: "job-skills",
         title: "Creating a job: Requirements",
         points: [
-          "What the job can't be done without. Choose from the list, or type your own",
+          "What the job can't be done without, up to 5 skills. Choose from the list, or type your own",
           "Skills that are good to have. A skill can be in one list only",
           "Next",
         ],
@@ -134,6 +140,22 @@ const STEPS: Step[] = [
       { image: "job-create", title: "Creating a job: Terms", points: ["Create Job"] },
     ],
     result: "The job is in the list, and it is Active.",
+    cases: [
+      { attempt: "Choose Full-time, and look at the pay", answer: "It is per month. For a contract it is per hour" },
+      {
+        attempt: "Change the location from Hyderabad to Austin, TX",
+        answer: "The currency is USD, and Tax Terms offers W2, 1099 and Corp to Corp",
+      },
+      { attempt: "Choose a sixth primary skill", answer: "It can't be chosen, and says what to do instead" },
+      {
+        attempt: "Type the Client Job ID of another job, and press Next",
+        answer: "A window shows the job that has this number, and lets you open it",
+      },
+      {
+        attempt: "In Jobs, press Actions, then AI Pay Rate, and choose a job",
+        answer: "The usual pay for this job, and why",
+      },
+    ],
   },
   {
     id: "apply",
@@ -182,6 +204,13 @@ const STEPS: Step[] = [
       },
     ],
     result: "The candidate is under the job in Submissions.",
+    cases: [
+      {
+        attempt: "Press Add Candidate, then From a Resume, with a resume that has no email address",
+        answer: "A draft with everything that was read. Add the address at once or later",
+      },
+      { attempt: "In Candidates, press Show Drafts", answer: "Only the candidates without an email address" },
+    ],
   },
   {
     id: "review",

@@ -86,7 +86,7 @@ export const addPerson = async (
     { user_id: user.id, role_id, company_id, ...fields },
     { transaction },
   )) as TeamRecord;
-  person.user = user;
+  person.user = Object.assign(user, { email });
   person.teamRole = role;
   team.push(person);
   await applyEdit(team, actor, person, details, transaction);

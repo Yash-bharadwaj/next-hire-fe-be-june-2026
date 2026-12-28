@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { formatSalaryRange, formatTimeAgo } from "@/lib/format";
+import { formatSalary, formatTimeAgo } from "@/lib/format";
 import type { DashboardStats, ProfilePart } from "@/services/dashboardService";
 import { jobService } from "@/services/jobService";
 import { submissionService } from "@/services/submissionService";
@@ -169,8 +169,7 @@ export const CandidateOverview = () => {
                 {[
                   job.company_name,
                   job.location,
-                  (job.salary_min || job.salary_max) &&
-                    formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency),
+                  (job.salary_min || job.salary_max) && formatSalary(job),
                   formatTimeAgo(job.created_at),
                 ]
                   .filter(Boolean)

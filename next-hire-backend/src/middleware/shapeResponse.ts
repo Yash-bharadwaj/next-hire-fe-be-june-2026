@@ -26,6 +26,10 @@ const INTERNAL_FIELDS = new Set([
   "performance_notes",
   "clientContact",
   "client_contact_id",
+  "client_job_id",
+  "tax_terms",
+  "payment_terms",
+  "expenses_paid",
 ]);
 
 /** Notes and files kept on a job are for the team working on it. */
@@ -85,11 +89,14 @@ const PUBLIC_JOB_FIELDS = new Set([
   "salary_min",
   "salary_max",
   "salary_currency",
+  "salary_period",
   "experience_min",
   "experience_max",
   "required_skills",
   "preferred_skills",
   "education_requirements",
+  "spoken_languages",
+  "documents_required",
   "positions_available",
   "submission_count",
   "status",
@@ -102,9 +109,6 @@ const PUBLIC_JOB_FIELDS = new Set([
 
 /** How an interview went is for the team. A public note is the way to share it. */
 const INTERNAL_INTERVIEW_FIELDS = new Set(["rating", "feedback"]);
-
-/** The job form keeps these as "Label: value" lines in the external description. */
-const INTERNAL_LINES = /^[ \t]*(Client Job ID|Client Contact|Payment Terms):.*$\n?/gim;
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -157,7 +161,6 @@ const withoutInternalFields = (body: unknown, viewer: AuthRequest["user"]): stri
     }
     // `description` is written for the team; `external_description` for everyone else.
     if (key === "description" && isPlainObject(this) && isJob(this)) return undefined;
-    if (key === "external_description" && typeof value === "string") return value.replace(INTERNAL_LINES, "").trim();
     if (INTERNAL_JOB_FIELDS.has(key) && isPlainObject(this) && isJob(this)) return undefined;
     if (INTERNAL_INTERVIEW_FIELDS.has(key) && isPlainObject(this) && isInterview(this)) return undefined;
     // The client's name is on the job; its contacts and account details aren't.

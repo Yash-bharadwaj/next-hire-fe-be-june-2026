@@ -205,7 +205,7 @@ test("rates and pay are for the roles that show them", async () => {
   for (const path of [jobPath, "/recruiter/jobs?limit=100", `/candidate-search/${person.id}`, "/placements"]) {
     const { status, text } = await call(helper.token, path);
     assert.equal(status, 200, path);
-    assert.doesNotMatch(text, /777|654321|"(bill_rate_min|expected_salary|salary|commission_amount)"/, path);
+    assert.doesNotMatch(text, /[:"](777|654321)|"(bill_rate_min|expected_salary|salary|commission_amount)"/, path);
   }
   assert.equal((await call(helper.token, `${jobPath}/profitability`)).status, 403);
   assert.equal((await call(helper.token, `${jobPath}/profitability`, put({ revenue: 5 }))).status, 403);

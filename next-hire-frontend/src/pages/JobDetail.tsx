@@ -15,7 +15,19 @@ import { isAllowed } from "@/lib/access";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MapPin, Banknote, Calendar, User, Pencil, Brain, Bot, UserCog, ArrowLeft, UserPlus } from "lucide-react";
+import {
+  MapPin,
+  Banknote,
+  Calendar,
+  User,
+  Pencil,
+  Brain,
+  Bot,
+  UserCog,
+  ArrowLeft,
+  Sparkles,
+  UserPlus,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,6 +53,8 @@ import { JobTimelineTab } from "@/components/job-detail/JobTimelineTab";
 import { ManualSearchDialog } from "@/components/job-detail/ManualSearchDialog";
 import { SourcingFunnel } from "@/components/job-detail/SourcingFunnel";
 import { TasksPanel } from "@/components/TasksPanel";
+import { PayRateDialog } from "@/components/jobs/PayRateDialog";
+import { useAccess } from "@/hooks/useAccess";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useMoveSubmission } from "@/hooks/useMoveSubmission";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
@@ -200,6 +214,8 @@ const JobDetail = () => {
   );
 
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [showPayRate, setShowPayRate] = useState(false);
+  const { seesPay } = useAccess();
 
   const handleAssignJob = async (recruiterId: string) => {
     if (!id) return;
@@ -277,6 +293,12 @@ const JobDetail = () => {
                   <UserCog />
                   Change Assignment
                 </DropdownMenuItem>
+                {seesPay && (
+                  <DropdownMenuItem disabled={!mayManage} onClick={() => setShowPayRate(true)}>
+                    <Sparkles />
+                    AI Pay Rate
+                  </DropdownMenuItem>
+                )}
                 <SoonMenuItem icon={Bot} label="Assign to AI Agent" />
               </DropdownMenuContent>
             </DropdownMenu>
@@ -430,6 +452,8 @@ const JobDetail = () => {
         onOpenChange={setShowManualSearch}
         onAdded={refreshSubmissions}
       />
+
+      {showPayRate && <PayRateDialog job={job} onEstimated={refresh} onClose={() => setShowPayRate(false)} />}
 
       <BulkUpdateDialog
         open={assignDialogOpen}

@@ -31,8 +31,8 @@ const peopleIn = async (companyId?: string): Promise<(Member & { company_id: str
   return people.map(({ user_id, company_id, first_name, last_name, user }) => ({
     id: user_id,
     company_id: company_id!,
-    name: [first_name, last_name].filter(Boolean).join(" ") || user!.email,
-    email: user!.email,
+    name: [first_name, last_name].filter(Boolean).join(" ") || user!.email!,
+    email: user!.email!,
     is_active: user!.status === "active",
   }));
 };

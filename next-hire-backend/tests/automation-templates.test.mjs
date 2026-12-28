@@ -340,6 +340,7 @@ test("previews show the newest record, and every example works", async () => {
     [...new Set(starters.map(({ kind }) => kind))].sort(),
     choices.templates.map(({ key }) => key).sort(),
   );
+  await get(recruiter, "/business-partners", { json: { name: "Preview Client", is_client: true } });
   const submission = await apply(await newJob({ title: "Preview job" }));
   await get(recruiter, `/recruiter/submissions/${submission}/interviews`, {
     json: { scheduled_at: new Date(Date.now() + 9e7).toISOString(), interview_type: "phone", duration_minutes: 30 },

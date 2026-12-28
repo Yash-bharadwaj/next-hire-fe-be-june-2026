@@ -48,9 +48,11 @@ interface TextFieldProps extends JobFieldProps<FieldOf<string>> {
   placeholder?: string;
   type?: "text" | "number";
   multiline?: boolean;
+  /** Hears what is in it when somebody goes on to something else. */
+  onLeave?: (value: string) => void;
 }
 
-export const TextField = ({ placeholder, type = "text", multiline, ...props }: TextFieldProps) => (
+export const TextField = ({ placeholder, type = "text", multiline, onLeave, ...props }: TextFieldProps) => (
   <JobField {...props}>
     {(field) =>
       multiline ? (
@@ -58,6 +60,10 @@ export const TextField = ({ placeholder, type = "text", multiline, ...props }: T
       ) : (
         <Input
           {...field}
+          onBlur={({ target }) => {
+            field.onBlur();
+            onLeave?.(target.value);
+          }}
           type={type}
           min={type === "number" ? 0 : undefined}
           placeholder={placeholder}
@@ -86,6 +92,8 @@ interface SelectFieldProps extends JobFieldProps<FieldOf<string>> {
   /** More entries after the options, with what happens when one is chosen. */
   children?: ReactNode;
   onSelect?: (value: string) => boolean;
+  /** Hears what somebody chose, after the form has it. */
+  onChosen?: (value: string) => void;
 }
 
 const NONE = "none";
@@ -97,6 +105,7 @@ export const SelectField = ({
   clearable,
   children,
   onSelect,
+  onChosen,
   ...props
 }: SelectFieldProps) => (
   <JobField {...props}>
@@ -106,7 +115,9 @@ export const SelectField = ({
         disabled={disabled}
         onValueChange={(value) => {
           if (onSelect?.(value)) return;
-          field.onChange(value === NONE ? "" : value);
+          const chosen = value === NONE ? "" : value;
+          field.onChange(chosen);
+          onChosen?.(chosen);
         }}
       >
         <SelectTrigger ref={field.ref} onBlur={field.onBlur}>

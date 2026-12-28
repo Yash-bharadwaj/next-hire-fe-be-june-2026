@@ -77,6 +77,7 @@ export const CHOICES = {
     { key: "number", label: "Number" },
     { key: "yes_no", label: "Yes or No" },
     { key: "choice", label: "Choice" },
+    { key: "table", label: "Table" },
   ] satisfies Choices<AgentAnswer["type"]>,
   /**
    * The parts of the business that agents help with, and the record that a new

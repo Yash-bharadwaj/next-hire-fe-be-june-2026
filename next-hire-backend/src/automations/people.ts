@@ -16,7 +16,8 @@ export const findTeamMember = async (id: string): Promise<KnownPerson | undefine
   });
   if (!user) return undefined;
   const { first_name, last_name } = user.recruiterProfile ?? {};
-  return { id: user.id, email: user.email, name: [first_name, last_name].filter(Boolean).join(" ") || user.email };
+  const email = user.email!;
+  return { id: user.id, email, name: [first_name, last_name].filter(Boolean).join(" ") || email };
 };
 
 /** Who works on a job: its main recruiter, else who it is assigned to, else who made it. */
@@ -34,5 +35,5 @@ export const findCandidateEmail = async (candidateId: string): Promise<string | 
     attributes: ["id"],
     include: [{ model: User, as: "user", attributes: ["email"] }],
   });
-  return candidate?.user?.email;
+  return candidate?.user?.email ?? undefined;
 };

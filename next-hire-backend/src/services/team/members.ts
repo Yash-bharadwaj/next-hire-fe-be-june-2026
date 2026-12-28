@@ -34,7 +34,8 @@ export interface Member {
 }
 
 /** A profile together with its account and its role. */
-export type TeamRecord = Recruiter & { user: User };
+/** Somebody in the team. They sign in, so there is always an email address. */
+export type TeamRecord = Recruiter & { user: User & { email: string } };
 
 const TEAM_INCLUDE = [
   {

@@ -106,7 +106,7 @@ const EXAMPLES: Record<FeatureKey, { question: string; run: (userId: string) => 
   pay: {
     question: JOB,
     run: async (userId) => {
-      const { min, max, currency, basis, rationale } = await estimatePay(userId, JOB, "INR");
+      const { min, max, currency, basis, rationale } = await estimatePay(userId, JOB, { currency: "INR" });
       const range = `${min.toLocaleString("en-US")} to ${max.toLocaleString("en-US")} ${currency}`;
       return [line(basis === "annual" ? "Per year" : "Per hour", range), line("Why", rationale)];
     },
@@ -122,7 +122,7 @@ const EXAMPLES: Record<FeatureKey, { question: string; run: (userId: string) => 
   agents: {
     question: "Is this candidate worth a call, and what should we ask?",
     run: async (userId) => {
-      const { call, question } = await answerFields(
+      const { values } = await answerFields(
         { userId, feature: "agents" },
         {
           instructions: "Say whether this candidate is worth a call, and write one good question for it.",
@@ -133,7 +133,7 @@ const EXAMPLES: Record<FeatureKey, { question: string; run: (userId: string) => 
         },
         RECORD,
       );
-      return [line("Worth a call", call), line("Question", question)];
+      return [line("Worth a call", values.call), line("Question", values.question)];
     },
   },
 };

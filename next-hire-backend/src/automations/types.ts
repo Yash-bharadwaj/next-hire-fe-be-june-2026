@@ -209,6 +209,8 @@ export type ActionKind = Action["kind"];
 export interface FilledPlace {
   name: string;
   value: string | null;
+  /** Only for an answer that is a table, which `value` holds as lines of text. */
+  table?: { columns: string[]; rows: string[][] };
 }
 
 /** A part of an email or document. Its texts can hold fields. */
@@ -236,21 +238,31 @@ export interface TemplateContent {
   logo?: string;
 }
 
+/** Where an agent can show its answers: in "What's New" of a client. */
+export type ReportPlace = "whats_new";
+
 /** One thing that an agent has to say. */
 export interface AgentAnswer {
   /** How texts refer to it: "{{answer.summary}}". */
   key: string;
   label: string;
-  type: "text" | "number" | "yes_no" | "choice";
+  type: "text" | "number" | "yes_no" | "choice" | "table";
   /** Only for a choice. */
   options?: string[];
+  /** Only for a table. */
+  columns?: string[];
   /** What the AI should know about it, such as "0 to 100". */
   hint?: string;
 }
 
 export interface AgentContent {
+  /** What it does. Details of the record can stand in it, as in "News about {{client.name}}". */
   instructions: string;
   answers: AgentAnswer[];
+  /** It looks things up on the web first. See WEB_MODULES in agents.ts. */
+  search_web?: true;
+  /** Its answers have a place of their own on the page of a record. See agentReports.ts. */
+  shown_in?: ReportPlace;
   /** Private fields it may read, such as "candidate.expected_salary". */
   include?: string[];
   /** Longer texts it may read. See READINGS in agents.ts. */
@@ -423,6 +435,7 @@ export type ProblemCode =
   | "ai_key"
   | "ai_credit"
   | "ai_model"
+  | "ai_search"
   | "ai_busy"
   | "ai_failed"
   | "ai_limit"

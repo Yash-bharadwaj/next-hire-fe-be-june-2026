@@ -4,7 +4,7 @@ import { AutomationConnection, AutomationEventType, AutomationPicture } from "..
 import { TEMPLATE_KINDS, type AutomationTemplateAttributes } from "../models/Automation";
 import { canEmailCandidate, keptBy } from "./actions";
 import { LONGEST_ANSWER } from "../ai/features";
-import { keptOf, permissionsFor, readingsFor } from "./agents";
+import { keptOf, permissionsFor, readingsFor, REPORT_PLACES, WEB_MODULES } from "./agents";
 import {
   findEvent,
   findField,
@@ -585,7 +585,8 @@ const readImport = (module: ModuleKey, value: unknown): MappingContent => {
 
 const MAX_ANSWERS = 10;
 const MAX_OPTIONS = 20;
-const ANSWER_TYPES = ["text", "number", "yes_no", "choice"] as const;
+const MAX_COLUMNS = 8;
+const ANSWER_TYPES = ["text", "number", "yes_no", "choice", "table"] as const;
 
 const readAnswers = (value: unknown): AgentAnswer[] => {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ANSWERS) {
@@ -604,12 +605,25 @@ const readAnswers = (value: unknown): AgentAnswer[] => {
     keys.add(key);
     const type = ANSWER_TYPES.find((known) => known === one.type) ?? refuse(`Choose what "${label}" is`);
     const hint = words(one.hint, `The explanation of "${label}"`, 300);
-    const given = type === "choice" && Array.isArray(one.options) ? one.options : [];
-    const options = [...new Set(given.map((option) => words(option, `A choice of "${label}"`, 100)).filter(Boolean))];
+    const listOf = (given: unknown, name: string, longest: number) => [
+      ...new Set((Array.isArray(given) ? given : []).map((word) => words(word, name, longest)).filter(Boolean)),
+    ];
+    const options = type === "choice" ? listOf(one.options, `A choice of "${label}"`, 100) : [];
+    const columns = type === "table" ? listOf(one.columns, `A column of "${label}"`, 60) : [];
     if (type === "choice" && (options.length < 2 || options.length > MAX_OPTIONS)) {
       refuse(`"${label}" needs 2 to ${MAX_OPTIONS} choices`);
     }
-    return { key, label, type, ...(type === "choice" && { options }), ...(hint && { hint }) };
+    if (type === "table" && (columns.length < 1 || columns.length > MAX_COLUMNS)) {
+      refuse(`"${label}" needs 1 to ${MAX_COLUMNS} columns`);
+    }
+    return {
+      key,
+      label,
+      type,
+      ...(type === "choice" && { options }),
+      ...(type === "table" && { columns }),
+      ...(hint && { hint }),
+    };
   });
 };
 
@@ -659,12 +673,25 @@ const readAgentProfile = (
   };
 };
 
+/** Whether it searches the web, and where its answers are shown. */
+const readAgentReach = (module: ModuleKey, { search_web, shown_in }: Partial<AgentContent>) => {
+  if (search_web && !WEB_MODULES.includes(module)) {
+    refuse("Only agents about business partners and jobs can search the web");
+  }
+  if (shown_in && !REPORT_PLACES.some((place) => place.key === shown_in && place.module === module)) {
+    refuse("The answers can't be shown there");
+  }
+  return { ...(search_web && { search_web: true as const }), ...(shown_in && { shown_in }) };
+};
+
 const readAgentContent = (module: ModuleKey, value: unknown): AgentContent => {
   const given = isObject(value) ? value : {};
   const { instructions, answers, include, readings } = given;
   const text = typeof instructions === "string" ? instructions.trim() : "";
   if (!text) refuse("Tell the agent what to do");
   if (text.length > 5000) refuse("The instructions can have up to 5000 characters");
+  const missing = fieldsIn(text).find((path) => !findField(module, path));
+  if (missing) refuse(`There is no detail "${missing}" here. Choose one from "Insert a detail"`);
   const privates = Array.isArray(include) ? [...new Set(include.map(String))] : [];
   const unknown = privates.find((path) => !findField(module, path)?.isPrivate);
   if (unknown) refuse(`There is no private field "${unknown}" here`);
@@ -674,6 +701,7 @@ const readAgentContent = (module: ModuleKey, value: unknown): AgentContent => {
     answers: readAnswers(answers),
     include: privates,
     readings: readingsFor(module).flatMap(({ key }) => (wanted.includes(key) ? [key] : [])),
+    ...readAgentReach(module, given),
     ...readAgentProfile(module, given),
   };
 };

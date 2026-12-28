@@ -24,7 +24,7 @@ import {
   formatCurrency,
   formatDay,
   formatTimeAgo,
-  formatSalaryRange,
+  formatSalary,
   formatExperienceRange,
 } from "@/lib/format";
 
@@ -225,7 +225,7 @@ export default function JobMarketplace() {
                         </div>
                         <div className="flex items-center space-x-2">
                           <DollarSign className="size-4" />
-                          <span>{formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency)}</span>
+                          <span>{formatSalary(job)}</span>
                         </div>
                         <div className="flex items-center space-x-2">
                           <Briefcase className="size-4" />

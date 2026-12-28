@@ -7,7 +7,7 @@ import { Op } from "sequelize";
 import { canEmailCandidate } from "../automations/actions";
 import { IMPORTS } from "../automations/mappings/targets";
 import { EVENTS, RECORD_LISTS, MODULES, modulesOf, toDefinition, type ModuleKey } from "../automations/catalogue";
-import { PERMISSIONS, READINGS } from "../automations/agents";
+import { PERMISSIONS, READINGS, REPORT_PLACES, WEB_MODULES } from "../automations/agents";
 import { describeConnection as showConnection, readConnection } from "../automations/connectionInput";
 import { resumeConnection, runTest } from "../automations/engine";
 import { fetchingThrough } from "../automations/fetching";
@@ -60,6 +60,9 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
       readings: READINGS.map(({ key, module, label }) => ({ key, module, label })),
       /** What an AI agent can ask of its owner before it runs. */
       permissions: PERMISSIONS.map(({ key, module, label }) => ({ key, module, label })),
+      /** The records about which an agent can search the web, and where its answers can be shown. */
+      web_modules: WEB_MODULES,
+      report_places: REPORT_PLACES,
       choices: CHOICES,
       /** What an action can change on a record. */
       changeable: CHANGEABLE.map((one) => ({ field: one.field, options: optionsOf(one), final: one.final ?? [] })),

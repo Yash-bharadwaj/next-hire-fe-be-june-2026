@@ -6,30 +6,33 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { JobField, SelectField, SwitchField, TextField } from "@/components/job-form/fields";
 import type { JobForm } from "@/components/job-form/jobForm";
-import { CitySelect, CountrySelect, CurrencySelect, StateSelect } from "@/components/location-fields";
+import { PayFields } from "@/components/job-form/PayFields";
+import type { StepProps } from "@/components/job-form/steps";
+import { useJobPlace } from "@/components/job-form/useJobPlace";
+import { CitySelect, CountrySelect, StateSelect } from "@/components/location-fields";
+import { paymentTermsFor, usualPeriod } from "@/config/jobTerms";
+import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { SelectItem } from "@/components/ui/select";
-import { useAccess } from "@/hooks/useAccess";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { isAllowed } from "@/lib/access";
 import { formatPersonName } from "@/lib/format";
-import { getCountries } from "@/lib/location-data";
 import { JOB_TYPE_OPTIONS, PRIORITY_OPTIONS, statusOptions } from "@/lib/status";
 import { businessPartnerService, type BusinessPartnerContact } from "@/services/businessPartnerService";
-import type { Job } from "@/services/recruiterService";
 
 const STATUSES = statusOptions("job");
 const ADD_CONTACT = "add";
 
-export const JobBasicsStep = ({ job }: { job?: Job }) => {
-  const { seesPay } = useAccess();
+export const JobBasicsStep = ({ job }: StepProps) => {
   const mayHide = !job || isAllowed(job, "job.hide");
   const { control, setValue, getValues, formState } = useFormContext<JobForm>();
   const { dirtyFields } = formState;
-  const [clientId, otherCompany, jobType, country, state] = useWatch({
+  const [clientId, otherCompany, country, state] = useWatch({
     control,
-    name: ["clientId", "otherCompany", "jobType", "country", "state"],
+    name: ["clientId", "otherCompany", "country", "state"],
   });
+  const { possiblePlaces, choosePlace, chooseCountry, suggestCountry, readLocation, suggestLocation } =
+    useJobPlace(job);
   const [addingContact, setAddingContact] = useState(false);
   const queryClient = useQueryClient();
 
@@ -45,24 +48,11 @@ export const JobBasicsStep = ({ job }: { job?: Job }) => {
     label: formatPersonName(member) ?? member.email,
   }));
 
-  /** A new job is mostly in the client's country, and paid in its currency. */
-  const suggestPlace = async (country?: string | null) => {
-    if (!country || dirtyFields.country || dirtyFields.currency || getValues("otherCompany")) return;
-    const found = (await getCountries()).find(({ name, isoCode }) => [name, isoCode].includes(country));
-    if (!found) return;
-    if (found.name !== getValues("country")) {
-      setValue("country", found.name);
-      setValue("state", "");
-      setValue("city", "");
-    }
-    if (found.currency) setValue("currency", found.currency);
-  };
-
-  /** "Hyderabad, India", as long as nobody wrote a location of their own. */
-  const suggestLocation = (city: string) => {
-    if (!dirtyFields.location && !(job && getValues("location"))) {
-      setValue("location", [city, country].filter(Boolean).join(", "), { shouldValidate: true });
-    }
+  /** How a job is paid depends on its type. */
+  const followJobType = (jobType: string) => {
+    if (!paymentTermsFor(jobType).includes(getValues("paymentTerms"))) setValue("paymentTerms", "");
+    const hasSalary = getValues("salaryMin") || getValues("salaryMax");
+    if (!dirtyFields.salaryPeriod && !hasSalary) setValue("salaryPeriod", usualPeriod(jobType));
   };
 
   const contactPlaceholder = !clientId
@@ -70,7 +60,6 @@ export const JobBasicsStep = ({ job }: { job?: Job }) => {
     : contacts.isLoading
       ? "Loading contacts..."
       : "Select contact";
-  const isContract = jobType === "contract";
 
   return (
     <div className="space-y-6">
@@ -100,7 +89,7 @@ export const JobBasicsStep = ({ job }: { job?: Job }) => {
               onChange={(value) => {
                 field.onChange(value);
                 setValue("clientContactId", "");
-                if (!job) void suggestPlace(clients.data?.find(({ id }) => id === value)?.country);
+                if (!job) void suggestCountry(clients.data?.find(({ id }) => id === value)?.country);
               }}
               placeholder="Select client"
               searchPlaceholder="Search client..."
@@ -159,7 +148,14 @@ export const JobBasicsStep = ({ job }: { job?: Job }) => {
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-4">
-        <SelectField name="jobType" label="Job Type" required placeholder="Select type" options={JOB_TYPE_OPTIONS} />
+        <SelectField
+          name="jobType"
+          label="Job Type"
+          required
+          placeholder="Select type"
+          options={JOB_TYPE_OPTIONS}
+          onChosen={followJobType}
+        />
         <SelectField
           name="priority"
           label="Priority"
@@ -168,8 +164,25 @@ export const JobBasicsStep = ({ job }: { job?: Job }) => {
           options={PRIORITY_OPTIONS}
         />
         <SelectField name="status" label="Job Status" required placeholder="Select status" options={STATUSES} />
-        <TextField name="location" label="Location" required placeholder="e.g. San Francisco, CA or Remote" />
+        <TextField
+          name="location"
+          label="Location"
+          required
+          placeholder="e.g. Pune, India or Remote"
+          onLeave={(location) => void readLocation(location)}
+        />
       </div>
+
+      {possiblePlaces.length > 0 && (
+        <div role="group" aria-label="Which Country" className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">There are several places with this name. Which one is it?</span>
+          {possiblePlaces.map((place) => (
+            <Button key={place.country} type="button" variant="outline" size="sm" onClick={() => choosePlace(place)}>
+              {[place.state, place.country].filter(Boolean).join(", ")}
+            </Button>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         <JobField name="country" label="Country">
@@ -178,8 +191,7 @@ export const JobBasicsStep = ({ job }: { job?: Job }) => {
               value={field.value}
               onChange={(value) => {
                 field.onChange(value);
-                setValue("state", "");
-                setValue("city", "");
+                chooseCountry(value);
               }}
             />
           )}
@@ -209,23 +221,8 @@ export const JobBasicsStep = ({ job }: { job?: Job }) => {
             />
           )}
         </JobField>
-        {isContract ? (
-          seesPay && (
-            <>
-              <TextField name="billRateMin" label="Min Bill Rate (per Hour)" type="number" placeholder="e.g. 80" />
-              <TextField name="billRateMax" label="Max Bill Rate (per Hour)" type="number" placeholder="e.g. 120" />
-            </>
-          )
-        ) : (
-          <>
-            <TextField name="salaryMin" label="Min Salary" type="number" placeholder="e.g. 120000" />
-            <TextField name="salaryMax" label="Max Salary" type="number" placeholder="e.g. 150000" />
-          </>
-        )}
-        <JobField name="currency" label="Currency">
-          {(field) => <CurrencySelect value={field.value} onChange={field.onChange} />}
-        </JobField>
       </div>
+      <PayFields />
 
       {addingContact && (
         <ContactDialog

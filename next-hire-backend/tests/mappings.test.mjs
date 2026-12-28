@@ -55,6 +55,7 @@ test("a file is read, and what we recognise is linked", async () => {
     title: "{{position.name}}",
     description: "{{about}}",
     company_name: "{{client.name}}",
+    client_job_id: "{{reqId}}",
     location: "{{office.city}}, {{office.country}}",
     job_type: "{{contractType}}",
     city: "{{office.city}}",
@@ -178,6 +179,7 @@ test("the preview shows our record, and what is wrong with it", async () => {
     title: "Java Developer",
     description: "Build & run\n\n- APIs",
     company_name: "Acme",
+    client_job_id: "R-1",
     location: "Pune, India",
     job_type: "Full time",
     city: "Pune",
@@ -187,6 +189,7 @@ test("the preview shows our record, and what is wrong with it", async () => {
     salary_min: "90,000",
     salary_max: "130,000",
     salary_currency: "INR",
+    salary_period: "Year",
     application_deadline: "2027-01-31",
   });
 
@@ -483,9 +486,13 @@ test("other forms of the same format are understood, and nothing is filled in si
 
 test("what somebody changed here stays, unless they say otherwise", async () => {
   const { id } = await saveMapping({}, "Kept");
-  const file = (name, about) => ({
-    text: JSON.stringify({ jobs: [{ ...THEIR_JOB, position: { name }, about }] }),
+  const file = (name, about, reqId = "R-77") => ({
+    text: JSON.stringify({ jobs: [{ ...THEIR_JOB, reqId, position: { name }, about }] }),
   });
+  // The same job, but from another place: it is here already, and stays as it is.
+  const [there] = (await post(`/${id}/import`, file("Copy", "Copy", "R-1"))).rows;
+  assert.equal(there.status, "same");
+  assert.notEqual((await get(recruiter, `/jobs/${there.record_id}`)).job.title, "Copy");
   const [added] = (await post(`/${id}/import`, file("First", "One"))).rows;
   await get(recruiter, `/recruiter/jobs/${added.record_id}`, { method: "PUT", json: { title: "Mine" } });
   const current = async () => {

@@ -8,6 +8,8 @@ import { logger } from "../utils/logger";
 import { parseJobDescription, type ParsedJobDescription } from "../ai/work/jobs";
 import { parseJobSearch } from "../ai/work/jobSearch";
 import { companyOf } from "../services/companies";
+import { jobWithClientNumber, usualPeriod } from "../services/jobTerms";
+import { findCountry } from "../services/locationService";
 import { extractText, UnreadableFileError } from "../services/documentText";
 import { deleteStoredDocument, uploadDocument } from "../services/storageService";
 import { buildPagination, parseListQuery, parsePaging } from "../utils/listQuery";
@@ -206,6 +208,10 @@ const createDraftJobFromParsedDescription = async (
     throw createError(`No job was found in this ${source}. ${advice}`, 422);
   }
   const title = parsed.title || "Untitled Position";
+  const job_type = parsed.job_type || "full_time";
+  const country = parsed.country || DEFAULT_COUNTRY;
+  // The same posting may be here already. Then the draft is made without the number, and the person is told.
+  const isTaken = !!(await jobWithClientNumber(parsed.client_job_id));
 
   const job = await Job.create({
     title,
@@ -215,16 +221,19 @@ const createDraftJobFromParsedDescription = async (
     location: parsed.location || "Remote",
     city: parsed.city,
     state: parsed.state,
-    country: parsed.country || DEFAULT_COUNTRY,
-    job_type: parsed.job_type || "full_time",
+    country,
+    job_type,
     salary_min: parsed.salary_min,
     salary_max: parsed.salary_max,
-    salary_currency: parsed.salary_currency || "USD",
+    // A posting often names an amount only. Then it is in the money of its country.
+    salary_currency: parsed.salary_currency ?? (await findCountry(country))?.currency ?? "USD",
+    salary_period: parsed.salary_period ?? usualPeriod({ ...parsed, job_type }),
     experience_min: parsed.experience_min_years,
     experience_max: parsed.experience_max_years,
     required_skills: parsed.required_skills,
     preferred_skills: parsed.preferred_skills,
     education_requirements: parsed.education_requirements,
+    client_job_id: isTaken ? undefined : parsed.client_job_id,
     status: "draft",
     priority: "medium",
     positions_available: parsed.positions_available || 1,
@@ -266,7 +275,7 @@ const createDraftJobFromParsedDescription = async (
   });
 
   logger.info(`Recruiter ${userId} created draft job ${job.job_id} via ${source}-based job parsing`);
-  return created;
+  return { job: created, parsed, ...(isTaken && { taken_number: parsed.client_job_id }) };
 };
 
 // Upload + AI-parse a job description document and create a draft job from it (recruiters only)
@@ -295,7 +304,7 @@ export const parseJobDescriptionAndCreateJob = asyncHandler(async (req: AuthRequ
     const parsed = await parseJobDescription(userId!, text);
     const { filename, originalname, mimetype } = req.file!;
     const file = { tempFilePath, filename, originalname, mimetype };
-    return { parsed, job: await createDraftJobFromParsedDescription(parsed, userId!, "file", file) };
+    return createDraftJobFromParsedDescription(parsed, userId!, "file", file);
   };
   const data = await read().catch(async (error) => {
     await cleanupTempFile();
@@ -322,11 +331,11 @@ export const parseJobTextAndCreateJob = asyncHandler(async (req: AuthRequest, re
   }
 
   const parsed = await parseJobDescription(userId!, text);
-  const created = await createDraftJobFromParsedDescription(parsed, userId!, "text");
+  const data = await createDraftJobFromParsedDescription(parsed, userId!, "text");
 
   res.status(201).json({
     success: true,
     message: "Job description parsed and draft job created successfully",
-    data: { job: created, parsed },
+    data,
   });
 });

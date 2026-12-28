@@ -64,7 +64,7 @@ export const requireAccess = (rule: RuleName) => {
       const claims = token ? verifyToken(token) : null;
       await inDatabase(await databaseFor(rule, req, claims), async () => {
         const user = isForVisitors ? null : await findSignedIn(claims);
-        if (user) req.user = { ...(await viewerOf(user)), email: user.email };
+        if (user) req.user = { ...(await viewerOf(user)), email: user.email! };
         const goOn = () => {
           req.inTheirName = AsyncLocalStorage.snapshot();
           next();

@@ -15,7 +15,9 @@ import { useMemo } from "react";
 import { FindById } from "@/components/shared/FindById";
 import { DetailHeader } from "@/components/shared/DetailHeader";
 import { RecordError } from "@/components/shared/States";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Banner } from "@/components/shared/Banner";
+import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
+import { isDraft } from "@/lib/candidateFields";
 import { useState } from "react";
 import { SoonMenuItem } from "@/components/SoonMenuItem";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
@@ -146,7 +148,12 @@ const CandidateDetail = () => {
         title={formatFullName(candidate)}
         description={candidate.experiences?.[0]?.job_title}
         onBack={goBack}
-        badges={<StatusBadge kind="availability" value={candidate.availability_status} />}
+        badges={
+          <>
+            {isDraft(candidate) && <ToneBadge tone="yellow">Draft</ToneBadge>}
+            <StatusBadge kind="availability" value={candidate.availability_status} />
+          </>
+        }
         actions={
           <>
             <FindById
@@ -211,6 +218,22 @@ const CandidateDetail = () => {
           { icon: Star, label: "Rating", value: candidate.rating && `Rated ${candidate.rating}` },
         ]}
       />
+
+      {isDraft(candidate) && (
+        <Banner
+          tone="warning"
+          title="The email address is missing"
+          action={
+            mayEdit && (
+              <Button variant="outline" size="sm" onClick={() => setOpenDialog("edit")}>
+                <Pencil /> Add Details
+              </Button>
+            )
+          }
+        >
+          This candidate is a draft. Without an address, they get no emails, such as an invitation to an interview.
+        </Banner>
+      )}
 
       <Tabs defaultValue="overview">
         <TabsList>

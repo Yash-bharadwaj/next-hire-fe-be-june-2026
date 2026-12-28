@@ -1,5 +1,5 @@
 import { Response } from "express";
-import { answersInWords, askAgent, mayRun, readFor } from "../automations/agents";
+import { answersInWords, askAgent, mayRun, readFor, withDetails } from "../automations/agents";
 import { explain } from "../automations/problems";
 import { agentResultsOf } from "../automations/results";
 import { createFiller } from "../automations/texts";
@@ -226,8 +226,9 @@ export const importFile = asyncHandler(async (req: AuthRequest, res: Response) =
 });
 
 /** What an agent says about the person's newest record. This one does ask the AI. */
-const tryAgent = async (req: AuthRequest, module: ModuleKey, content: AgentContent) => {
+const tryAgent = async (req: AuthRequest, module: ModuleKey, saved: AgentContent) => {
   const { context } = await sampleSource(req.user!.userId, module, zoneOf(req));
+  const content = withDetails(saved, module, context);
   if (!(await mayRun(content, req.user!.userId, context))) throw createError(PROBLEMS.no_permission.title, 403);
   const data = await readFor(content, module, context);
   if (!(await mayUseAi(req.user!.userId))) {
@@ -239,7 +240,7 @@ const tryAgent = async (req: AuthRequest, module: ModuleKey, content: AgentConte
     data,
     ...("problem" in reply
       ? { answers: [], problem: explain({ code: reply.problem }) }
-      : { answers: answersInWords(content.answers, reply.values) }),
+      : { answers: answersInWords(content.answers, reply.values), web: reply.web }),
   };
 };
 

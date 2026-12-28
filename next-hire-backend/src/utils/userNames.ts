@@ -24,7 +24,7 @@ export const userNames = async (userIds: string[]): Promise<Map<string, string>>
     users.map((user) => {
       const { first_name, last_name } = user.recruiterProfile ?? user.candidateProfile ?? {};
       const name = [first_name, last_name].filter(Boolean).join(" ") || user.vendorProfile?.company_name;
-      return [user.id, name || user.email];
+      return [user.id, name || user.email || "Unnamed Candidate"];
     }),
   );
 };

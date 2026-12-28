@@ -22,6 +22,32 @@ const JOB_AND_CAREER = ["job.description", "candidate.career"];
 export const STARTERS: Starter[] = [
   {
     kind: "agent",
+    name: "Client News",
+    purpose: "Find the latest news about a client, for What's New on its page",
+    module: "client",
+    title: "",
+    content: {
+      area: "clients",
+      type: "data-processor",
+      permission: "clients.manage",
+      description: "Searches the web for news about a client, and shows it under What's New.",
+      instructions:
+        "Collect the news about {{client.name}} ({{client.website}}) from the past 3 months. Take what matters to a recruiter: growth, hiring, layoffs, funding, new offices and changes in management. Leave out advertisements. Put the latest news first.",
+      search_web: true,
+      shown_in: "whats_new",
+      answers: [
+        {
+          key: "news",
+          label: "News",
+          type: "table",
+          columns: ["Date", "Headline", "Summary", "Link"],
+          hint: "Up to 8 rows. The date like 5 Dec 2026, the summary in one line, the link to the article",
+        },
+      ],
+    },
+  },
+  {
+    kind: "agent",
     name: "Job Description Generator",
     purpose: "Write a complete job description from the details of a job",
     module: "job",

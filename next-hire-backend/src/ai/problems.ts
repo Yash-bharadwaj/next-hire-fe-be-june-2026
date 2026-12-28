@@ -48,6 +48,11 @@ export const AI_PROBLEMS: Record<AiProblem, Explanation> = {
     advice: `${ASK_MANAGER} can enter it, or choose another model.`,
     status: 409,
   },
+  no_search: {
+    title: "Your company's AI key can't search the web",
+    advice: `Google allows that only with billing turned on for the key. ${ASK_MANAGER} can do that, or add a key of another provider.`,
+    status: 409,
+  },
   limit: {
     title: "The AI limit of your company is reached",
     advice: `${ASK_MANAGER} can raise it.`,

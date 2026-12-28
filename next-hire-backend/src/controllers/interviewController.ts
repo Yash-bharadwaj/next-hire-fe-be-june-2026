@@ -244,6 +244,7 @@ export const getInterviewById = asyncHandler(async (req: AuthRequest, res: Respo
               "salary_min",
               "salary_max",
               "salary_currency",
+              "salary_period",
               "bill_rate_min",
               "bill_rate_max",
               "created_by",

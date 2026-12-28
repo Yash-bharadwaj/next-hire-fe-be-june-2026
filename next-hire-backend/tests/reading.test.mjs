@@ -74,6 +74,36 @@ test("a job text becomes a draft with exactly what was read", async () => {
   assert.deepEqual([job.country, job.status], ["India", "draft"]);
 });
 
+test("at most five skills are primary, and the others stay in their order", async () => {
+  const required_skills = ["React", "Node.js", "TypeScript", "AWS", "SQL", "Docker", "Git"];
+  const job = await readJob({ ...JOB, required_skills, preferred_skills: ["Figma", "React"] });
+  assert.deepEqual(job.required_skills, ["React", "Node.js", "TypeScript", "AWS", "SQL"]);
+  assert.deepEqual(job.preferred_skills, ["Docker", "Git", "Figma"]);
+  assert.match(questions.at(-1), /never more than 5/);
+});
+
+test("the client's number is read, and a posting that is here already is told instead of added twice", async () => {
+  const json = { text: "We look for someone" };
+  says = () => ({ ...JOB, client_job_id: "NW-2041" });
+  const first = await get(recruiter, "/jobs/parse-text", { json });
+  assert.deepEqual([first.job.client_job_id, first.taken_number], ["NW-2041", undefined]);
+  const second = await get(recruiter, "/jobs/parse-text", { json });
+  assert.deepEqual([second.job.client_job_id, second.taken_number], [null, "NW-2041"]);
+});
+
+test("pay is named as the posting does, and is in the money of the country", async () => {
+  const period = async (fields) => (await readJob({ ...JOB, job_type: "full_time", ...fields })).salary_period;
+  assert.equal(await period({ salary_period: "month" }), "month");
+  assert.equal(await period({ salary_period: "year" }), "year");
+  assert.equal(await period({ salary_period: "week" }), "year");
+  // Without an amount it is as in a new job: by the month when it is full time.
+  assert.equal(await period({ salary_min: null, salary_max: null }), "month");
+  assert.equal(await period({ salary_min: null, salary_max: null, job_type: "contract" }), "year");
+
+  const money = async (country) => (await readJob({ ...JOB, country, salary_currency: null })).salary_currency;
+  assert.deepEqual([await money("IN"), await money("DE"), await money(null)], ["INR", "EUR", "USD"]);
+});
+
 test("the country can come as two letters or by its name", async () => {
   const countries = [];
   for (const country of ["de", "Germany", "TR", null]) countries.push((await readJob({ ...JOB, country })).country);
@@ -187,4 +217,74 @@ test("a resume is saved with all its parts, also when some of them are too long 
     ["Hanna", null, null],
   );
   assert.equal(hanna.experiences.length, 1);
+});
+
+test("a resume without an email address becomes a draft, until somebody adds the address", async () => {
+  const resume = (name, more) => () => ({
+    name,
+    skills: [],
+    education: [],
+    experience: [],
+    certifications: [],
+    ...more,
+  });
+  const read = (name) => call(recruiter, "/candidate-search/parse-resume", { form: upload(name) });
+  const drafts = async () =>
+    (await get(recruiter, "/candidate-search/search?stage=draft")).candidates.map(({ first_name }) => first_name);
+  const change = (id, json) => call(recruiter, `/candidate-search/${id}`, { method: "PUT", json });
+
+  says = resume("Ivo Rossi", { phone: "+39 312 345 6789", location: "Milan" });
+  const { status, body } = await read("ivo");
+  assert.equal(status, 201, body.message);
+  const { candidate: ivo } = body.data;
+  assert.deepEqual([ivo.first_name, ivo.last_name, ivo.user.email, ivo.location], ["Ivo", "Rossi", null, "Milan"]);
+  // Any number of them can be without one, and an address that no email can go to is none.
+  says = resume(null, { email: "jana (at) mail" });
+  const { candidate: jana } = await get(recruiter, "/candidate-search/parse-resume", { form: upload("jana") });
+  assert.deepEqual([jana.first_name, jana.last_name, jana.user.email], ["Unnamed", "Candidate", null]);
+  assert.deepEqual((await drafts()).toSorted(), ["Ivo", "Unnamed"]);
+  assert.equal((await get(recruiter, "/candidate-search/stats")).draftCount, 2);
+
+  // It works like any other candidate, apart from emails.
+  assert.equal((await get(recruiter, `/candidate-search/${ivo.id}`)).candidate.resumes.length, 1);
+  assert.equal((await get(recruiter, `/emails/receivers/${ivo.id}`)).receiver.has_email, false);
+  assert.equal((await change(ivo.id, { location: "Rome", email: null })).status, 200);
+
+  for (const [email, answer] of [
+    ["ivo at mail", 400],
+    ["greta.long@example.com", 409],
+    ["Ivo@Example.com", 200],
+    // The same again changes nothing, and another one isn't possible: he signs in with it now.
+    ["ivo@example.com", 200],
+    ["other@example.com", 400],
+  ])
+    assert.equal((await change(ivo.id, { email })).status, answer, email);
+  const { candidate: whole } = await get(recruiter, `/candidate-search/${ivo.id}`);
+  assert.deepEqual([whole.user.email, whole.location], ["ivo@example.com", "Rome"]);
+  assert.deepEqual(await drafts(), ["Unnamed"]);
+  says = resume("Ivo Rossi", { email: "ivo@example.com" });
+  assert.equal((await read("ivo")).status, 409);
+});
+
+test("the list shows the latest work of each candidate first", async () => {
+  for (const [name, first, last] of [
+    ["olga", "Cook", "Chef"],
+    ["piet", "Clerk", "Buyer"],
+  ]) {
+    says = () => ({
+      name: `${name} Listed`,
+      email: `${name}@example.com`,
+      skills: [],
+      education: [],
+      certifications: [],
+      experience: [
+        { employer: "Now", title: last, start_date: "2021-04", is_current: true },
+        { employer: "Then", title: first, start_date: "2016", end_date: "2021" },
+      ],
+    });
+    await get(recruiter, "/candidate-search/parse-resume", { form: upload(name) });
+  }
+  const { candidates } = await get(recruiter, "/candidate-search/search?search=Listed");
+  const titles = candidates.map(({ experiences }) => experiences.map(({ job_title }) => job_title).join());
+  assert.deepEqual(titles.toSorted(), ["Buyer,Clerk", "Chef,Cook"]);
 });

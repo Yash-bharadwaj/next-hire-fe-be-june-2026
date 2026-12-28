@@ -65,7 +65,7 @@ describe("TagSelect", () => {
     { label: "Web", options: ["JavaScript", "HTML"] },
     { label: "Languages", options: ["Java", "Python"] },
   ];
-  const Skills = () => {
+  const Skills = ({ limit }: { limit?: { most: number; advice: string } }) => {
     const [skills, setSkills] = useState<string[]>([]);
     return (
       <TagSelect
@@ -74,6 +74,9 @@ describe("TagSelect", () => {
         groups={GROUPS}
         placeholder="Choose skills"
         searchPlaceholder="Search"
+        noun="skill"
+        suggestions={["HTML", "SQL"]}
+        limit={limit}
       />
     );
   };
@@ -93,6 +96,31 @@ describe("TagSelect", () => {
     await userEvent.click(screen.getByRole("option", { name: "Welding" }));
     await userEvent.click(screen.getByRole("option", { name: "HTML" }));
     expect(chosen()).toEqual(["Remove Java", "Remove Python"]);
+  });
+
+  it("says that more can be added, and offers what most people need", async () => {
+    render(<Skills />);
+    expect(screen.getByRole("combobox").textContent).toBe("Choose skills");
+    await userEvent.click(screen.getByRole("button", { name: "SQL" }));
+    expect(chosen()).toEqual(["Remove SQL"]);
+    expect(screen.queryByRole("button", { name: "SQL" })).toBeNull();
+    expect(screen.getByRole("combobox").textContent).toBe("Add another skill");
+  });
+
+  it("takes no more than the limit, and says what to do", async () => {
+    render(<Skills limit={{ most: 2, advice: "Take one out first" }} />);
+    await userEvent.click(screen.getByRole("combobox"));
+    await userEvent.keyboard("Welding, Python, Java{Enter}");
+    expect(chosen()).toEqual(["Remove Welding", "Remove Python"]);
+    expect(screen.getByRole("status").textContent).toBe("Take one out first");
+    expect(screen.getByRole("option", { name: "HTML" }).ariaDisabled).toBe("true");
+    await userEvent.keyboard("More{Enter}");
+    expect(chosen()).toHaveLength(2);
+    // Taking one out makes room again.
+    await userEvent.clear(screen.getByPlaceholderText("Search"));
+    await userEvent.click(screen.getByRole("option", { name: "Python" }));
+    await userEvent.click(screen.getByRole("option", { name: "HTML" }));
+    expect(chosen()).toEqual(["Remove Welding", "Remove HTML"]);
   });
 });
 

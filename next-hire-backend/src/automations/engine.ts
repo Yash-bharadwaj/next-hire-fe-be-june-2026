@@ -2,6 +2,7 @@ import { literal, Op, type ModelStatic, type Transaction } from "sequelize";
 import { acrossCompanies } from "../config/company";
 import { currentDatabase, DATABASES, inDatabase, perDatabase } from "../config/database";
 import {
+  AgentReport,
   Automation,
   AutomationCounter,
   AutomationEvent,
@@ -435,6 +436,7 @@ const removeOld = async () => {
   await AutomationEvent.destroy({ where: { ...old, id: { [Op.notIn]: inUse } } });
   await IncomingMessage.destroy({ where: old });
   await Notification.destroy({ where: old });
+  await AgentReport.destroy({ where: old });
   await removeOldUsage();
 };
 

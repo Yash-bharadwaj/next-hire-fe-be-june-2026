@@ -11,6 +11,7 @@ export type AiProblem =
   | "no_credit"
   | "no_model"
   | "no_price"
+  | "no_search" // the key or the model can't look things up on the web
   | "limit"
   | "busy"
   | "unreachable"
@@ -72,6 +73,8 @@ export interface Tokens {
   written: number;
   /** All that came out, with what the model thought. */
   output: number;
+  /** How often it searched the web, which costs extra each time. */
+  searches?: number;
   /** What it charged, in dollars, from a provider that says so. */
   cost?: number;
 }
@@ -88,6 +91,25 @@ export interface Answer {
   /** The model that answered, in the words of the provider. */
   model: string;
   text: string;
+  tokens: Tokens | null;
+}
+
+/** A page on the web that something was read on. */
+export interface WebPage {
+  title: string;
+  url: string;
+  /** Whose page it is, such as "reuters.com". */
+  site: string;
+}
+
+/** What a model found on the web. */
+export interface Found {
+  model: string;
+  /** Its notes. A number such as [2] says on which page something stands: the second of `pages`. */
+  text: string;
+  pages: WebPage[];
+  /** What the search service wants shown beside its results, as a small page. Only Google has one. */
+  suggestions?: string;
   tokens: Tokens | null;
 }
 
@@ -135,6 +157,10 @@ export interface Provider {
   /** What does the work until someone chooses. The first one that the key can use. */
   usual: Record<ModelKind, readonly string[]>;
   answer: (asking: Asking, question: Question, longest: number) => Promise<Answer>;
+  /** Lets a model search the web, and write down what it found. It can't answer in a given shape at the same time. */
+  lookUp: (asking: Asking, question: Pick<Question, "rules" | "text">, longest: number) => Promise<Found>;
+  /** What one search costs, in dollars, on top of the tokens. */
+  searchPrice: number;
   /** Only at those that have models for it. */
   embed?: (asking: Asking, texts: string[], isQuestion: boolean) => Promise<Embedded>;
   /** The models that this key can use. Fails when the key is refused. */

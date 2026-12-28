@@ -3,7 +3,7 @@ import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { companyColumn } from "./ownership";
 import { User } from "./User";
-import { currencyColumn, decimalColumn, jsonArrayColumn, phoneColumn, skillsColumn } from "../utils/sequelizeFields";
+import { currencyColumn, decimalColumn, jsonArrayColumn, phoneColumn, wordsColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
 import type { CandidateSkill } from "./CandidateSkill";
 import type { Experience } from "./Experience";
@@ -163,7 +163,7 @@ Candidate.init(
         isUrl: true,
       },
     },
-    skills: skillsColumn("skills", { unsafeParse: true }),
+    skills: wordsColumn("skills", { unsafeParse: true }),
     availability_status: {
       type: DataTypes.ENUM("available", "not_available", "interviewing"),
       allowNull: false,

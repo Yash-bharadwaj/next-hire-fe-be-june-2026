@@ -17,6 +17,8 @@ export interface User {
   last_login_at?: string | null;
   /** The name of their role in the team. */
   team_role?: string | null;
+  /** The country of their company, in which most of its jobs are. */
+  company_country?: string | null;
   /** The rules that let this person in, for menus, pages and buttons. */
   may?: string[];
   /** They are looking at the demo data. */

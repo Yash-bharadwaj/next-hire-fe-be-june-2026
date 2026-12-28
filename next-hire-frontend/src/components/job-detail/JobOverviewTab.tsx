@@ -13,7 +13,8 @@ import { toast } from "sonner";
 import { ExpandableText } from "@/components/ExpandableText";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCompactRange, formatDay, formatDateTime, formatPay } from "@/lib/format";
+import { hasEstimate, PayEstimate } from "@/components/jobs/PayEstimate";
+import { formatDay, formatPay } from "@/lib/format";
 import { recruiterService, type Job } from "@/services/recruiterService";
 import type { JobView } from "./jobView";
 import { useAccess } from "@/hooks/useAccess";
@@ -114,6 +115,11 @@ export const JobOverviewTab = ({ job, view, hiredCount, onChanged }: JobOverview
             <Fact label="Experience">{view.experience}</Fact>
             <Fact label={job.job_type === "contract" ? "Bill Rate Range" : "Salary Range"}>{formatPay(job)}</Fact>
             <Fact label="Education">{job.education_requirements}</Fact>
+            <Fact label="Client Job ID">{job.client_job_id}</Fact>
+            <Fact label="Tax Terms">{job.tax_terms}</Fact>
+            <Fact label="Payment Terms">{job.payment_terms}</Fact>
+            <Fact label="Spoken Languages">{job.spoken_languages}</Fact>
+            <Fact label="Required Documents">{job.documents_required?.join(", ")}</Fact>
             <Fact label="Openings">{job.positions_available}</Fact>
             <Fact label="Application Deadline">{job.application_deadline && formatDay(job.application_deadline)}</Fact>
             <Fact label="Start Date">{job.start_date && formatDay(job.start_date)}</Fact>
@@ -155,30 +161,15 @@ export const JobOverviewTab = ({ job, view, hiredCount, onChanged }: JobOverview
               </CardTitle>
               <Button size="sm" variant="outline" onClick={handleReestimatePayRate} loading={reestimatingPayRate}>
                 <Sparkles />
-                Re-estimate
+                {hasEstimate(job) ? "Estimate Again" : "Estimate Pay Rate"}
               </Button>
             </div>
           </CardHeader>
           <CardContent>
-            {job.ai_estimated_pay_min != null && job.ai_estimated_pay_max != null ? (
-              <div className="space-y-2">
-                <p className="text-xl font-semibold text-indigo-700">
-                  {formatCompactRange(job.ai_estimated_pay_min, job.ai_estimated_pay_max, {
-                    suffix: job.ai_estimated_pay_basis === "hourly" ? "/hr" : "/yr",
-                    currency: job.ai_estimated_pay_currency || "USD",
-                  })}
-                </p>
-                {job.ai_estimated_pay_rationale && (
-                  <p className="text-sm text-muted-foreground">{job.ai_estimated_pay_rationale}</p>
-                )}
-                {job.ai_estimated_pay_at && (
-                  <p className="text-xs text-muted-foreground">Estimated {formatDateTime(job.ai_estimated_pay_at)}</p>
-                )}
-              </div>
+            {hasEstimate(job) ? (
+              <PayEstimate job={job} />
             ) : (
-              <p className="text-sm text-muted-foreground">
-                No AI estimate yet. New jobs get one automatically - click "Re-estimate" to generate one now.
-              </p>
+              <p className="text-sm text-muted-foreground">No estimate yet.</p>
             )}
           </CardContent>
         </Card>

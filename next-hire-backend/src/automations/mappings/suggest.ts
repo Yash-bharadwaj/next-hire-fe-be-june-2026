@@ -109,6 +109,14 @@ const ALIASES: Partial<Record<ModuleKey, Record<string, string[]>>> = {
       "max pay",
     ],
     salary_currency: ["currency", "pay currency", "currency code"],
+    client_job_id: [
+      "client job id",
+      "requisition id",
+      "requisition number",
+      "job requisition id",
+      "req id",
+      "req number",
+    ],
     salary_period: ["unit text", "pay period", "pay frequency", "salary unit", "pay unit", "rate type", "salary type"],
     positions_available: [
       "openings",

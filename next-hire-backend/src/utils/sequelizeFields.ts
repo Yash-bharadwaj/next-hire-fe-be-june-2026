@@ -41,23 +41,23 @@ export const jsonArrayColumn = (columnName: string, options: JsonArrayColumnOpti
   };
 };
 
-/** Each skill once, whatever its capital letters, and nothing that isn't one. */
-const cleanSkills = (given: unknown): string[] => {
-  const skills = new Map<string, string>();
+/** Each word once, whatever its capital letters, and nothing that isn't one. */
+const cleanWords = (given: unknown): string[] => {
+  const words = new Map<string, string>();
   for (const one of Array.isArray(given) ? given : []) {
-    const skill = typeof one === "string" ? one.trim() : "";
-    if (skill && !skills.has(skill.toLowerCase())) skills.set(skill.toLowerCase(), skill);
+    const word = typeof one === "string" ? one.trim() : "";
+    if (word && !words.has(word.toLowerCase())) words.set(word.toLowerCase(), word);
   }
-  return [...skills.values()];
+  return [...words.values()];
 };
 
-/** A list of skills, kept clean whichever way it comes in. */
-export const skillsColumn = (columnName: string, options: JsonArrayColumnOptions = {}) => {
+/** A list of words, such as skills or documents, kept clean whichever way it comes in. */
+export const wordsColumn = (columnName: string, options: JsonArrayColumnOptions = {}) => {
   const column = jsonArrayColumn(columnName, options);
   return {
     ...column,
     set(this: Model, value: unknown[]) {
-      column.set.call(this, cleanSkills(value));
+      column.set.call(this, cleanWords(value));
     },
   };
 };

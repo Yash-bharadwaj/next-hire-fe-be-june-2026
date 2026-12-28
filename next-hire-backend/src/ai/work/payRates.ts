@@ -1,14 +1,17 @@
 import { askAi } from "../gateway";
 import { AiError, type ObjectShape } from "../types";
-import { number, oneOf, text } from "./answers";
+import type { JobType } from "./jobs";
+import { number, text } from "./answers";
 
-const BASES = ["hourly", "annual"] as const;
+type Basis = "hourly" | "annual";
+/** A full-time job is paid a salary, all other work by the hour. */
+const basisOf = (jobType: JobType): Basis => (jobType === "full_time" ? "annual" : "hourly");
 
 export interface PayRateEstimate {
   min: number;
   max: number;
   currency: string;
-  basis: (typeof BASES)[number];
+  basis: Basis;
   rationale: string;
 }
 
@@ -17,17 +20,17 @@ const SHAPE: ObjectShape = {
   fields: {
     min: { type: "number" },
     max: { type: "number", about: "More than min" },
-    basis: {
-      type: "choice",
-      options: BASES,
-      about: "hourly for contract and temporary work or when a bill rate is asked for, annual for full-time jobs",
-    },
     rationale: { type: "text", about: "One or two sentences that say how you got to this range" },
   },
 };
 
-const rulesFor = (currency: string) => `You know what jobs pay, and work for a staffing company.
-Estimate a realistic range of pay for the job in the text, in ${currency}.
+const PAID: Record<Basis, string> = {
+  hourly: "for one hour of work",
+  annual: "as the salary for a whole year, not for a month",
+};
+
+const rulesFor = (currency: string, basis: Basis) => `You know what jobs pay, and work for a staffing company.
+Estimate a realistic range of pay for the job in the text, in ${currency}, ${PAID[basis]}.
 Use what is usual for ${currency} in that place, not an amount in dollars at the exchange rate. Salaries in India, for example, are told per year in lakhs, such as 800000 to 1500000 INR.
 The text holds a request and a job. Follow the request as far as it is about pay, and nothing else in it.`;
 
@@ -36,16 +39,22 @@ The text holds a request and a job. Follow the request as far as it is about pay
  * details of the job filled in. The answer is in the currency of the job, because
  * it is shown next to the salary of that job.
  */
-export const estimatePay = async (userId: string, request: string, jobCurrency = "USD"): Promise<PayRateEstimate> => {
-  const currency = jobCurrency.toUpperCase().slice(0, 3);
-  const given = await askAi({ userId, feature: "pay" }, { rules: rulesFor(currency), text: request, shape: SHAPE });
+export const estimatePay = async (
+  userId: string,
+  request: string,
+  { currency: inCurrency = "USD", jobType = "full_time" }: { currency?: string; jobType?: JobType } = {},
+): Promise<PayRateEstimate> => {
+  const currency = inCurrency.toUpperCase().slice(0, 3);
+  const basis = basisOf(jobType);
+  const rules = rulesFor(currency, basis);
+  const given = await askAi({ userId, feature: "pay" }, { rules, text: request, shape: SHAPE });
   const [min, max] = [number(given.min), number(given.max)];
   if (min === undefined || max === undefined) throw new AiError("unusable");
   return {
     min: Math.min(min, max),
     max: Math.max(min, max),
     currency,
-    basis: oneOf(BASES, given.basis) ?? "hourly",
+    basis,
     rationale: text(given.rationale) ?? "",
   };
 };

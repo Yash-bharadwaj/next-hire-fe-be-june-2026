@@ -292,6 +292,7 @@ export const getMySubmissions = asyncHandler(async (req: AuthenticatedRequest, r
           "salary_min",
           "salary_max",
           "salary_currency",
+          "salary_period",
         ],
       },
     ],

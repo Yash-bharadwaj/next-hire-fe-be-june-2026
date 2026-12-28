@@ -33,7 +33,7 @@ import { jobService } from "@/services/jobService";
 import { submissionService } from "@/services/submissionService";
 import { toast } from "sonner";
 import { DetailSkeleton } from "@/components/Skeletons";
-import { toDayValue, formatDate, formatSalaryRange, formatExperienceRange } from "@/lib/format";
+import { toDayValue, formatDate, formatSalary, formatExperienceRange } from "@/lib/format";
 
 export default function JobApplication() {
   const { id } = useParams<{ id: string }>();
@@ -197,7 +197,7 @@ export default function JobApplication() {
               {(job.salary_min || job.salary_max) && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Banknote className="size-4" />
-                  <span>{formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency)}</span>
+                  <span>{formatSalary(job)}</span>
                 </div>
               )}
 
@@ -260,7 +260,7 @@ export default function JobApplication() {
                   hint={
                     job.salary_min &&
                     job.salary_max &&
-                    `Salary range for this position: ${formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency)}`
+                    `Salary range for this position: ${formatSalary({ ...job, salary_period: "year" })}`
                   }
                 >
                   <Input

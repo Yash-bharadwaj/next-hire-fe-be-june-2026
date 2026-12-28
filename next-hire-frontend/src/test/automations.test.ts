@@ -38,6 +38,8 @@ import type {
 import type { AgentAnswer, Template, TemplateInput } from "@/services/templateService";
 
 const catalogue: Catalogue = {
+  web_modules: ["client", "job"],
+  report_places: [{ key: "whats_new", module: "client", label: "What's New" }],
   modules: [
     {
       key: "job",

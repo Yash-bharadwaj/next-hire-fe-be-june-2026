@@ -27,7 +27,7 @@ export const liveAccounts: Migration = {
         order: [["created_at", "ASC"]],
       });
       // An earlier start can have stopped in the middle.
-      const real = accounts.filter((user) => usesAccount(user) && hasMailbox(user.email) && !known.has(user.id));
+      const real = accounts.filter((user) => usesAccount(user) && hasMailbox(user.email!) && !known.has(user.id));
       for (const { id } of real) await copyAccount(id, "live");
       logger.info(`Live accounts: ${real.length} of ${accounts.length} came from the first database`);
     });

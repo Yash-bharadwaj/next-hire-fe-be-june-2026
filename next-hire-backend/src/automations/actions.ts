@@ -13,7 +13,7 @@ import { emailCandidate, emailsPerDay, STOP_TEXT, withStopLink } from "../servic
 import { canSendEmail, deliverEmail, type EmailOptions, type EmailProblem } from "../utils/email";
 import { valueAt } from "../utils/putAt";
 import { mayDo } from "./access";
-import { answersInWords, askAgent, mayRun, readFor } from "./agents";
+import { answersInWords, askAgent, mayRun, plainAnswer, readFor, withDetails } from "./agents";
 import { MODULES, type ModuleKey } from "./catalogue";
 import { findChangeable } from "./changeable";
 import { noteResult, noteTest } from "./connectionHealth";
@@ -493,7 +493,7 @@ const startAgent = async (action: AgentAction, work: Work): Promise<Done | PutOf
   // Empty in a ready-made automation, until someone chooses one.
   const agent = action.agent_id ? await findTemplate(action.agent_id, owner, "agent") : null;
   if (!agent) return notDone("no_template");
-  const content = agent.content as AgentContent;
+  const content = withDetails(agent.content as AgentContent, module, run.context);
   const known = step.request && "agent" in step.request ? step.request.agent : undefined;
   if (!(await mayRun(content, owner, run.context))) return notDone("no_permission");
   const before = automation.actions.slice(0, step.position).flatMap(keptBy);
@@ -506,7 +506,7 @@ const startAgent = async (action: AgentAction, work: Work): Promise<Done | PutOf
   const attempt = { at: new Date(start).toISOString(), ms: Date.now() - start, ai: reply.ai };
   if ("problem" in reply) return { attempt: { ...attempt, problem: { code: reply.problem } }, request };
   const answers = answersInWords(content.answers, reply.values);
-  const answer = Object.fromEntries(action.keep.map(({ key, path }) => [key, reply.values[path] ?? null]));
+  const answer = Object.fromEntries(action.keep.map(({ key, path }) => [key, plainAnswer(reply.values[path])]));
   return { attempt, request: { agent: { ...request.agent, answers } }, answer };
 };
 

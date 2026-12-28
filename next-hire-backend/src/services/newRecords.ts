@@ -1,10 +1,12 @@
 import bcrypt from "bcrypt";
 import crypto from "crypto";
 import type { CreationAttributes, Transaction } from "sequelize";
-import { createError } from "../middleware/errorHandler";
+import { createFieldError } from "../utils/appError";
+import { readEmailAddress } from "../utils/emailAddress";
 import { Candidate, Job, sequelize, User } from "../models";
 import { DEFAULT_COUNTRY } from "../utils/country";
 import { followClient } from "./jobClient";
+import { assertFreeClientNumber, usualPeriod } from "./jobTerms";
 
 /**
  * The one way in which a recruiter's new jobs and candidates are made, from a
@@ -31,6 +33,11 @@ const JOB_DETAILS = [
   "start_date",
   "end_date",
   "application_deadline",
+  "client_job_id",
+  "tax_terms",
+  "payment_terms",
+  "spoken_languages",
+  "documents_required",
 ] as const;
 
 export const createJobFor = async (
@@ -41,6 +48,7 @@ export const createJobFor = async (
   const given = input as Partial<CreationAttributes<Job>>;
   const details = Object.fromEntries(JOB_DETAILS.map((name) => [name, given[name]])) as typeof given;
   Object.assign(details, await followClient(given, {}, transaction));
+  await assertFreeClientNumber(given.client_job_id, { transaction });
 
   return Job.create(
     {
@@ -50,6 +58,8 @@ export const createJobFor = async (
       // Null: it isn't known, and the usual one could be wrong.
       country: input.country === null ? null : given.country || DEFAULT_COUNTRY,
       salary_currency: given.salary_currency || "USD",
+      salary_period: given.salary_period || usualPeriod(given),
+      expenses_paid: given.expenses_paid === true,
       required_skills: given.required_skills || [],
       preferred_skills: given.preferred_skills || [],
       work_schedule: given.work_schedule || undefined,
@@ -91,6 +101,31 @@ const CANDIDATE_DETAILS = [
 export const KNOWN_ELSEWHERE =
   "Someone with this email address already has an account. They appear in your list as soon as they apply to one of your jobs";
 
+/** Refuses an address that somebody has already. */
+export const assertNewAddress = async (email: string, transaction?: Transaction) => {
+  const known = await User.findOne({ where: { email }, attributes: ["id", "role"], transaction });
+  if (!known) return;
+  const isElsewhere =
+    known.role === "candidate" && !(await Candidate.count({ where: { user_id: known.id }, transaction }));
+  throw createFieldError("email", isElsewhere ? KNOWN_ELSEWHERE : "A user with this email already exists", 409);
+};
+
+/**
+ * A draft of a candidate gets the address that their resume didn't have. One that
+ * is there stays, because the person signs in with it.
+ */
+export const giveAddress = async (candidate: Candidate, given: unknown, transaction?: Transaction) => {
+  if (typeof given !== "string" || !given.trim()) return;
+  const email = readEmailAddress(given);
+  if (!email) throw createFieldError("email", "Enter a valid email address");
+  const user = await User.findByPk(candidate.user_id, { transaction, rejectOnEmpty: true });
+  if (user.email === email) return;
+  if (user.email)
+    throw createFieldError("email", "This email address can't be changed: the candidate signs in with it");
+  await assertNewAddress(email, transaction);
+  await user.update({ email }, { transaction });
+};
+
 /**
  * A candidate with an account. It is active at once, so that they appear in
  * search results without going through OTP verification.
@@ -102,12 +137,7 @@ export const createCandidateFor = async (
 ): Promise<Candidate> => {
   const given = input as Partial<CreationAttributes<Candidate>>;
   const email = String(input.email).toLowerCase();
-  const known = await User.findOne({ where: { email }, attributes: ["id", "role"], transaction: outer });
-  if (known) {
-    const isElsewhere =
-      known.role === "candidate" && !(await Candidate.count({ where: { user_id: known.id }, transaction: outer }));
-    throw createError(isElsewhere ? KNOWN_ELSEWHERE : "A user with this email already exists", 409);
-  }
+  await assertNewAddress(email, outer);
   const hashedPassword = password ?? (await unknownPassword());
 
   const create = async (transaction: Transaction) => {

@@ -6,7 +6,8 @@ import { sequelize } from "../config/database";
 
 export interface UserAttributes {
   id: string;
-  email: string;
+  /** Empty for a candidate whose address nobody knows yet. Everyone who signs in has one. */
+  email: string | null;
   password: string;
   role: "candidate" | "recruiter" | "vendor" | "admin";
   status: "active" | "inactive" | "suspended";
@@ -31,7 +32,7 @@ export type UserCreationAttributes = Optional<
 
 export class User extends Model<UserAttributes, UserCreationAttributes> implements UserAttributes {
   public id!: string;
-  public email!: string;
+  public email!: string | null;
   public password!: string;
   public role!: "candidate" | "recruiter" | "vendor" | "admin";
   public status!: "active" | "inactive" | "suspended";
@@ -64,7 +65,7 @@ User.init(
     },
     email: {
       type: DataTypes.STRING,
-      allowNull: false,
+      allowNull: true,
       unique: true,
       validate: {
         isEmail: true,

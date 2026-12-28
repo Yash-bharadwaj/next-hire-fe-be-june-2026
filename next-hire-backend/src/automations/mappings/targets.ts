@@ -3,6 +3,7 @@ import type { Model, Transaction } from "sequelize";
 import { editableFields } from "../../access/fields";
 import type { RuleName } from "../../access/rules";
 import { Candidate, User } from "../../models";
+import { assertFreeClientNumber, jobWithClientNumber } from "../../services/jobTerms";
 import { findCountry } from "../../services/locationService";
 import { createCandidateFor, createJobFor } from "../../services/newRecords";
 import { newCandidateRules, newJobRules } from "../../validation/newRecords";
@@ -34,8 +35,10 @@ export interface Target {
   update?: (record: Model, values: Record<string, unknown>, transaction: Transaction) => Promise<unknown>;
   /** Works out the values that depend on each other, before they are checked. */
   finish?: (values: Record<string, unknown>) => Promise<Record<string, unknown>>;
-  /** One of ours that has nothing to do with this mapping, but is the same person. */
-  findSame?: (values: Record<string, unknown>) => Promise<string | undefined>;
+  /** One of ours that has nothing to do with this mapping, but is the same person or job. It stays as it is. */
+  findSame?: (
+    values: Record<string, unknown>,
+  ) => Promise<{ id: string } | { problem: { label: string; text: string } } | undefined>;
 }
 
 type About = Partial<Omit<TargetField, "name">>;
@@ -54,13 +57,17 @@ const fieldsFor = (module: ModuleKey, about: Record<string, About>): TargetField
     };
   });
 
-/** The app keeps salaries per year. */
+/** The app keeps salaries per year, and remembers whether the job named them by the month. */
 const IN_A_YEAR: Record<string, number> = { year: 1, month: 12, week: 52, day: 260, hour: 2080 };
 
 const perYear = ({ salary_period, ...values }: Record<string, unknown>) => {
   const times = IN_A_YEAR[String(salary_period)] ?? 1;
   const salaries = ["salary_min", "salary_max"].filter((name) => typeof values[name] === "number");
-  return { ...values, ...Object.fromEntries(salaries.map((name) => [name, Number(values[name]) * times])) };
+  return {
+    ...values,
+    ...Object.fromEntries(salaries.map((name) => [name, Number(values[name]) * times])),
+    ...(salaries.length > 0 && { salary_period: salary_period === "month" ? "month" : "year" }),
+  };
 };
 
 /** "Pune, India" says in which country the job is, and so in which money it is most likely paid. */
@@ -98,6 +105,10 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
         hint: "Candidates and vendors see only this one. It can be the same field.",
       },
       company_name: { isRequired: true, longest: 255 },
+      client_job_id: {
+        longest: 100,
+        hint: "The client's own number for the job. A job that has it already stays as it is.",
+      },
       location: { isRequired: true, longest: 255 },
       job_type: { isRequired: true },
       status: { usual: "draft", hint: "Draft, when left empty, so that you can check it before others see it." },
@@ -118,7 +129,7 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
         type: "choice",
         options: Object.keys(IN_A_YEAR),
         usual: "year",
-        hint: "Salaries here are per year. Others are worked out, with 2,080 hours or 260 days in a year.",
+        hint: "Salaries are kept per year. Others are worked out, with 2,080 hours or 260 days in a year.",
       },
       positions_available: { usual: "1" },
       priority: { usual: "medium" },
@@ -133,7 +144,15 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
         { ...values, status: values.status ?? "draft", country: values.country ?? null },
         transaction,
       ),
-    update: (record, values, transaction) => record.update(editableFields("job", values), { transaction }),
+    findSame: async ({ client_job_id }) => {
+      const job = await jobWithClientNumber(client_job_id);
+      return job ? { id: job.id } : undefined;
+    },
+    update: async (record, values, transaction) => {
+      const except = record.get("id") as string;
+      if (values.client_job_id) await assertFreeClientNumber(values.client_job_id, { except, transaction });
+      return record.update(editableFields("job", values), { transaction });
+    },
   },
   candidate: {
     module: "candidate",
@@ -158,11 +177,13 @@ export const TARGETS: Partial<Record<ModuleKey, Target>> = {
     // Their profile is theirs, so a later file doesn't change it.
     create: createCandidateFor,
     findSame: async ({ email }) => {
+      if (!email) return undefined;
       const user = await User.findOne({ where: { email: String(email).toLowerCase() }, attributes: ["id"] });
       if (!user) return undefined;
       const candidate = await Candidate.findOne({ where: { user_id: user.id }, attributes: ["id"] });
       // Someone else's account, such as a colleague's or that of a candidate of another company, can't be taken.
-      return candidate?.id ?? "";
+      if (candidate) return { id: candidate.id };
+      return { problem: { label: "Email", text: "This address already belongs to somebody else's account" } };
     },
   },
 };

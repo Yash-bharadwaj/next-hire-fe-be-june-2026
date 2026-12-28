@@ -63,6 +63,7 @@ export interface Job {
   salary_min?: number;
   salary_max?: number;
   salary_currency: string;
+  salary_period?: "month" | "year";
   experience_min?: number;
   experience_max?: number;
   required_skills: string[];

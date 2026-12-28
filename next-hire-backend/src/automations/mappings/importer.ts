@@ -211,11 +211,10 @@ const planRows = async (template: AutomationTemplate, text: unknown, replacesEdi
         Object.entries(values).filter(([name]) => !kept.some((field) => field.name === name)),
       );
       row.status = row.changes.length ? "changed" : "same";
-    } else if (target.findSame && values.email) {
-      const same = await target.findSame(values);
-      if (same) Object.assign(row, { record_id: same, status: "same" });
-      else if (same === "")
-        problems.push({ label: "Email", text: "This address already belongs to somebody else's account" });
+    } else {
+      const same = await target.findSame?.(values);
+      if (same && "id" in same) Object.assign(row, { record_id: same.id, status: "same" });
+      else if (same) problems.push(same.problem);
     }
     if (problems.length) row.status = "problem";
   }

@@ -23,6 +23,15 @@ const numbersFor = (text) => {
 };
 
 const usage = { input: 1000, output: 200 };
+/** A question that lets the model search the web comes back with notes and the pages that they are from. */
+const FOUND = {
+  first: "Acme opens an office in Köln.",
+  second: "Acme hires 200 people.",
+  pages: [
+    { url: "https://news.example.com/acme-koeln", title: "Acme opens an office" },
+    { url: "https://paper.example.org/acme-hires", title: "Acme is hiring" },
+  ],
+};
 
 const google = {
   keyIn: ({ headers }) => headers["x-goog-api-key"],
@@ -67,6 +76,30 @@ const google = {
       };
     }
     const model = path.match(/models\/([^:]+):/)[1];
+    if (question.tools) {
+      const { first, second, pages } = FOUND;
+      const bytes = Buffer.byteLength(first);
+      return {
+        candidates: [
+          {
+            content: { parts: [{ text: "Hm", thought: true }, { text: `${first} ${second}` }] },
+            finishReason: "STOP",
+            groundingMetadata: {
+              webSearchQueries: ["acme news", "acme hiring"],
+              searchEntryPoint: { renderedContent: "<div>Search for more</div>" },
+              // Google gives the site as the title.
+              groundingChunks: pages.map(({ url }) => ({ web: { uri: url, title: new URL(url).hostname } })),
+              groundingSupports: [
+                { segment: { endIndex: bytes }, groundingChunkIndices: [0] },
+                { segment: { startIndex: bytes + 1, endIndex: bytes + 1 + second.length }, groundingChunkIndices: [1] },
+              ],
+            },
+          },
+        ],
+        usageMetadata: { promptTokenCount: usage.input, candidatesTokenCount: usage.output },
+        modelVersion: model,
+      };
+    }
     if (path.endsWith(":batchEmbedContents")) {
       return { embeddings: question.requests.map(({ content }) => ({ values: numbersFor(content.parts[0].text) })) };
     }
@@ -120,6 +153,25 @@ const openai = {
       return { data: names.map((id) => ({ id, ...(id === "gpt-5-old" && { shutdown_date: "2026-01-01" }) })) };
     }
     if (path.endsWith("/embeddings")) return embeddings(question);
+    if (question.tools) {
+      const cite = ({ url, title }) => [{ type: "url_citation", url, title }];
+      return {
+        model: question.model,
+        status: "completed",
+        output: [
+          { type: "web_search_call", action: { type: "search", query: "acme news" } },
+          { type: "web_search_call", action: { type: "open_page", url: FOUND.pages[0].url } },
+          {
+            type: "message",
+            content: [
+              { type: "output_text", text: FOUND.first, annotations: cite(FOUND.pages[0]) },
+              { type: "output_text", text: FOUND.second, annotations: cite(FOUND.pages[1]) },
+            ],
+          },
+        ],
+        usage: { input_tokens: usage.input, output_tokens: usage.output },
+      };
+    }
     const said = says({ model: question.model, rules: question.instructions, text: question.input });
     const isWhole = said !== "too long";
     const part =
@@ -151,6 +203,27 @@ const anthropic = {
   answer: (path, question, says) => {
     if (path.endsWith("/models")) {
       return { data: ["claude-haiku-5-5", "claude-opus-5-6"].map((id) => ({ id, display_name: `Name of ${id}` })) };
+    }
+    if (question.tools) {
+      const cite = ({ url, title }) => [{ type: "web_search_result_location", url, title, cited_text: "Acme" }];
+      return {
+        model: question.model,
+        stop_reason: "end_turn",
+        content: [
+          { type: "server_tool_use", name: "web_search", input: { query: "acme news" } },
+          {
+            type: "web_search_tool_result",
+            content: FOUND.pages.map((page) => ({ type: "web_search_result", ...page })),
+          },
+          { type: "text", text: FOUND.first, citations: cite(FOUND.pages[0]) },
+          { type: "text", text: ` ${FOUND.second}`, citations: cite(FOUND.pages[1]) },
+        ],
+        usage: {
+          input_tokens: usage.input,
+          output_tokens: usage.output,
+          server_tool_use: { web_search_requests: 3 },
+        },
+      };
     }
     const said = says({ model: question.model, rules: question.system, text: question.messages[0].content });
     return {
@@ -201,6 +274,19 @@ const openrouter = {
       };
     }
     if (path.endsWith("/embeddings")) return embeddings(question);
+    if (question.tools) {
+      const annotations = FOUND.pages.map((page) => ({ type: "url_citation", url_citation: page }));
+      return {
+        model: question.model,
+        choices: [{ finish_reason: "stop", message: { content: `${FOUND.first} ${FOUND.second}`, annotations } }],
+        usage: {
+          prompt_tokens: usage.input,
+          completion_tokens: usage.output,
+          cost: 0.0321,
+          server_tool_use_details: { web_search_requests: 2 },
+        },
+      };
+    }
     const [rules, text] = question.messages.map(({ content }) => content);
     const said = says({ model: question.model, rules, text });
     return {
@@ -217,10 +303,11 @@ const PROVIDERS = { google, openai, anthropic, openrouter };
  * `says` decides what the models answer: an object, or one of the words
  * "refuses" and "too long". It can be changed between tests, and `asked` keeps
  * every question with the provider and key that it came with. `ended` names
- * models that are no longer offered.
+ * models that are no longer offered, and `withoutPages` says how many searches
+ * of OpenAI's come back without their pages.
  */
 export const startAiStandIn = async () => {
-  const standIn = { asked: [], says: () => ({}), wait: 0, states: {}, ended: [] };
+  const standIn = { asked: [], says: () => ({}), wait: 0, states: {}, ended: [], withoutPages: 0 };
   const server = createServer((request, reply) => {
     let body = "";
     request.on("data", (part) => (body += part));
@@ -236,9 +323,18 @@ export const startAiStandIn = async () => {
       const wanted = standIn.states[key] ?? key;
       const state = Object.keys(refuse).find((one) => wanted.includes(one));
       // A key that is only empty or busy can still tell what it could use.
+      // A free key at Google answers questions, but not with a search of the web.
+      if (wanted.includes("free") && question?.tools) {
+        return send(429, { error: { code: 429, message: "You exceeded your quota", status: "RESOURCE_EXHAUSTED" } });
+      }
       if (!key || state === "refused" || (state && !isList)) return send(...refuse[key ? state : "refused"]);
       if (standIn.wait) await new Promise((resolve) => setTimeout(resolve, standIn.wait));
       const answered = answer(`/${rest.join("/")}`, question, standIn.says);
+      // Now and then a model leaves out where its notes are from.
+      if (question?.tools && standIn.withoutPages > 0) {
+        standIn.withoutPages -= 1;
+        answered.output?.forEach((part) => part.content?.forEach((one) => delete one.annotations));
+      }
       if (Array.isArray(answered.data) && isList)
         answered.data = answered.data.filter(({ id }) => !standIn.ended.includes(id));
       send(200, answered);

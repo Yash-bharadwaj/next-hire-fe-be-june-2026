@@ -144,6 +144,9 @@ export interface Catalogue {
   };
   /** What an AI agent can ask of its owner before it runs. */
   permissions: { key: string; module: string; label: string }[];
+  /** The records about which an AI agent can search the web, and where its answers can be shown. */
+  web_modules: string[];
+  report_places: { key: string; module: string; label: string }[];
   /** Longer texts that an AI agent can be allowed to read. */
   readings: { key: string; module: string; label: string }[];
   /** What data from outside can become, with the fields that it can fill. */

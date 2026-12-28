@@ -110,6 +110,7 @@ export const getVendorJobs = asyncHandler(async (req: AuthenticatedRequest, res:
       "salary_min",
       "salary_max",
       "salary_currency",
+      "salary_period",
       "experience_min",
       "experience_max",
       "required_skills",
@@ -247,6 +248,7 @@ export const getMySubmissions = asyncHandler(async (req: AuthenticatedRequest, r
           "salary_min",
           "salary_max",
           "salary_currency",
+          "salary_period",
         ],
       },
       {

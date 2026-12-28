@@ -1,7 +1,15 @@
 import { withoutTags } from "@/lib/tags";
-import { DESCRIPTION_LINES, LINE_KEYS, splitExternalDescription } from "@/lib/jobDescription";
+import { toShownSalary, toYearlySalary } from "@/lib/salary";
 import { z } from "zod";
-import type { CreateJobRequest, Job, JobPriority, JobStatus, JobType, WorkSchedule } from "@/services/recruiterService";
+import type {
+  CreateJobRequest,
+  Job,
+  JobPriority,
+  JobStatus,
+  JobType,
+  SalaryPeriod,
+  WorkSchedule,
+} from "@/services/recruiterService";
 
 const amount = z.string().refine((value) => !value || Number(value) >= 0, "Enter 0 or more");
 const wholeNumber = (least: number) =>
@@ -33,6 +41,7 @@ export const jobFormSchema = z
     city: z.string(),
     salaryMin: amount,
     salaryMax: amount,
+    salaryPeriod: z.enum(["month", "year"]),
     billRateMin: amount,
     billRateMax: amount,
     currency: z.string(),
@@ -41,15 +50,15 @@ export const jobFormSchema = z
     startDate: z.string(),
     endDate: z.string(),
     applicationDeadline: z.string(),
-    clientJobId: z.string(),
+    clientJobId: z.string().trim().max(100, "Use at most 100 characters"),
     experienceMin: wholeNumber(0),
     experienceMax: wholeNumber(0),
     workSchedule: z.string(),
     education: z.string(),
     requiredSkills: z.array(z.string()),
     preferredSkills: z.array(z.string()),
-    spokenLanguages: z.string(),
-    documentsRequired: z.string(),
+    spokenLanguages: z.string().trim().max(255, "Use at most 255 characters"),
+    documentsRequired: z.array(z.string()),
     positions: wholeNumber(1),
     maxSubmissions: wholeNumber(1),
     taxTerms: z.string(),
@@ -97,6 +106,7 @@ export const EMPTY_JOB_FORM: JobForm = {
   city: "",
   salaryMin: "",
   salaryMax: "",
+  salaryPeriod: "year",
   billRateMin: "",
   billRateMax: "",
   currency: "USD",
@@ -113,7 +123,7 @@ export const EMPTY_JOB_FORM: JobForm = {
   requiredSkills: [],
   preferredSkills: [],
   spokenLanguages: "",
-  documentsRequired: "",
+  documentsRequired: [],
   positions: "1",
   maxSubmissions: "",
   taxTerms: "",
@@ -124,19 +134,11 @@ export const EMPTY_JOB_FORM: JobForm = {
   remoteWorkAllowed: false,
 };
 
-const joinExternalDescription = (form: JobForm) => {
-  const lines = LINE_KEYS.flatMap((key) => {
-    const value = key === "expensePaid" ? (form.expensePaid ? "Yes" : "No") : form[key].trim();
-    return value ? [`${DESCRIPTION_LINES[key]}: ${value}`] : [];
-  });
-  return [form.externalDescription.trim(), lines.join("\n")].filter(Boolean).join("\n\n");
-};
-
 const toText = (value: number | string | null | undefined) => (value === null || value === undefined ? "" : `${value}`);
 const toDay = (value?: string | null) => value?.slice(0, 10) ?? "";
 
 export const toJobForm = (job: Job): JobForm => {
-  const { text, lines } = splitExternalDescription(job.external_description ?? "");
+  const salaryPeriod = job.salary_period ?? "year";
   return {
     title: job.title,
     clientId: toText(job.business_partner_id),
@@ -151,30 +153,31 @@ export const toJobForm = (job: Job): JobForm => {
     country: toText(job.country),
     state: toText(job.state),
     city: toText(job.city),
-    salaryMin: toText(job.salary_min),
-    salaryMax: toText(job.salary_max),
+    salaryMin: toText(toShownSalary(job.salary_min, salaryPeriod)),
+    salaryMax: toText(toShownSalary(job.salary_max, salaryPeriod)),
+    salaryPeriod,
     billRateMin: toText(job.bill_rate_min),
     billRateMax: toText(job.bill_rate_max),
     currency: job.salary_currency || EMPTY_JOB_FORM.currency,
     description: job.description,
-    externalDescription: text,
+    externalDescription: toText(job.external_description),
     startDate: toDay(job.start_date),
     endDate: toDay(job.end_date),
     applicationDeadline: toDay(job.application_deadline),
-    clientJobId: lines.clientJobId ?? "",
+    clientJobId: toText(job.client_job_id),
     experienceMin: toText(job.experience_min),
     experienceMax: toText(job.experience_max),
     workSchedule: toText(job.work_schedule),
     education: toText(job.education_requirements),
     requiredSkills: job.required_skills ?? [],
     preferredSkills: withoutTags(job.preferred_skills ?? [], job.required_skills ?? []),
-    spokenLanguages: lines.spokenLanguages ?? "",
-    documentsRequired: lines.documentsRequired ?? "",
+    spokenLanguages: toText(job.spoken_languages),
+    documentsRequired: job.documents_required ?? [],
     positions: toText(job.positions_available) || "1",
     maxSubmissions: toText(job.max_submissions_allowed),
-    taxTerms: lines.taxTerms ?? "",
-    paymentTerms: lines.paymentTerms ?? "",
-    expensePaid: lines.expensePaid === "Yes",
+    taxTerms: toText(job.tax_terms),
+    paymentTerms: toText(job.payment_terms),
+    expensePaid: job.expenses_paid ?? false,
     vendorEligible: job.vendor_eligible,
     isConfidential: job.is_confidential,
     remoteWorkAllowed: job.remote_work_allowed,
@@ -186,10 +189,11 @@ const toNumber = (value: string) => (value.trim() ? Number(value) : null);
 /** Empty fields are sent as null, so that clearing one is saved too. */
 export const toJobRequest = (form: JobForm): CreateJobRequest => {
   const isContract = form.jobType === "contract";
+  const period: SalaryPeriod = form.salaryPeriod;
   return {
     title: form.title.trim(),
     description: form.description.trim(),
-    external_description: joinExternalDescription(form),
+    external_description: form.externalDescription.trim(),
     business_partner_id: form.clientId || undefined,
     client_contact_id: form.clientContactId || null,
     primary_recruiter_id: form.primaryRecruiterId || null,
@@ -201,8 +205,9 @@ export const toJobRequest = (form: JobForm): CreateJobRequest => {
     job_type: form.jobType as JobType,
     priority: form.priority as JobPriority,
     status: form.status as JobStatus,
-    salary_min: isContract ? null : toNumber(form.salaryMin),
-    salary_max: isContract ? null : toNumber(form.salaryMax),
+    salary_min: isContract ? null : toYearlySalary(toNumber(form.salaryMin), period),
+    salary_max: isContract ? null : toYearlySalary(toNumber(form.salaryMax), period),
+    salary_period: isContract ? "year" : period,
     bill_rate_min: isContract ? toNumber(form.billRateMin) : null,
     bill_rate_max: isContract ? toNumber(form.billRateMax) : null,
     salary_currency: form.currency,
@@ -220,5 +225,11 @@ export const toJobRequest = (form: JobForm): CreateJobRequest => {
     start_date: form.startDate || null,
     end_date: form.endDate || null,
     application_deadline: form.applicationDeadline || null,
+    client_job_id: form.clientJobId.trim() || null,
+    tax_terms: form.taxTerms || null,
+    payment_terms: form.paymentTerms || null,
+    expenses_paid: form.expensePaid,
+    spoken_languages: form.spokenLanguages.trim() || null,
+    documents_required: form.documentsRequired,
   };
 };

@@ -2,7 +2,8 @@ import { knownModel } from "../catalogue";
 import { toJsonSchema } from "../shape";
 import { AiError, type OfferedModel, type Price, type Provider } from "../types";
 import { embedLikeOpenAi, readRefusal, tokensOf } from "./openaiStyle";
-import { addressOf, listOf, objectOf, request, textOf } from "./request";
+import { addressOf, countOf, listOf, objectOf, request, textOf } from "./request";
+import { createPages, MOST_SEARCHES, readingSearch } from "./webPages";
 
 /*
  * OpenRouter passes questions on to the makers of many models, with one key for
@@ -14,6 +15,11 @@ const headers = (key: string) => ({ authorization: `Bearer ${key}` });
 
 /** Only to those who can answer in a given shape, and who don't learn from what they are sent. */
 const ROUTE = { provider: { require_parameters: true, data_collection: "deny" } };
+
+const readSearch = readingSearch(
+  readRefusal,
+  (error, status) => [400, 404].includes(status) && /web_search|tool/i.test(textOf(error.message)),
+);
 
 /** It gives prices for a single token, as texts. */
 const perMillion = (value: unknown): number | undefined => {
@@ -73,6 +79,45 @@ export const openrouter: Provider = {
     if (refusal || choice.finish_reason === "content_filter") throw new AiError("refused", { tokens });
     if (choice.finish_reason === "length") throw new AiError("cut_off", { tokens });
     return { model: textOf(reply.model) || model, text: textOf(content), tokens };
+  },
+
+  // From https://openrouter.ai/docs/guides/features/server-tools/web-search, read on 28 December 2026. What it
+  // charges for a search is part of the cost that it tells. This is for setting money aside.
+  searchPrice: 0.01,
+  lookUp: async ({ key, model, signal }, { rules, text }, longest) => {
+    const reply = await request(address("chat/completions"), {
+      headers: headers(key),
+      signal,
+      read: readSearch,
+      body: {
+        model,
+        messages: [
+          { role: "system", content: rules },
+          { role: "user", content: text },
+        ],
+        max_tokens: longest,
+        tools: [{ type: "openrouter:web_search", parameters: { max_results: 6, max_uses: MOST_SEARCHES } }],
+        ...ROUTE,
+      },
+    });
+    const { server_tool_use: does, server_tool_use_details: details } = objectOf(reply.usage);
+    const used = tokensOf(reply.usage);
+    const searches = countOf(objectOf(details ?? does).web_search_requests);
+    const tokens = used && { ...used, searches };
+    const [choice] = listOf(reply.choices);
+    const { content, refusal, annotations } = objectOf(choice?.message);
+    if (!choice || choice.error || choice.finish_reason === "error") throw new AiError("busy", { tokens });
+    if (refusal || choice.finish_reason === "content_filter") throw new AiError("refused", { tokens });
+    if (choice.finish_reason === "length") throw new AiError("cut_off", { tokens });
+    const { pages, numberOf } = createPages();
+    const cited = listOf(annotations).map(({ url_citation: page }) => objectOf(page));
+    const numbers = new Set(cited.map(({ url, title }) => numberOf(textOf(url), textOf(title))));
+    return {
+      model: textOf(reply.model) || model,
+      text: `${textOf(content)}${[...numbers].join("")}`,
+      pages,
+      tokens,
+    };
   },
 
   embed: ({ key, model, signal }, texts) =>

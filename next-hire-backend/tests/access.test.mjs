@@ -162,7 +162,7 @@ test("a visitor gets what the public job pages show, and nothing about who is be
   const { id } = jobs.find(({ status }) => status === "active");
   const change = (json) => get(recruiter, `/recruiter/jobs/${id}`, { method: "PUT", json });
   const shown = `id job_id title external_description company_name location job_type remote_work_allowed salary_min
-    salary_max salary_currency experience_min experience_max required_skills status application_deadline deadline_passed created_at
+    salary_max salary_currency salary_period experience_min experience_max required_skills status application_deadline deadline_passed created_at
     positions_available creator`.split(/\s+/);
   const inList = async (who, path) => (await get(who, path)).jobs.find((job) => job.id === id);
   const { user: owner } = await get(recruiter, "/auth/me");
@@ -171,7 +171,10 @@ test("a visitor gets what the public job pages show, and nothing about who is be
   const listed = await inList(null, "/jobs?limit=100");
   assert.deepEqual(Object.keys(listed).toSorted(), [...shown, "submission_count"].toSorted());
   const { job } = await get(null, `/jobs/${id}/public`);
-  assert.deepEqual(Object.keys(job).toSorted(), [...shown, "preferred_skills", "education_requirements"].toSorted());
+  assert.deepEqual(
+    Object.keys(job).toSorted(),
+    [...shown, "preferred_skills", "education_requirements", "spoken_languages", "documents_required"].toSorted(),
+  );
   for (const { creator } of [listed, job]) {
     assert.deepEqual(Object.keys(creator), ["recruiterProfile"]);
     assert.deepEqual(Object.keys(creator.recruiterProfile).toSorted(), ["company_name", "first_name", "last_name"]);

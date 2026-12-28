@@ -1,4 +1,5 @@
 import { body } from "express-validator";
+import { SALARY_PERIODS } from "../services/jobTerms";
 import { currencyValidation, phoneValidation } from "../validators/phoneValidator";
 
 const isGiven = (value: unknown) => value !== undefined && value !== null && value !== "";
@@ -9,6 +10,34 @@ const assertInOrder = (least: unknown, most: unknown, what: string) => {
   }
   return true;
 };
+
+/** What a job is agreed on, for a new one and for an edit. */
+export const jobTermRules = [
+  body("salary_period").optional({ values: "null" }).isIn(SALARY_PERIODS).withMessage("Pay is per month or per year"),
+  body("client_job_id")
+    .optional({ values: "null" })
+    .isString()
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage("Client Job ID can have up to 100 characters"),
+  ...["tax_terms", "payment_terms"].map((name) =>
+    body(name).optional({ values: "null" }).isString().isLength({ max: 100 }).withMessage("Use at most 100 characters"),
+  ),
+  body("spoken_languages")
+    .optional({ values: "null" })
+    .isString()
+    .isLength({ max: 255 })
+    .withMessage("Spoken languages can have up to 255 characters"),
+  body("documents_required").optional({ values: "null" }).isArray({ max: 30 }).withMessage("Choose up to 30 documents"),
+  body("documents_required.*")
+    .isString()
+    .isLength({ max: 100 })
+    .withMessage("Each document can have up to 100 characters"),
+  body("expenses_paid")
+    .optional({ values: "null" })
+    .isBoolean({ strict: true })
+    .withMessage("Expenses paid is yes or no"),
+];
 
 /** What a new record needs, however it arrives: from a form, or from a file of another system. */
 export const newJobRules = [
@@ -76,6 +105,7 @@ export const newJobRules = [
     .optional({ values: "null" })
     .isBoolean()
     .withMessage("Remote work allowed must be boolean"),
+  ...jobTermRules,
 ];
 
 export const newCandidateRules = [

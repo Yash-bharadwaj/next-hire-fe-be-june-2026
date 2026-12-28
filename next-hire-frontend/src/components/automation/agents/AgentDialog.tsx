@@ -5,6 +5,7 @@ import { Banner } from "@/components/shared/Banner";
 import { Field } from "@/components/shared/Field";
 import { IconButton } from "@/components/shared/IconButton";
 import { OptionSelect } from "@/components/shared/OptionSelect";
+import { TagInput } from "@/components/shared/TagInput";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,13 +20,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { isAllowed } from "@/lib/access";
-import { modulePermissions, moduleReadings, templateUrls, toOptions } from "@/lib/automations";
+import { modulePermissions, moduleReadings, recordFields, templateUrls, toOptions } from "@/lib/automations";
 import { agentFormGap, readParameters, USUAL_MINUTES } from "@/lib/agents";
+import { instructionsGap } from "@/lib/templates";
 import type { Catalogue } from "@/services/automationService";
 import { templateService, type TemplateContent, type TemplateInput } from "@/services/templateService";
+import { AgentReach, hasReach } from "../AgentReach";
+import { DetailText } from "../DetailText";
 import { areaOf, savedAgent, type Agent } from "./agentLook";
 
 const EXAMPLE = '{"max_tokens": 1000}';
+const ANSWER_FORMS = [
+  { value: "text", label: "Text" },
+  { value: "table", label: "Table" },
+];
 
 interface AgentDialogProps {
   /** Left out for a new one. */
@@ -48,6 +56,8 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
   const { minutes_saved, hourly_cost: _cost, temperature: _temperature, ...others } = agent?.content.parameters ?? {};
   const [minutes, setMinutes] = useState(minutes_saved === undefined ? "" : String(minutes_saved));
   const [parameters, setParameters] = useState(Object.keys(others).length ? JSON.stringify(others) : "");
+  // How a new agent answers. More answers can be added later, under "Answers and Data".
+  const [columns, setColumns] = useState<string[]>();
   const [problem, setProblem] = useState<string>();
   const ownArea = agent && areaOf(catalogue, agent)?.key;
   // Automations rely on the record that an agent reads, so that one stays. A ready-made agent can help with
@@ -60,7 +70,10 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
   const change = (changes: TemplateContent) => setContent((known) => ({ ...known, ...changes }));
 
   const handleSubmit = async () => {
-    const gap = agentFormGap({ name, module, content, parameters, isNew: !agent });
+    const gap =
+      agentFormGap({ name, module, content, parameters, isNew: !agent }) ??
+      instructionsGap(catalogue, module, content.instructions) ??
+      (columns?.length === 0 ? "Give the table its columns" : undefined);
     setProblem(gap);
     if (gap) {
       return;
@@ -73,7 +86,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
       content: {
         // A new agent reads the longer texts too, and answers in one text.
         readings: moduleReadings(catalogue, module).map(({ key }) => key),
-        answers: [{ key: "answer", label: "Answer", type: "text" }],
+        answers: [{ key: "answer", label: "Answer", ...(columns ? { type: "table", columns } : { type: "text" }) }],
         ...content,
         parameters: { ...readParameters(parameters), ...(minutes.trim() && { minutes_saved: Number(minutes) }) },
       },
@@ -118,7 +131,10 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
         onChange={(next) => {
           const record = agent ? module : (areas.find(({ key }) => key === next)?.module ?? "");
           // Another record brings other permissions along.
-          change({ area: next, ...(record !== module && { permission: undefined }) });
+          change({
+            area: next,
+            ...(record !== module && { permission: undefined, search_web: undefined, shown_in: undefined }),
+          });
           setModule(record);
         }}
         options={toOptions(areas)}
@@ -189,15 +205,39 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
               />
             </Field>
           )}
-          <Field label="System Prompt">
-            <Textarea
-              value={content.instructions ?? ""}
-              onChange={({ target }) => change({ instructions: target.value })}
-              maxLength={5000}
-              placeholder="Enter the detailed system prompt for this AI agent..."
-              rows={agent ? 5 : 4}
-            />
-          </Field>
+          <DetailText
+            label="System Prompt"
+            value={content.instructions ?? ""}
+            onChange={(instructions) => change({ instructions })}
+            fields={recordFields(catalogue, module)}
+            maxLength={5000}
+            placeholder="Enter the detailed system prompt for this AI agent..."
+            rows={agent ? 5 : 4}
+            hint={
+              module
+                ? `"Insert a detail" puts a field of the context in the prompt. It is filled in each time the agent works.`
+                : "Select the context first, and you can insert its fields here."
+            }
+          />
+          {hasReach(catalogue, module) && (
+            <AgentReach module={module} content={content} catalogue={catalogue} onChange={change} />
+          )}
+          {!agent && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Answer">
+                <OptionSelect
+                  value={columns ? "table" : "text"}
+                  onChange={(form) => setColumns(form === "table" ? [] : undefined)}
+                  options={ANSWER_FORMS}
+                />
+              </Field>
+              {columns && (
+                <Field label="Columns" hint="Press Enter after each one, such as Date, Headline and Link.">
+                  <TagInput value={columns} onChange={setColumns} placeholder="Such as: Date" tone="blue" />
+                </Field>
+              )}
+            </div>
+          )}
           <Field label={agent ? "Parameters (JSON)" : "Parameters (Optional)"}>
             <Textarea
               value={parameters}

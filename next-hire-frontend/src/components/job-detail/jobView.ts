@@ -1,9 +1,9 @@
 import {
   formatCompactCurrency,
-  formatCompactRange,
   formatCurrency,
   formatPersonName,
   formatExperienceRange,
+  formatPay,
 } from "@/lib/format";
 
 import type { Job } from "@/services/recruiterService";
@@ -56,14 +56,7 @@ export const getJobView = (apiJob: Job) => {
         : null,
       apiJob.salary_currency,
     ),
-    salary:
-      apiJob.job_type === "contract"
-        ? apiJob.bill_rate_min || apiJob.bill_rate_max
-          ? `${formatCompactRange(apiJob.bill_rate_min, apiJob.bill_rate_max, { suffix: "/hr", currency: apiJob.salary_currency })}`
-          : null
-        : apiJob.salary_min || apiJob.salary_max
-          ? formatCompactRange(apiJob.salary_min, apiJob.salary_max, { currency: apiJob.salary_currency })
-          : null,
+    salary: formatPay(apiJob) || null,
     primarySkills: apiJob.required_skills || [],
     secondarySkills: apiJob.preferred_skills || [],
     state: apiJob.location || apiJob.city || apiJob.state || "Remote",

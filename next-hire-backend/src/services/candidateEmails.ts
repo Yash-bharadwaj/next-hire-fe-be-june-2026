@@ -168,7 +168,7 @@ End with a polite closing and the name of the recruiter, if you know it. Leave n
 
 /** The first version of an email, from a few words. `record` is what the AI may know, as `readFor` tells it. */
 export const writeEmail = async (userId: string, sender: string | undefined, wish: string, record: string) => {
-  const { subject, text } = await answerFields(
+  const { values } = await answerFields(
     { userId, feature: "emails" },
     {
       instructions: `${WRITER}\n\nRECRUITER: ${sender ?? "not known"}\nWISH: ${wish}`,
@@ -179,7 +179,7 @@ export const writeEmail = async (userId: string, sender: string | undefined, wis
     },
     record,
   );
-  return { subject: String(subject ?? ""), text: String(text ?? "") };
+  return { subject: String(values.subject ?? ""), text: String(values.text ?? "") };
 };
 
 /** Lets the AI write to a candidate. The recruiter reads it before it goes anywhere. */

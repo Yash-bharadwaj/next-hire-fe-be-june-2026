@@ -6,7 +6,7 @@ import { sequelize } from "../config/database";
 import { companyColumn } from "./ownership";
 import { statusChangedAt, trackStatusChanges } from "./statusChangedAt";
 import { User } from "./User";
-import { currencyColumn, decimalColumn, jsonArrayColumn, skillsColumn } from "../utils/sequelizeFields";
+import { currencyColumn, decimalColumn, jsonArrayColumn, wordsColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
 import type { StoredNote, StoredAttachment } from "../types/records";
 import { isPastDeadline } from "../utils/jobPermissions";
@@ -26,6 +26,8 @@ export interface JobAttributes {
   salary_min?: number;
   salary_max?: number;
   salary_currency: string;
+  /** How the job names its salary. The amounts themselves are always for a year, see services/jobTerms.ts. */
+  salary_period: "month" | "year";
   bill_rate_min?: number;
   bill_rate_max?: number;
   experience_min?: number;
@@ -56,6 +58,14 @@ export interface JobAttributes {
   start_date?: Date;
   end_date?: Date;
   application_deadline?: Date;
+  /** The client's own number for it, which only one job of a company has. */
+  client_job_id?: string | null;
+  tax_terms?: string | null;
+  payment_terms?: string | null;
+  expenses_paid: boolean;
+  spoken_languages?: string | null;
+  /** What a candidate has to hand in, such as "Resume". */
+  documents_required?: string[];
   deadline_passed?: boolean;
   created_by: string; // User ID of recruiter who created this job
   /** Whose job it is, and with it its submissions, interviews and placements. */
@@ -84,6 +94,8 @@ export type JobCreationAttributes = Optional<
   | "is_confidential"
   | "remote_work_allowed"
   | "salary_currency"
+  | "salary_period"
+  | "expenses_paid"
   | "created_at"
   | "updated_at"
 >;
@@ -103,6 +115,7 @@ export class Job extends Model<JobAttributes, JobCreationAttributes> implements 
   public salary_min?: number;
   public salary_max?: number;
   public salary_currency!: string;
+  public salary_period!: "month" | "year";
   public bill_rate_min?: number;
   public bill_rate_max?: number;
   public experience_min?: number;
@@ -127,6 +140,12 @@ export class Job extends Model<JobAttributes, JobCreationAttributes> implements 
   public start_date?: Date;
   public end_date?: Date;
   public application_deadline?: Date;
+  public client_job_id?: string | null;
+  public tax_terms?: string | null;
+  public payment_terms?: string | null;
+  public expenses_paid!: boolean;
+  public spoken_languages?: string | null;
+  public documents_required?: string[];
   /** Its last day to apply is over, so only recruiters still see it. */
   public readonly deadline_passed?: boolean;
   public created_by!: string;
@@ -213,6 +232,12 @@ Job.init(
     salary_min: decimalColumn("salary_min", 10, 2),
     salary_max: decimalColumn("salary_max", 10, 2),
     salary_currency: currencyColumn("salary_currency"),
+    salary_period: {
+      type: DataTypes.STRING(10),
+      allowNull: false,
+      defaultValue: "year",
+      validate: { isIn: [["month", "year"]] },
+    },
     bill_rate_min: decimalColumn("bill_rate_min", 10, 2),
     bill_rate_max: decimalColumn("bill_rate_max", 10, 2),
     experience_min: {
@@ -231,8 +256,8 @@ Job.init(
         max: 50,
       },
     },
-    required_skills: skillsColumn("required_skills", { allowNull: false }),
-    preferred_skills: skillsColumn("preferred_skills"),
+    required_skills: wordsColumn("required_skills", { allowNull: false }),
+    preferred_skills: wordsColumn("preferred_skills"),
     education_requirements: {
       type: DataTypes.STRING,
       allowNull: true,
@@ -314,6 +339,19 @@ Job.init(
       type: DataTypes.DATE,
       allowNull: true,
     },
+    client_job_id: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+      // Many jobs have none, but no two can have the same.
+      set(this: Job, value: unknown) {
+        this.setDataValue("client_job_id", (typeof value === "string" ? value.trim() || null : value) as string | null);
+      },
+    },
+    tax_terms: { type: DataTypes.STRING(100), allowNull: true },
+    payment_terms: { type: DataTypes.STRING(100), allowNull: true },
+    expenses_paid: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    spoken_languages: { type: DataTypes.STRING(255), allowNull: true },
+    documents_required: wordsColumn("documents_required"),
     deadline_passed: {
       type: new DataTypes.VIRTUAL(DataTypes.BOOLEAN, ["application_deadline"]),
       get(this: Job) {

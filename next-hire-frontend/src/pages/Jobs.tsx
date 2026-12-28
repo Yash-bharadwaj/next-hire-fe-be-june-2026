@@ -17,15 +17,6 @@ import { useCallback, useState, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DataGrid, type DataGridColumn } from "@/components/ui/data-grid";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -67,7 +58,8 @@ import { SoonMenuItem } from "@/components/SoonMenuItem";
 import { runBulk } from "@/lib/bulk";
 import { EmptyState, ErrorState } from "@/components/shared/States";
 import { useConfirm } from "@/hooks/use-confirm";
-import { RowsSkeleton, TableSkeleton } from "@/components/Skeletons";
+import { PayRateDialog } from "@/components/jobs/PayRateDialog";
+import { TableSkeleton } from "@/components/Skeletons";
 
 // Animated step messages shown while the AI parses a job description.
 // Purely presentational - the backend does this in one request, so
@@ -115,6 +107,7 @@ const JOB_STATUS_OPTIONS = [
 const toJobRow = (job: Job) => ({
   id: job.id,
   jobId: job.job_id,
+  clientJobId: job.client_job_id,
   title: job.title,
   company: job.company_name,
   location: job.location || [job.city, job.state, job.country].filter(Boolean).join(", "),
@@ -174,40 +167,7 @@ const Jobs = () => {
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [jobImport, setJobImport] = useState<keyof typeof JOB_IMPORTS | null>(null);
 
-  // AI pay rate estimation prompt (admin/recruiter-editable)
-  const [showPayRatePromptDialog, setShowPayRatePromptDialog] = useState(false);
-  const [payRatePrompt, setPayRatePrompt] = useState("");
-  const [defaultPayRatePrompt, setDefaultPayRatePrompt] = useState("");
-  const [loadingPayRatePrompt, setLoadingPayRatePrompt] = useState(false);
-  const [savingPayRatePrompt, setSavingPayRatePrompt] = useState(false);
-
-  const openPayRatePromptDialog = async () => {
-    setShowPayRatePromptDialog(true);
-    setLoadingPayRatePrompt(true);
-    try {
-      const res = await recruiterService.getPayRatePrompt();
-      setPayRatePrompt(res.data.prompt);
-      setDefaultPayRatePrompt(res.data.default);
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Couldn't load prompt"));
-    } finally {
-      setLoadingPayRatePrompt(false);
-    }
-  };
-
-  const handleSavePayRatePrompt = async () => {
-    if (!payRatePrompt.trim()) return;
-    setSavingPayRatePrompt(true);
-    try {
-      await recruiterService.updatePayRatePrompt(payRatePrompt.trim());
-      toast.success("AI pay rate prompt updated");
-      setShowPayRatePromptDialog(false);
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Couldn't save prompt"));
-    } finally {
-      setSavingPayRatePrompt(false);
-    }
-  };
+  const [showPayRate, setShowPayRate] = useState(false);
 
   const activeCardId =
     card.show === "quiet"
@@ -349,9 +309,10 @@ const Jobs = () => {
 
   const createDraftJob = async (request: () => ReturnType<typeof jobService.parseJobText>) => {
     try {
-      const { job } = (await request()).data;
+      const { job, taken_number } = (await request()).data;
       toast.success(`Created draft job "${job.title}". Review and publish when ready.`);
-      navigate(`/dashboard/jobs/${job.id}/edit`);
+      // The posting may have the number of a job that is here already. The form shows which one.
+      navigate(`/dashboard/jobs/${job.id}/edit`, { state: { taken_number } });
       return true;
     } catch (err) {
       toast.error(getErrorMessage(err, "Couldn't create the job"));
@@ -363,6 +324,7 @@ const Jobs = () => {
 
   const exportColumns: CsvColumn<JobRow>[] = [
     { header: "Job ID", accessor: (row) => row.jobId },
+    { header: "Client Job ID", accessor: (row) => row.clientJobId ?? "" },
     { header: "Title", accessor: (row) => row.title },
     { header: "Client", accessor: (row) => row.company },
     { header: "Location", accessor: (row) => row.location },
@@ -392,6 +354,15 @@ const Jobs = () => {
       width: 110,
       format: (row) => formatRecordNumber(row.jobId, row.id),
       link: jobPage,
+    },
+    {
+      field: "clientJobId",
+      hidden: true,
+      sortable: false,
+      filterable: false,
+      headerName: "Client Job ID",
+      width: 130,
+      format: (row) => row.clientJobId ?? "—",
     },
     {
       field: "title",
@@ -531,9 +502,9 @@ const Jobs = () => {
                 <SoonMenuItem icon={Users} label="Send to Vendors" />
                 <SoonMenuItem icon={Mail} label="Send Hotlist email" />
                 <SoonMenuItem icon={Bot} label="AI Recruiter" />
-                <DropdownMenuItem onClick={openPayRatePromptDialog}>
+                <DropdownMenuItem onClick={() => setShowPayRate(true)}>
                   <Sparkles />
-                  AI Pay Rate Prompt
+                  AI Pay Rate
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -651,51 +622,7 @@ const Jobs = () => {
         />
       )}
 
-      {/* The recruiter's own AI pay rate estimation prompt */}
-      <Dialog open={showPayRatePromptDialog} onOpenChange={setShowPayRatePromptDialog}>
-        <DialogContent size="lg">
-          <DialogHeader>
-            <DialogTitle>AI Pay Rate Estimation Prompt</DialogTitle>
-            <DialogDescription>
-              Your own prompt, which estimates a pay and bill rate range when you create a job. Other recruiters have
-              theirs.
-            </DialogDescription>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            These placeholders are filled in from the job: {"{{job_title}}"}, {"{{location}}"}, {"{{currency}}"},{" "}
-            {"{{skills}}"}, {"{{experience_level}}"}, {"{{work_schedule}}"} and {"{{job_description}}"}. The estimate is
-            always in the job's own currency.
-          </p>
-          {loadingPayRatePrompt ? (
-            <RowsSkeleton label="Loading prompt" />
-          ) : (
-            <Textarea
-              aria-label="Prompt"
-              value={payRatePrompt}
-              onChange={(e) => setPayRatePrompt(e.target.value)}
-              className="min-h-[220px] font-mono text-sm"
-            />
-          )}
-          <DialogFooter className="flex items-center justify-between sm:justify-between">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setPayRatePrompt(defaultPayRatePrompt)}
-              disabled={loadingPayRatePrompt}
-            >
-              Reset to Default
-            </Button>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setShowPayRatePromptDialog(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleSavePayRatePrompt} disabled={!payRatePrompt.trim()} loading={savingPayRatePrompt}>
-                Save
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {showPayRate && <PayRateDialog onEstimated={refresh} onClose={() => setShowPayRate(false)} />}
     </div>
   );
 };

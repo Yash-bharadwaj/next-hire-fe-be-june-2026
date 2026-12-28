@@ -12,12 +12,14 @@ import { watchLimits } from "./limitWatch";
 import { tellAboutKey } from "./notices";
 import { PROVIDERS } from "./providers";
 import { SEARCH_SIZE } from "./providers/searchSize";
+import { MOST_SEARCHES } from "./providers/webPages";
 import { HOW_TO_ANSWER, readAnswer } from "./shape";
 import {
   AiError,
   type AiProblem,
   type Asking,
   type FeatureKey,
+  type Found,
   type OfferedModel,
   type Provider,
   type ProviderKey,
@@ -90,6 +92,13 @@ interface Outcome<Result> {
 
 type Try<Result> = (provider: Provider, asking: Asking) => Promise<Outcome<Result>>;
 
+/** The most that a question can use: tokens in and out, and searches of the web. */
+interface Size {
+  input: number;
+  output: number;
+  searches?: number;
+}
+
 /** Writes down what a question really used, and gives that back. */
 const settle = async (
   usage: AiUsage,
@@ -104,7 +113,7 @@ const settle = async (
   const isOther = !!model && !isVersionOf(model, name) && !isVersionOf(name, model);
   if (isOther) logger.warn(`AI: ${usage.model} was asked, and ${model} answered`);
   const price = setup.models.get(usage.model)!.price!;
-  const cost = used ? costOf(price, used) : usage.cost;
+  const cost = used ? costOf(price, used, PROVIDERS[provider].searchPrice) : usage.cost;
   await usage.update({
     status: error ? "failed" : "done",
     problem: error?.problem ?? null,
@@ -133,7 +142,7 @@ const tryModel = async <Result>(
   setup: Setup,
   { userId, feature, onUse }: Work,
   model: string,
-  size: { input: number; output: number },
+  size: Size,
   time: number,
   attempt: Try<Result>,
 ): Promise<Result> => {
@@ -145,7 +154,7 @@ const tryModel = async <Result>(
   const watch = (wanted?: { tokens: number; cost: number }) =>
     runInBackground("watch AI limits", () => watchLimits({ company, choice, withOurKey: key.isOurs }, wanted));
 
-  const cost = mostItCosts(price!, size.input, size.output);
+  const cost = mostItCosts(price!, size.input, size.output) + (size.searches ?? 0) * PROVIDERS[at].searchPrice;
   const usage = await reserve(company, choice, {
     user_id: userId ?? null,
     feature,
@@ -181,7 +190,7 @@ const tryModel = async <Result>(
 const ask = async <Result>(
   setup: Setup,
   work: Work,
-  sizeFor: (model: string) => { input: number; output: number },
+  sizeFor: (model: string) => Size,
   attempt: Try<Result>,
 ): Promise<Result> => {
   const models = modelsToAsk(setup, work.feature, work.model);
@@ -213,6 +222,15 @@ const ask = async <Result>(
   throw first ?? new AiError("busy");
 };
 
+/** How many tokens an answer of this model can have, with room to think for one that does. */
+const roomFor = (model: string, longest: number) => {
+  const known = knownModel(model);
+  return known && !known.thinks ? longest : longest + ROOM_TO_THINK;
+};
+
+/** Without the date, a model takes "until now" for the year in which it was made. */
+const withDate = (rules: string, company: Company) => `${rules}\nToday is ${todayFor(company)}.`;
+
 const setupFor = async ({ userId, company }: Work): Promise<Setup> => {
   const payer = company ?? (userId ? await companyOf(userId) : null);
   if (!payer) throw new AiError("off");
@@ -225,27 +243,62 @@ export const askAi = async (
   { rules, ...question }: Question,
 ): Promise<Record<string, unknown>> => {
   const setup = await setupFor(work);
-  // Without the date, a model takes "until now" for the year in which it was made.
-  const whole = { ...question, rules: `${rules}\n${HOW_TO_ANSWER}\nToday is ${todayFor(setup.company)}.` };
+  const whole = { ...question, rules: withDate(`${rules}\n${HOW_TO_ANSWER}`, setup.company) };
   const allowed = setup.choices.get(work.feature)!.longest_answer;
   const longest = Math.min(allowed, work.longest ?? allowed);
-  const roomFor = (model: string) => {
-    const known = knownModel(model);
-    return known && !known.thinks ? longest : longest + ROOM_TO_THINK;
-  };
   const input = mostTokensIn(whole.rules, whole.text, JSON.stringify(whole.shape));
 
   return ask(
     setup,
     work,
-    (model) => ({ input, output: roomFor(model) }),
+    (model) => ({ input, output: roomFor(model, longest) }),
     async (provider, asking) => {
-      const { text, model, tokens } = await provider.answer(asking, whole, roomFor(`${provider.key}/${asking.model}`));
+      const room = roomFor(`${provider.key}/${asking.model}`, longest);
+      const { text, model, tokens } = await provider.answer(asking, whole, room);
       const result = readAnswer(whole.shape, text);
       if (!result) throw new AiError("unusable", { tokens });
       return { result, model, tokens };
     },
   );
+};
+
+/** What the pages of a few searches add to what a model reads, at the providers that charge for it. */
+const TOKENS_OF_PAGES = 40_000;
+/** Notes about what was found. They are read by the next question only. */
+const LONGEST_NOTES = 4000;
+
+const NOTHING_FOUND: Omit<Found, "model" | "tokens"> = { text: "Nothing was found on the web.", pages: [] };
+
+/**
+ * What a model finds on the web, as notes with the pages that they are from.
+ * Throws an AiError when it can't search. Notes without a page are of no use,
+ * because nobody can check them. Gemini 3.5 Flash-Lite leaves the pages out in
+ * about half of its answers (seen in December 2026), so it is asked again, like
+ * a model whose answer can't be read, and then the backup.
+ */
+export const searchWeb = async (
+  work: Work,
+  { rules, text }: Pick<Question, "rules" | "text">,
+): Promise<Omit<Found, "model" | "tokens">> => {
+  const setup = await setupFor(work);
+  const whole = { text, rules: withDate(rules, setup.company) };
+  const input = mostTokensIn(whole.rules, text) + TOKENS_OF_PAGES;
+  const look = () =>
+    ask(
+      setup,
+      work,
+      (model) => ({ input, output: roomFor(model, LONGEST_NOTES), searches: MOST_SEARCHES }),
+      async (provider, asking) => {
+        const room = roomFor(`${provider.key}/${asking.model}`, LONGEST_NOTES);
+        const { model, tokens, ...found } = await provider.lookUp(asking, whole, room);
+        if (!found.pages.length || !found.text.trim()) throw new AiError("unusable", { tokens });
+        return { result: found, model, tokens };
+      },
+    ).catch((error) => {
+      if (error instanceof AiError && error.problem === "unusable") return undefined;
+      throw error;
+    });
+  return (await look()) ?? (await look()) ?? NOTHING_FOUND;
 };
 
 /** The most of a text that is compared, in bytes: every model takes that much in any script, and more says little. */

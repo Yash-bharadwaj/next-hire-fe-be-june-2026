@@ -2,6 +2,7 @@ import { toGoogleSchema } from "../shape";
 import { AiError, type OfferedModel, type Provider, type Tokens } from "../types";
 import { addressOf, countOf, listOf, objectOf, request, textOf, type ReadRefusal } from "./request";
 import { SEARCH_SIZE } from "./searchSize";
+import { createPages, readingSearch } from "./webPages";
 
 /*
  * Google Gemini. From https://ai.google.dev/api, read on 26 December 2026.
@@ -39,6 +40,33 @@ const tokensOf = (value: unknown): Tokens | null => {
     // What the model thinks is charged like what it says.
     output: countOf(usage.candidatesTokenCount) + countOf(usage.thoughtsTokenCount),
   };
+};
+
+/**
+ * A free key gets a plain "too many" for every question that searches the web.
+ * When there really were too many, Google says how long to wait.
+ */
+const readSearch = readingSearch(read, (error, status) => {
+  if (status === 400) return /search|grounding|tool/i.test(textOf(error.message));
+  return status === 429 && !listOf(error.details).some(({ retryDelay, violations }) => retryDelay || violations);
+});
+
+/** Puts the numbers of the pages behind what stands on them. Google counts places in a text in bytes. */
+const withNumbers = (text: string, supports: Record<string, unknown>[], numbers: string[]): string => {
+  const bytes = Buffer.from(text, "utf8");
+  const marks = supports
+    .map(({ segment, groundingChunkIndices: pages }) => ({
+      at: Math.min(Number(objectOf(segment).endIndex) || bytes.length, bytes.length),
+      mark: (Array.isArray(pages) ? pages : []).map((index) => numbers[Number(index)] ?? "").join(""),
+    }))
+    .sort((one, other) => one.at - other.at);
+  let from = 0;
+  const parts = marks.map(({ at, mark }) => {
+    const part = bytes.subarray(from, at).toString("utf8");
+    from = at;
+    return part + mark;
+  });
+  return parts.join("") + bytes.subarray(from).toString("utf8");
 };
 
 const ENDED_WELL = new Set(["", "STOP", "FINISH_REASON_UNSPECIFIED"]);
@@ -90,6 +118,49 @@ export const google: Provider = {
     return {
       model: textOf(reply.modelVersion) || model,
       text: said.map((part) => textOf(part.text)).join(""),
+      tokens,
+    };
+  },
+
+  // From https://ai.google.dev/gemini-api/docs/google-search and its price list, read on 28 December 2026.
+  searchPrice: 0.014,
+  lookUp: async ({ key, model, signal }, { rules, text }, longest) => {
+    const reply = await request(`${models()}/${encodeURIComponent(model)}:generateContent`, {
+      headers: headers(key),
+      signal,
+      read: readSearch,
+      body: {
+        systemInstruction: { parts: [{ text: rules }] },
+        contents: [{ role: "user", parts: [{ text }] }],
+        tools: [{ google_search: {} }],
+        generationConfig: { maxOutputTokens: longest },
+      },
+    });
+    const [candidate] = listOf(reply.candidates);
+    const about = objectOf(candidate?.groundingMetadata);
+    const queries = Array.isArray(about.webSearchQueries) ? about.webSearchQueries.filter(Boolean) : [];
+    const used = tokensOf(reply.usageMetadata);
+    const tokens = used && { ...used, searches: queries.length };
+    if (!candidate) throw new AiError(reply.promptFeedback ? "refused" : "unusable", { tokens });
+    const reason = textOf(candidate.finishReason);
+    if (reason === "MAX_TOKENS") throw new AiError("cut_off", { tokens });
+    if (!ENDED_WELL.has(reason)) throw new AiError("refused", { tokens });
+
+    const { pages, numberOf } = createPages();
+    // Google names a page by an address of its own that leads there, and by the site as its title. Its robots.txt asks
+    // programs not to follow these, so they stay as they are. They work for 30 days, as long as an answer is kept.
+    const numbers = listOf(about.groundingChunks)
+      .map(({ web }) => objectOf(web))
+      .map(({ uri, title }) => numberOf(textOf(uri), textOf(title), textOf(title)));
+    const said = listOf(objectOf(candidate.content).parts)
+      .filter(({ thought }) => !thought)
+      .map((part) => textOf(part.text))
+      .join("");
+    return {
+      model: textOf(reply.modelVersion) || model,
+      text: withNumbers(said, listOf(about.groundingSupports), numbers),
+      pages,
+      suggestions: textOf(objectOf(about.searchEntryPoint).renderedContent) || undefined,
       tokens,
     };
   },

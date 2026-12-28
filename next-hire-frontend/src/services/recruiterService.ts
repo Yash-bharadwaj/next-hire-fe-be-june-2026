@@ -59,6 +59,9 @@ export type JobType = "full_time" | "part_time" | "contract" | "temporary";
 export type JobStatus = "draft" | "active" | "paused" | "closed";
 export type JobPriority = "low" | "medium" | "high";
 
+/** How a job names its salary. The amounts themselves are always for a year. */
+export type SalaryPeriod = "month" | "year";
+
 export type WorkSchedule = "day_shift" | "night_shift" | "rotating_shift" | "flexible";
 
 export interface Job extends WithAccess {
@@ -76,6 +79,7 @@ export interface Job extends WithAccess {
   salary_min?: number;
   salary_max?: number;
   salary_currency: string;
+  salary_period?: SalaryPeriod;
   bill_rate_min?: number;
   bill_rate_max?: number;
   experience_min?: number;
@@ -103,6 +107,13 @@ export interface Job extends WithAccess {
   start_date?: string;
   end_date?: string;
   application_deadline?: string;
+  /** The client's own number for it. No two jobs of a company have the same. */
+  client_job_id?: string | null;
+  tax_terms?: string | null;
+  payment_terms?: string | null;
+  expenses_paid?: boolean;
+  spoken_languages?: string | null;
+  documents_required?: string[];
   /** The last day to apply is over: only recruiters still see the job. */
   deadline_passed?: boolean;
   created_by: string;
@@ -157,6 +168,7 @@ export interface CreateJobRequest {
   salary_min?: number | null;
   salary_max?: number | null;
   salary_currency?: string;
+  salary_period?: SalaryPeriod;
   bill_rate_min?: number | null;
   bill_rate_max?: number | null;
   experience_min?: number | null;
@@ -175,7 +187,32 @@ export interface CreateJobRequest {
   start_date?: string | null;
   end_date?: string | null;
   application_deadline?: string | null;
+  client_job_id?: string | null;
+  tax_terms?: string | null;
+  payment_terms?: string | null;
+  expenses_paid?: boolean;
+  spoken_languages?: string | null;
+  documents_required?: string[];
   assigned_to?: string | null;
+}
+
+/** The job that has a client's number already. Without `job` it is one that this person may not see. */
+export interface SameClientJob {
+  /** Whether this person works on the job, and so can open it. */
+  may_open: boolean;
+  job: Pick<
+    Job,
+    | "id"
+    | "job_id"
+    | "client_job_id"
+    | "title"
+    | "company_name"
+    | "location"
+    | "job_type"
+    | "status"
+    | "created_at"
+    | "primaryRecruiter"
+  > | null;
 }
 
 export type UpdateJobRequest = Partial<CreateJobRequest>;
@@ -782,6 +819,16 @@ class RecruiterService {
   /**
    * Re-run the AI pay rate estimate for an existing job
    */
+  /** The job that has this number of a client already, if there is one. */
+  async findJobWithClientNumber(client_job_id: string, except?: string): Promise<SameClientJob | null> {
+    const response = await apiClient.get<SameClientJob & { is_taken: boolean }>("/recruiter/jobs/with-client-number", {
+      client_job_id,
+      except,
+    });
+    const found = response.data.data;
+    return found?.is_taken ? found : null;
+  }
+
   async reestimateJobPayRate(jobId: string): Promise<{ success: boolean; data: Partial<Job> }> {
     const response = await apiClient.post<Partial<Job>>(
       `/recruiter/jobs/${jobId}/estimate-pay-rate`,

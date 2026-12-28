@@ -111,6 +111,7 @@ export const MODULES: Record<ModuleKey, Module> = {
     "job.manage",
     {
       job_id: "Job Number",
+      client_job_id: "Client Job ID",
       title: "Title",
       status: "Status",
       priority: "Priority",

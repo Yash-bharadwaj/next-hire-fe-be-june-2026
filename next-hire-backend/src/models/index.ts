@@ -33,6 +33,7 @@ import { BusinessPartner } from "./BusinessPartner";
 import { BusinessPartnerContact } from "./BusinessPartnerContact";
 import { JobProfitability } from "./JobProfitability";
 import { AiChange, AiChoice, AiKey, AiModel, AiSettings, AiUsage, CandidateVector, JobVector } from "./Ai";
+import { AgentReport } from "./AgentReport";
 import { AppSetting } from "./AppSetting";
 import { CalendarAccount } from "./CalendarAccount";
 import { CalendarEntry } from "./CalendarEntry";
@@ -73,7 +74,7 @@ keepFieldsFitting(sequelize);
 keepToCompany(Recruiter, byCompany);
 [Submission, Placement, JobTeamMember, JobProfitability].forEach((model) => keepToCompany(model, byJob));
 keepToCompany(Interview, byInterviewedJob);
-keepToCompany(BusinessPartnerContact, byClient);
+[BusinessPartnerContact, AgentReport].forEach((model) => keepToCompany(model, byClient));
 keepToCompany(Task, byPeople("created_by", "assigned_to"));
 keepToCompany(Ticket, byReporter);
 keepToCompany(TeamChange, byPeople("user_id"));
@@ -280,6 +281,7 @@ export {
   AiModel,
   AiSettings,
   AiUsage,
+  AgentReport,
   AppSetting,
   CalendarAccount,
   CalendarEntry,

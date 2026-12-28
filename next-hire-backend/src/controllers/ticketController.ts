@@ -24,7 +24,7 @@ const resolveName = (user?: User | null): string => {
   if (recruiter?.first_name) return `${recruiter.first_name} ${recruiter.last_name || ""}`.trim();
   if (candidate?.first_name) return `${candidate.first_name} ${candidate.last_name || ""}`.trim();
   if (vendor?.company_name) return vendor.company_name;
-  return user.email;
+  return user.email ?? "Unknown";
 };
 
 const serializeTicket = (ticket: Ticket) => {

@@ -567,6 +567,38 @@ const TOOLS: Step[] = [
     ],
   },
   {
+    id: "news-agent",
+    title: "Get News About Your Clients",
+    person: "Administrator",
+    hint: "Searching the web needs an AI key with billing turned on. Take a well-known company as the client, or there is no news.",
+    pictures: [
+      {
+        image: "set-agent-new",
+        title: "An agent that searches the web",
+        lead: "In AI Workbench, press Add AI Agent. Its Context/Module is Business Partners.",
+        points: [
+          "Insert a detail: Business Partner: Name",
+          "Search the web first",
+          "Show the answer in What's New",
+          "Answer: Table. Then the columns, such as Date, Headline, Summary and Link",
+        ],
+      },
+      {
+        image: "set-whats-new",
+        title: "The news of a client",
+        lead: "Open the client in Business Partners.",
+        points: ["What's New. The agent starts by itself", "Refresh asks again"],
+      },
+    ],
+    result: "A table with the latest news. Each link opens the page that it is from.",
+    cases: [
+      { attempt: "Open What's New again an hour later", answer: "The same news. It asks again after a day" },
+      { attempt: "Turn on Client News instead of creating an agent", answer: "The same table, ready to use" },
+      { attempt: "Open What's New of a company that you made up", answer: "Nothing found, instead of invented news" },
+      { attempt: "Turn the agent off", answer: "Its news is gone from What's New" },
+    ],
+  },
+  {
     id: "ai-models",
     title: "Choose AI Models and Set Limits",
     person: "Administrator",

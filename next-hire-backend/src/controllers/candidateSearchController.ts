@@ -1,7 +1,7 @@
 import { mapLimited } from "../utils/mapLimited";
 import { Response } from "express";
 import { Includeable, Op, literal } from "sequelize";
-import { createCandidateFor, KNOWN_ELSEWHERE, unknownPassword } from "../services/newRecords";
+import { createCandidateFor, giveAddress, KNOWN_ELSEWHERE, unknownPassword } from "../services/newRecords";
 import fs from "fs/promises";
 import {
   Interview,
@@ -67,7 +67,8 @@ const candidateListFields = (viewer: Viewer): ListFields => ({
   created_at: { path: "created_at", filterable: false },
 });
 
-// What a row or result card shows of a candidate. A function, because Sequelize changes the include objects it is given.
+// What a row or result card shows of a candidate, with the latest first. Without a limit of their own, because
+// then SQLite forgets the order. A function, because Sequelize changes the include objects it is given.
 const candidateListIncludes = (): Includeable[] => [
   {
     model: User,
@@ -80,7 +81,6 @@ const candidateListIncludes = (): Includeable[] => [
     attributes: ["id", "candidate_id", "job_title", "company_name", "start_date", "end_date", "is_current"],
     separate: true,
     order: [["start_date", "DESC"]],
-    limit: 3,
   },
   {
     model: Education,
@@ -88,7 +88,6 @@ const candidateListIncludes = (): Includeable[] => [
     attributes: ["id", "candidate_id", "degree", "field_of_study", "institution_name", "start_date", "end_date"],
     separate: true,
     order: [["start_date", "DESC"]],
-    limit: 2,
   },
   {
     model: CandidateSkill,
@@ -100,7 +99,7 @@ const candidateListIncludes = (): Includeable[] => [
 ];
 
 /** Where candidates stand with us now. The cards and the list behind them both follow from here. */
-const STAGES = ["active", "interviewing", "placed"] as const;
+const STAGES = ["active", "interviewing", "placed", "draft"] as const;
 type Stage = (typeof STAGES)[number];
 const isStage = (value: unknown): value is Stage => STAGES.includes(value as Stage);
 
@@ -115,6 +114,8 @@ const inStage = async (stage: Stage, viewer: Viewer): Promise<Conditions> => {
     });
     return { id: { [Op.in]: planned.map(({ submission }) => submission!.candidate_id) } };
   }
+  // Their resume had no email address, and nobody has added it yet.
+  if (stage === "draft") return { user_id: { [Op.in]: literal("(SELECT id FROM users WHERE email IS NULL)") } };
   // Whoever works in a placement of ours. An offer isn't one yet, and one that ended isn't one any more.
   const working = literal(
     `(SELECT "candidate_id" FROM "placements" WHERE "status" = 'active' AND ${onOwnJobs(viewer)})`,
@@ -343,7 +344,10 @@ export const updateCandidateByRecruiter = asyncHandler(async (req: AuthRequest, 
     }
   });
 
-  await candidate.update(updateData);
+  await sequelize.transaction(async (transaction) => {
+    await giveAddress(candidate, req.body.email, transaction);
+    await candidate.update(updateData, { transaction });
+  });
 
   const updated = await Candidate.findByPk(id, {
     include: [
@@ -365,24 +369,26 @@ export const updateCandidateByRecruiter = asyncHandler(async (req: AuthRequest, 
 export const getCandidateStats = asyncHandler(async (req: AuthRequest, res: Response) => {
   const count = (where: Conditions) => Candidate.count({ where: { [Op.and]: [findableCandidates(), where] } });
 
-  const [activeCount, placedCount, interviewingCount, availableCount, totalSubmissions, rated] = await Promise.all([
-    count(await inStage("active", req.user!)),
-    count(await inStage("placed", req.user!)),
-    count(await inStage("interviewing", req.user!)),
-    count({ availability_status: "available" }),
-    // The same as on the Submissions page.
-    Submission.count({ include: [{ model: Job, as: "job", attributes: [], where: jobStaffScope(req.user!) }] }),
-    Candidate.findOne({
-      attributes: [[sequelize.fn("AVG", sequelize.col("rating")), "average"]],
-      where: { rating: { [Op.ne]: null }, ...lookedAfterBy(req.user!) },
-      raw: true,
-    }) as unknown as Promise<{ average: number | string | null } | null>,
-  ]);
+  const [activeCount, placedCount, interviewingCount, draftCount, availableCount, totalSubmissions, rated] =
+    await Promise.all([
+      count(await inStage("active", req.user!)),
+      count(await inStage("placed", req.user!)),
+      count(await inStage("interviewing", req.user!)),
+      count(await inStage("draft", req.user!)),
+      count({ availability_status: "available" }),
+      // The same as on the Submissions page.
+      Submission.count({ include: [{ model: Job, as: "job", attributes: [], where: jobStaffScope(req.user!) }] }),
+      Candidate.findOne({
+        attributes: [[sequelize.fn("AVG", sequelize.col("rating")), "average"]],
+        where: { rating: { [Op.ne]: null }, ...lookedAfterBy(req.user!) },
+        raw: true,
+      }) as unknown as Promise<{ average: number | string | null } | null>,
+    ]);
   const avgRating = rated?.average != null ? Number(rated.average) : null;
 
   res.json({
     success: true,
-    data: { activeCount, placedCount, interviewingCount, availableCount, totalSubmissions, avgRating },
+    data: { activeCount, placedCount, interviewingCount, draftCount, availableCount, totalSubmissions, avgRating },
   });
 });
 
@@ -451,13 +457,9 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
     throw error;
   }
 
-  if (!parsed.email) {
-    await cleanupTempFile();
-    throw createError("Could not find an email address in this resume. Please add this candidate manually.", 400);
-  }
-
-  const email = parsed.email.toLowerCase();
-  const existingUser = await User.findOne({ where: { email } });
+  // Without an address it is a draft, until somebody adds one.
+  const email = parsed.email ?? null;
+  const existingUser = email && (await User.findOne({ where: { email } }));
   if (existingUser) {
     await cleanupTempFile();
 
@@ -489,8 +491,8 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
     return;
   }
 
-  const nameParts = (parsed.name || email.split("@")[0]).trim().split(/\s+/).filter(Boolean);
-  const first_name = nameParts[0] || "New";
+  const nameParts = (parsed.name || email?.split("@")[0] || "Unnamed Candidate").trim().split(/\s+/);
+  const [first_name] = nameParts;
   const last_name = nameParts.slice(1).join(" ") || undefined;
 
   // Recruiter-added candidates are activated immediately, same as createCandidate.
@@ -651,12 +653,14 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
     ],
   });
 
-  logger.info(`Recruiter ${req.user?.userId} created candidate ${email} via resume parsing`);
+  logger.info(`Recruiter ${req.user?.userId} created candidate ${candidateId} via resume parsing`);
   runInBackground("prepare candidate for AI search", () => prepareNewCandidate(req.user!.userId, candidateId));
 
   res.status(201).json({
     success: true,
-    message: "Resume parsed and candidate created successfully",
+    message: email
+      ? "Resume parsed and candidate created successfully"
+      : "Draft created: the resume has no email address",
     data: {
       candidate: created,
       resume_url: uploaded.url,

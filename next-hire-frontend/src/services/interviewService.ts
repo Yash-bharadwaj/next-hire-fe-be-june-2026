@@ -70,6 +70,7 @@ export interface Interview extends WithAccess {
       salary_min?: number;
       salary_max?: number;
       salary_currency?: string;
+      salary_period?: "month" | "year";
       bill_rate_min?: number;
       bill_rate_max?: number;
       client?: { id: string; name: string; primary_email?: string; primary_phone?: string };

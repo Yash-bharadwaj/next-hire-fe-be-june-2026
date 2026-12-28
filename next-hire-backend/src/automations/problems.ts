@@ -204,6 +204,11 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     title: "The AI model of this agent can't be used any more",
     advice: "Choose another model for the agent, or ask whoever manages AI Models in Settings, then retry.",
   },
+  ai_search: {
+    title: "Your company's AI key can't search the web",
+    advice:
+      "Google allows that only with billing turned on for the key. Whoever manages AI Models in Settings can do that, or add a key of another provider. Then retry.",
+  },
   ai_busy: {
     title: "The AI provider is too busy or can't be reached",
     advice: "Nothing to do yet. We ask again.",

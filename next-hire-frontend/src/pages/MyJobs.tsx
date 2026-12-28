@@ -1,6 +1,6 @@
 import { IconLine } from "@/components/shared/Facts";
 import { ErrorState, EmptyState, AccessDenied } from "@/components/shared/States";
-import { formatDateTime, formatSalaryRange } from "@/lib/format";
+import { formatDateTime, formatSalary } from "@/lib/format";
 import { statusOptions } from "@/lib/status";
 import { FilterBar, ALL } from "@/components/shared/FilterBar";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
@@ -178,13 +178,7 @@ export default function MyJobs() {
                         <IconLine icon={MapPin}>{submission.job?.location}</IconLine>
                         <div className="flex items-center gap-1">
                           <DollarSign className="size-4" />
-                          <span>
-                            {formatSalaryRange(
-                              submission.job?.salary_min,
-                              submission.job?.salary_max,
-                              submission.job?.salary_currency,
-                            )}
-                          </span>
+                          <span>{formatSalary(submission.job ?? {})}</span>
                         </div>
                       </div>
 

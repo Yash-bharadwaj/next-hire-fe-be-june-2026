@@ -197,11 +197,15 @@ export const knownModel = (model: string): KnownModel | undefined => {
 export const knownPrice = (model: string, now = new Date()): Price | undefined =>
   knownModel(model)?.prices.find(({ from }) => !from || now >= new Date(from));
 
-export const costOf = (price: Price, { input, cached, written, output, cost }: Tokens): number => {
+export const costOf = (
+  price: Price,
+  { input, cached, written, output, searches = 0, cost }: Tokens,
+  searchPrice = 0,
+): number => {
   if (cost !== undefined) return cost;
   const plain = Math.max(0, input - cached - written);
   const read = plain * price.input + cached * price.cached + written * (price.written ?? price.input);
-  return (read + output * price.output) / 1_000_000;
+  return (read + output * price.output) / 1_000_000 + searches * searchPrice;
 };
 
 /** The dearest way in which this many tokens can be charged, for setting money aside before a question. */

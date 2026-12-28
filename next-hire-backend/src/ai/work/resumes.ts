@@ -1,5 +1,6 @@
 import { askAi } from "../gateway";
 import type { ObjectShape } from "../types";
+import { readEmailAddress } from "../../utils/emailAddress";
 import {
   currency,
   line,
@@ -210,7 +211,7 @@ export const parseResume = async (userId: string, resume: string): Promise<Parse
   );
   return {
     name: line(given.name),
-    email: text(given.email),
+    email: readEmailAddress(given.email),
     phone: phone(given.phone),
     location: line(given.location),
     linkedin_url: link(given.linkedin_url),

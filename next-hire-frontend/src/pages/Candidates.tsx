@@ -7,7 +7,7 @@ import { isAxiosError } from "axios";
 import { getErrorMessage } from "@/lib/errors";
 import { AiImportDialog } from "@/components/shared/AiImportDialog";
 import { ValueFormDialog } from "@/components/shared/ValueFormDialog";
-import { NEW_CANDIDATE_FIELDS, fieldsFor } from "@/lib/candidateFields";
+import { NEW_CANDIDATE_FIELDS, fieldsFor, isDraft } from "@/lib/candidateFields";
 import { withoutEmpty } from "@/lib/valueForm";
 import { useAction } from "@/hooks/useAction";
 import { IconButton } from "@/components/shared/IconButton";
@@ -16,7 +16,8 @@ import { ExportMenu } from "@/components/shared/ExportMenu";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { getStatusLabel } from "@/lib/status";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Banner } from "@/components/shared/Banner";
+import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
 import { useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -74,7 +75,7 @@ const RESUME_IMPORT_STEPS = [
   "Creating the candidate...",
 ];
 
-type CardFilter = "active" | "available" | "interviewing" | "placed";
+type CardFilter = "active" | "available" | "interviewing" | "placed" | "draft";
 
 // What each summary card shows in the table when clicked.
 const CARD_FILTERS: Record<CardFilter, Record<string, string>> = {
@@ -82,6 +83,7 @@ const CARD_FILTERS: Record<CardFilter, Record<string, string>> = {
   available: { availability_status: "available" },
   interviewing: { stage: "interviewing" },
   placed: { stage: "placed" },
+  draft: { stage: "draft" },
 };
 
 const AVAILABILITY_OPTIONS = [
@@ -105,6 +107,7 @@ const toCandidateRow = (c: CandidateProfile) => ({
   rating: c.rating != null ? Number(c.rating).toFixed(1) : "Not Rated",
   lastContact: c.updated_at || c.created_at,
   email: c.user?.email,
+  is_draft: isDraft(c),
   phone: c.phone,
   may: c.may,
 });
@@ -194,6 +197,11 @@ const Candidates = () => {
       const candidate = result.data.candidate;
       const name = formatFullName(candidate);
 
+      if (isDraft(candidate)) {
+        toast.success(`Draft created for ${name}`, { description: "The resume has no email address. Add it here." });
+        handleEditCandidate(candidate.id);
+        return true;
+      }
       toast.success(`Created candidate ${name} from resume`);
       refresh();
       return true;
@@ -305,6 +313,7 @@ const Candidates = () => {
           >
             {row.name}
           </button>
+          {row.is_draft && <ToneBadge tone="yellow">Draft</ToneBadge>}
           {isAllowed(row, "candidate.edit") && (
             <IconButton
               label="Edit Candidate"
@@ -503,6 +512,20 @@ const Candidates = () => {
           },
         ]}
       />
+
+      {!!stats?.draftCount && (
+        <Banner
+          tone="warning"
+          action={
+            <Button variant="outline" size="sm" onClick={() => toggleCard("draft")}>
+              {cardFilter === "draft" ? "Show All" : "Show Drafts"}
+            </Button>
+          }
+        >
+          {stats.draftCount === 1 ? "1 candidate is a draft" : `${stats.draftCount} candidates are drafts`}, because the
+          email address is missing.
+        </Banner>
+      )}
 
       {/* Candidates Table */}
       <Card className="border-border shadow-sm overflow-hidden">

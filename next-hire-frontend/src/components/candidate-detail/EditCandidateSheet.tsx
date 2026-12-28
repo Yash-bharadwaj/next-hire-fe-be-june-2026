@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { Banner } from "@/components/shared/Banner";
 import { ValueFields } from "@/components/shared/ValueFields";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAction } from "@/hooks/useAction";
-import { CANDIDATE_FIELDS, fieldsFor } from "@/lib/candidateFields";
+import { editFieldsOf, fieldsFor, isDraft, missingOn } from "@/lib/candidateFields";
 import { findProblem, toFormValues, toServerValues } from "@/lib/valueForm";
 import { candidateSearchService, type CandidateProfile } from "@/services/candidateSearchService";
 import { useAccess } from "@/hooks/useAccess";
@@ -17,7 +18,7 @@ interface EditCandidateSheetProps {
 
 export const EditCandidateSheet = ({ candidate, onClose, onSaved }: EditCandidateSheetProps) => {
   const { seesPay } = useAccess();
-  const fields = fieldsFor(CANDIDATE_FIELDS, seesPay);
+  const fields = fieldsFor(editFieldsOf(candidate), seesPay);
   const [values, setValues] = useState(() => toFormValues(fields, candidate));
   const { busy, runAndConfirm } = useAction();
 
@@ -41,7 +42,13 @@ export const EditCandidateSheet = ({ candidate, onClose, onSaved }: EditCandidat
           <SheetTitle>Edit Candidate Profile</SheetTitle>
           <SheetDescription>What recruiters see and search for this person.</SheetDescription>
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          {isDraft(candidate) && (
+            <Banner tone="warning" title="This is a draft">
+              The resume doesn't say: {missingOn(candidate).join(", ")}. Fill in what you know. It stays a draft until
+              it has an email address.
+            </Banner>
+          )}
           <ValueFields
             fields={fields}
             values={values}
