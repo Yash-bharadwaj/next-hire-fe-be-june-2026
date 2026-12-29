@@ -20,6 +20,16 @@ const NOT_NARROWED = { client: ALL, recruiter: ALL, job_type: ALL };
 export const isNarrowed = ({ client, recruiter, job_type }: ReportFilterValues) =>
   [client, recruiter, job_type].some((value) => value !== ALL);
 
+/** The same in words, for what leaves the app: "Client: Sunrise Foods". */
+export const narrowedTo = ({ client, recruiter, job_type }: ReportFilterValues, { choices }: Report): string[] => {
+  const nameOf = (options: Option[], value: string) => options.find((option) => option.value === value)?.label ?? value;
+  return [
+    client !== ALL && `Client: ${nameOf(choices.clients, client)}`,
+    recruiter !== ALL && `Recruiter: ${nameOf(choices.recruiters, recruiter)}`,
+    job_type !== ALL && `Job type: ${getStatusLabel("jobType", job_type)}`,
+  ].filter((line) => line !== false);
+};
+
 interface ReportFiltersProps {
   values: ReportFilterValues;
   onChange: (changes: Partial<ReportFilterValues>) => void;

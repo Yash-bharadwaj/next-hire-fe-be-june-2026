@@ -17,7 +17,7 @@ import {
 import { ReportChart } from "@/components/reports/ReportChart";
 import { ReportTable } from "@/components/reports/ReportTable";
 import { exportOf } from "@/components/reports/reportExport";
-import { isNarrowed, NO_REPORT_FILTERS, ReportFilters } from "@/components/reports/ReportFilters";
+import { isNarrowed, narrowedTo, NO_REPORT_FILTERS, ReportFilters } from "@/components/reports/ReportFilters";
 import {
   barTitle,
   beforeOf,
@@ -142,7 +142,12 @@ const Reports = () => {
                 options={currencies.map((value) => ({ value, label: value }))}
               />
             )}
-            {report && <ExportMenu {...exportOf(report, tab, titleOfBar)} about={days} />}
+            {report && (
+              <ExportMenu
+                {...exportOf(report, tab, titleOfBar)}
+                about={[days, ...narrowedTo(filters, report)].join(" | ")}
+              />
+            )}
           </>
         }
       />
