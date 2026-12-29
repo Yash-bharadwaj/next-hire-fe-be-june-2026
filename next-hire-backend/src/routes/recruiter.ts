@@ -48,7 +48,7 @@ import {
 import { jobTermRules, newJobRules } from "../validation/newRecords";
 import { validate } from "../middleware/validation";
 import { currencyValidation, phoneValidation } from "../validators/phoneValidator";
-import { documentUpload, generalDocumentUpload } from "../middleware/upload";
+import { documentUpload } from "../middleware/upload";
 import {
   buildAddNoteValidation,
   buildUpdateNoteValidation,
@@ -430,7 +430,7 @@ router.post(
   "/submissions/:submissionId/attachments",
   "submission.manage",
   submissionDetailsValidation,
-  generalDocumentUpload.single("file"),
+  documentUpload.single("file"),
   attachmentValidation,
   validate,
   addSubmissionAttachment,

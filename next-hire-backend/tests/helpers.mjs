@@ -231,6 +231,7 @@ export const startServer = async (settings = {}) => {
     newCompany,
     runSql,
     runsOf,
+    uploads: env.UPLOADS_DIR,
     recruiter,
     candidate,
     vendor,

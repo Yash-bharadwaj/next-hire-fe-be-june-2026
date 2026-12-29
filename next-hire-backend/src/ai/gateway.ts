@@ -83,6 +83,9 @@ const CAN_PASS: ReadonlySet<string> = new Set(["busy", "unreachable", "unusable"
 const mostTokensIn = (...texts: string[]) =>
   Math.ceil(texts.reduce((sum, text) => sum + Buffer.byteLength(text, "utf8"), 0) / 3) + 100;
 
+/** More than any provider counts for a page to look at: up to 4,784 for a picture, or 4,568 with the text of a PDF. */
+const TOKENS_OF_A_PAGE = 5000;
+
 /** What a try brings back: the result, the model that gave it, and what that used. */
 interface Outcome<Result> {
   result: Result;
@@ -246,7 +249,8 @@ export const askAi = async (
   const whole = { ...question, rules: withDate(`${rules}\n${HOW_TO_ANSWER}`, setup.company) };
   const allowed = setup.choices.get(work.feature)!.longest_answer;
   const longest = Math.min(allowed, work.longest ?? allowed);
-  const input = mostTokensIn(whole.rules, whole.text, JSON.stringify(whole.shape));
+  const words = mostTokensIn(whole.rules, whole.text, JSON.stringify(whole.shape));
+  const input = words + (whole.file?.pages ?? 0) * TOKENS_OF_A_PAGE;
 
   return ask(
     setup,

@@ -1,9 +1,9 @@
 import { knownModel } from "../catalogue";
 import { toJsonSchema } from "../shape";
-import { AiError, type OfferedModel, type Provider } from "../types";
+import { AiError, type Material, type OfferedModel, type Provider } from "../types";
 import { embedLikeOpenAi, readRefusal, tokensOf } from "./openaiStyle";
-import { addressOf, listOf, objectOf, request, textOf } from "./request";
-import { createPages, MOST_SEARCHES, readingSearch } from "./webPages";
+import { addressOf, listOf, objectOf, readingAs, request, textOf } from "./request";
+import { createPages, MOST_SEARCHES } from "./webPages";
 
 /*
  * OpenAI. From https://developers.openai.com/api, read on 26 December 2026.
@@ -15,10 +15,28 @@ const headers = (key: string) => ({ authorization: `Bearer ${key}` });
 /** The list has everything OpenAI makes, without saying what each can do. */
 const ANSWERS_TEXT = /^(gpt-|o\d)/;
 const OTHER_WORK = /audio|realtime|image|tts|transcribe|instruct|search|moderation|live|codex|-latest$/;
-const readSearch = readingSearch(
+const readSearch = readingAs(
+  "no_search",
   readRefusal,
-  (error, status) => status === 400 && /web_search|tool/i.test(`${textOf(error.param)} ${textOf(error.message)}`),
+  (message, status, { param }) => status === 400 && /web_search|tool/i.test(`${textOf(param)} ${message}`),
 );
+const readFile = readingAs(
+  "no_files",
+  readRefusal,
+  (message, status) => status === 400 && /image|file|pdf/i.test(message),
+);
+
+/** From https://developers.openai.com/api/docs/guides/file-inputs, read on 29 December 2026. */
+const inputOf = ({ text, file }: Material) => {
+  if (!file) return text;
+  const address = `data:${file.type};base64,${file.data}`;
+  const looksAt =
+    file.type === "application/pdf"
+      ? { type: "input_file", filename: "document.pdf", file_data: address }
+      : { type: "input_image", image_url: address, detail: "high" };
+  return [{ role: "user", content: [looksAt, { type: "input_text", text }] }];
+};
+
 const COMPARES_TEXT = /^text-embedding-3/;
 
 export const openai: Provider = {
@@ -30,15 +48,15 @@ export const openai: Provider = {
   keyLooksLike: /^sk-(?!ant-|or-)/,
   usual: { text: ["gpt-6-luna"], search: ["text-embedding-3-small"] },
 
-  answer: async ({ key, model, signal }, { rules, text, shape }, longest) => {
+  answer: async ({ key, model, signal }, { rules, shape, ...material }, longest) => {
     const reply = await request(address("responses"), {
       headers: headers(key),
       signal,
-      read: readRefusal,
+      read: material.file ? readFile : readRefusal,
       body: {
         model,
         instructions: rules,
-        input: text,
+        input: inputOf(material),
         max_output_tokens: longest,
         // Nothing we send stays there to be read again later.
         store: false,

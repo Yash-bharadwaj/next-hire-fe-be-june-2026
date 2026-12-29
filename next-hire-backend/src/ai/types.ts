@@ -12,6 +12,7 @@ export type AiProblem =
   | "no_model"
   | "no_price"
   | "no_search" // the key or the model can't look things up on the web
+  | "no_files" // the model can't look at pictures and scans
   | "limit"
   | "busy"
   | "unreachable"
@@ -33,11 +34,23 @@ export type Shape =
 
 export type ObjectShape = Extract<Shape, { type: "object" }>;
 
-export interface Question {
+/** A picture or a scan that the model has to look at, because nobody can read its text without eyes. */
+export interface AskedFile {
+  type: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+  /** In base64. */
+  data: string;
+  pages: number;
+}
+
+/** What a question is about, partly written by others: a text, or a file when only eyes can read it. */
+export interface Material {
+  text: string;
+  file?: AskedFile;
+}
+
+export interface Question extends Material {
   /** What always counts. Never holds anything that someone else wrote. */
   rules: string;
-  /** The material, partly written by others. */
-  text: string;
   shape: ObjectShape;
 }
 

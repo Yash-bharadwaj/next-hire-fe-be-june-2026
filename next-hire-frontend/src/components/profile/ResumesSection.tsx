@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useConfirm } from "@/hooks/use-confirm";
+import { DOCUMENTS } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { candidateService, type CandidateResume } from "@/services/candidateService";
 
@@ -74,8 +75,7 @@ export const ResumesSection = () => {
         <FileDropzone
           file={null}
           onChange={(file) => file && void handleUpload(file)}
-          accept=".pdf,.doc,.docx"
-          hint="PDF, DOC or DOCX, up to 5 MB"
+          {...DOCUMENTS}
           busy={uploading.busy}
         />
         <div className="space-y-3">

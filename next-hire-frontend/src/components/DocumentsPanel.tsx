@@ -39,29 +39,19 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { cn } from "@/lib/utils";
 import { openDocument } from "@/components/DocumentLink";
 import { resolveDocumentUrl, fetchDocumentPreviewText } from "@/lib/api";
+import { DOCUMENTS, documentTypeOf, endingOf, type DocumentType } from "@/lib/documents";
 
-export type DocumentType = "PDF" | "DOC" | "DOCX" | "IMG" | "OTHER";
-
-// document_type is a manually-picked dropdown value at upload time (and has
-// no "TXT" option at all), so it's an unreliable signal for how to render a
-// preview - the file extension on the name is the real source of truth.
-// Anything that isn't a directly-embeddable PDF/image is sent to the backend
-// for text extraction; the backend's real support list (PDF/DOCX/TXT) is
-// the single source of truth for what succeeds vs. reports "unsupported".
 type PreviewKind = "pdf" | "image" | "text";
 
+/**
+ * Only a PDF or a picture can be shown as it is. Of anything else the server
+ * reads the text. The file itself tells what it is, then its name. The type
+ * was picked by hand, and is easily left at "PDF".
+ */
 const getPreviewKind = (doc: DocumentRecord): PreviewKind => {
-  const name = doc.name.toLowerCase();
-  // The extension is checked first and wins outright - a .txt file tagged
-  // "PDF" in the dropdown (the field defaults to PDF and is easy to leave
-  // unchanged) must still preview as text, not be forced into a PDF viewer.
-  if (name.endsWith(".pdf")) return "pdf";
-  if (/\.(png|jpe?g|gif|webp|svg|bmp)$/.test(name)) return "image";
-  if (/\.[a-z0-9]+$/.test(name)) return "text";
-  // No recognizable extension at all - fall back to the manually-picked type.
-  if (doc.document_type === "PDF") return "pdf";
-  if (doc.document_type === "IMG") return "image";
-  return "text";
+  const named = [doc.url, doc.name].find(endingOf);
+  const type = named ? documentTypeOf(named) : doc.document_type;
+  return type === "PDF" ? "pdf" : type === "IMG" ? "image" : "text";
 };
 
 export interface DocumentRecord {
@@ -204,7 +194,16 @@ const UploadDocumentDialog = ({ open, onOpenChange, onUpload }: UploadDocumentDi
           </Field>
 
           <Field label="File (Optional)" htmlFor="doc-file">
-            <Input id="doc-file" type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            <Input
+              id="doc-file"
+              type="file"
+              accept={DOCUMENTS.accept}
+              onChange={(e) => {
+                const chosen = e.target.files?.[0];
+                setFile(chosen ?? null);
+                if (chosen) setDocumentType(documentTypeOf(chosen.name));
+              }}
+            />
           </Field>
 
           <div className="grid grid-cols-2 gap-4">

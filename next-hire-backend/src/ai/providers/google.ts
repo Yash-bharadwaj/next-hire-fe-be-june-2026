@@ -1,8 +1,8 @@
 import { toGoogleSchema } from "../shape";
 import { AiError, type OfferedModel, type Provider, type Tokens } from "../types";
-import { addressOf, countOf, listOf, objectOf, request, textOf, type ReadRefusal } from "./request";
+import { addressOf, countOf, listOf, objectOf, readingAs, request, textOf, type ReadRefusal } from "./request";
 import { SEARCH_SIZE } from "./searchSize";
-import { createPages, readingSearch } from "./webPages";
+import { createPages } from "./webPages";
 
 /*
  * Google Gemini. From https://ai.google.dev/api, read on 26 December 2026.
@@ -46,10 +46,16 @@ const tokensOf = (value: unknown): Tokens | null => {
  * A free key gets a plain "too many" for every question that searches the web.
  * When there really were too many, Google says how long to wait.
  */
-const readSearch = readingSearch(read, (error, status) => {
-  if (status === 400) return /search|grounding|tool/i.test(textOf(error.message));
+const readSearch = readingAs("no_search", read, (message, status, error) => {
+  if (status === 400) return /search|grounding|tool/i.test(message);
   return status === 429 && !listOf(error.details).some(({ retryDelay, violations }) => retryDelay || violations);
 });
+
+const readFile = readingAs(
+  "no_files",
+  read,
+  (message, status) => status === 400 && /image|document|pdf|mime|modalit|inline/i.test(message),
+);
 
 /** Puts the numbers of the pages behind what stands on them. Google counts places in a text in bytes. */
 const withNumbers = (text: string, supports: Record<string, unknown>[], numbers: string[]): string => {
@@ -93,14 +99,16 @@ export const google: Provider = {
   keyLooksLike: /^(AIza|AQ\.)/,
   usual: { text: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"], search: ["gemini-embedding-001"] },
 
-  answer: async ({ key, model, signal }, { rules, text, shape }, longest) => {
+  answer: async ({ key, model, signal }, { rules, text, file, shape }, longest) => {
+    // From https://ai.google.dev/gemini-api/docs/document-processing, read on 29 December 2026.
+    const looksAt = file ? [{ inlineData: { mimeType: file.type, data: file.data } }] : [];
     const reply = await request(`${models()}/${encodeURIComponent(model)}:generateContent`, {
       headers: headers(key),
       signal,
-      read,
+      read: file ? readFile : read,
       body: {
         systemInstruction: { parts: [{ text: rules }] },
-        contents: [{ role: "user", parts: [{ text }] }],
+        contents: [{ role: "user", parts: [...looksAt, { text }] }],
         generationConfig: {
           responseMimeType: "application/json",
           responseSchema: toGoogleSchema(shape),

@@ -3,12 +3,17 @@
  * for what isn't known. The records of the app use undefined for that.
  */
 
+import type { Material } from "../types";
 import { countryOf } from "../../utils/country";
 import { isCurrency } from "../../utils/currency";
 import { normalizeUrl } from "../../utils/normalizeUrl";
 import { isPhoneNumber } from "../../validators/phoneValidator";
 
 export type Given = Record<string, unknown>;
+
+/** What a model gets to read: the text up to a length, or the file itself. */
+export const materialUpTo = (longest: number, { text, file }: Material): Material =>
+  file ? { text: "Read the file.", file } : { text: text.slice(0, longest) };
 
 export const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
 export const number = (value: unknown): number | undefined => (typeof value === "number" ? value : undefined);

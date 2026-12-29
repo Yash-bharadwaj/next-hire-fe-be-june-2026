@@ -28,7 +28,7 @@ import { AiError } from "../ai/types";
 import { aboutCandidate, aboutJob, skillNamesOf, type CandidateProfile } from "../ai/work/profiles";
 import { parseResume, type ParsedResume, type SkillCategory } from "../ai/work/resumes";
 import { scoreFit } from "../ai/work/scoring";
-import { extractText, UnreadableFileError } from "../services/documentText";
+import { materialOfFile } from "../services/documentText";
 import { parsePeriod } from "../utils/flexibleDate";
 import { addResume, deleteResume, listResumes } from "../services/resumeService";
 import { deleteCandidateRecords } from "../services/candidateDeletion";
@@ -432,26 +432,15 @@ export const deleteCandidate = asyncHandler(async (req: AuthRequest, res: Respon
 // Upload + AI-parse a resume and create a full candidate record from it (recruiter-only)
 export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthRequest, res: Response) => {
   if (!req.file) {
-    throw createError("A resume file (PDF, DOCX, or TXT) is required", 400);
+    throw createError("A resume file is required", 400);
   }
 
   const tempFilePath = req.file.path;
   const cleanupTempFile = () => fs.unlink(tempFilePath).catch(() => {});
 
-  let text: string;
-  try {
-    text = await extractText(tempFilePath, req.file.originalname);
-  } catch (error) {
-    await cleanupTempFile();
-    if (error instanceof UnreadableFileError) {
-      throw createError(error.message, 400);
-    }
-    throw error;
-  }
-
   let parsed: ParsedResume;
   try {
-    parsed = await parseResume(req.user!.userId, text);
+    parsed = await parseResume(req.user!.userId, await materialOfFile(tempFilePath));
   } catch (error) {
     await cleanupTempFile();
     throw error;

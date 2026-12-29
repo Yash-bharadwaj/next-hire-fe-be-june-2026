@@ -2,7 +2,7 @@ import { accessRouter } from "../access/accessRouter";
 import { aiLimiter } from "../middleware/rateLimits";
 import { body, param, query } from "express-validator";
 import { validate } from "../middleware/validate";
-import { generalDocumentUpload } from "../middleware/upload";
+import { documentUpload } from "../middleware/upload";
 import {
   buildAddNoteValidation,
   buildUpdateNoteValidation,
@@ -126,7 +126,7 @@ router.delete("/:id/notes/:noteId", "interview.comment", noteIdValidation, valid
 router.post(
   "/:id/attachments",
   "interview.comment",
-  generalDocumentUpload.single("file"),
+  documentUpload.single("file"),
   attachmentValidation,
   validate,
   addInterviewAttachment,

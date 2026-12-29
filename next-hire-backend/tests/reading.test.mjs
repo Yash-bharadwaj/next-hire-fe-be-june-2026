@@ -239,7 +239,7 @@ test("a resume without an email address becomes a draft, until somebody adds the
   const { candidate: ivo } = body.data;
   assert.deepEqual([ivo.first_name, ivo.last_name, ivo.user.email, ivo.location], ["Ivo", "Rossi", null, "Milan"]);
   // Any number of them can be without one, and an address that no email can go to is none.
-  says = resume(null, { email: "jana (at) mail" });
+  says = resume(null, { email: "jana (at) mail", skills: [{ name: "Excel", category: "technical" }] });
   const { candidate: jana } = await get(recruiter, "/candidate-search/parse-resume", { form: upload("jana") });
   assert.deepEqual([jana.first_name, jana.last_name, jana.user.email], ["Unnamed", "Candidate", null]);
   assert.deepEqual((await drafts()).toSorted(), ["Ivo", "Unnamed"]);

@@ -48,6 +48,7 @@ import {
 import { DocumentsPanel, DocumentRecord } from "@/components/DocumentsPanel";
 import { candidateSearchService, type CandidateSubmission } from "@/services/candidateSearchService";
 import { recruiterService } from "@/services/recruiterService";
+import { documentTypeOf } from "@/lib/documents";
 import { formatFullName, formatCompactCurrency, formatYears } from "@/lib/format";
 import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
 import { NotesPanel } from "@/components/NotesPanel";
@@ -59,13 +60,12 @@ const TABS = ["overview", "submissions", "interviews", "notes", "documents", "ti
 
 // Resumes don't expire and have no type of their own, but the panel shows both.
 const toDocument = (resume: CandidateResume): DocumentRecord => {
-  const extension = resume.file_name.split(".").pop()?.toUpperCase();
   const at = resume.created_at ?? new Date().toISOString();
   return {
     id: resume.id,
     url: resume.file_url,
     name: resume.file_name,
-    document_type: extension === "PDF" || extension === "DOC" || extension === "DOCX" ? extension : "OTHER",
+    document_type: documentTypeOf(resume.file_name),
     valid_from: at,
     at,
   };

@@ -3,7 +3,7 @@ import { asyncHandler, createError } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
 import { getFileUrl, isExternalUrl, readDocumentBuffer, toStoredKey } from "../services/storageService";
 import { canAccessFile } from "../services/fileAccessService";
-import { extractTextFromBuffer, UnreadableFileError } from "../services/documentText";
+import { textOfFile } from "../services/documentText";
 
 // Stored document keys/paths can go stale (S3 presigned URLs expire after an
 // hour; old code paths also sometimes stored a bare relative path). Rather
@@ -67,20 +67,9 @@ export const previewFileText = asyncHandler(async (req: AuthRequest, res: Respon
     throw createError("Could not read this file", 404);
   }
 
-  try {
-    const text = await extractTextFromBuffer(buffer, storedKey);
-    const truncated = text.length > MAX_PREVIEW_TEXT_LENGTH;
-    res.json({
-      success: true,
-      data: {
-        text: truncated ? text.slice(0, MAX_PREVIEW_TEXT_LENGTH) : text,
-        truncated,
-      },
-    });
-  } catch (error) {
-    if (error instanceof UnreadableFileError) {
-      throw createError(error.message, 422);
-    }
-    throw error;
-  }
+  const text = await textOfFile(buffer);
+  res.json({
+    success: true,
+    data: { text: text.slice(0, MAX_PREVIEW_TEXT_LENGTH), truncated: text.length > MAX_PREVIEW_TEXT_LENGTH },
+  });
 });

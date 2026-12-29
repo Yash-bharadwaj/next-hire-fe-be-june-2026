@@ -1,7 +1,7 @@
 import { accessRouter } from "../access/accessRouter";
 import { body, param, query } from "express-validator";
 import { validate } from "../middleware/validate";
-import { generalDocumentUpload } from "../middleware/upload";
+import { documentUpload } from "../middleware/upload";
 import {
   buildAddNoteValidation,
   buildUpdateNoteValidation,
@@ -158,7 +158,7 @@ router.delete("/:id/notes/:noteId", "placement.manage", noteIdValidation, valida
 router.post(
   "/:id/attachments",
   "placement.manage",
-  generalDocumentUpload.single("file"),
+  documentUpload.single("file"),
   attachmentValidation,
   validate,
   addPlacementAttachment,

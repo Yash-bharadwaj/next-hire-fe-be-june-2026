@@ -15,6 +15,21 @@ export type ReadRefusal = (
   waitMs?: number;
 };
 
+/**
+ * The same refusals, where those that nobody knows and that sound like it mean
+ * that this key or model can't do what this one question needs.
+ */
+export const readingAs =
+  (
+    problem: AiProblem,
+    read: ReadRefusal,
+    isMeant: (message: string, status: number, error: Json) => boolean,
+  ): ReadRefusal =>
+  (error, status) => {
+    const known = read(error, status);
+    return !known.problem && isMeant(textOf(error.message), status, error) ? { ...known, problem } : known;
+  };
+
 const BY_STATUS: Record<number, AiProblem> = {
   401: "key_refused",
   402: "no_credit",

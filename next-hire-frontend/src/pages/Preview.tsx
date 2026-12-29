@@ -38,6 +38,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/hooks/use-confirm";
+import { DOCUMENTS } from "@/lib/documents";
 import { STATUS, TONE_CLASSES, type StatusKind, type Tone } from "@/lib/status";
 
 const PEOPLE = [
@@ -185,7 +186,7 @@ const Preview = () => {
             <Switch aria-label="Notifications" defaultChecked />
           </div>
         </div>
-        <FileDropzone file={file} onChange={setFile} accept=".pdf,.docx" hint="PDF or Word, up to 5 MB" />
+        <FileDropzone file={file} onChange={setFile} {...DOCUMENTS} />
       </Section>
 
       <Section title="Search and Filters">

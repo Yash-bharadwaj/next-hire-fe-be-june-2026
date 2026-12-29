@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { DOCUMENTS } from "@/lib/documents";
 
 interface AiImportDialogProps {
   title: string;
@@ -62,13 +63,7 @@ export const AiImportDialog = ({
         </DialogHeader>
         <Field label={label}>
           {onSubmitFile ? (
-            <FileDropzone
-              file={file}
-              onChange={setFile}
-              accept=".pdf,.doc,.docx,.txt"
-              hint="PDF, DOC, DOCX or TXT, up to 10 MB"
-              busy={busy}
-            />
+            <FileDropzone file={file} onChange={setFile} {...DOCUMENTS} busy={busy} />
           ) : (
             <Textarea
               value={text}

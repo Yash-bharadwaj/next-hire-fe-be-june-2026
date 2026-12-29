@@ -22,6 +22,12 @@ const numbersFor = (text) => {
   return numbers;
 };
 
+/** A file as OpenAI and OpenRouter get it. */
+const fromAddress = (address) => {
+  const [, type, data] = /^data:([^;]+);base64,(.*)$/.exec(address);
+  return { type, data };
+};
+
 const usage = { input: 1000, output: 200 };
 /** A question that lets the model search the web comes back with notes and the pages that they are from. */
 const FOUND = {
@@ -103,10 +109,13 @@ const google = {
     if (path.endsWith(":batchEmbedContents")) {
       return { embeddings: question.requests.map(({ content }) => ({ values: numbersFor(content.parts[0].text) })) };
     }
+    const parts = question.contents[0].parts;
+    const file = parts.find(({ inlineData }) => inlineData)?.inlineData;
     const said = says({
       model,
       rules: question.systemInstruction.parts[0].text,
-      text: question.contents[0].parts[0].text,
+      text: parts.at(-1).text,
+      file: file && { type: file.mimeType, data: file.data },
     });
     if (said === "refuses") return { promptFeedback: { blockReason: "SAFETY" } };
     return {
@@ -172,7 +181,13 @@ const openai = {
         usage: { input_tokens: usage.input, output_tokens: usage.output },
       };
     }
-    const said = says({ model: question.model, rules: question.instructions, text: question.input });
+    const [file, last] = typeof question.input === "string" ? [] : question.input[0].content;
+    const said = says({
+      model: question.model,
+      rules: question.instructions,
+      text: last?.text ?? question.input,
+      file: file && fromAddress(file.type === "input_file" ? file.file_data : file.image_url),
+    });
     const isWhole = said !== "too long";
     const part =
       said === "refuses"
@@ -225,7 +240,14 @@ const anthropic = {
         },
       };
     }
-    const said = says({ model: question.model, rules: question.system, text: question.messages[0].content });
+    const { content } = question.messages[0];
+    const [file, last] = typeof content === "string" ? [] : content;
+    const said = says({
+      model: question.model,
+      rules: question.system,
+      text: last?.text ?? content,
+      file: file && { type: file.source.media_type, data: file.source.data },
+    });
     return {
       model: question.model,
       stop_reason: said === "too long" ? "max_tokens" : said === "refuses" ? "refusal" : "end_turn",
@@ -287,8 +309,14 @@ const openrouter = {
         },
       };
     }
-    const [rules, text] = question.messages.map(({ content }) => content);
-    const said = says({ model: question.model, rules, text });
+    const [rules, content] = question.messages.map((message) => message.content);
+    const [first, file] = typeof content === "string" ? [] : content;
+    const said = says({
+      model: question.model,
+      rules,
+      text: first?.text ?? content,
+      file: file && fromAddress(file.type === "file" ? file.file.file_data : file.image_url.url),
+    });
     return {
       model: question.model,
       choices: [{ finish_reason: said === "too long" ? "length" : "stop", message: { content: JSON.stringify(said) } }],

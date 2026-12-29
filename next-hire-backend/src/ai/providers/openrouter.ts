@@ -1,9 +1,9 @@
 import { knownModel } from "../catalogue";
 import { toJsonSchema } from "../shape";
-import { AiError, type OfferedModel, type Price, type Provider } from "../types";
+import { AiError, type Material, type OfferedModel, type Price, type Provider } from "../types";
 import { embedLikeOpenAi, readRefusal, tokensOf } from "./openaiStyle";
-import { addressOf, countOf, listOf, objectOf, request, textOf } from "./request";
-import { createPages, MOST_SEARCHES, readingSearch } from "./webPages";
+import { addressOf, countOf, listOf, objectOf, readingAs, request, textOf } from "./request";
+import { createPages, MOST_SEARCHES } from "./webPages";
 
 /*
  * OpenRouter passes questions on to the makers of many models, with one key for
@@ -16,10 +16,31 @@ const headers = (key: string) => ({ authorization: `Bearer ${key}` });
 /** Only to those who can answer in a given shape, and who don't learn from what they are sent. */
 const ROUTE = { provider: { require_parameters: true, data_collection: "deny" } };
 
-const readSearch = readingSearch(
+const readSearch = readingAs(
+  "no_search",
   readRefusal,
-  (error, status) => [400, 404].includes(status) && /web_search|tool/i.test(textOf(error.message)),
+  (message, status) => [400, 404].includes(status) && /web_search|tool/i.test(message),
 );
+const readFile = readingAs(
+  "no_files",
+  readRefusal,
+  (message, status) => [400, 404].includes(status) && /image|file|pdf|modalit/i.test(message),
+);
+
+/**
+ * From https://openrouter.ai/docs/guides/overview/multimodal/pdfs, read on 29 December 2026.
+ * For a model that can't look at a PDF, OpenRouter would send it to another company to be read.
+ */
+const ONLY_THE_MODEL = { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] };
+const contentOf = ({ text, file }: Material) => {
+  if (!file) return text;
+  const address = `data:${file.type};base64,${file.data}`;
+  const looksAt =
+    file.type === "application/pdf"
+      ? { type: "file", file: { filename: "document.pdf", file_data: address } }
+      : { type: "image_url", image_url: { url: address } };
+  return [{ type: "text", text }, looksAt];
+};
 
 /** It gives prices for a single token, as texts. */
 const perMillion = (value: unknown): number | undefined => {
@@ -52,22 +73,23 @@ export const openrouter: Provider = {
     search: ["google/gemini-embedding-001", "openai/text-embedding-3-small"],
   },
 
-  answer: async ({ key, model, signal }, { rules, text, shape }, longest) => {
+  answer: async ({ key, model, signal }, { rules, shape, ...material }, longest) => {
     const reply = await request(address("chat/completions"), {
       headers: headers(key),
       signal,
-      read: readRefusal,
+      read: material.file ? readFile : readRefusal,
       body: {
         model,
         messages: [
           { role: "system", content: rules },
-          { role: "user", content: text },
+          { role: "user", content: contentOf(material) },
         ],
         max_tokens: longest,
         response_format: {
           type: "json_schema",
           json_schema: { name: "answer", strict: true, schema: toJsonSchema(shape) },
         },
+        ...(material.file?.type === "application/pdf" && ONLY_THE_MODEL),
         ...ROUTE,
       },
     });

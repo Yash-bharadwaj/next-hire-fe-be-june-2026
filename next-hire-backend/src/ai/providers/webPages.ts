@@ -1,5 +1,4 @@
 import type { WebPage } from "../types";
-import type { ReadRefusal } from "./request";
 
 /** How often a model may search the web for one question, at the providers that let us say so. */
 export const MOST_SEARCHES = 4;
@@ -26,11 +25,3 @@ export const createPages = () => {
     },
   };
 };
-
-/** The same refusals, and those that mean that this key or model can't search the web at all. */
-export const readingSearch =
-  (read: ReadRefusal, meansNoSearch: (error: Record<string, unknown>, status: number) => boolean): ReadRefusal =>
-  (error, status) => {
-    const known = read(error, status);
-    return !known.problem && meansNoSearch(error, status) ? { ...known, problem: "no_search" } : known;
-  };

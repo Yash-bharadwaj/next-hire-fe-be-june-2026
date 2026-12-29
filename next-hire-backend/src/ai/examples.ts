@@ -44,7 +44,7 @@ const EXAMPLES: Record<FeatureKey, { question: string; run: (userId: string) => 
   resumes: {
     question: RESUME,
     run: async (userId) => {
-      const resume = await parseResume(userId, RESUME);
+      const resume = await parseResume(userId, { text: RESUME });
       return [
         line("Name", resume.name),
         line("Job title", resume.current_job_title),
@@ -64,7 +64,7 @@ const EXAMPLES: Record<FeatureKey, { question: string; run: (userId: string) => 
   jobs: {
     question: JOB,
     run: async (userId) => {
-      const job = await parseJobDescription(userId, JOB);
+      const job = await parseJobDescription(userId, { text: JOB });
       return [
         line("Title", job.title),
         line("Company", job.company_name),

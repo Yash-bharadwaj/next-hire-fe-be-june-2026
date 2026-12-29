@@ -10,7 +10,7 @@ import { parseJobSearch } from "../ai/work/jobSearch";
 import { companyOf } from "../services/companies";
 import { jobWithClientNumber, usualPeriod } from "../services/jobTerms";
 import { findCountry } from "../services/locationService";
-import { extractText, UnreadableFileError } from "../services/documentText";
+import { materialOfFile } from "../services/documentText";
 import { deleteStoredDocument, uploadDocument } from "../services/storageService";
 import { buildPagination, parseListQuery, parsePaging } from "../utils/listQuery";
 import { buildJobSearch, JOB_SEARCH_FIELDS } from "../utils/jobSearch";
@@ -215,7 +215,8 @@ const createDraftJobFromParsedDescription = async (
 
   const job = await Job.create({
     title,
-    description: parsed.description,
+    // A picture has no text to take instead, when the model gave no description.
+    description: parsed.description || title,
     // Without a client in the text, it is a job of their own company.
     company_name: parsed.company_name ?? (await companyOf(userId))!.name,
     location: parsed.location || "Remote",
@@ -283,25 +284,14 @@ export const parseJobDescriptionAndCreateJob = asyncHandler(async (req: AuthRequ
   const userId = req.user?.userId;
 
   if (!req.file) {
-    throw createError("A job description file (PDF, DOCX, or TXT) is required", 400);
+    throw createError("A job description file is required", 400);
   }
 
   const tempFilePath = req.file.path;
   const cleanupTempFile = () => fs.unlink(tempFilePath).catch(() => {});
 
-  let text: string;
-  try {
-    text = await extractText(tempFilePath, req.file.originalname);
-  } catch (error) {
-    await cleanupTempFile();
-    if (error instanceof UnreadableFileError) {
-      throw createError(error.message, 400);
-    }
-    throw error;
-  }
-
   const read = async () => {
-    const parsed = await parseJobDescription(userId!, text);
+    const parsed = await parseJobDescription(userId!, await materialOfFile(tempFilePath));
     const { filename, originalname, mimetype } = req.file!;
     const file = { tempFilePath, filename, originalname, mimetype };
     return createDraftJobFromParsedDescription(parsed, userId!, "file", file);
@@ -330,7 +320,7 @@ export const parseJobTextAndCreateJob = asyncHandler(async (req: AuthRequest, re
     throw createError("Job description text is required", 400);
   }
 
-  const parsed = await parseJobDescription(userId!, text);
+  const parsed = await parseJobDescription(userId!, { text });
   const data = await createDraftJobFromParsedDescription(parsed, userId!, "text");
 
   res.status(201).json({

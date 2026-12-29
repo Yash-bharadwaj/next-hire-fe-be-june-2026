@@ -1,7 +1,7 @@
 import { toJsonSchema } from "../shape";
-import { AiError, type Provider, type Tokens } from "../types";
-import { addressOf, countOf, listOf, objectOf, request, textOf, type ReadRefusal } from "./request";
-import { createPages, MOST_SEARCHES, readingSearch } from "./webPages";
+import { AiError, type Material, type Provider, type Tokens } from "../types";
+import { addressOf, countOf, listOf, objectOf, readingAs, request, textOf, type ReadRefusal } from "./request";
+import { createPages, MOST_SEARCHES } from "./webPages";
 
 /*
  * Anthropic Claude. From https://platform.claude.com/docs, read on 26 December
@@ -23,10 +23,26 @@ const read: ReadRefusal = (error, status) => {
 };
 
 /** An administrator of the account can turn the web search off. */
-const readSearch = readingSearch(
+const readSearch = readingAs(
+  "no_search",
   read,
-  (error, status) => status === 400 && /web.?search|tool/i.test(textOf(error.message)),
+  (message, status) => status === 400 && /web.?search|tool/i.test(message),
 );
+const readFile = readingAs(
+  "no_files",
+  read,
+  (message, status) => status === 400 && /image|document|pdf/i.test(message),
+);
+
+/** From https://platform.claude.com/docs/en/build-with-claude/pdf-support, read on 29 December 2026. */
+const contentOf = ({ text, file }: Material) => {
+  if (!file) return text;
+  const looksAt = {
+    type: file.type === "application/pdf" ? "document" : "image",
+    source: { type: "base64", media_type: file.type, data: file.data },
+  };
+  return [looksAt, { type: "text", text }];
+};
 
 const tokensOf = (value: unknown): Tokens | null => {
   if (!value) return null;
@@ -52,16 +68,16 @@ export const anthropic: Provider = {
   keyLooksLike: /^sk-ant-/,
   usual: { text: ["claude-haiku-5-5"], search: [] },
 
-  answer: async ({ key, model, signal }, { rules, text, shape }, longest) => {
+  answer: async ({ key, model, signal }, { rules, shape, ...material }, longest) => {
     const reply = await request(address("messages"), {
       headers: headers(key),
       signal,
-      read,
+      read: material.file ? readFile : read,
       body: {
         model,
         max_tokens: longest,
         system: rules,
-        messages: [{ role: "user", content: text }],
+        messages: [{ role: "user", content: contentOf(material) }],
         output_config: { format: { type: "json_schema", schema: toJsonSchema(shape) } },
       },
     });

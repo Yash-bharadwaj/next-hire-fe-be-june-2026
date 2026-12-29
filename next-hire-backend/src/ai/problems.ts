@@ -53,6 +53,11 @@ export const AI_PROBLEMS: Record<AiProblem, Explanation> = {
     advice: `Google allows that only with billing turned on for the key. ${ASK_MANAGER} can do that, or add a key of another provider.`,
     status: 409,
   },
+  no_files: {
+    title: "The chosen AI model can't read this picture or scan",
+    advice: `Try a clearer one, or a PDF or Word file with text. ${ASK_MANAGER} can also choose another model.`,
+    status: 409,
+  },
   limit: {
     title: "The AI limit of your company is reached",
     advice: `${ASK_MANAGER} can raise it.`,
