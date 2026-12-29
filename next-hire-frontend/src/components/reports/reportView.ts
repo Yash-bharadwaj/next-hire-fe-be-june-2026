@@ -1,21 +1,33 @@
 import type { StatCardData } from "@/components/shared/StatCard";
 import { formatDay, formatMonth } from "@/lib/format";
-import type { ReportBar, ReportPeriod } from "@/services/reportService";
+import type { Report, ReportBar, ReportPeriod } from "@/services/reportService";
 
-export const PERIODS: { value: ReportPeriod; label: string; before: string }[] = [
-  { value: "week", label: "Last 7 Days", before: "the 7 days before" },
-  { value: "month", label: "Last 30 Days", before: "the 30 days before" },
-  { value: "quarter", label: "Last 13 Weeks", before: "the 13 weeks before" },
-  { value: "year", label: "Last 12 Months", before: "the year before" },
+export const PERIODS: { value: ReportPeriod; label: string }[] = [
+  { value: "week", label: "Last 7 Days" },
+  { value: "month", label: "Last 30 Days" },
+  { value: "quarter", label: "Last 13 Weeks" },
+  { value: "year", label: "Last 12 Months" },
+  { value: "custom", label: "Custom Dates" },
 ];
 
-/** What stands under a bar: "Dec 26" for a day or the start of a week, "Dec" for a month. */
-export const shortDay = (day: string, period: ReportPeriod) =>
-  (period === "year" ? formatMonth(day) : formatDay(day)).replace(/,? \d{4}$/, "");
+/** What the numbers of a period are compared with. */
+export const beforeOf = ({ from, to }: Pick<Report, "from" | "to">, period: ReportPeriod) => {
+  if (period === "quarter") return "the 13 weeks before";
+  if (period === "year") return "the year before";
+  const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+  return days === 1 ? "the day before" : `the ${days} days before`;
+};
 
-export const barTitle = ({ day }: Pick<ReportBar, "day">, period: ReportPeriod) => {
-  if (period === "year") return formatMonth(day);
-  return period === "quarter" ? `Week from ${formatDay(day)}` : formatDay(day);
+/** What stands under a bar: "Dec 26" for a day or the start of a week, "Dec" for a month. */
+export const shortDay = (day: string, { step, series }: Pick<Report, "step" | "series">) => {
+  if (step !== "month") return formatDay(day).replace(/, \d{4}$/, "");
+  // Beyond a year, a month alone could be any of them.
+  return series.length > 12 ? formatMonth(day) : formatMonth(day).replace(/ \d{4}$/, "");
+};
+
+export const barTitle = ({ day }: Pick<ReportBar, "day">, { step }: Pick<Report, "step">) => {
+  if (step === "month") return formatMonth(day);
+  return step === "week" ? `Week from ${formatDay(day)}` : formatDay(day);
 };
 
 /** "29.8%", or a dash when there is nothing to take a share of. */
@@ -38,6 +50,6 @@ export const changeOf = (
   };
 };
 
-/** How far a monthly goal is reached. Only the last 30 days can be held against it. */
-export const goalOf = (value: number, goal: number | undefined, period: ReportPeriod, label = String(goal)) =>
-  goal && period === "month" ? { value: (value / goal) * 100, label: `Goal: ${label}` } : undefined;
+/** How far a goal is reached. */
+export const goalOf = (value: number, goal: number | undefined, label = String(goal)) =>
+  goal ? { value: (value / goal) * 100, label: `Goal: ${label}` } : undefined;

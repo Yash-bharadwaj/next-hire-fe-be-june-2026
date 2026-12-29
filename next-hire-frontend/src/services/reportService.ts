@@ -2,7 +2,22 @@ import { apiClient } from "@/lib/api";
 import { hereAndNow } from "@/lib/here";
 import type { RecruiterGoals } from "./recruiterService";
 
-export type ReportPeriod = "week" | "month" | "quarter" | "year";
+export type ReportPeriod = "week" | "month" | "quarter" | "year" | "custom";
+
+export interface ReportQuery {
+  period: ReportPeriod;
+  /** The first and the last day, for a custom period. */
+  from?: string;
+  to?: string;
+  client?: string;
+  recruiter?: string;
+  job_type?: string;
+}
+
+interface Option {
+  value: string;
+  label: string;
+}
 
 /** Money by currency, because amounts in two currencies can't be added up. */
 export type Amounts = Record<string, number>;
@@ -57,9 +72,10 @@ export interface ReportBar {
 }
 
 export interface Report {
-  period: ReportPeriod;
   from: string;
   to: string;
+  /** What one bar of the charts stands for. */
+  step: "day" | "week" | "month";
   totals: ReportTotals;
   previous: ReportTotals;
   /** The most used one first. */
@@ -70,9 +86,11 @@ export interface Report {
   client_totals: { active: number; hired: number; came_back: number };
   industries: ReportIndustry[];
   goals: RecruiterGoals;
+  /** What it can be narrowed to. */
+  choices: { clients: Option[]; recruiters: Option[]; job_types: string[] };
 }
 
 export const reportService = {
-  get: async (period: ReportPeriod) =>
-    (await apiClient.get<{ report: Report }>("/dashboard/report", { period, ...hereAndNow() })).data.data!.report,
+  get: async (query: ReportQuery) =>
+    (await apiClient.get<{ report: Report }>("/dashboard/report", { ...query, ...hereAndNow() })).data.data!.report,
 };

@@ -1,6 +1,6 @@
 import { getErrorMessage, getErrorStatus } from "@/lib/errors";
 import { useCallback, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 interface UseApiQueryOptions<T> {
@@ -16,6 +16,8 @@ interface UseApiQueryOptions<T> {
   refreshEvery?: (data: T | undefined) => number | false;
   /** For what a form starts with: always the newest, never what was seen before. */
   forgets?: boolean;
+  /** For a page with filters: what was there before stays until the new choice is loaded. */
+  staysWhileLoading?: boolean;
   /** For what people may have made in another tab: loaded again when they come back to this one. */
   refreshOnReturn?: boolean;
 }
@@ -30,12 +32,14 @@ export function useApiQuery<T>({
   refreshEvery,
   forgets = false,
   refreshOnReturn = false,
+  staysWhileLoading = false,
 }: UseApiQueryOptions<T>) {
   const query = useQuery<T>({
     queryKey: key,
     queryFn: load,
     enabled,
     ...(forgets && { gcTime: 0, staleTime: 0, refetchOnWindowFocus: false }),
+    ...(staysWhileLoading && { placeholderData: keepPreviousData }),
     ...(refreshOnReturn && { refetchOnWindowFocus: "always" as const }),
     refetchInterval: refreshEvery && ((running) => refreshEvery(running.state.data)),
   });

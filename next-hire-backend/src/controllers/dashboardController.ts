@@ -34,10 +34,11 @@ import { asOneAmount, HIRED_PLACEMENTS, revenueOf } from "../services/revenue";
 import { lastMonths, startOfDay, todayIn, zoneOf } from "../utils/timeZone";
 import { hoursDiffExpr } from "../utils/dateGrouping";
 
-/** The numbers of the last week, month, quarter or year, in days as the person knows them. */
+/** The numbers of a period, in days as the person knows them. */
 export const getReport = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { period = "month" } = req.query;
-  const report = await buildReport(req.user!, period as ReportPeriod, zoneOf(req));
+  const { period = "month", from, to, client, recruiter, job_type } = req.query as Record<string, string | undefined>;
+  const days = (period === "custom" ? { from, to } : period) as ReportPeriod;
+  const report = await buildReport(req.user!, days, { client, recruiter, job_type }, zoneOf(req));
   res.json({ success: true, data: { report } });
 });
 

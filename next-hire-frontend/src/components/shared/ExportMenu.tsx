@@ -17,6 +17,8 @@ export interface ExportOptions<T> {
   /** Start of the file name, for example "business-partners". */
   fileName: string;
   columns: CsvColumn<T>[];
+  /** Stands under the title of a PDF, for example the period. */
+  about?: string;
   /** Loads every record to export, not only the ones on screen. */
   fetchRows: () => Promise<T[]> | T[];
 }
@@ -38,14 +40,14 @@ const DONE: Record<Format, (name: string) => string> = {
 };
 
 /** The Export button of every list and report. */
-export const ExportMenu = <T,>({ name, fileName, columns, fetchRows }: ExportOptions<T>) => {
+export const ExportMenu = <T,>({ name, fileName, columns, about, fetchRows }: ExportOptions<T>) => {
   const [exporting, setExporting] = useState(false);
 
   const save = (format: Format, rows: T[]): void | Promise<void> => {
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const file = `${fileName}-${timestamp}.${format}`;
     if (format === "csv") return downloadCsv(file, rows, columns);
-    if (format === "pdf") return downloadPdf(file, name, rows, columns);
+    if (format === "pdf") return downloadPdf(file, name, rows, columns, about);
     if (format === "xlsx") return downloadExcel(file, name, rows, columns);
     return exportToGoogleSheets(rows, columns);
   };

@@ -5,26 +5,49 @@ import { interviewScope, jobStaffScope, placementScope } from "../utils/jobPermi
 import { dayIn } from "../utils/timeZone";
 import { addAmount, HIRED_PLACEMENTS, type Amounts } from "./revenue";
 
-export const REPORT_PERIODS = ["week", "month", "quarter", "year"] as const;
-export type ReportPeriod = (typeof REPORT_PERIODS)[number];
+const DAYS = { week: 7, month: 30, quarter: 91, year: 365 };
+export const REPORT_PERIODS = Object.keys(DAYS) as (keyof typeof DAYS)[];
+/** One that ends today, or the days that the person chose. */
+export type ReportPeriod = keyof typeof DAYS | { from: string; to: string };
+
+/** What the numbers can be narrowed to. All of it belongs to a job. */
+export interface ReportFilters {
+  /** The ID of a business partner, or the name of a client that isn't one. */
+  client?: string;
+  recruiter?: string;
+  job_type?: string;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DAYS: Record<ReportPeriod, number> = { week: 7, month: 30, quarter: 91, year: 365 };
-
 /** Days are counted as "2026-12-26" where the person is, so each date falls on the day they know. */
 const addDays = (day: string, count: number) => new Date(Date.parse(day) + count * DAY_MS).toISOString().slice(0, 10);
+export const daysFrom = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS + 1;
+const addMonths = (day: string, count: number) => {
+  const [year, month] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + count, 1)).toISOString().slice(0, 10);
+};
 
-/** The first day of each bar in the charts: a day, a week or a month. */
-const barsOf = (period: ReportPeriod, today: string): string[] => {
+/** More bars than this can't be told apart. */
+const MOST_BARS = 31;
+
+/** The days of a report, those of the period before it, and what one bar of its charts stands for. */
+const rangeOf = (period: ReportPeriod, today: string) => {
   if (period === "year") {
-    const [year, month] = today.split("-").map(Number);
-    return Array.from({ length: 12 }, (_, back) =>
-      new Date(Date.UTC(year, month - 12 + back, 1)).toISOString().slice(0, 10),
-    );
+    const from = addMonths(today, -11);
+    return { from, to: today, before: addMonths(from, -12), step: "month" as const };
   }
-  const step = period === "quarter" ? 7 : 1;
-  const first = addDays(today, 1 - DAYS[period]);
-  return Array.from({ length: DAYS[period] / step }, (_, bar) => addDays(first, bar * step));
+  const { from, to } = typeof period === "object" ? period : { from: addDays(today, 1 - DAYS[period]), to: today };
+  const days = daysFrom(from, to);
+  const step = days <= MOST_BARS ? "day" : days <= MOST_BARS * 7 ? "week" : "month";
+  return { from, to, before: addDays(from, -days), step } as const;
+};
+
+/** The first day of each bar in the charts. */
+const barsOf = ({ from, to, step }: ReturnType<typeof rangeOf>): string[] => {
+  const bars = [from];
+  const next = (day: string) => (step === "month" ? addMonths(day, 1) : addDays(day, step === "week" ? 7 : 1));
+  for (let day = next(from); day <= to; day = next(day)) bars.push(day);
+  return bars;
 };
 
 const average = (values: number[]) =>
@@ -39,31 +62,33 @@ type Row = ReturnType<typeof emptyRow>;
 
 const NO_INDUSTRY = "Not Set";
 
-/** The numbers of the jobs and placements this person covers, with those of the period before to compare. */
-export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone = "UTC") => {
-  const today = dayIn(new Date(), timeZone);
-  const bars = barsOf(period, today);
-  const from = bars[0];
-  const before = period === "year" ? `${Number(from.slice(0, 4)) - 1}${from.slice(4)}` : addDays(from, -DAYS[period]);
-  // A day more, because days start at another moment in each time zone. The rest is sorted by day below.
-  const since = { [Op.gte]: new Date(Date.parse(before) - DAY_MS) };
+/** What a job says about where its numbers belong. */
+const JOB_FIELDS = [
+  "id",
+  "company_name",
+  "business_partner_id",
+  "job_type",
+  "assigned_to",
+  "created_by",
+  "status",
+  "created_at",
+];
 
-  const [jobs, submissions, interviews, placements, recruiter] = await Promise.all([
-    Job.findAll({
-      where: jobStaffScope(viewer),
-      attributes: ["id", "company_name", "business_partner_id", "status", "created_at"],
-    }),
+/** All the work that this person covers since a moment, with the job that each piece belongs to. */
+const loadWork = async (viewer: Viewer, since: Date) => {
+  const inTime = { [Op.gte]: since };
+  const job = { model: Job, as: "job", attributes: JOB_FIELDS };
+  const [jobs, submissions, interviews, placements] = await Promise.all([
+    Job.findAll({ where: jobStaffScope(viewer), attributes: JOB_FIELDS }),
     Submission.findAll({
-      where: { submitted_at: since },
+      where: { submitted_at: inTime },
       attributes: ["id", "job_id", "status", "submitted_at", "reviewed_at"],
-      include: [{ model: Job, as: "job", attributes: [], where: jobStaffScope(viewer) }],
+      include: [{ ...job, where: jobStaffScope(viewer) }],
     }),
     Interview.findAll({
-      where: { [Op.and]: [interviewScope(viewer), { status: { [Op.ne]: "cancelled" }, scheduled_at: since }] },
+      where: { [Op.and]: [interviewScope(viewer), { status: { [Op.ne]: "cancelled" }, scheduled_at: inTime }] },
       attributes: ["id", "submission_id", "scheduled_at"],
-      include: [
-        { model: Submission, as: "submission", attributes: [], include: [{ model: Job, as: "job", attributes: [] }] },
-      ],
+      include: [{ model: Submission, as: "submission", attributes: ["id"], include: [job] }],
     }),
     // All of them, to know which clients came back.
     Placement.findAll({
@@ -72,32 +97,97 @@ export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone
         "id",
         "job_id",
         "submission_id",
+        "recruiter_id",
         "salary",
         "salary_currency",
         "commission_amount",
         "commission_percentage",
         "created_at",
       ],
-      include: [
-        { model: Job, as: "job", attributes: ["id", "company_name", "business_partner_id", "status", "created_at"] },
-      ],
+      include: [job],
     }),
+  ]);
+  return { jobs, submissions, interviews, placements };
+};
+
+/** Tells which client a job is for. Some only have its name, because they came from an email or a file. */
+const readClients = async (jobs: Job[]) => {
+  const sameName = (name: string) => name.trim().toLowerCase();
+  const partners = await BusinessPartner.findAll({
+    where: { id: [...new Set(jobs.flatMap(({ business_partner_id }) => business_partner_id ?? []))] },
+    attributes: ["id", "name", "industry"],
+  });
+  const known = new Map(
+    partners.flatMap((partner) => [
+      [partner.id, partner],
+      [sameName(partner.name), partner],
+    ]),
+  );
+  return ({ business_partner_id, company_name }: Job) => {
+    const partner = known.get(business_partner_id ?? "") ?? known.get(sameName(company_name));
+    return {
+      key: partner?.id ?? sameName(company_name),
+      id: partner?.id ?? null,
+      name: partner?.name ?? company_name.trim(),
+      industry: partner?.industry?.trim() || NO_INDUSTRY,
+    };
+  };
+};
+
+const recruiterOf = (job: Job) => job.assigned_to ?? job.created_by;
+
+/** What the numbers can be narrowed to, by what is in them. */
+const choicesFrom = async (
+  { jobs, placements }: Pick<Awaited<ReturnType<typeof loadWork>>, "jobs" | "placements">,
+  clientOf: Awaited<ReturnType<typeof readClients>>,
+) => {
+  const placed = placements.flatMap(({ job }) => job ?? []);
+  const every = [...jobs, ...placed];
+  const recruiters = await Recruiter.findAll({
+    where: { user_id: [...new Set([...jobs.map(recruiterOf), ...placements.map((one) => one.recruiter_id)])] },
+    attributes: ["user_id", "first_name", "last_name"],
+  });
+  const sorted = (choices: [string, string][]) =>
+    [...new Map(choices)]
+      .map(([value, label]) => ({ value, label }))
+      .sort((one, other) => one.label.localeCompare(other.label));
+  return {
+    clients: sorted(every.map(clientOf).map(({ key, name }) => [key, name])),
+    recruiters: sorted(recruiters.map((one) => [one.user_id, [one.first_name, one.last_name].join(" ").trim()])),
+    job_types: [...new Set(every.map(({ job_type }) => job_type))],
+  };
+};
+
+/** The numbers of the jobs and placements this person covers, with those of the period before to compare. */
+export const buildReport = async (
+  viewer: Viewer,
+  period: ReportPeriod,
+  { client, recruiter, job_type }: ReportFilters = {},
+  timeZone = "UTC",
+) => {
+  const range = rangeOf(period, dayIn(new Date(), timeZone));
+  const { from, to, before, step } = range;
+  const bars = barsOf(range);
+  // A day more, because days start at another moment in each time zone. The rest is sorted by day below.
+  const [work, person] = await Promise.all([
+    loadWork(viewer, new Date(Date.parse(before) - DAY_MS)),
     Recruiter.findOne({ where: { user_id: viewer.userId }, attributes: ["id", "monthly_goals"] }),
   ]);
+  const clientOf = await readClients([...work.jobs, ...work.placements.flatMap(({ job }) => job ?? [])]);
 
-  const partnerIds = [...jobs, ...placements.map(({ job }) => job)].flatMap((job) => job?.business_partner_id ?? []);
-  const partners = new Map(
-    (
-      await BusinessPartner.findAll({
-        where: { id: [...new Set(partnerIds)] },
-        attributes: ["id", "name", "industry"],
-      })
-    ).map((partner) => [partner.id, partner]),
-  );
+  /** Whether something counts: by its job, and by who works on that or made the placement. */
+  const isMeant = (job: Job | null | undefined, by = job && recruiterOf(job)) =>
+    (!client || (!!job && clientOf(job).key === client)) &&
+    (!job_type || job?.job_type === job_type) &&
+    (!recruiter || by === recruiter);
+  const jobs = work.jobs.filter((job) => isMeant(job));
+  const submissions = work.submissions.filter(({ job }) => isMeant(job));
+  const interviews = work.interviews.filter(({ submission }) => isMeant(submission?.job));
+  const placements = work.placements.filter(({ job, recruiter_id }) => isMeant(job, recruiter_id));
 
   const isNow = (date: Date) => {
     const day = dayIn(date, timeZone);
-    return day >= from && day <= today;
+    return day >= from && day <= to;
   };
   const isBefore = (date: Date) => {
     const day = dayIn(date, timeZone);
@@ -148,7 +238,10 @@ export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone
 
   const placedNow = placements.filter(({ created_at }) => isNow(created_at));
   const uses = new Map<string, number>();
-  placements.forEach(({ salary_currency }) => uses.set(salary_currency, (uses.get(salary_currency) ?? 0) + 1));
+  // Without a placement for this client, amounts are still shown in the money of the others.
+  (placements.length ? placements : work.placements).forEach(({ salary_currency }) =>
+    uses.set(salary_currency, (uses.get(salary_currency) ?? 0) + 1),
+  );
   const currencies = [...uses].sort(([, a], [, b]) => b - a).map(([currency]) => currency);
 
   const series = bars.map((day) => ({ day, applications: 0, interviews: 0, placements: 0, revenue: {} as Amounts }));
@@ -161,29 +254,21 @@ export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone
   });
 
   const clients = new Map<string, Row & { id: string | null; name: string; industry: string; hires: number }>();
-  const clientOf = (job?: Job | null) => {
-    if (!job) return undefined;
-    const partner = job.business_partner_id ? partners.get(job.business_partner_id) : undefined;
-    const name = partner?.name ?? job.company_name;
-    const key = partner?.id ?? name.trim().toLowerCase();
-    if (!clients.has(key)) {
-      const industry = partner?.industry?.trim() || NO_INDUSTRY;
-      clients.set(key, { ...emptyRow(), id: partner?.id ?? null, name, industry, hires: 0 });
-    }
-    return clients.get(key)!;
+  const rowOf = (job: Job) => {
+    const { key, ...about } = clientOf(job);
+    const row = clients.get(key) ?? { ...emptyRow(), ...about, hires: 0 };
+    clients.set(key, row);
+    return row;
   };
-  const jobsById = new Map(jobs.map((job) => [job.id, job]));
-  jobs.filter(({ status }) => status === "active").forEach((job) => clientOf(job)!.active_jobs++);
-  submissions
-    .filter(({ submitted_at }) => isNow(submitted_at))
-    .forEach(({ job_id }) => clientOf(jobsById.get(job_id))!.applications++);
+  jobs.filter(({ status }) => status === "active").forEach((job) => rowOf(job).active_jobs++);
+  submissions.filter(({ submitted_at }) => isNow(submitted_at)).forEach(({ job }) => rowOf(job!).applications++);
   placements.forEach(({ job, created_at, salary_currency, commission_amount }) => {
-    const client = clientOf(job);
-    if (!client) return;
-    client.hires++;
+    if (!job) return;
+    const row = rowOf(job);
+    row.hires++;
     if (!isNow(created_at)) return;
-    client.placements++;
-    addAmount(client.revenue, salary_currency, Number(commission_amount) || 0);
+    row.placements++;
+    addAmount(row.revenue, salary_currency, Number(commission_amount) || 0);
   });
 
   const industries = new Map<string, Row & { name: string; clients: number }>();
@@ -203,9 +288,9 @@ export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone
   const served = everyClient.filter(({ hires }) => hires > 0);
 
   return {
-    period,
     from,
-    to: today,
+    to,
+    step,
     totals: totalsOf(isNow),
     previous: totalsOf(isBefore),
     currencies,
@@ -229,6 +314,8 @@ export const buildReport = async (viewer: Viewer, period: ReportPeriod, timeZone
       .filter((row) => row.active_jobs || row.applications || row.placements)
       .sort(byWork),
     /** Set by the person for a month. */
-    goals: recruiter?.monthly_goals ?? {},
+    goals: person?.monthly_goals ?? {},
+    /** What it can be narrowed to, whatever it is narrowed to now. */
+    choices: await choicesFrom(work, clientOf),
   };
 };

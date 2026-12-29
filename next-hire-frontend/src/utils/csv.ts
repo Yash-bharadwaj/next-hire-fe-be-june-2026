@@ -11,7 +11,8 @@ export const downloadBlob = (filename: string, blob: Blob) => {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.URL.revokeObjectURL(url);
+  // Safari only starts to read it after this has run.
+  setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
 };
 
 /** Spreadsheets run text that starts like this as a formula. Phone numbers and amounts are fine. */
@@ -31,5 +32,8 @@ export const buildCsv = <T>(rows: T[], columns: CsvColumn<T>[]) =>
     .map((cells) => cells.map(escapeCsv).join(","))
     .join("\n");
 
+/** Without this mark at the start, Excel shows names such as "Zoë" wrong. */
+const IS_UTF8 = "\uFEFF";
+
 export const downloadCsv = <T>(filename: string, rows: T[], columns: CsvColumn<T>[]) =>
-  downloadBlob(filename, new Blob([buildCsv(rows, columns)], { type: "text/csv;charset=utf-8;" }));
+  downloadBlob(filename, new Blob([IS_UTF8, buildCsv(rows, columns)], { type: "text/csv;charset=utf-8;" }));

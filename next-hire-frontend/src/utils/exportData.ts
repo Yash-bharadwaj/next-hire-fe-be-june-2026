@@ -6,13 +6,24 @@ const loadPdfTools = async () => {
   return { jsPDF, autoTable };
 };
 
-export const downloadPdf = async <T>(filename: string, title: string, rows: T[], columns: CsvColumn<T>[]) => {
+export const downloadPdf = async <T>(
+  filename: string,
+  title: string,
+  rows: T[],
+  columns: CsvColumn<T>[],
+  about?: string,
+) => {
   const { jsPDF, autoTable } = await loadPdfTools();
   const doc = new jsPDF({ orientation: "landscape" });
   doc.setFontSize(14);
   doc.text(title, 14, 15);
+  if (about) {
+    doc.setFontSize(9);
+    doc.setTextColor(120);
+    doc.text(about, 14, 21);
+  }
   autoTable(doc, {
-    startY: 20,
+    startY: about ? 26 : 20,
     head: [columns.map((col) => col.header)],
     body: rows.map((row) => columns.map((col) => String(col.accessor(row) ?? ""))),
     styles: { fontSize: 8 },

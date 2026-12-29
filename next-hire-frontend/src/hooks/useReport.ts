@@ -1,11 +1,12 @@
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { reportService, type ReportPeriod } from "@/services/reportService";
+import { reportService, type ReportQuery } from "@/services/reportService";
 
-/** The numbers of a period. */
-export const useReport = (period: ReportPeriod) =>
+/** The numbers of a period, narrowed to what was chosen. */
+export const useReport = (query: ReportQuery) =>
   useApiQuery({
-    key: ["report", period],
-    load: () => reportService.get(period),
+    key: ["report", query],
+    load: () => reportService.get(query),
+    staysWhileLoading: true,
     failureMessage: "Couldn't load the report",
     missingShownByPage: true,
   });

@@ -180,3 +180,116 @@ test("the numbers beside a job count what was searched for", async () => {
   assert(both.submissions.every(({ status }) => ["hired", "rejected"].includes(status)));
   assert.equal((await call(recruiter, "/submissions?status=hired,nonsense")).status, 400);
 });
+
+test("the report can be narrowed to a client, a recruiter, a kind of job and any days", async () => {
+  const boss = await newAccount("recruiter");
+  const report = async (query) => (await get(boss.token, `/dashboard/report?${query}`)).report;
+  const { businessPartner: harbor } = await get(boss.token, "/business-partners", {
+    json: { name: "Harbor Lines", is_client: true, country: "India", industry: "Logistics" },
+  });
+  const addJob = async (title, company_name, more = {}) =>
+    get(boss.token, "/recruiter/jobs", {
+      json: {
+        title,
+        company_name,
+        description: "Text",
+        location: "Pune",
+        job_type: "full_time",
+        status: "active",
+        ...more,
+      },
+    });
+  const apply = async (job, name) => {
+    const { candidate } = await get(boss.token, "/candidate-search", {
+      json: { email: `${name}@narrow.example.com`, first_name: name, last_name: "Tester" },
+    });
+    const { added } = await get(boss.token, `/recruiter/jobs/${job.id}/source-candidates`, {
+      json: { candidate_ids: [candidate.id] },
+    });
+    return added[0].id;
+  };
+  const linked = await addJob("Captain", "Harbor Lines", { business_partner_id: harbor.id });
+  // The same client, from an email: only its name is known, and not written in quite the same way.
+  const named = await addJob("Sailor", " harbor lines", { job_type: "contract" });
+  const other = await addJob("Baker", "Crumbs");
+  await apply(linked, "uma");
+  const second = await apply(named, "vic");
+  const third = await apply(other, "wim");
+
+  const whole = await report("period=month");
+  assert.deepEqual(
+    whole.clients.map(({ name, id, applications }) => [name, id, applications]),
+    [
+      ["Harbor Lines", harbor.id, 2],
+      ["Crumbs", null, 1],
+    ],
+  );
+  assert.deepEqual(whole.choices.clients, [
+    { value: "crumbs", label: "Crumbs" },
+    { value: harbor.id, label: "Harbor Lines" },
+  ]);
+  assert.deepEqual(whole.choices.job_types.toSorted(), ["contract", "full_time"]);
+  assert.deepEqual(
+    whole.choices.recruiters.map(({ value }) => value),
+    [boss.user.id],
+  );
+
+  for (const [query, applications, activeJobs] of [
+    [`client=${harbor.id}`, 2, 2],
+    ["client=crumbs", 1, 1],
+    [`client=${harbor.id}&job_type=contract`, 1, 1],
+    [`recruiter=${boss.user.id}`, 3, 3],
+    [`recruiter=${harbor.id}`, 0, 0],
+    ["client=nobody", 0, 0],
+  ]) {
+    const narrowed = await report(`period=month&${query}`);
+    assert.equal(narrowed.totals.applications, applications, query);
+    assert.equal(sum(narrowed.series, "applications"), applications, query);
+    assert.equal(sum(narrowed.clients, "active_jobs"), activeJobs, query);
+    assert.deepEqual(narrowed.choices, whole.choices, "the choices stay, whatever is chosen");
+  }
+
+  // Days of their own. The one from June is counted there, and nowhere else.
+  await runSql("UPDATE submissions SET submitted_at = ? WHERE id = ?", ["2026-06-10 12:00:00.000 +00:00", second]);
+  await runSql("UPDATE submissions SET submitted_at = ? WHERE id = ?", ["2026-05-30 12:00:00.000 +00:00", third]);
+  const custom = (from, to, more = "") => report(`period=custom&from=${from}&to=${to}${more}`);
+  const june = await custom("2026-06-01", "2026-06-30");
+  assert.deepEqual([june.from, june.to, june.step, june.series.length], ["2026-06-01", "2026-06-30", "day", 30]);
+  assert.deepEqual([june.totals.applications, june.previous.applications], [1, 1]);
+  assert.equal(june.series[9].applications, 1);
+  assert.equal((await custom("2026-06-01", "2026-06-30", "&client=crumbs")).totals.applications, 0);
+  for (const [from, to, step, first, last, count] of [
+    ["2026-06-10", "2026-06-10", "day", "2026-06-10", "2026-06-10", 1],
+    ["2026-05-01", "2026-07-05", "week", "2026-05-01", "2026-07-03", 10],
+    ["2026-01-15", "2026-12-20", "month", "2026-01-15", "2026-12-01", 12],
+    ["2025-11-30", "2027-02-01", "month", "2025-11-30", "2027-02-01", 16],
+  ]) {
+    const { series, step: given } = await custom(from, to);
+    assert.deepEqual([given, series[0].day, series.at(-1).day, series.length], [step, first, last, count], from);
+  }
+
+  for (const [query, message] of [
+    ["period=custom", /Choose the first and the last day/],
+    ["period=custom&from=2026-06-01", /Choose the first and the last day/],
+    ["period=custom&from=2026-02-30&to=2026-03-01", /Choose the first and the last day/],
+    ["period=custom&from=2026-06-02&to=2026-06-01", /can't be before/],
+    ["period=custom&from=2016-06-02&to=2026-06-01", /up to five years/],
+  ]) {
+    const { status, body } = await call(boss.token, `/dashboard/report?${query}`);
+    assert.equal(status, 400, query);
+    assert.match(JSON.stringify(body), message, query);
+  }
+});
+
+test("a report and its choices never show the work of others", async () => {
+  const [{ token: ann, user }, { token: bob }] = [await newAccount("recruiter"), await newAccount("recruiter")];
+  const json = { description: "Text", company_name: "Quiet Co", location: "Pune", job_type: "contract" };
+  await get(ann, "/recruiter/jobs", { json: { ...json, title: "Only Ann's", status: "active" } });
+  const { report: hers } = await get(ann, "/dashboard/report");
+  assert.deepEqual(
+    hers.choices.clients.map(({ label }) => label),
+    ["Quiet Co"],
+  );
+  const { report: his } = await get(bob, `/dashboard/report?recruiter=${user.id}&client=quiet%20co`);
+  assert.deepEqual([his.choices.clients, his.choices.recruiters, his.client_totals.active], [[], [], 0]);
+});
