@@ -73,24 +73,24 @@ const MOST_SCANNED_PAGES = 10;
 /** What every provider takes for one picture, also once it is written as text, which makes it a third longer. */
 const LARGEST_PICTURE = 7 * 1024 * 1024;
 
-const toLookAt = (buffer: Buffer, type: AskedFile["type"], pages: number): Material => ({
-  text: "",
-  file: { type, data: buffer.toString("base64"), pages },
+const toLookAt = (buffer: Buffer, type: AskedFile["type"], pages = [""]): Material => ({
+  text: pages.join("\n\n").trim(),
+  file: { type, data: buffer.toString("base64"), pages: pages.length },
 });
 
-/** What AI needs to read a file: its text, or for a picture and a scan the file. */
+/** What AI needs to read a file: its text, or for a picture and a scan the file, with the little text that it has. */
 export const materialOf = async (buffer: Buffer): Promise<Material> => {
   const kind = kindOf(buffer);
   if (!kind) throw unreadable("This kind of file can't be read. Please upload a PDF, DOC, DOCX, TXT, JPG or PNG file.");
   if (isPicture(kind)) {
     if (buffer.length > LARGEST_PICTURE)
       throw unreadable("Please upload a picture of up to 7 MB, or the document itself.");
-    return toLookAt(buffer, kind, 1);
+    return toLookAt(buffer, kind);
   }
   if (kind === "pdf") {
     const pages = await orUnreadable(readPdf(buffer));
     if (!isScan(pages)) return { text: pages.join("\n\n").trim() };
-    if (pages.length <= MOST_SCANNED_PAGES) return toLookAt(buffer, "application/pdf", pages.length);
+    if (pages.length <= MOST_SCANNED_PAGES) return toLookAt(buffer, "application/pdf", pages);
     throw unreadable(`This scan has ${pages.length} pages. Please upload one with up to ${MOST_SCANNED_PAGES}.`);
   }
   const readers = {
@@ -108,7 +108,7 @@ export const materialOfFile = async (path: string): Promise<Material> => materia
 
 /** The text of a file, to show it. */
 export const textOfFile = async (buffer: Buffer): Promise<string> => {
-  const { text, file } = await materialOf(buffer);
-  if (file) throw unreadable("This is a picture or a scan, so it has no text to show. Open the file instead.");
+  const { text } = await materialOf(buffer);
+  if (!text) throw unreadable("This is a picture or a scan, so it has no text to show. Open the file instead.");
   return text;
 };

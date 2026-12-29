@@ -216,7 +216,7 @@ test("documents are read, and a damaged one says what to do", async () => {
   const resume = new FormData();
   resume.append("resume", new Blob(["%PDF-1.4 half"], { type: "application/pdf" }), "resume.pdf");
   const refused = await call(owner, "/candidate-search/parse-resume", { form: resume });
-  assert.equal(refused.status, 400, refused.text);
+  assert.equal(refused.status, 422, refused.text);
   assert.match(refused.text, /can't be read/);
 });
 
