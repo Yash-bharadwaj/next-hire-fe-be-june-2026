@@ -209,6 +209,10 @@ const STEPS: Step[] = [
         attempt: "Press Add Candidate, then From a Resume, with a resume that has no email address",
         answer: "A draft with everything that was read. Add the address at once or later",
       },
+      {
+        attempt: "Do the same with a .doc file, a scan, or a photo of a resume (JPG or PNG)",
+        answer: "The same details as from a PDF. The file is under Documents",
+      },
       { attempt: "In Candidates, press Show Drafts", answer: "Only the candidates without an email address" },
     ],
   },
@@ -285,7 +289,13 @@ const STEPS: Step[] = [
       {
         image: "reports",
         title: "The reports",
-        points: ["Reports", "The same commission as in Placements", "Your placement"],
+        points: [
+          "Reports",
+          "The days, a client, a recruiter or a job type",
+          "Export: CSV, PDF, Excel or Google Sheets",
+          "The same commission as in Placements",
+          "Your placement",
+        ],
       },
       {
         image: "candidate-hired",
@@ -295,6 +305,20 @@ const STEPS: Step[] = [
       },
     ],
     result: "Placements, Reports and Dashboards all show the same numbers.",
+    cases: [
+      {
+        attempt: "In Reports, choose Custom Dates with a day before you started",
+        answer: "Other days at the top and in the charts, and the same totals",
+      },
+      {
+        attempt: "Choose the client, then Export as PDF",
+        answer: "The numbers of the open tab, with the days and the client under the title",
+      },
+      {
+        attempt: "Look for a filter with only one choice",
+        answer: "Not there. It comes with the second client or recruiter",
+      },
+    ],
   },
   {
     id: "vendor",
