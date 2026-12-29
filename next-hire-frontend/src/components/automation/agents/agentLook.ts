@@ -51,6 +51,24 @@ export const lookOf = ({ content }: Agent): Look =>
 export const aboutAgent = (agent: Agent): string =>
   agent.content.description || ("purpose" in agent ? agent.purpose : (agent.content.instructions ?? ""));
 
+/** The pages on which an agent can be asked, by the kind of record that it reads. */
+const PAGES: Record<string, string> = {
+  job: "in the Overview of a job",
+  candidate: "in the Overview of a candidate",
+  submission: "in the Overview of a submission",
+  interview: "in the Overview of an interview",
+  placement: "in the Overview of a placement",
+  client: "in the Overview of a business partner",
+  ticket: "in a ticket",
+};
+
+/** Where an agent works once it is on. */
+export const whereToFind = ({ module, content }: Agent): string => {
+  if (content.shown_in) return "Its answers are in What's New of a business partner.";
+  const page = PAGES[module];
+  return page ? `Run it ${page}, or let an event start it.` : "An event can start it.";
+};
+
 /** What an agent did in the last 30 days. Zeros for one that never worked. */
 export const numbersOf = (agent: Agent) => {
   const results = savedAgent(agent)?.results;

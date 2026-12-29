@@ -9,25 +9,14 @@ import { getStatusLabel } from "@/lib/status";
 import { StatusBadge, ConfidentialBadge } from "@/components/shared/StatusBadge";
 import { useEffect, useMemo, useState } from "react";
 import { BulkUpdateDialog } from "@/components/BulkUpdateDialog";
-import { SoonMenuItem } from "@/components/SoonMenuItem";
+import { AssignToAgentMenu } from "@/components/automation/reports/AssignToAgentMenu";
+import { useRecordAgents } from "@/components/automation/reports/useRecordAgents";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { isAllowed } from "@/lib/access";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  MapPin,
-  Banknote,
-  Calendar,
-  User,
-  Pencil,
-  Brain,
-  Bot,
-  UserCog,
-  ArrowLeft,
-  Sparkles,
-  UserPlus,
-} from "lucide-react";
+import { MapPin, Banknote, Calendar, User, Pencil, Brain, UserCog, ArrowLeft, Sparkles, UserPlus } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -111,6 +100,7 @@ const JobDetail = () => {
     enabled: !!id,
     failureMessage: "Couldn't fetch job",
   });
+  const agents = useRecordAgents("job", job?.id);
   const profitabilityState = useJobProfitability(isAllowed(job, "job.viewFigures") ? job?.id : undefined);
 
   const submissionsKey = ["job-submissions", id];
@@ -283,7 +273,7 @@ const JobDetail = () => {
               <DropdownMenuTrigger asChild>
                 <ActionsMenuTrigger />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="end" className="min-w-48">
                 <DropdownMenuItem disabled={!mayManage} onClick={() => navigate(`/dashboard/jobs/${job.id}/edit`)}>
                   <Pencil />
                   Edit Job
@@ -299,7 +289,7 @@ const JobDetail = () => {
                     AI Pay Rate
                   </DropdownMenuItem>
                 )}
-                <SoonMenuItem icon={Bot} label="Assign to AI Agent" />
+                <AssignToAgentMenu agents={agents} onChosen={() => handleTabChange("overview")} />
               </DropdownMenuContent>
             </DropdownMenu>
             {job.status === "active" && mayManage && (
@@ -369,7 +359,13 @@ const JobDetail = () => {
           {seesFigures && <TabsTrigger value="profitability">Profitability</TabsTrigger>}
         </TabsList>
         <TabsContent value="overview" className="space-y-6">
-          <JobOverviewTab job={job} view={currentJob} hiredCount={hiredCandidates} onChanged={refresh} />
+          <JobOverviewTab
+            job={job}
+            view={currentJob}
+            hiredCount={hiredCandidates}
+            agents={agents}
+            onChanged={refresh}
+          />
         </TabsContent>
 
         <TabsContent value="sourcing-funnel" className="space-y-4">

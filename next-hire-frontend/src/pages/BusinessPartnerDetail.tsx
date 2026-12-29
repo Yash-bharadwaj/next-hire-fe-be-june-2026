@@ -20,6 +20,7 @@ import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useConfirm } from "@/hooks/use-confirm";
 import { Button } from "@/components/ui/button";
+import { AgentsOfRecord } from "@/components/automation/reports/RecordAgentsCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Mail, Pencil, Share2, UserCog, Newspaper, Trash2 } from "lucide-react";
 import {
@@ -258,6 +259,7 @@ const BusinessPartnerDetail = () => {
 
         <TabsContent value="overview">
           <PartnerOverviewTab partner={partner} activity={activity} loading={loadingPart.activity} />
+          <AgentsOfRecord module="client" recordId={partner.id} className="mt-6" />
         </TabsContent>
 
         <TabsContent value="contacts">

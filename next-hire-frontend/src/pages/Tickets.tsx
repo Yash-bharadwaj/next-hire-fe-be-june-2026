@@ -9,6 +9,7 @@ import { RefreshButton } from "@/components/shared/RefreshButton";
 import { FilterBar, ALL } from "@/components/shared/FilterBar";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { AgentsOfRecord } from "@/components/automation/reports/RecordAgentsCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -548,6 +549,7 @@ const Tickets = () => {
                   </div>
                 </div>
               </div>
+              <AgentsOfRecord module="ticket" recordId={viewingTicket.id} />
               <DialogFooter>
                 <Button variant="outline" onClick={() => setViewingTicket(null)}>
                   Close

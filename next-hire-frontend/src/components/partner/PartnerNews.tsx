@@ -1,10 +1,9 @@
 import { useEffect, useRef } from "react";
 import { Bot, Plus, RefreshCw } from "lucide-react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { AiIsOff } from "@/components/automation/AiIsOff";
-import { AnswerList } from "@/components/automation/AgentAnswers";
-import { WebPages } from "@/components/automation/WebPages";
+import { AgentReportBody } from "@/components/automation/reports/AgentReportBody";
+import { useRecordAgents, type RecordAgent } from "@/components/automation/reports/useRecordAgents";
 import { Banner } from "@/components/shared/Banner";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { EmptyState } from "@/components/shared/States";
@@ -13,42 +12,29 @@ import { Button } from "@/components/ui/button";
 import { templateUrls } from "@/lib/automations";
 import { getErrorMessage } from "@/lib/errors";
 import { formatTimeAgo } from "@/lib/format";
-import { agentReportService, type AgentReport } from "@/services/agentReportService";
 
-/** The ready-made agent for this place. */
+/** The place of these agents, and the ready-made one for it. */
+const PLACE = "whats_new";
 const STARTER = "Client News";
 
-type Loaded = Awaited<ReturnType<typeof agentReportService.list>>;
-
 interface ReportCardProps {
-  partnerId: string;
-  report: AgentReport;
+  report: RecordAgent;
   canAsk: boolean;
+  onAsk: (agentId: string) => Promise<void>;
 }
 
 /** One agent with its last answer. When that is old, the agent is asked as soon as somebody looks. */
-const ReportCard = ({ partnerId, report, canAsk }: ReportCardProps) => {
-  const { agent, answers, web, answered_at, problem, is_due } = report;
-  const queryClient = useQueryClient();
-  const asking = useMutation({
-    mutationFn: () => agentReportService.ask(partnerId, agent.id),
-    onSuccess: (next) =>
-      queryClient.setQueryData<Loaded>(
-        ["agent-reports", partnerId],
-        (known) => known && { ...known, reports: known.reports.map((one) => (one.agent.id === agent.id ? next : one)) },
-      ),
-  });
-  const { mutate, isPending, error } = asking;
+const ReportCard = ({ report, canAsk, onAsk }: ReportCardProps) => {
+  const { agent, answers, answered_at, is_due, isBusy, problem, failure } = report;
 
   // Once for each time that the tab is opened, also when it fails.
   const wasAsked = useRef(false);
   useEffect(() => {
     if (!is_due || !canAsk || wasAsked.current) return;
     wasAsked.current = true;
-    mutate();
-  }, [is_due, canAsk, mutate]);
+    void onAsk(agent.id);
+  }, [is_due, canAsk, onAsk, agent.id]);
 
-  const wrong = error ? { title: getErrorMessage(error, "Couldn't ask the agent"), advice: "" } : problem;
   return (
     <SectionCard
       title={agent.name}
@@ -56,39 +42,18 @@ const ReportCard = ({ partnerId, report, canAsk }: ReportCardProps) => {
       contentClassName="space-y-4"
       action={
         <div className="flex items-center gap-3">
-          {answered_at && !isPending && (
-            <span className="text-xs text-muted-foreground">Updated {formatTimeAgo(answered_at)}</span>
+          {answered_at && !isBusy && (
+            <span className="text-xs text-muted-foreground">Updated {formatTimeAgo(answered_at).toLowerCase()}</span>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!canAsk || isPending}
-            loading={isPending}
-            onClick={() => mutate()}
-          >
-            {!isPending && <RefreshCw />}
+          <Button size="sm" variant="outline" disabled={!canAsk} loading={isBusy} onClick={() => void onAsk(agent.id)}>
+            {!isBusy && <RefreshCw />}
             Refresh
           </Button>
         </div>
       }
     >
-      {isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {agent.name} is working. This takes up to a minute.
-        </p>
-      )}
-      {!isPending && wrong && (
-        <Banner tone="warning" title={wrong.title}>
-          {wrong.advice && <p>{wrong.advice}</p>}
-        </Banner>
-      )}
-      {answers.length > 0 ? (
-        <AnswerList answers={answers} web={web} />
-      ) : (
-        isPending && <RowsSkeleton label="Waiting for the agent" />
-      )}
-      {answers.length > 0 && web && <WebPages web={web} />}
-      {!answers.length && !isPending && !wrong && (
+      <AgentReportBody report={report} />
+      {!answers.length && !isBusy && !problem && !failure && (
         <p className="text-sm text-muted-foreground">No answer yet. Choose Refresh to ask the agent.</p>
       )}
     </SectionCard>
@@ -97,25 +62,23 @@ const ReportCard = ({ partnerId, report, canAsk }: ReportCardProps) => {
 
 /** What the person's AI agents know that is new about a business partner. */
 export const PartnerNews = ({ partnerId }: { partnerId: string }) => {
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["agent-reports", partnerId],
-    queryFn: () => agentReportService.list(partnerId),
-  });
-  if (isLoading) return <RowsSkeleton label="Loading news" />;
-  if (!data) {
+  const { agents, canAsk, ask, loading, error, retry } = useRecordAgents("client", partnerId);
+  if (loading) return <RowsSkeleton label="Loading news" />;
+  if (error && !agents) {
     return (
       <Banner
         tone="error"
         title={getErrorMessage(error, "Couldn't load the news")}
         action={
-          <Button size="sm" variant="outline" onClick={() => refetch()}>
+          <Button size="sm" variant="outline" onClick={() => void retry()}>
             Try Again
           </Button>
         }
       />
     );
   }
-  if (!data.reports.length) {
+  const news = agents?.filter(({ agent }) => agent.shown_in === PLACE) ?? [];
+  if (!news.length) {
     return (
       <SectionCard title="News" tone="blue">
         <EmptyState
@@ -137,9 +100,9 @@ export const PartnerNews = ({ partnerId }: { partnerId: string }) => {
   }
   return (
     <div className="space-y-4">
-      {!data.can_use_ai && <AiIsOff />}
-      {data.reports.map((report) => (
-        <ReportCard key={report.agent.id} partnerId={partnerId} report={report} canAsk={data.can_use_ai} />
+      {!canAsk && <AiIsOff>No agent answers until your company has an API key.</AiIsOff>}
+      {news.map((report) => (
+        <ReportCard key={report.agent.id} report={report} canAsk={canAsk} onAsk={ask} />
       ))}
     </div>
   );

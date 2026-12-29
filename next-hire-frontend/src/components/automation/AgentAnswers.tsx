@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { FilledPlace, WebSources } from "@/services/templateService";
 import { AnswerTable } from "./AnswerTable";
 import { CodeBox } from "./CodeBox";
@@ -7,19 +8,32 @@ import { WebPages } from "./WebPages";
 interface AnswerListProps {
   answers: FilledPlace[];
   web?: WebSources | null;
+  /** Buttons beside an answer that says something. */
+  actionsFor?: (answer: FilledPlace) => ReactNode;
 }
 
 /** What an AI agent said, each answer by its name. One alone needs no name above it. */
-export const AnswerList = ({ answers, web }: AnswerListProps) => (
+export const AnswerList = ({ answers, web, actionsFor }: AnswerListProps) => (
   <dl className="space-y-3 text-sm [overflow-wrap:anywhere]">
-    {answers.map(({ name, value, table }) => (
-      <div key={name} className="space-y-1">
-        <dt className={answers.length > 1 ? "text-xs text-muted-foreground" : "sr-only"}>{name}</dt>
-        <dd className={value === null ? "text-muted-foreground" : "whitespace-pre-wrap text-foreground"}>
-          {table ? <AnswerTable name={name} {...table} web={web} /> : (value ?? (web ? "Nothing found" : "No answer"))}
-        </dd>
-      </div>
-    ))}
+    {answers.map((answer) => {
+      const { name, value, table } = answer;
+      const actions = value !== null && actionsFor?.(answer);
+      return (
+        <div key={name} className="space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <dt className={answers.length > 1 ? "text-xs text-muted-foreground" : "sr-only"}>{name}</dt>
+            {actions && <dd className="ml-auto flex items-center gap-2">{actions}</dd>}
+          </div>
+          <dd className={value === null ? "text-muted-foreground" : "whitespace-pre-wrap text-foreground"}>
+            {table ? (
+              <AnswerTable name={name} {...table} web={web} />
+            ) : (
+              (value ?? (web ? "Nothing found" : "No answer"))
+            )}
+          </dd>
+        </div>
+      );
+    })}
   </dl>
 );
 

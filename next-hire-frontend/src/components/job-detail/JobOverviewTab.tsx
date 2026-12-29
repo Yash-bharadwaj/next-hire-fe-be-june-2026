@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { RecordAgentsCard } from "@/components/automation/reports/RecordAgentsCard";
+import type { RecordAgents } from "@/components/automation/reports/useRecordAgents";
 import { Banner } from "@/components/shared/Banner";
 import { Fact, FactGrid } from "@/components/shared/Facts";
 import { SectionCard } from "@/components/shared/SectionCard";
@@ -7,8 +9,9 @@ import { publicDescription } from "@/lib/jobDescription";
 import { useAction } from "@/hooks/useAction";
 import { isAllowed } from "@/lib/access";
 import { getErrorMessage } from "@/lib/errors";
+import { toastWithUndo } from "@/lib/toastWithUndo";
 import { useState } from "react";
-import { Bot, Sparkles } from "lucide-react";
+import { Bot, FileText, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { ExpandableText } from "@/components/ExpandableText";
 import { Button } from "@/components/ui/button";
@@ -19,16 +22,20 @@ import { recruiterService, type Job } from "@/services/recruiterService";
 import type { JobView } from "./jobView";
 import { useAccess } from "@/hooks/useAccess";
 
+/** An answer with such a name is a text for the job itself. */
+const IS_DESCRIPTION = /description|posting|advert/i;
+
 interface JobOverviewTabProps {
   job: Job;
   view: JobView;
   /** How many people were hired for it. */
   hiredCount: number;
+  agents: RecordAgents;
   onChanged: () => void;
 }
 
 /** Description, skills, people and key facts of a job. */
-export const JobOverviewTab = ({ job, view, hiredCount, onChanged }: JobOverviewTabProps) => {
+export const JobOverviewTab = ({ job, view, hiredCount, agents, onChanged }: JobOverviewTabProps) => {
   const { seesPay } = useAccess();
   const [reestimatingPayRate, setReestimatingPayRate] = useState(false);
   const closing = useAction();
@@ -37,6 +44,18 @@ export const JobOverviewTab = ({ job, view, hiredCount, onChanged }: JobOverview
     if (await closing.runAndConfirm(() => recruiterService.updateJob(job.id, { status: "closed" }), messages)) {
       onChanged();
     }
+  };
+  /** What an agent wrote becomes the description that candidates and vendors read. */
+  const describing = useAction();
+  const setDescription = async (text: string) => {
+    const before = publicDescription(job);
+    const save = async (external_description: string) => {
+      const update = () => recruiterService.updateJob(job.id, { external_description });
+      const isSaved = await describing.runAndConfirm(update, { failure: "Couldn't change the external description" });
+      if (isSaved) onChanged();
+      return isSaved;
+    };
+    if (await save(text)) toastWithUndo("External description changed", () => save(before));
   };
   const handleReestimatePayRate = async () => {
     setReestimatingPayRate(true);
@@ -108,6 +127,21 @@ export const JobOverviewTab = ({ job, view, hiredCount, onChanged }: JobOverview
           )}
         </CardContent>
       </Card>
+
+      <RecordAgentsCard
+        agents={agents}
+        actionsFor={({ name, value }) =>
+          value &&
+          IS_DESCRIPTION.test(name) &&
+          value !== publicDescription(job) &&
+          isAllowed(job, "job.manage") && (
+            <Button size="sm" variant="outline" loading={describing.busy} onClick={() => void setDescription(value)}>
+              <FileText />
+              Use as External Description
+            </Button>
+          )
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard title="Job Details" tone="blue">

@@ -17,6 +17,7 @@ import { RefreshButton } from "@/components/shared/RefreshButton";
 import { RecordError } from "@/components/shared/States";
 import { ScoreBadge, StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { AgentsOfRecord } from "@/components/automation/reports/RecordAgentsCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isAllowed } from "@/lib/access";
 import { useJobProfitability } from "@/hooks/useJobProfitability";
@@ -103,6 +104,7 @@ const PlacementDetail = () => {
 
         <TabsContent value="overview">
           <PlacementOverviewTab placement={placement} />
+          <AgentsOfRecord module="placement" recordId={placement.id} className="mt-6" />
         </TabsContent>
         <TabsContent value="submission">
           <PlacementSubmissionCard submission={placement.submission} />

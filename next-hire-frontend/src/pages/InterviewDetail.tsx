@@ -27,6 +27,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { AgentsOfRecord } from "@/components/automation/reports/RecordAgentsCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isAllowed } from "@/lib/access";
 import { useAction } from "@/hooks/useAction";
@@ -145,6 +146,7 @@ const InterviewDetail = () => {
 
         <TabsContent value="overview">
           <InterviewOverviewTab interview={interview} />
+          <AgentsOfRecord module="interview" recordId={interview.id} className="mt-6" />
         </TabsContent>
         <TabsContent value="applicant">
           <InterviewApplicantTab interview={interview} isColleague={canComment} />

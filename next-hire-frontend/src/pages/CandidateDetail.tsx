@@ -20,24 +20,14 @@ import { StatusBadge, ToneBadge } from "@/components/shared/StatusBadge";
 import { isDraft } from "@/lib/candidateFields";
 import { useState } from "react";
 import { SoonMenuItem } from "@/components/SoonMenuItem";
+import { AssignToAgentMenu } from "@/components/automation/reports/AssignToAgentMenu";
+import { RecordAgentsCard } from "@/components/automation/reports/RecordAgentsCard";
+import { useRecordAgents } from "@/components/automation/reports/useRecordAgents";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Mail,
-  Phone,
-  MapPin,
-  Star,
-  Pencil,
-  Clock,
-  Banknote,
-  Send,
-  ArrowLeft,
-  Search,
-  Bot,
-  UserCog,
-} from "lucide-react";
+import { Mail, Phone, MapPin, Star, Pencil, Clock, Banknote, Send, ArrowLeft, Search, UserCog } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -84,6 +74,8 @@ const CandidateDetail = () => {
     failureMessage: "Couldn't load candidate details",
   });
   const candidate = data?.candidate;
+  const agents = useRecordAgents("candidate", candidate?.id);
+  const [tab, setTab] = useState("overview");
   const submissions = data?.submissions ?? NO_SUBMISSIONS;
   const otherSubmissions = data?.other_submissions ?? 0;
   const submissionCount = submissions.length + otherSubmissions;
@@ -184,7 +176,7 @@ const CandidateDetail = () => {
               <DropdownMenuTrigger asChild>
                 <ActionsMenuTrigger />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="end" className="min-w-48">
                 <DropdownMenuItem disabled={!mayEdit} onClick={() => setOpenDialog("edit")}>
                   <Pencil />
                   Edit Candidate
@@ -195,7 +187,7 @@ const CandidateDetail = () => {
                   Manual Search
                 </DropdownMenuItem>
                 <SoonMenuItem icon={UserCog} label="Change Assignment" />
-                <SoonMenuItem icon={Bot} label="Assign to AI Agent" />
+                <AssignToAgentMenu agents={agents} onChosen={() => setTab("overview")} />
               </DropdownMenuContent>
             </DropdownMenu>
           </>
@@ -235,7 +227,7 @@ const CandidateDetail = () => {
         </Banner>
       )}
 
-      <Tabs defaultValue="overview">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           {TABS.map((tab) => (
             <TabsTrigger key={tab} value={tab} className="capitalize">
@@ -246,6 +238,7 @@ const CandidateDetail = () => {
 
         <TabsContent value="overview">
           <CandidateOverviewTab candidate={candidate} />
+          <RecordAgentsCard agents={agents} className="mt-6" />
         </TabsContent>
         <TabsContent value="submissions">
           <CandidateSubmissionsTab submissions={submissions} otherCount={otherSubmissions} />

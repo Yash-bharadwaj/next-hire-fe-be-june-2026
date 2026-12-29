@@ -13,7 +13,7 @@ import type { OverviewProps } from "../TemplatesPage";
 import { AgentCard } from "./AgentCard";
 import { AgentDetailsDialog } from "./AgentDetailsDialog";
 import { AgentDialog } from "./AgentDialog";
-import { aboutAgent, areaOf, savedAgent, type Agent } from "./agentLook";
+import { aboutAgent, areaOf, savedAgent, type Agent, whereToFind } from "./agentLook";
 import { AreaCards } from "./AreaCards";
 import { HourlyCost } from "./HourlyCost";
 
@@ -69,7 +69,7 @@ export const AgentWorkbench = ({
       return templateService.create({ kind, name, module: agent.module, title: heading, content });
     };
     const messages = {
-      success: saved?.is_active ? `${agent.name} is off` : `${agent.name} is on. An event can start it now.`,
+      success: saved?.is_active ? `${agent.name} is off` : `${agent.name} is on. ${whereToFind(agent)}`,
       failure: "Couldn't switch the agent",
     };
     if (await runAndConfirm(turn, messages)) await onChanged();

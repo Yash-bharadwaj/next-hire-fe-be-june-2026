@@ -1,25 +1,36 @@
 import { AI_TIMEOUT_MS, apiClient } from "@/lib/api";
 import type { FilledPlace, WebSources } from "@/services/templateService";
 
-/** What one of the person's agents found out about a business partner. */
+/** One of the person's agents on the page of a record, with what it said about that record. */
 export interface AgentReport {
-  agent: { id: string; name: string; description: string | null };
+  agent: {
+    id: string;
+    name: string;
+    description: string | null;
+    /** The part of the page that it keeps up to date, such as "whats_new". Others work when they are asked. */
+    shown_in: string | null;
+  };
   answers: FilledPlace[];
   web: WebSources | null;
   answered_at: string | null;
   /** Why it had no answer the last time. */
   problem: { title: string; advice: string } | null;
-  /** It was never asked, or a day ago, or was changed since. */
+  /** It keeps a part of the page up to date, and was never asked, or a day ago, or was changed since. */
   is_due: boolean;
 }
 
-const pathOf = (partnerId: string) => `/business-partners/${partnerId}/reports`;
+export interface AgentReports {
+  reports: AgentReport[];
+  can_use_ai: boolean;
+}
+
+const pathOf = (module: string, recordId: string) => `/agent-reports/${module}/${recordId}`;
 
 export const agentReportService = {
-  list: async (partnerId: string) =>
-    (await apiClient.get<{ reports: AgentReport[]; can_use_ai: boolean }>(pathOf(partnerId))).data.data!,
+  list: async (module: string, recordId: string) =>
+    (await apiClient.get<AgentReports>(pathOf(module, recordId))).data.data!,
   /** Asks the agent now. That takes up to a minute. */
-  ask: async (partnerId: string, agentId: string) =>
-    (await apiClient.post<{ report: AgentReport }>(`${pathOf(partnerId)}/${agentId}`, {}, AI_TIMEOUT_MS)).data.data!
-      .report,
+  ask: async (module: string, recordId: string, agentId: string) =>
+    (await apiClient.post<{ report: AgentReport }>(`${pathOf(module, recordId)}/${agentId}`, {}, AI_TIMEOUT_MS)).data
+      .data!.report,
 };

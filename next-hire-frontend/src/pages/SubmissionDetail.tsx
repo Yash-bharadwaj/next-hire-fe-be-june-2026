@@ -41,6 +41,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { AgentsOfRecord } from "@/components/automation/reports/RecordAgentsCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isAllowed } from "@/lib/access";
 import { useConfirm } from "@/hooks/use-confirm";
@@ -259,6 +260,7 @@ const SubmissionDetail = () => {
             canManage={canManage}
             openTaskCount={tasks.filter(({ status }) => status !== "completed").length}
           />
+          <AgentsOfRecord module="submission" recordId={submission.id} className="mt-6" />
         </TabsContent>
 
         <TabsContent value="notes">

@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCount, formatDuration, formatElapsed, formatExactCurrency, formatTimeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { aboutAgent, lookOf, numbersOf, percent, savedAgent, type Agent } from "./agentLook";
+import { aboutAgent, lookOf, numbersOf, percent, savedAgent, whereToFind, type Agent } from "./agentLook";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <div>
@@ -55,6 +55,9 @@ export const AgentDetailsDialog = ({ agent, moduleName, onClose }: AgentDetailsD
         <div className="space-y-6">
           <Section title="Description">
             <p className="text-muted-foreground">{aboutAgent(agent)}</p>
+          </Section>
+          <Section title="Where It Works">
+            <p className="text-muted-foreground">{whereToFind(agent)}</p>
           </Section>
           <div className="grid gap-6 sm:grid-cols-2">
             <Section title="Performance Metrics">
