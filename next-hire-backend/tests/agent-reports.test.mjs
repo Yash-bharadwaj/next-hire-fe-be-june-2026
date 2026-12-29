@@ -4,8 +4,9 @@ import { startAiStandIn } from "./aiStandIn.mjs";
 import { PASSWORD, startMailServer, startServer } from "./helpers.mjs";
 
 /*
- * Agents that answer under "What's New" of a client: with the details of the
- * client in their instructions, after a search of the web, as a table.
+ * Agents that answer on the page of a record. First those under "What's New" of
+ * a client: with the details of the client in their instructions, after a search
+ * of the web, as a table. Then those that work when somebody presses Run.
  */
 
 const ai = await startAiStandIn();
@@ -47,9 +48,9 @@ const newClient = async (token, fields = {}) =>
       json: { name: "Acme «Ltd»", website: "https://acme.example.com", is_client: true, ...fields },
     })
   ).businessPartner;
-const news = (token, client) => get(token, `/business-partners/${client.id}/reports`);
+const news = (token, client) => get(token, `/agent-reports/client/${client.id}`);
 const ask = async (token, client, agent) =>
-  (await get(token, `/business-partners/${client.id}/reports/${agent.id}`, { method: "POST" })).report;
+  (await get(token, `/agent-reports/client/${client.id}/${agent.id}`, { method: "POST" })).report;
 const refusal = async (...request) => {
   const { status, body } = await call(...request);
   return `${status} ${body.message}`;
@@ -163,7 +164,7 @@ test("an answer is asked for again after a day, or when the agent was changed", 
   assert.equal(await isDue(), false);
   // As both databases write a moment.
   const yesterday = new Date(Date.now() - 25 * 3_600_000).toISOString().replace("T", " ").replace("Z", " +00:00");
-  await runSql("UPDATE agent_reports SET created_at = ?", [yesterday]);
+  await runSql("UPDATE record_reports SET created_at = ?", [yesterday]);
   assert.equal(await isDue(), true);
   await ask(owner.token, client, agent);
   assert.equal(await isDue(), false);
@@ -197,11 +198,11 @@ test("everyone sees their own agents, for the clients that they look after", asy
   // A colleague's agents are theirs, as everywhere else.
   assert.deepEqual((await news(colleague.token, strange)).reports, []);
   assert.match(
-    await refusal(colleague.token, `/business-partners/${strange.id}/reports/${agent.id}`, { method: "POST" }),
+    await refusal(colleague.token, `/agent-reports/client/${strange.id}/${agent.id}`, { method: "POST" }),
     /^404 This agent is turned off, or no longer shown here/,
   );
-  assert.match(await refusal(colleague.token, `/business-partners/${client.id}/reports`), /^404/);
-  assert.match(await refusal(recruiter, `/business-partners/${client.id}/reports`), /^404/);
+  assert.match(await refusal(colleague.token, `/agent-reports/client/${client.id}`), /^404/);
+  assert.match(await refusal(recruiter, `/agent-reports/client/${client.id}`), /^404/);
 
   await get(owner.token, `/automation-templates/${agent.id}`, put({ is_active: false }));
   assert.deepEqual((await news(owner.token, client)).reports, []);
@@ -233,4 +234,99 @@ test("the ready-made agent for news can be saved as it is", async () => {
   ai.forget();
   await ask(owner.token, client, saved);
   assert.match(JSON.stringify(ai.questions()[0].question), /«Delta» \(«not known»\)/);
+});
+
+test("an agent that is turned on stands on every record of its kind, and works when it is asked to", async () => {
+  const boss = await newCompany("owner@pages.example.com");
+  await addKey(boss.token, "openai", "sk-for-pages-of-records-1");
+  const { starters } = await get(boss.token, "/automation-templates");
+  const turnOn = async (name) => {
+    const { purpose: _purpose, ...input } = starters.find((one) => one.name === name);
+    return save(boss.token, input);
+  };
+  const job = await get(boss.token, "/recruiter/jobs", {
+    json: {
+      title: "Java Developer",
+      description: "Build the payments of a bank",
+      company_name: "Lakeside",
+      location: "Pune",
+      job_type: "full_time",
+      status: "active",
+    },
+  });
+  const { candidate } = await get(boss.token, "/candidate-search", {
+    json: { email: "ana@pages.example.com", first_name: "Ana", last_name: "Rao", skills: ["Java"] },
+  });
+  const pages = (module, id, token = boss.token) => get(token, `/agent-reports/${module}/${id}`);
+  const press = (module, id, { id: agentId }, token = boss.token) =>
+    call(token, `/agent-reports/${module}/${id}/${agentId}`, { method: "POST" });
+
+  assert.deepEqual((await pages("job", job.id)).reports, [], "nothing until one is turned on");
+  const writer = await turnOn("Job Description Generator");
+  const parser = await turnOn("Resume Parser");
+  const [onJob] = (await pages("job", job.id)).reports;
+  assert.deepEqual([onJob.agent.name, onJob.agent.shown_in], ["Job Description Generator", null]);
+  assert.match(onJob.agent.description, /job description/);
+  assert.deepEqual([onJob.is_due, onJob.answers, onJob.answered_at], [false, [], null], "it never works by itself");
+  assert.deepEqual(
+    (await pages("candidate", candidate.id)).reports.map(({ agent }) => agent.id),
+    [parser.id],
+  );
+
+  // It reads the job itself, and its answer stays there.
+  ai.says = () => ({ headline: "Join Lakeside", job_description: "You build the payments." });
+  ai.forget();
+  const { body } = await press("job", job.id, writer);
+  assert.match(JSON.stringify(ai.questions()[0].question), /Build the payments of a bank/);
+  assert.deepEqual(
+    body.data.report.answers.map(({ name, value }) => [name, value]),
+    [
+      ["Headline", "Join Lakeside"],
+      ["Job Description", "You build the payments."],
+    ],
+  );
+  const [again] = (await pages("job", job.id)).reports;
+  assert.deepEqual([again.answers, again.is_due], [body.data.report.answers, false]);
+
+  // An agent for candidates has nothing to do with a job, and a record of others isn't there.
+  assert.equal((await press("job", job.id, parser)).status, 404);
+  assert.match(await refusal(owner.token, `/agent-reports/job/${job.id}`), /^404 Job not found/);
+  assert.equal((await press("job", job.id, writer, owner.token)).status, 404);
+  for (const wrong of [`planet/${job.id}`, "job/1"]) {
+    assert.match(await refusal(boss.token, `/agent-reports/${wrong}`), /^404 /);
+  }
+
+  // What was said about a candidate goes with the candidate, and an agent that is off shows nothing.
+  await press("candidate", candidate.id, parser);
+  const kept = () => runSql("SELECT id FROM record_reports WHERE record_id = ?", [candidate.id]);
+  assert.equal((await kept()).length, 1);
+  await get(boss.token, `/candidate-search/${candidate.id}`, { method: "DELETE" });
+  assert.equal((await kept()).length, 0);
+  await get(boss.token, `/automation-templates/${writer.id}`, put({ is_active: false }));
+  assert.deepEqual((await pages("job", job.id)).reports, []);
+});
+
+test("an agent only works for someone who may do what it needs", async () => {
+  const interviewer = await newAccount("recruiter");
+  const job = await get(recruiter, "/recruiter/jobs", {
+    json: { title: "A", description: "B", company_name: "C", location: "D", job_type: "contract", status: "active" },
+  });
+  const { candidate } = await get(recruiter, "/candidate-search", {
+    json: { email: "ina@needs.example.com", first_name: "Ina" },
+  });
+  const { added } = await get(recruiter, `/recruiter/jobs/${job.id}/source-candidates`, {
+    json: { candidate_ids: [candidate.id] },
+  });
+  const scheduled_at = new Date(Date.now() + 86_400_000).toISOString();
+  const { interview } = await get(recruiter, "/interviews", {
+    json: { submission_id: added[0].id, scheduled_at, interviewer_id: interviewer.user.id },
+  });
+  // They see the interview that they hold, but the job isn't theirs to change.
+  const content = { instructions: "Look", answers: [{ key: "a", label: "A", type: "text" }], permission: "jobs.edit" };
+  const editor = await save(interviewer.token, { kind: "agent", module: "interview", name: "Editor", content });
+  const { report } = await get(interviewer.token, `/agent-reports/interview/${interview.id}/${editor.id}`, {
+    method: "POST",
+  });
+  assert.match(`${report.problem.title} ${report.problem.advice}`, /may|allowed|permission/i);
+  assert.deepEqual(report.answers, []);
 });

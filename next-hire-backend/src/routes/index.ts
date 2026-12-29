@@ -11,6 +11,7 @@ import skillsRoutes from "./skills";
 import candidateSearchRoutes from "./candidateSearch";
 import interviewRoutes from "./interviews";
 import placementRoutes from "./placements";
+import agentReportRoutes from "./agentReports";
 import businessPartnerRoutes from "./businessPartners";
 import dashboardRoutes from "./dashboard";
 import fileRoutes from "./files";
@@ -51,6 +52,7 @@ export const API: Record<string, AccessRouter> = {
   "/candidate-search": candidateSearchRoutes,
   "/interviews": interviewRoutes,
   "/placements": placementRoutes,
+  "/agent-reports": agentReportRoutes,
   "/business-partners": businessPartnerRoutes,
   "/dashboard": dashboardRoutes,
   "/files": fileRoutes,

@@ -1,20 +1,20 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import type { AiUse } from "../ai/gateway";
 import type { WebSources } from "../automations/agents";
+import type { ModuleKey } from "../automations/catalogue";
 import type { FilledPlace, ProblemCode } from "../automations/types";
 import { sequelize } from "../config/database";
 import { AutomationTemplate } from "./Automation";
-import { BusinessPartner } from "./BusinessPartner";
 
 /**
- * What an agent said about a client on the client's own page, each time that it
- * was asked. Like the runs of events, it is kept for 30 days. See
+ * What an agent said on the page of a record, each time that it was asked there. Like the runs of events, it is kept for 30 days. See
  * automations/agentReports.ts.
  */
 export interface AgentReportAttributes {
   id: string;
   agent_id: string;
-  business_partner_id: string;
+  module: ModuleKey;
+  record_id: string;
   status: "done" | "failed";
   answers: FilledPlace[];
   /** The pages that it is based on. */
@@ -33,7 +33,8 @@ export class AgentReport extends Model<
 > {
   declare id: string;
   declare agent_id: string;
-  declare business_partner_id: string;
+  declare module: ModuleKey;
+  declare record_id: string;
   declare status: AgentReportAttributes["status"];
   declare answers: FilledPlace[];
   declare web: WebSources | null;
@@ -52,12 +53,9 @@ AgentReport.init(
       references: { model: AutomationTemplate, key: "id" },
       onDelete: "CASCADE",
     },
-    business_partner_id: {
-      type: DataTypes.UUID,
-      allowNull: false,
-      references: { model: BusinessPartner, key: "id" },
-      onDelete: "CASCADE",
-    },
+    module: { type: DataTypes.STRING(20), allowNull: false },
+    // A record of any kind, so the database can't look after it. Like the runs of events, this goes after 30 days.
+    record_id: { type: DataTypes.UUID, allowNull: false },
     status: { type: DataTypes.STRING(10), allowNull: false },
     answers: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
     web: { type: DataTypes.JSON, allowNull: true },
@@ -68,8 +66,8 @@ AgentReport.init(
   {
     sequelize,
     modelName: "AgentReport",
-    tableName: "agent_reports",
+    tableName: "record_reports",
     updatedAt: false,
-    indexes: [{ fields: ["business_partner_id", "agent_id", "created_at"] }, { fields: ["agent_id"] }],
+    indexes: [{ fields: ["record_id", "agent_id", "created_at"] }, { fields: ["agent_id"] }],
   },
 );

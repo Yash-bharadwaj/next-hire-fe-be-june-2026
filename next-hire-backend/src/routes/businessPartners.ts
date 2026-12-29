@@ -30,8 +30,6 @@ import {
   addBusinessPartnerAttachment,
   deleteBusinessPartnerAttachment,
 } from "../controllers/businessPartnerController";
-import { askAgentAbout, getAgentReports } from "../controllers/agentReportController";
-import { aiLimiter } from "../middleware/rateLimits";
 
 const router = accessRouter();
 
@@ -175,17 +173,6 @@ router.get("/:id/detail-stats", "client.view", businessPartnerIdValidation, vali
 router.get("/:id/activity", "client.view", businessPartnerIdValidation, validate, getBusinessPartnerActivity);
 router.get("/:id/revenue-trend", "client.view", businessPartnerIdValidation, validate, getBusinessPartnerRevenueTrend);
 router.get("/:id/jobs", "client.view", businessPartnerIdValidation, validate, getBusinessPartnerJobs);
-
-// What the person's own agents found out about it, for "What's New"
-router.get("/:id/reports", "client.view", businessPartnerIdValidation, validate, getAgentReports);
-router.post(
-  "/:id/reports/:agentId",
-  "client.manage",
-  aiLimiter,
-  [...businessPartnerIdValidation, param("agentId").isUUID().withMessage("Valid agent ID is required")],
-  validate,
-  askAgentAbout,
-);
 
 // Notes
 router.post("/:id/notes", "client.manage", addNoteValidation, validate, addBusinessPartnerNote);

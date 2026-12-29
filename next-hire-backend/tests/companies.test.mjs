@@ -315,7 +315,39 @@ test("the update gives every record to the company of whoever made it", async ()
   );
   // Nothing that a later update adds is there either, so each of them has to do with what it finds.
   await runSql("DROP INDEX jobs_client_job_id");
-  await runSql("DROP TABLE agent_reports");
+  // Answers of agents stood in another table, and only about clients.
+  const { template: agent } = await get(
+    north.token,
+    "/automation-templates",
+    post({
+      kind: "agent",
+      module: "client",
+      name: "News",
+      content: {
+        instructions: "Look",
+        shown_in: "whats_new",
+        answers: [{ key: "news", label: "News", type: "text" }],
+      },
+    }),
+  );
+  const { businessPartner: client } = await get(
+    north.token,
+    "/business-partners",
+    post({ name: "Kept", is_client: true }),
+  );
+  const moment = process.env.TEST_POSTGRES_URL ? "TIMESTAMP WITH TIME ZONE" : "DATETIME";
+  await runSql("DROP TABLE record_reports");
+  await runSql(
+    `CREATE TABLE agent_reports (id UUID PRIMARY KEY, agent_id UUID, business_partner_id UUID, status VARCHAR(10),
+       answers JSON, web JSON, problem VARCHAR(30), ai JSON, ms INTEGER, created_at ${moment})`,
+  );
+  await runSql("INSERT INTO agent_reports VALUES (?, ?, ?, 'done', ?, NULL, NULL, '[]', 5, ?)", [
+    agent.id,
+    agent.id,
+    client.id,
+    JSON.stringify([{ name: "News", value: "From before" }]),
+    "2026-12-28 10:00:00.000 +00:00",
+  ]);
   for (const [table, columns] of Object.entries(ADDED_LATER)) {
     for (const column of columns.split(" ")) await runSql(`ALTER TABLE ${table} DROP COLUMN ${column}`);
   }
@@ -323,6 +355,11 @@ test("the update gives every record to the company of whoever made it", async ()
   await restart();
 
   assert.deepEqual(await seen(), before);
+  const { reports } = await get(north.token, `/agent-reports/client/${client.id}`);
+  assert.deepEqual(
+    reports.map(({ answers }) => answers[0].value),
+    ["From before"],
+  );
   assert.equal((await get(north.token, "/auth/me")).user.team_role, "Administrator");
   assert.equal((await get(boss.token, "/auth/me")).user.team_role, "Administrator");
   const founder = (await get(north.token, "/team")).people.find(({ email }) => email === north.email);

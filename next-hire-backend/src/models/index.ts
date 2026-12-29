@@ -5,6 +5,7 @@ import { keepFieldsFitting } from "./fieldRules";
 import {
   belongsToCompany,
   byCandidate,
+  byAgent,
   byClient,
   byCompany,
   byInterviewedJob,
@@ -74,7 +75,8 @@ keepFieldsFitting(sequelize);
 keepToCompany(Recruiter, byCompany);
 [Submission, Placement, JobTeamMember, JobProfitability].forEach((model) => keepToCompany(model, byJob));
 keepToCompany(Interview, byInterviewedJob);
-[BusinessPartnerContact, AgentReport].forEach((model) => keepToCompany(model, byClient));
+keepToCompany(BusinessPartnerContact, byClient);
+keepToCompany(AgentReport, byAgent);
 keepToCompany(Task, byPeople("created_by", "assigned_to"));
 keepToCompany(Ticket, byReporter);
 keepToCompany(TeamChange, byPeople("user_id"));

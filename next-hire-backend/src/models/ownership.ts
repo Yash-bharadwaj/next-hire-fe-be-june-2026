@@ -42,6 +42,10 @@ export const byInterviewedJob: Owned = (company) => ({
 export const byClient: Owned = (company) => ({
   business_partner_id: within(`SELECT id FROM business_partners WHERE company_id = ${idOf(company)}`),
 });
+/** What an agent of one of them said. */
+export const byAgent: Owned = (company) => ({
+  agent_id: within(`SELECT id FROM automation_templates WHERE created_by IN (${ownedSql.people(company)})`),
+});
 /** What one of them made, or is about. */
 export const byPeople =
   (...columns: string[]): Owned =>

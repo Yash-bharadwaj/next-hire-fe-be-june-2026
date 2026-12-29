@@ -38,6 +38,7 @@ import { defaultModels } from "./0033-default-models";
 import { jobTerms } from "./0034-job-terms";
 import { agentReports } from "./0035-agent-reports";
 import { candidatesWithoutEmail } from "./0036-candidates-without-email";
+import { recordReports } from "./0037-record-reports";
 
 /**
  * Database changes, each applied once per database and in this order. There are
@@ -97,6 +98,7 @@ const migrations: Migration[] = [
   jobTerms,
   agentReports,
   candidatesWithoutEmail,
+  recordReports,
 ];
 
 const TABLE = "schema_migrations";

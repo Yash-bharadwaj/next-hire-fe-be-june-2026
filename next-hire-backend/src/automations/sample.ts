@@ -75,7 +75,7 @@ export const findRecords = async (userId: string, module: ModuleKey, search: str
 };
 
 /** This record, or the newest that this person may see. */
-const readRecord = async (userId: string, module: ModuleKey, recordId?: string) => {
+export const readRecord = async (userId: string, module: ModuleKey, recordId?: string) => {
   const { model, label } = MODULES[module];
   if (recordId && !(await maySee(userId, module, recordId))) throw createError("You can't use this record", 403);
   const id = recordId ?? (await findRecords(userId, module, "", 1))[0]?.id;

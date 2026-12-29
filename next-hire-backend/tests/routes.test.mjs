@@ -250,8 +250,8 @@ const EXPECTED = [
      GET /business-partners/:id/activity
      GET /business-partners/:id/revenue-trend
      GET /business-partners/:id/jobs
-     GET /business-partners/:id/reports
-     POST /business-partners/:id/reports/:agentId
+     GET /agent-reports/:module/:recordId
+     POST /agent-reports/:module/:recordId/:agentId
      POST /business-partners/:id/notes
      POST /business-partners/:id/attachments
      DELETE /business-partners/:id/attachments/:attachmentId
@@ -600,6 +600,8 @@ const newRecords = async () => {
     emailId: () => sent_emails[0].id,
     attachmentId: () => nobodysId,
     agentId: () => nobodysId,
+    module: () => "job",
+    recordId: () => job.id,
     resumeId: () => nobodysId,
     key: () => open.url.split("/").at(-1),
     file: () => calendar.split("/").at(-1),
