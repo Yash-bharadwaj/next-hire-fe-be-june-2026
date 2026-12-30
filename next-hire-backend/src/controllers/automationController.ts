@@ -8,6 +8,7 @@ import { canEmailCandidate } from "../automations/actions";
 import { IMPORTS } from "../automations/mappings/targets";
 import { EVENTS, RECORD_LISTS, MODULES, modulesOf, toDefinition, type ModuleKey } from "../automations/catalogue";
 import { PERMISSIONS, READINGS, REPORT_PLACES, WEB_MODULES } from "../automations/agents";
+import { isOn, USUAL_STARTS } from "../automations/agentTriggers";
 import { describeConnection as showConnection, readConnection } from "../automations/connectionInput";
 import { resumeConnection, runTest } from "../automations/engine";
 import { fetchingThrough } from "../automations/fetching";
@@ -25,7 +26,7 @@ import { readAutomation, readEventType, readSample } from "../automations/valida
 import { createWithVersion, deleteWithVersions, updateWithVersion, versionsOf } from "../automations/versions";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
-import { Automation, AutomationConnection, AutomationEventType, AutomationRun } from "../models";
+import { Automation, AutomationConnection, AutomationEventType, AutomationRun, AutomationTemplate } from "../models";
 import { canSendEmail } from "../utils/email";
 import { userNames } from "../utils/userNames";
 import { loadRun } from "./automationRunController";
@@ -63,6 +64,8 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
       /** The records about which an agent can search the web, and where its answers can be shown. */
       web_modules: WEB_MODULES,
       report_places: REPORT_PLACES,
+      /** What most often starts an agent about each kind of record. */
+      usual_starts: USUAL_STARTS,
       choices: CHOICES,
       /** What an action can change on a record. */
       changeable: CHANGEABLE.map((one) => ({ field: one.field, options: optionsOf(one), final: one.final ?? [] })),
@@ -90,12 +93,21 @@ export const deleteEventType = asyncHandler(async (req: AuthRequest, res: Respon
   res.json({ success: true, message: "Trigger deleted" });
 });
 
+const ITS_AGENT = { model: AutomationTemplate, as: "agent", attributes: ["is_active"] };
+
+/** One that lets an agent start is set where the agent is, so that nothing is said in two places. */
+const refuseIfOfAgent = ({ agent_id, name }: Automation) => {
+  if (agent_id) throw createError(`This belongs to the agent "${name}". Change it in AI Workbench.`, 409);
+};
+
 /** With how each went: the newest run that wasn't a test, and what it did in the last 30 days. */
 const withResults = async (automations: Automation[]) => {
   const results = await resultsOf(automations.map(({ id }) => id));
   return Promise.all(
     automations.map(async (automation) => ({
       ...automation.toJSON(),
+      agent: undefined,
+      is_active: isOn(automation),
       results: results(automation.id),
       last_run: await AutomationRun.findOne({
         where: { automation_id: automation.id, is_test: false, status: { [Op.ne]: "not_met" } },
@@ -109,13 +121,14 @@ const withResults = async (automations: Automation[]) => {
 export const listAutomations = asyncHandler(async (req: AuthRequest, res: Response) => {
   const automations = await Automation.findAll({
     where: { created_by: req.user!.userId },
+    include: [ITS_AGENT],
     order: [["created_at", "DESC"]],
   });
   res.json({ success: true, data: { automations: await withResults(automations) } });
 });
 
 export const getAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const automation = await Automation.findByPk(req.params.id);
+  const automation = await Automation.findByPk(req.params.id, { include: [ITS_AGENT] });
   res.json({ success: true, data: { automation: (await withResults([automation!]))[0] } });
 });
 
@@ -138,6 +151,7 @@ const SWITCHES = ["is_active", "is_shared"];
 export const updateAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user!.userId;
   const automation = (await Automation.findByPk(req.params.id))!;
+  refuseIfOfAgent(automation);
   const { is_active, is_shared } = req.body;
   // Turning it off has to work also when something it needs is gone.
   const isOnlySwitched = is_active !== true && Object.keys(req.body).every((key) => SWITCHES.includes(key));
@@ -160,7 +174,9 @@ export const updateAutomation = asyncHandler(async (req: AuthRequest, res: Respo
 });
 
 export const deleteAutomation = asyncHandler(async (req: AuthRequest, res: Response) => {
-  await deleteWithVersions((await Automation.findByPk(req.params.id))!);
+  const automation = (await Automation.findByPk(req.params.id))!;
+  refuseIfOfAgent(automation);
+  await deleteWithVersions(automation);
   res.json({ success: true, message: "Event deleted" });
 });
 

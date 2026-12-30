@@ -532,6 +532,7 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
           linkedin_url: parsed.linkedin_url,
           portfolio_url: parsed.portfolio_url,
           availability_status: "available",
+          resume_added_at: new Date(),
         },
         { transaction },
       );

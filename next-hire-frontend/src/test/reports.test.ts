@@ -78,8 +78,8 @@ describe("documents", () => {
 describe("agents", () => {
   it("says where an agent is once it is on", () => {
     const agent = (module: string, content = {}) => ({ module, content }) as Template;
-    expect(whereToFind(agent("job"))).toBe("Run it in the Overview of a job, or let an event start it.");
+    expect(whereToFind(agent("job"))).toBe("Its answers are in the Overview of a job, under AI Agents.");
     expect(whereToFind(agent("client", { shown_in: "whats_new" }))).toMatch(/What's New/);
-    expect(whereToFind(agent("task"))).toBe("An event can start it.");
+    expect(whereToFind(agent("task"))).toBe("Its answers are in Event Manager.");
   });
 });

@@ -164,6 +164,11 @@ export const PROBLEMS: Record<ProblemCode, Explanation> = {
     advice: "This one needed its answer, so nothing was done.",
     isSkip: true,
   },
+  newer: {
+    title: "The record changed again before the agent was asked",
+    advice: "Nothing to do. The agent answers about the newest version.",
+    isSkip: true,
+  },
   no_record: {
     title: "There was nothing to change",
     advice: "The record is not there any more, or the trigger came without it.",

@@ -1,5 +1,6 @@
 import { Response } from "express";
 import { answersInWords, askAgent, mayRun, readFor, withDetails } from "../automations/agents";
+import { saveTrigger, triggersOf } from "../automations/agentTriggers";
 import { explain } from "../automations/problems";
 import { agentResultsOf } from "../automations/results";
 import { createFiller } from "../automations/texts";
@@ -21,12 +22,12 @@ import { sampleSource } from "../automations/sample";
 import { STARTERS } from "../automations/starters";
 import { fillMapping, fillTemplate, isMappingName } from "../automations/templates";
 import type { Action, AgentContent, MappingContent, TemplateContent } from "../automations/types";
-import { readName, readTemplate, withNewAnswers } from "../automations/validate";
+import { readName, readTemplate, readTrigger, withNewAnswers } from "../automations/validate";
 import { createWithVersion, deleteWithVersions, updateWithVersion } from "../automations/versions";
 import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { mayUseAi } from "../middleware/rateLimits";
-import { Automation, AutomationPicture, AutomationTemplate } from "../models";
+import { Automation, AutomationPicture, AutomationTemplate, sequelize } from "../models";
 import { getHourlyCostOf, saveHourlyCostOf } from "../services/settingsService";
 import { canSendEmail, deliverEmail, inboxOf } from "../utils/email";
 import { searchAny } from "../utils/listQuery";
@@ -38,16 +39,33 @@ const usesTemplate = (action: Action, id: string) =>
 const usersOf = (automations: Automation[], id: string) =>
   automations.filter(({ actions }) => actions.some((action) => usesTemplate(action, id))).map(({ name }) => name);
 
+/** Without those that belong to an agent, which are changed and deleted with it. */
 const automationsOf = (userId: string) =>
-  Automation.findAll({ where: { created_by: userId }, attributes: ["id", "name", "actions", "is_active"] });
+  Automation.findAll({
+    where: { created_by: userId, agent_id: null },
+    attributes: ["id", "name", "actions", "is_active"],
+  });
 
 const withUsers = async (userId: string, templates: AutomationTemplate[]) => {
-  const [automations, hourlyCost] = await Promise.all([automationsOf(userId), getHourlyCostOf(userId)]);
+  const agentIds = templates.filter(({ kind }) => kind === "agent").map(({ id }) => id);
+  const [automations, hourlyCost, triggers] = await Promise.all([
+    automationsOf(userId),
+    getHourlyCostOf(userId),
+    triggersOf(agentIds),
+  ]);
   return Promise.all(
     templates.map(async (template) => ({
       ...template.toJSON(),
       used_by: usersOf(automations, template.id),
-      ...(template.kind === "agent" && { results: await agentResultsOf(template, hourlyCost) }),
+      ...(template.kind === "agent" && {
+        trigger: triggers.get(template.id) ?? null,
+        /** The events that start it besides. */
+        started_by: usersOf(
+          automations.filter(({ is_active }) => is_active),
+          template.id,
+        ),
+        results: await agentResultsOf(template, hourlyCost),
+      }),
     })),
   );
 };
@@ -86,13 +104,26 @@ export const getTemplate = asyncHandler(async (req: AuthRequest, res: Response) 
   res.json({ success: true, data: { template: (await withUsers(req.user!.userId, [template]))[0] } });
 });
 
+/** When an agent starts by itself, as it was sent. Undefined: nothing was said about it. */
+const sentTrigger = ({ body, user }: AuthRequest, module: ModuleKey) =>
+  body.trigger === undefined ? undefined : readTrigger(module, body.trigger, user!.userId);
+
 export const createTemplate = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { userId } = req.user!;
   const values = {
     ...(await readTemplate(req.body)),
     name: readName(req.body.name),
-    created_by: req.user!.userId,
+    created_by: userId,
   };
-  const template = await createWithVersion((transaction) => AutomationTemplate.create(values, { transaction }));
+  const trigger = values.kind === "agent" ? await sentTrigger(req, values.module) : undefined;
+  const template = await sequelize.transaction(async (transaction) => {
+    const created = await createWithVersion(
+      (within) => AutomationTemplate.create(values, { transaction: within }),
+      transaction,
+    );
+    if (trigger) await saveTrigger(created, { trigger, isTurnedOn: true, userId, timeZone: zoneOf(req) }, transaction);
+    return created;
+  });
   res.status(201).json({ success: true, message: "Template created", data: { template } });
 });
 
@@ -102,13 +133,14 @@ const refuseIfUsed = (automations: Automation[], id: string) => {
 };
 
 /**
- * Changes a template, or with `{ is_active }` alone turns it on or off. What it
+ * Changes a template. With `{ is_active }` alone it is turned on or off, and with
+ * `{ trigger }` alone an agent starts by itself from now on, or no longer. What it
  * is and what it is about stay the same, because automations rely on both.
  */
 export const updateTemplate = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user!.userId;
   const template = (await AutomationTemplate.findByPk(req.params.id))!;
-  const { is_active, ...content } = req.body;
+  const { is_active, trigger: _trigger, time_zone: _zone, ...content } = req.body;
   if (is_active === false) {
     refuseIfUsed(
       (await automationsOf(userId)).filter((automation) => automation.is_active),
@@ -124,8 +156,16 @@ export const updateTemplate = asyncHandler(async (req: AuthRequest, res: Respons
     automation,
     actions: withNewAnswers(automation.name, automation.actions, template.id, values!.content as AgentContent),
   }));
-  await updateWithVersion(template, { ...values, ...(typeof is_active === "boolean" && { is_active }) }, userId);
-  for (const { automation, actions } of changed) await automation.update({ actions });
+  const trigger = kind === "agent" ? await sentTrigger(req, module as ModuleKey) : undefined;
+  const isTurnedOn = is_active === true && !template.is_active;
+  await sequelize.transaction(async (transaction) => {
+    const switched = typeof is_active === "boolean" && { is_active };
+    await updateWithVersion(template, { ...values, ...switched }, userId, transaction);
+    for (const { automation, actions } of changed) await automation.update({ actions }, { transaction });
+    if (kind === "agent") {
+      await saveTrigger(template, { trigger, isTurnedOn, userId, timeZone: zoneOf(req) }, transaction);
+    }
+  });
   res.json({ success: true, message: "Template saved", data: { template } });
 });
 

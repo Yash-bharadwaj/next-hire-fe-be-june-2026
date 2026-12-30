@@ -1,4 +1,5 @@
-import { AgentReport, AutomationTemplate } from "../models";
+import { Op, type Transaction } from "sequelize";
+import { AgentReport, AutomationRun, AutomationStep, AutomationTemplate } from "../models";
 import { createError } from "../utils/appError";
 import { contextFor, maySee } from "./access";
 import { answersInWords, askAgent, mayRun, readFor, withDetails } from "./agents";
@@ -9,13 +10,12 @@ import { readRecord } from "./sample";
 import type { AgentContent } from "./types";
 
 /*
- * Agents that answer on the page of a record, instead of in an event. Everyone
- * has their own agents there, those that are turned on for this kind of record,
- * and sees their answers. An agent works when somebody presses Run. Only one that
- * has a place that is kept new, such as "What's New" of a client, is asked by the
- * app itself: when the place is opened, and the last answer is a day old or from
- * before the agent was changed. Nothing runs while nobody looks, because every
- * question costs money.
+ * What agents say on the page of a record. Everyone has their own agents there,
+ * those that are turned on for this kind of record, and sees their answers. An
+ * agent works when somebody presses Run, and when an event starts it, such as its
+ * own (see agentTriggers.ts). One that has a place that is kept new, such as
+ * "What's New" of a client, is also asked by the app itself: when the place is
+ * opened, and the last answer is a day old or from before the agent was changed.
  */
 
 const STAYS_NEW = 24 * 60 * 60 * 1000;
@@ -45,9 +45,38 @@ const newest = (agentId: string, about: About, status?: AgentReport["status"]) =
 const isOld = (agent: AutomationTemplate, last: AgentReport | null) =>
   !last || Date.now() - last.created_at.getTime() > STAYS_NEW || last.created_at < agent.updated_at;
 
+const MINUTE = 60_000;
+
+/** Whether an event has started this agent for the record, and it hasn't answered yet. */
+const findStarted = async (agentId: string, { module, record_id }: About) => {
+  const step = await AutomationStep.findOne({
+    where: {
+      kind: "agent",
+      status: ["waiting", "retrying"],
+      next_attempt_at: { [Op.ne]: null },
+      action: { agent_id: agentId },
+    },
+    attributes: ["next_attempt_at", "problem"],
+    include: [
+      {
+        model: AutomationRun,
+        as: "run",
+        attributes: [],
+        required: true,
+        where: { is_test: false, context: { [module]: { id: record_id } } },
+      },
+    ],
+    order: [["next_attempt_at", "ASC"]],
+  });
+  if (!step) return null;
+  const at = step.next_attempt_at!;
+  // Soon enough to wait for it on the page. Otherwise, when it is asked again and why not now.
+  return at.getTime() < Date.now() + 2 * MINUTE ? { at: null, why: null } : { at, why: explain(step.problem)?.title };
+};
+
 /** The last answer of an agent, and what went wrong if it was asked once more since. */
 const describe = async (agent: AutomationTemplate, about: About) => {
-  const last = await newest(agent.id, about);
+  const [last, started] = await Promise.all([newest(agent.id, about), findStarted(agent.id, about)]);
   const shown = last?.status === "failed" ? await newest(agent.id, about, "done") : last;
   const problem = last?.problem && explain({ code: last.problem });
   const { description = null, shown_in = null } = agent.content as AgentContent;
@@ -59,7 +88,9 @@ const describe = async (agent: AutomationTemplate, about: About) => {
     problem: problem
       ? { title: problem.title, advice: canPass(problem) ? "Try again in a few minutes." : problem.advice }
       : null,
-    is_due: !!shown_in && isOld(agent, last),
+    started,
+    /** Not while an event has it answer already. */
+    is_due: !!shown_in && !started && isOld(agent, last),
   };
 };
 
@@ -109,4 +140,31 @@ export const askAbout = async (userId: string, about: About, agentId: string): P
   }
   await running.get(key);
   return describe(agent, about);
+};
+
+/**
+ * Keeps what an agent did in a run of an event, for the page of the record that
+ * the agent is about. What the AI used is counted with the run.
+ */
+export const keepAnswer = async (step: AutomationStep, run: AutomationRun, transaction: Transaction) => {
+  const { status, action, request, attempts, problem } = step;
+  if (action.kind !== "agent" || (status !== "done" && status !== "failed")) return;
+  const agent = await AutomationTemplate.findByPk(action.agent_id, { attributes: ["id", "module"], transaction });
+  const record_id = agent && run.context[agent.module]?.id;
+  if (!agent || !record_id) return;
+  const said = request && "agent" in request ? request.agent : undefined;
+  await AgentReport.create(
+    {
+      agent_id: agent.id,
+      module: agent.module as ModuleKey,
+      record_id: String(record_id),
+      status,
+      run_id: run.id,
+      answers: said?.answers ?? [],
+      web: said?.web ?? null,
+      problem: problem?.code ?? null,
+      ms: attempts.at(-1)?.ms ?? 0,
+    },
+    { transaction },
+  );
 };

@@ -20,7 +20,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { isAllowed } from "@/lib/access";
-import { modulePermissions, moduleReadings, recordFields, templateUrls, toOptions } from "@/lib/automations";
+import {
+  modulePermissions,
+  moduleReadings,
+  recordFields,
+  startGap,
+  suggestedTrigger,
+  templateUrls,
+  toOptions,
+} from "@/lib/automations";
 import { agentFormGap, readParameters, USUAL_MINUTES } from "@/lib/agents";
 import { instructionsGap } from "@/lib/templates";
 import type { Catalogue } from "@/services/automationService";
@@ -28,6 +36,7 @@ import { templateService, type TemplateContent, type TemplateInput } from "@/ser
 import { AgentReach, hasReach } from "../AgentReach";
 import { DetailText } from "../DetailText";
 import { areaOf, savedAgent, type Agent } from "./agentLook";
+import { StartFields } from "./StartFields";
 
 const EXAMPLE = '{"max_tokens": 1000}';
 const ANSWER_FORMS = [
@@ -52,6 +61,10 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
   const [name, setName] = useState(agent?.name ?? "");
   const [module, setModule] = useState(agent?.module ?? "");
   const [content, setContent] = useState<TemplateContent>(agent?.content ?? {});
+  // A saved one goes on as it does. For another, the usual start is only a suggestion.
+  const [trigger, setTrigger] = useState(
+    () => (saved ? (saved.trigger ?? null) : agent && suggestedTrigger(catalogue, agent)) ?? null,
+  );
   // These two have places of their own.
   const { minutes_saved, hourly_cost: _cost, temperature: _temperature, ...others } = agent?.content.parameters ?? {};
   const [minutes, setMinutes] = useState(minutes_saved === undefined ? "" : String(minutes_saved));
@@ -73,6 +86,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
     const gap =
       agentFormGap({ name, module, content, parameters, isNew: !agent }) ??
       instructionsGap(catalogue, module, content.instructions) ??
+      startGap(catalogue, trigger) ??
       (columns?.length === 0 ? "Give the table its columns" : undefined);
     setProblem(gap);
     if (gap) {
@@ -90,6 +104,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
         ...content,
         parameters: { ...readParameters(parameters), ...(minutes.trim() && { minutes_saved: Number(minutes) }) },
       },
+      trigger,
     };
     const stored = await run(() => (saved ? templateService.update(saved.id, input) : templateService.create(input)), {
       success: saved ? "Configuration saved" : "AI agent created",
@@ -136,6 +151,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
             ...(record !== module && { permission: undefined, search_web: undefined, shown_in: undefined }),
           });
           setModule(record);
+          if (record !== module) setTrigger(suggestedTrigger(catalogue, { module: record }));
         }}
         options={toOptions(areas)}
         placeholder="Select context or module"
@@ -184,6 +200,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
               rows={3}
             />
           </Field>
+          <StartFields catalogue={catalogue} module={module} trigger={trigger} onChange={setTrigger} />
           <Field label={agent ? "Permission" : "Required Permission"}>
             <OptionSelect
               value={content.permission ?? ""}

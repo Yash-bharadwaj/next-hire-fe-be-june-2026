@@ -248,6 +248,7 @@ export function applyAssociations() {
   CalendarEntry.belongsTo(CalendarAccount, { foreignKey: "account_id", as: "account" });
 
   // Automations
+  Automation.belongsTo(AutomationTemplate, { foreignKey: "agent_id", as: "agent" });
   AutomationRun.belongsTo(Automation, { foreignKey: "automation_id", as: "automation" });
   AutomationEvent.hasMany(AutomationRun, { foreignKey: "event_id", as: "runs" });
   AutomationRun.belongsTo(AutomationEvent, { foreignKey: "event_id", as: "event" });

@@ -1,8 +1,9 @@
 import { Op, UniqueConstraintError, type Transaction } from "sequelize";
-import { Automation, AutomationTimer } from "../models";
+import { AutomationTimer, type Automation } from "../models";
 import { logger } from "../utils/logger";
 import { inCompanyOfUser } from "../access/viewer";
 import { maySee } from "./access";
+import { findActive } from "./agentTriggers";
 import { EVENTS, MODULES, plainFields, type EventDefinition, type TimedEvent } from "./catalogue";
 import { TIME_UNITS, type RecordedChanges, type Timing } from "./types";
 
@@ -119,7 +120,7 @@ const startsOf = async (automation: Automation, event: EventDefinition & { time:
 export const forEachDue = async (start: (due: TimedStart) => Promise<void>) => {
   await AutomationTimer.destroy({ where: { expires_at: { [Op.lt]: new Date() } } });
   const timed = new Map(EVENTS.flatMap((event) => (event.time ? [[event.type, { ...event, time: event.time }]] : [])));
-  const automations = await Automation.findAll({ where: { is_active: true, event_type: [...timed.keys()] } });
+  const automations = await findActive({ event_type: [...timed.keys()] });
   for (const automation of automations) {
     try {
       await inCompanyOfUser(automation.created_by, async () => {

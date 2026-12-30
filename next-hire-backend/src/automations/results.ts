@@ -27,7 +27,7 @@ const DAY = 86_400_000;
 /** More than anyone's agent does in that time. See AUTOMATION_AI_PER_DAY. */
 const MOST_ROWS = 10_000;
 
-/** One time that an agent worked, in an event or on the page of a client. */
+/** One time that an agent worked, in an event or because somebody pressed Run on the page of a record. */
 interface AgentTask {
   isDone: boolean;
   at: Date | null;
@@ -66,7 +66,8 @@ const tasksInEvents = async ({ id, created_by }: AutomationTemplate): Promise<Ag
 
 const tasksOnPages = async ({ id }: AutomationTemplate): Promise<AgentTask[]> => {
   const reports = await AgentReport.findAll({
-    where: { agent_id: id },
+    // What an event started is counted there.
+    where: { agent_id: id, run_id: null },
     attributes: ["status", "created_at", "ms", "ai"],
     limit: MOST_ROWS,
   });

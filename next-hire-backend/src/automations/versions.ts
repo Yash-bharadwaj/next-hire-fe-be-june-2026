@@ -52,8 +52,9 @@ export const updateWithVersion = (
   item: Item,
   values: Partial<Automation> | Partial<AutomationTemplate>,
   userId: string,
-) =>
-  sequelize.transaction(async (transaction) => {
+  within?: Transaction,
+): Promise<void> => {
+  const work = async (transaction: Transaction) => {
     const [before, wasActive, since] = [contentOf(item), item.is_active, item.updated_at];
     (item as Automation).set(values as Partial<Automation>);
     const after = contentOf(item);
@@ -78,12 +79,16 @@ export const updateWithVersion = (
       limit: KEEP,
     });
     await AutomationVersion.destroy({ where: { id: { [Op.in]: tooOld.map(({ id }) => id) } }, transaction });
-  });
+  };
+  return within ? work(within) : sequelize.transaction(work);
+};
 
 export const deleteWithVersions = (item: Item) =>
   sequelize.transaction(async (transaction) => {
+    // What starts an agent goes with it.
+    const own = await Automation.findAll({ where: { agent_id: item.id }, attributes: ["id"], transaction });
     await item.destroy({ transaction });
-    await AutomationVersion.destroy({ where: { item_id: item.id }, transaction });
+    await AutomationVersion.destroy({ where: { item_id: [item.id, ...own.map(({ id }) => id)] }, transaction });
   });
 
 /** What was changed, the newest first. */

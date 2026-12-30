@@ -1,7 +1,7 @@
 import { hereAndNow } from "@/lib/here";
 import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
-import type { RunProblem, Version } from "@/services/automationService";
+import type { RunProblem, Timing, Version } from "@/services/automationService";
 import { AI_TIMEOUT_MS, apiClient, type ApiResponse } from "@/lib/api";
 
 /** An "import" is a mapping for data that comes in, a "mapping" is one for data that goes out. */
@@ -110,6 +110,15 @@ export interface TemplateContent {
   parameters?: Record<string, number>;
 }
 
+/** What starts an AI agent by itself. */
+export interface AgentTrigger {
+  event_type: string;
+  /** Only for one that is about time. */
+  timing?: Timing | null;
+  /** Whether its owner hears about each answer. */
+  tell_me: boolean;
+}
+
 /** How an agent did in the last 30 days. */
 export interface AgentResults {
   done: number;
@@ -134,6 +143,8 @@ export interface TemplateInput {
   /** The subject of an email, or the title of a document. */
   title: string;
   content: TemplateContent;
+  /** Only of an AI agent. Null: it runs only when somebody presses Run. Left out: nothing is said about it. */
+  trigger?: AgentTrigger | null;
 }
 
 export interface Template extends TemplateInput, WithAccess {
@@ -144,7 +155,8 @@ export interface Template extends TemplateInput, WithAccess {
   /** One that is off can't be chosen any more. */
   is_active: boolean;
   version: number;
-  /** Only of an AI agent. */
+  /** Only of an AI agent: the names of the events that start it besides its trigger, and how it did. */
+  started_by?: string[];
   results?: AgentResults;
 }
 
@@ -157,6 +169,8 @@ export interface Logo {
 /** An example to start from. */
 export interface Starter extends TemplateInput {
   purpose: string;
+  /** What starts such an AI agent, when that is something else than usual. */
+  start?: Pick<AgentTrigger, "event_type" | "timing">;
 }
 
 /** One place of a template, and what filled it. Null: the record has no such detail. */
@@ -291,10 +305,14 @@ export const templateService = {
   list: () => read(apiClient.get<{ templates: Template[]; starters: Starter[]; hourly_cost: number | null }>(URL)),
   /** What an hour of work costs, for what all agents save. Null takes it away. */
   saveHourlyCost: (hourly_cost: number | null) => read(apiClient.put(`${URL}/hourly-cost`, { hourly_cost })),
-  create: async (input: TemplateInput) => (await read(apiClient.post<{ template: Template }>(URL, input))).template,
+  create: async (input: TemplateInput) =>
+    (await read(apiClient.post<{ template: Template }>(URL, { ...input, ...hereAndNow() }))).template,
   update: async (id: string, input: TemplateInput) =>
-    (await read(apiClient.put<{ template: Template }>(`${URL}/${id}`, input))).template,
+    (await read(apiClient.put<{ template: Template }>(`${URL}/${id}`, { ...input, ...hereAndNow() }))).template,
   switch: (id: string, is_active: boolean) => read(apiClient.put(`${URL}/${id}`, { is_active })),
+  /** Says when an AI agent runs, and turns it on if it was off. */
+  setTrigger: (id: string, trigger: AgentTrigger | null) =>
+    read(apiClient.put(`${URL}/${id}`, { is_active: true, trigger, ...hereAndNow() })),
   remove: (id: string) => apiClient.delete(`${URL}/${id}`),
   listVersions: async (id: string) =>
     (await read(apiClient.get<{ versions: Version<TemplateInput>[] }>(`${URL}/${id}/versions`))).versions,

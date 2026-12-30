@@ -3,6 +3,7 @@ import { AnswerList } from "@/components/automation/AgentAnswers";
 import { WebPages } from "@/components/automation/WebPages";
 import { Banner } from "@/components/shared/Banner";
 import { RowsSkeleton } from "@/components/Skeletons";
+import { formatDateTime } from "@/lib/format";
 import type { FilledPlace } from "@/services/templateService";
 import type { RecordAgent } from "./useRecordAgents";
 
@@ -14,7 +15,7 @@ interface AgentReportBodyProps {
 
 /** What an agent said, that it is working, or why it couldn't answer. */
 export const AgentReportBody = ({ report, actionsFor }: AgentReportBodyProps) => {
-  const { agent, answers, web, isBusy } = report;
+  const { agent, answers, web, isBusy, started } = report;
   const problem = report.failure ? { title: report.failure, advice: "" } : report.problem;
   return (
     <>
@@ -23,7 +24,12 @@ export const AgentReportBody = ({ report, actionsFor }: AgentReportBodyProps) =>
           {agent.name} is working. This takes up to a minute.
         </p>
       )}
-      {!isBusy && problem && (
+      {!isBusy && started?.at && (
+        <Banner tone="warning" title={started.why ?? "The agent couldn't answer yet"}>
+          <p>It is asked again {formatDateTime(started.at)}.</p>
+        </Banner>
+      )}
+      {!isBusy && !started && problem && (
         <Banner tone="warning" title={problem.title}>
           {problem.advice && <p>{problem.advice}</p>}
         </Banner>

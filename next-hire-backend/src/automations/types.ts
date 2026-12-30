@@ -1,4 +1,5 @@
 import type { AiUse } from "../ai/gateway";
+import type { WebSources } from "./agents";
 import type { TextStyleName } from "./textStyles";
 
 /** `{ status: { from: "active", to: "closed" } }` */
@@ -280,6 +281,15 @@ export interface AgentContent {
   parameters?: AgentParameters;
 }
 
+/** When an agent starts by itself. See agentTriggers.ts. */
+export interface AgentTrigger {
+  event_type: string;
+  /** Only for an event that is about time. */
+  timing?: Timing | null;
+  /** Its owner hears about each answer. */
+  tell_me: boolean;
+}
+
 /** The fine settings of an agent, which its owner writes as JSON. */
 export interface AgentParameters {
   /** How long its answers can be. */
@@ -384,7 +394,7 @@ export type ActionRequest = { places?: FilledPlace[] } & (
     }
   | { change: { field: string; from: string; to: string } }
   /** What the agent was told, what it read, and what it said, which is empty until it did. */
-  | { agent: { instructions: string; data: string; answers?: FilledPlace[] } }
+  | { agent: { instructions: string; data: string; answers?: FilledPlace[]; web?: WebSources } }
 );
 
 export type ProblemCode =
@@ -426,6 +436,7 @@ export type ProblemCode =
   | "opted_out"
   | "night"
   | "not_reached"
+  | "newer"
   | "no_record"
   | "already_so"
   | "already_there"

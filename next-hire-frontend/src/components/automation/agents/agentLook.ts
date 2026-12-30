@@ -10,8 +10,9 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { whenText } from "@/lib/automations";
 import type { Catalogue } from "@/services/automationService";
-import type { Starter, Template } from "@/services/templateService";
+import type { AgentTrigger, Starter, Template } from "@/services/templateService";
 
 /** One of the person's agents, or a ready-made one that they haven't turned on yet. */
 export type Agent = Starter | Template;
@@ -51,22 +52,44 @@ export const lookOf = ({ content }: Agent): Look =>
 export const aboutAgent = (agent: Agent): string =>
   agent.content.description || ("purpose" in agent ? agent.purpose : (agent.content.instructions ?? ""));
 
-/** The pages on which an agent can be asked, by the kind of record that it reads. */
+/** The pages on which an agent can be asked and answers, by the kind of record that it reads. */
 const PAGES: Record<string, string> = {
-  job: "in the Overview of a job",
-  candidate: "in the Overview of a candidate",
-  submission: "in the Overview of a submission",
-  interview: "in the Overview of an interview",
-  placement: "in the Overview of a placement",
-  client: "in the Overview of a business partner",
-  ticket: "in a ticket",
+  job: "the Overview of a job",
+  candidate: "the Overview of a candidate",
+  submission: "the Overview of a submission",
+  interview: "the Overview of an interview",
+  placement: "the Overview of a placement",
+  client: "the Overview of a business partner",
+  ticket: "a ticket",
 };
 
-/** Where an agent works once it is on. */
+/** What a start means for an agent about such a record, for the person who chooses it. */
+export const startHint = (catalogue: Catalogue, module: string, trigger: AgentTrigger | null): string => {
+  const page = PAGES[module];
+  if (trigger) {
+    const itself = `It starts by itself ${whenText(catalogue, trigger)}.`;
+    return page ? `${itself} You can also press Run in ${page}.` : itself;
+  }
+  return page ? `It waits until you press Run in ${page}.` : "Nothing starts it, unless one of your events uses it.";
+};
+
+/** When an agent runs, in a few words: "Runs when a submission is received". */
+export const runsWhen = (catalogue: Catalogue, { trigger, started_by = [] }: Template): string => {
+  const starts = [
+    ...(trigger ? [whenText(catalogue, trigger)] : []),
+    ...(started_by.length ? [`in ${started_by.join(", ")}`] : []),
+  ];
+  return `Runs ${starts.join(", and ") || "only when you press Run"}`;
+};
+
+/** Whether anything starts it, or only a person does. */
+export const startsByItself = ({ trigger, started_by = [] }: Template) => !!trigger || started_by.length > 0;
+
+/** Where the answers of an agent are. */
 export const whereToFind = ({ module, content }: Agent): string => {
   if (content.shown_in) return "Its answers are in What's New of a business partner.";
   const page = PAGES[module];
-  return page ? `Run it ${page}, or let an event start it.` : "An event can start it.";
+  return page ? `Its answers are in ${page}, under AI Agents.` : "Its answers are in Event Manager.";
 };
 
 /** What an agent did in the last 30 days. Zeros for one that never worked. */

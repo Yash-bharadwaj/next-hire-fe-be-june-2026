@@ -21,7 +21,13 @@ import type {
   WebhookAction,
 } from "@/services/automationService";
 import type { TeamMember } from "@/services/recruiterService";
-import { isMapping, type Template, type TemplateKind } from "@/services/templateService";
+import {
+  isMapping,
+  type AgentTrigger,
+  type Starter,
+  type Template,
+  type TemplateKind,
+} from "@/services/templateService";
 
 /** The lines of a menu that the server sent, for a dropdown. */
 export const toOptions = <Key extends string>(choices: Choice<Key>[]) =>
@@ -269,7 +275,8 @@ export const canHappenTogether = (one?: CatalogueEvent, other?: CatalogueEvent):
   // A new record can have the value from the start, such as a job that is published at once.
   if (!general.field) {
     if (!special.field) return false;
-    return general.action === "updated" || (general.action === "created" && !!special.to && !special.from);
+    const isAlsoNew = (!!special.to && !special.from) || !!special.alsoNew;
+    return general.action === "updated" || (general.action === "created" && isAlsoNew);
   }
   if (general.field !== special.field) return false;
   return !general.to || !special.to || general.to.some((value) => special.to?.includes(value));
@@ -310,7 +317,10 @@ const actionText = (catalogue: Catalogue, action: Action, { connections, team }:
 const joinWithAnd = (texts: string[]) =>
   texts.length > 1 ? `${texts.slice(0, -1).join(", ")} and ${texts.at(-1)}` : (texts[0] ?? "");
 
-const triggerText = (catalogue: Catalogue, { event_type, timing }: Pick<AutomationInput, "event_type" | "timing">) => {
+/** What starts an event or an agent, and when. */
+type Start = Pick<AutomationInput, "event_type" | "timing">;
+
+const triggerText = (catalogue: Catalogue, { event_type, timing }: Start) => {
   const event = findEvent(catalogue, event_type);
   return {
     text: event?.time ? timedText(event.time, timing) : (event?.phrase ?? event?.label),
@@ -318,13 +328,21 @@ const triggerText = (catalogue: Catalogue, { event_type, timing }: Pick<Automati
   };
 };
 
+/** "when a submission is received", or "1 day before an interview" */
+export const whenText = (catalogue: Catalogue, start: Start): string => {
+  const { text = "…", isMoment } = triggerText(catalogue, start);
+  return isMoment ? text : `when ${text}`;
+};
+
 /** Says after saving when it will run, so that nobody looks for a task that isn't due yet. */
-export const turnedOnText = (
-  catalogue: Catalogue,
-  automation: Pick<AutomationInput, "event_type" | "timing">,
-): string => {
-  const { text, isMoment } = triggerText(catalogue, automation);
-  return `Turned on. It runs ${isMoment ? "" : "when "}${text}.`;
+export const turnedOnText = (catalogue: Catalogue, automation: Start) =>
+  `Turned on. It runs ${whenText(catalogue, automation)}.`;
+
+/** What can start an agent about such a record: what happens to it comes first, then what happens to those that belong to it. */
+export const startsFor = (catalogue: Catalogue, moduleKey: string): CatalogueEvent[] => {
+  const fitting = catalogue.events.filter(({ action, modules }) => action !== "deleted" && modules.includes(moduleKey));
+  const isOwn = ({ module }: CatalogueEvent) => module === moduleKey;
+  return [...fitting.filter(isOwn), ...fitting.filter((event) => !isOwn(event))];
 };
 
 /** The parts of "When …, if …, then …". */
@@ -508,6 +526,37 @@ const actionGap = (action: Action, fields: FieldInfo[], fits: Fits, connections:
   return unknownDetail([action.title, action.kind === "notice" ? "" : (action.text ?? "")].join(" "), fields);
 };
 
+/** What is missing in what starts an event or an agent. */
+const timingGap = (catalogue: Catalogue, { event_type, timing }: Start) => {
+  const event = findEvent(catalogue, event_type);
+  if (!event) return "Choose a trigger";
+  if (!event.time) return undefined;
+  const least = event.time.kind === "date" && timing?.direction === "after" ? 0 : 1;
+  return timing && timing.amount >= least ? undefined : "Enter how much time";
+};
+
+/** What keeps an agent from being saved with this start. */
+export const startGap = (catalogue: Catalogue, trigger: AgentTrigger | null) =>
+  trigger ? timingGap(catalogue, trigger) : undefined;
+
+/** An agent with another start. What its owner said besides that stays. */
+export const withStart = (catalogue: Catalogue, before: AgentTrigger | null, event_type: string): AgentTrigger => ({
+  event_type,
+  timing: findEvent(catalogue, event_type)?.time?.usual ?? null,
+  tell_me: before?.tell_me ?? true,
+});
+
+/** What an agent starts with, until its owner chooses something else. */
+export const suggestedTrigger = (
+  catalogue: Catalogue,
+  { module, start }: Pick<Starter, "module" | "start">,
+): AgentTrigger | null => {
+  const { event_type, timing } = start ?? catalogue.usual_starts?.[module] ?? {};
+  if (!event_type) return null;
+  const usual = withStart(catalogue, null, event_type);
+  return { ...usual, timing: timing ?? usual.timing };
+};
+
 /** What keeps an automation from being saved, or undefined when it is complete. */
 export const findGap = (
   catalogue: Catalogue,
@@ -516,11 +565,8 @@ export const findGap = (
   connections: Connection[],
 ): string | undefined => {
   const event = findEvent(catalogue, automation.event_type);
-  if (!event) return "Choose a trigger";
-  if (event.time) {
-    const least = event.time.kind === "date" && automation.timing?.direction === "after" ? 0 : 1;
-    if (!automation.timing || !(automation.timing.amount >= least)) return "Enter how much time";
-  }
+  const missing = timingGap(catalogue, automation);
+  if (missing) return missing;
   const open = automation.conditions.find(
     ({ field, operator, value }) =>
       !field || !operator || (needsValue(operator) && (value === undefined || value === "")),
@@ -679,6 +725,8 @@ export const templateUrls = {
     const list = templateUrls.list(kind);
     return `${list}${list.includes("?") ? "&" : "?"}template=${id}`;
   },
+  /** The window in which an AI agent is set up. */
+  configure: (id: string) => `${templateUrls.list("agent")}&agent=${id}`,
   /** Brings in a file through an incoming mapping. */
   bringIn: (id: string) => `${templateUrls.edit("import", id)}&import=1`,
   /** Empty, or as a copy of an example or another template. */

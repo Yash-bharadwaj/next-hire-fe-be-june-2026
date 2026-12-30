@@ -14,15 +14,20 @@ import {
   savedText,
   toShownText,
   toStoredText,
+  startGap,
+  startsFor,
+  suggestedTrigger,
   turnedOnText,
   unknownDetail,
   unusedIdeas,
   withAction,
   withAgent,
   withEvent,
+  withStart,
 } from "@/lib/automations";
 import { numbersOf } from "@/components/automation/agents/agentLook";
 import { formatExactCurrency } from "@/lib/format";
+import { runsWhen, startHint } from "@/components/automation/agents/agentLook";
 import { agentFormGap, readParameters } from "@/lib/agents";
 import { emptyTemplate, listOptions, templateGap, withKeys } from "@/lib/templates";
 import type {
@@ -40,6 +45,7 @@ import type { AgentAnswer, Template, TemplateInput } from "@/services/templateSe
 const catalogue: Catalogue = {
   web_modules: ["client", "job"],
   report_places: [{ key: "whats_new", module: "client", label: "What's New" }],
+  usual_starts: { job: { event_type: "task.due", timing: null }, submission: { event_type: "submission.hired" } },
   modules: [
     {
       key: "job",
@@ -454,5 +460,69 @@ describe("events that one save can start together", () => {
     expect(canHappenTogether(offered, hired)).toBe(false);
     expect(canHappenTogether(changed, event("submission.waiting", { time: { unit: "days" } }))).toBe(false);
     expect(canHappenTogether(event("submission.created", { action: "created" }), changed)).toBe(false);
+  });
+
+  it("knows that a new candidate can come with a resume", () => {
+    const uploaded = event("resume_uploaded", { field: "resume_added_at" });
+    const added = event("created", { action: "created" });
+    expect(canHappenTogether(added, uploaded)).toBe(false);
+    expect(canHappenTogether(added, { ...uploaded, alsoNew: true })).toBe(true);
+  });
+});
+
+describe("when an agent runs", () => {
+  const agent = (more: Partial<Template>) => ({ trigger: null, started_by: [], ...more }) as unknown as Template;
+  const hired = { event_type: "submission.hired", timing: null, tell_me: true };
+
+  it("offers what happens to the record first, then what happens to those that belong to it", () => {
+    expect(startsFor(catalogue, "job").map(({ type }) => type)).toEqual([
+      "job.created",
+      "custom:1",
+      "task.due",
+      "task.waiting",
+      "submission.hired",
+    ]);
+    const withDeletion = {
+      ...catalogue,
+      events: [{ ...catalogue.events[0], type: "job.deleted", action: "deleted" as const }],
+    };
+    expect(startsFor(withDeletion, "job")).toEqual([]);
+    expect(startsFor(catalogue, "")).toEqual([]);
+  });
+
+  it("suggests the usual start, or the one of a ready-made agent, with its usual time", () => {
+    expect(suggestedTrigger(catalogue, { module: "submission" })).toEqual(hired);
+    const due = { event_type: "task.due", timing: { amount: 1, unit: "days", direction: "after" }, tell_me: true };
+    expect(suggestedTrigger(catalogue, { module: "job" })).toEqual(due);
+    expect(suggestedTrigger(catalogue, { module: "job", start: { event_type: "job.created" } })?.event_type).toBe(
+      "job.created",
+    );
+    expect(suggestedTrigger(catalogue, { module: "ticket" })).toBeNull();
+  });
+
+  it("keeps whether its owner wants to hear about it when the start changes", () => {
+    const quiet = { ...hired, tell_me: false };
+    expect(withStart(catalogue, quiet, "task.due")).toMatchObject({ tell_me: false, timing: { amount: 1 } });
+    expect(startGap(catalogue, null)).toBeUndefined();
+    expect(startGap(catalogue, hired)).toBeUndefined();
+    const empty: Timing = { amount: NaN, unit: "days", direction: "before" };
+    expect(startGap(catalogue, { event_type: "task.due", timing: empty, tell_me: true })).toBe("Enter how much time");
+    expect(startGap(catalogue, { event_type: "custom:gone", tell_me: true })).toBe("Choose a trigger");
+  });
+
+  it("says it in words", () => {
+    expect(runsWhen(catalogue, agent({ trigger: hired }))).toBe("Runs when a candidate is hired");
+    expect(runsWhen(catalogue, agent({ trigger: hired, started_by: ["Mine"] }))).toBe(
+      "Runs when a candidate is hired, and in Mine",
+    );
+    expect(runsWhen(catalogue, agent({ started_by: ["Mine", "Other"] }))).toBe("Runs in Mine, Other");
+    expect(runsWhen(catalogue, agent({}))).toBe("Runs only when you press Run");
+    expect(startHint(catalogue, "submission", hired)).toBe(
+      "It starts by itself when a candidate is hired. You can also press Run in the Overview of a submission.",
+    );
+    expect(startHint(catalogue, "submission", null)).toBe(
+      "It waits until you press Run in the Overview of a submission.",
+    );
+    expect(startHint(catalogue, "task", null)).toBe("Nothing starts it, unless one of your events uses it.");
   });
 });

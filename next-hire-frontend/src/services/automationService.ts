@@ -3,7 +3,7 @@ import type { AxiosResponse } from "axios";
 import type { WithAccess } from "@/lib/access";
 import { apiClient, type ApiResponse } from "@/lib/api";
 import type { Operation, SignIn } from "@/services/connectionTypes";
-import type { AgentAnswer, Block, FilledPlace, Paper, TemplateKind } from "@/services/templateService";
+import type { AgentAnswer, AgentTrigger, Block, FilledPlace, Paper, TemplateKind } from "@/services/templateService";
 
 export type FieldType = "text" | "choice" | "number" | "date" | "yes_no" | "list";
 
@@ -72,6 +72,8 @@ export interface CatalogueEvent {
   field?: string;
   from?: string;
   to?: string[];
+  /** Also when a new record has the field from the start. */
+  alsoNew?: true;
   time?: TimedEvent;
   can_email_candidate?: boolean;
   /** What the candidate already gets from the app at that moment. */
@@ -147,6 +149,8 @@ export interface Catalogue {
   /** The records about which an AI agent can search the web, and where its answers can be shown. */
   web_modules: string[];
   report_places: { key: string; module: string; label: string }[];
+  /** What most often starts an AI agent, by the module that it is about. Missing for the minutes in which the app is updated before the server. */
+  usual_starts?: Record<string, Pick<AgentTrigger, "event_type" | "timing">>;
   /** Longer texts that an AI agent can be allowed to read. */
   readings: { key: string; module: string; label: string }[];
   /** What data from outside can become, with the fields that it can fill. */
@@ -288,6 +292,8 @@ export interface Automation extends AutomationInput, WithAccess {
   version: number;
   /** Colleagues can take a copy. */
   is_shared: boolean;
+  /** The AI agent that it lets start by itself. It is changed there. */
+  agent_id: string | null;
 }
 
 export interface AutomationResults {

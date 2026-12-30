@@ -507,7 +507,7 @@ const startAgent = async (action: AgentAction, work: Work): Promise<Done | PutOf
   if ("problem" in reply) return { attempt: { ...attempt, problem: { code: reply.problem } }, request };
   const answers = answersInWords(content.answers, reply.values);
   const answer = Object.fromEntries(action.keep.map(({ key, path }) => [key, plainAnswer(reply.values[path])]));
-  return { attempt, request: { agent: { ...request.agent, answers } }, answer };
+  return { attempt, request: { agent: { ...request.agent, answers, ...(reply.web && { web: reply.web }) } }, answer };
 };
 
 /** Does one action, finds out what to store for it, or puts it off. */

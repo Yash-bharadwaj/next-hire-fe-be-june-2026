@@ -33,6 +33,7 @@ import {
   type AgentAnswer,
   type AgentContent,
   type AgentParameters,
+  type AgentTrigger,
   type Block,
   type Condition,
   type KeptDetail,
@@ -404,6 +405,21 @@ export const readAutomation = async (body: Record<string, unknown>, owner: strin
     match: body.match === "any" ? ("any" as const) : ("all" as const),
     conditions: conditions.map((condition) => readCondition(event.module, condition)),
     actions: checked,
+  };
+};
+
+/** When an agent about such a record starts by itself. Null: only when somebody presses Run. */
+export const readTrigger = async (module: ModuleKey, value: unknown, owner: string): Promise<AgentTrigger | null> => {
+  if (value === null) return null;
+  if (!isObject(value)) return refuse("Choose when the agent runs");
+  const event = (await findOwnEvent(String(value.event_type), owner)) ?? refuse("Choose what starts the agent");
+  if (event.action === "deleted" || !modulesOf(event.module).includes(module)) {
+    return refuse("This can't start the agent, because the details that it reads don't come with it");
+  }
+  return {
+    event_type: event.type,
+    timing: event.time ? readTiming(event.time, value.timing) : null,
+    tell_me: value.tell_me === true,
   };
 };
 

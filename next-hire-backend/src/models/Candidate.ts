@@ -26,6 +26,8 @@ export interface CandidateAttributes {
   salary_currency?: string;
   experience_years?: number;
   resume_url?: string | null;
+  /** When the newest one came in. */
+  resume_added_at?: Date | null;
   linkedin_url?: string;
   portfolio_url?: string;
   skills?: string[]; // Array of skill names
@@ -60,6 +62,7 @@ export class Candidate extends Model<CandidateAttributes, CandidateCreationAttri
   public salary_currency?: string;
   public experience_years?: number;
   public resume_url?: string | null;
+  public resume_added_at?: Date | null;
   public linkedin_url?: string;
   public portfolio_url?: string;
   public skills?: string[];
@@ -147,6 +150,10 @@ Candidate.init(
     },
     resume_url: {
       type: DataTypes.STRING,
+      allowNull: true,
+    },
+    resume_added_at: {
+      type: DataTypes.DATE,
       allowNull: true,
     },
     linkedin_url: {

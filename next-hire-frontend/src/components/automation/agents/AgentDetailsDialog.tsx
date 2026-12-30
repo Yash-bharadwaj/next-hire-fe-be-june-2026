@@ -3,7 +3,8 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCount, formatDuration, formatElapsed, formatExactCurrency, formatTimeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { aboutAgent, lookOf, numbersOf, percent, savedAgent, whereToFind, type Agent } from "./agentLook";
+import type { Catalogue } from "@/services/automationService";
+import { aboutAgent, lookOf, numbersOf, percent, runsWhen, savedAgent, whereToFind, type Agent } from "./agentLook";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <div>
@@ -30,16 +31,18 @@ const oneDecimal = (value: number) => (Math.round(value * 10) / 10).toLocaleStri
 
 interface AgentDetailsDialogProps {
   agent: Agent;
+  catalogue: Catalogue;
   moduleName: string;
   onClose: () => void;
 }
 
 /** What an agent does, and how it did in the last 30 days. */
-export const AgentDetailsDialog = ({ agent, moduleName, onClose }: AgentDetailsDialogProps) => {
+export const AgentDetailsDialog = ({ agent, catalogue, moduleName, onClose }: AgentDetailsDialogProps) => {
   const { icon: Icon, color } = lookOf(agent);
   const numbers = numbersOf(agent);
   const { savedCost, trend } = numbers;
-  const usedBy = savedAgent(agent)?.used_by ?? [];
+  const saved = savedAgent(agent);
+  const usedBy = saved?.used_by ?? [];
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent size="lg">
@@ -56,8 +59,11 @@ export const AgentDetailsDialog = ({ agent, moduleName, onClose }: AgentDetailsD
           <Section title="Description">
             <p className="text-muted-foreground">{aboutAgent(agent)}</p>
           </Section>
-          <Section title="Where It Works">
-            <p className="text-muted-foreground">{whereToFind(agent)}</p>
+          <Section title="When It Runs">
+            <p className="text-muted-foreground">
+              {saved?.is_active ? `${runsWhen(catalogue, saved)}. ` : "It is off. "}
+              {whereToFind(agent)}
+            </p>
           </Section>
           <div className="grid gap-6 sm:grid-cols-2">
             <Section title="Performance Metrics">

@@ -550,18 +550,34 @@ export const TOOLS: Step[] = [
       {
         image: "set-agents",
         title: "AI Workbench",
-        points: ["AI Workbench", "On or off", "Configure Agent: what it does and what it answers"],
+        points: ["AI Workbench", "On or off"],
+      },
+      {
+        image: "set-agent-start",
+        title: "When the agent runs",
+        lead: "Turn on Candidate Matcher.",
+        points: [
+          "What starts it. You can also choose Only When I Press Run",
+          "A notification for each answer",
+          "Turn On. From now on, it works by itself",
+        ],
+      },
+      {
+        image: "set-agent-self",
+        title: "The agent works by itself",
+        lead: "Add a candidate to a job, and open the submission. Nobody has to press Run.",
+        points: ["The answer. It takes a few seconds", "Run Again, such as after a change of the job"],
       },
       {
         image: "set-agent-job",
         title: "The agent on a job",
-        lead: "Turn on Job Description Generator, and open a job. It is in the Overview.",
+        lead: "Turn on Job Description Generator with Only When I Press Run, and open a job. It is in the Overview.",
         points: ["Run. The answer takes a few seconds, and stays here", "What candidates and vendors read"],
       },
       {
         image: "set-agent-answer",
         title: "The agent in an event",
-        lead: "Turn on Candidate Matcher, and use the suggestion “Applications pile up unread” in Event Binding. Then add a candidate to a job, and open Outputs.",
+        lead: "For conditions, or for more to happen after the answer: in Event Binding, use the suggestion “Applications pile up unread”. Then add a candidate to a job, and open Outputs.",
         points: ["Result"],
       },
     ],
@@ -571,7 +587,18 @@ export const TOOLS: Step[] = [
         attempt: "On the job, press Actions, then Assign to AI Agent",
         answer: "Your agents for jobs. Each runs from there too",
       },
-      { attempt: "Open a submission while Candidate Matcher is on", answer: "It is in the Overview there" },
+      {
+        attempt: "Turn on Resume Parser, and upload a resume for a candidate",
+        answer: "It reads the resume. Its answer is in the Overview of the candidate",
+      },
+      {
+        attempt: "Turn Candidate Matcher off, and add another candidate to a job",
+        answer: "No answer. Once it is on again, it goes on with the next one",
+      },
+      {
+        attempt: "Open Candidate Matcher in Event Binding, and press Activity",
+        answer: "Each time it ran, and how it went",
+      },
       { attempt: "Open the same job as a colleague", answer: "No agents. Everyone has their own" },
       { attempt: "Turn off Job Description Generator, and open the job again", answer: "It is gone from the page" },
       { attempt: "Turn the agent off while an event uses it", answer: "It says which event that is, and stays on" },

@@ -554,6 +554,11 @@ export interface AutomationAttributes {
   actions: Action[];
   /** Where the owner is, such as "Asia/Kolkata", for the dates and times in texts. */
   time_zone?: string | null;
+  /**
+   * The agent that it lets start by itself. It is changed there, and rests while
+   * the agent is off. See automations/agentTriggers.ts.
+   */
+  agent_id?: string | null;
   is_active: boolean;
   /** Events from before this moment don't start it. */
   active_since?: Date | null;
@@ -580,6 +585,7 @@ export class Automation extends Model<
   declare conditions: Condition[];
   declare actions: Action[];
   declare time_zone: string | null;
+  declare agent_id: string | null;
   declare is_active: boolean;
   declare active_since: Date | null;
   declare version: number;
@@ -588,6 +594,9 @@ export class Automation extends Model<
   declare copied_version: number | null;
   declare readonly created_at: Date;
   declare readonly updated_at: Date;
+
+  // Associations
+  declare agent?: AutomationTemplate | null;
 }
 
 Automation.init(
@@ -601,6 +610,12 @@ Automation.init(
     conditions: { type: DataTypes.JSON, allowNull: false },
     actions: { type: DataTypes.JSON, allowNull: false },
     time_zone: { type: DataTypes.STRING(64), allowNull: true },
+    agent_id: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: { model: AutomationTemplate, key: "id" },
+      onDelete: "CASCADE",
+    },
     is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     active_since: { type: DataTypes.DATE, allowNull: true },
     version,
@@ -612,7 +627,11 @@ Automation.init(
     sequelize,
     modelName: "Automation",
     tableName: "automations",
-    indexes: [{ fields: ["created_by"] }, { fields: ["event_type", "is_active"] }],
+    indexes: [
+      { fields: ["created_by"] },
+      { fields: ["event_type", "is_active"] },
+      { unique: true, fields: ["agent_id"] },
+    ],
   },
 );
 

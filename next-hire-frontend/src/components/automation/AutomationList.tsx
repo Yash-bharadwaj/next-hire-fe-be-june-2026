@@ -12,7 +12,7 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { isAllowed } from "@/lib/access";
-import { automationParts, automationUrls, savedText } from "@/lib/automations";
+import { automationParts, automationUrls, savedText, templateUrls } from "@/lib/automations";
 import { formatCount, formatTimeAgo } from "@/lib/format";
 import { automationService, type Automation, type Catalogue, type Connection } from "@/services/automationService";
 import { AutomationSentence } from "./AutomationSentence";
@@ -25,10 +25,12 @@ interface AutomationRowProps {
 }
 
 const AutomationRow = ({ automation, catalogue, connections, onChanged }: AutomationRowProps) => {
-  const { id, name, is_active, is_shared, last_run, results } = automation;
+  const { id, name, is_active, is_shared, agent_id, last_run, results } = automation;
   const { busy, runAndConfirm } = useAction();
   const confirm = useConfirm();
-  const mayChange = isAllowed(automation, "automation.manage");
+  // One that belongs to an agent is changed there.
+  const mayChange = isAllowed(automation, "automation.manage") && !agent_id;
+  const editUrl = agent_id ? templateUrls.configure(agent_id) : automationUrls.edit(id);
 
   const handleSwitch = async (isOn: boolean) => {
     const done = await runAndConfirm(() => automationService.update(id, { is_active: isOn }), {
@@ -77,9 +79,10 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
       <Switch checked={is_active} disabled={busy || !mayChange} onCheckedChange={handleSwitch} aria-label={name} />
       <div className="min-w-0 flex-1 basis-60 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Link to={automationUrls.edit(id)} className="font-medium text-foreground hover:underline">
+          <Link to={editUrl} className="font-medium text-foreground hover:underline">
             {name}
           </Link>
+          {agent_id && <ToneBadge tone="blue">AI Agent</ToneBadge>}
           {is_shared && <ToneBadge tone="purple">Shared</ToneBadge>}
         </div>
         <AutomationSentence catalogue={catalogue} connections={connections} automation={automation} />
@@ -113,14 +116,16 @@ const AutomationRow = ({ automation, catalogue, connections, onChanged }: Automa
             Activity
           </Link>
         </Button>
+        {(mayChange || agent_id) && (
+          <Button asChild variant="ghost" size="sm">
+            <Link to={editUrl}>
+              <Pencil />
+              Edit
+            </Link>
+          </Button>
+        )}
         {mayChange && (
           <>
-            <Button asChild variant="ghost" size="sm">
-              <Link to={automationUrls.edit(id)}>
-                <Pencil />
-                Edit
-              </Link>
-            </Button>
             <IconButton label="Duplicate" icon={Copy} disabled={busy} onClick={handleCopy} />
             <IconButton
               label={is_shared ? "Stop Sharing" : "Share with Colleagues"}

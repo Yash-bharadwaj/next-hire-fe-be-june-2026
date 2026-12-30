@@ -9,6 +9,7 @@ import {
   AutomationRun,
   AutomationConnection,
   AutomationStep,
+  AutomationTemplate,
   IncomingMessage,
   Notification,
   sequelize,
@@ -19,6 +20,8 @@ import { inCompanyOfUser } from "../access/viewer";
 import { maySee, contextFor } from "./access";
 import { namesOf, notDone, perform, type Done, type PutOff } from "./actions";
 import { actAs } from "./actor";
+import { keepAnswer } from "./agentReports";
+import { findActive, isOn } from "./agentTriggers";
 import { IN_ORDER } from "./connectionHealth";
 import { eventsIn, findEvent, isModule, labelOf, mainEvent, type ModuleKey } from "./catalogue";
 import { buildContext, checkConditions, withTiming } from "./context";
@@ -51,6 +54,9 @@ import { awaitsAnswer, connectionIdOf, TIME_UNITS, type Action, type AutomationC
  * email can therefore arrive twice in rare cases, a webhook always with the same
  * `webhook-id`. What is made inside the app is made once.
  *
+ * An AI can take a minute to answer. Agents have a lane of their own for that, so
+ * that emails, tasks and new events never wait behind them.
+ *
  * What an automation does can be an event for others, but never for one that
  * led to it, so automations can't keep each other going.
  */
@@ -65,6 +71,8 @@ const LOOK_AT_TIME_EVERY = process.env.NODE_ENV === "test" ? 200 : 50_000;
 const CLAIM_FOR = 2 * MINUTE;
 const EVENTS_AT_ONCE = 20;
 const STEPS_AT_ONCE = 10;
+/** So that a hundred resumes in one go don't have the AI provider turn us away. */
+const AGENTS_AT_ONCE = 5;
 const KEEP_FOR = 30 * DAY;
 /** An action can wait for a year. What is still open long after that never ends by itself, such as one for a connection that stays paused. */
 const KEEP_OPEN_FOR = 400 * DAY;
@@ -138,12 +146,9 @@ const startRuns = async (event: AutomationEvent) => {
   const events = isModule(module) ? await eventsIn(event) : [];
   const allowed: Automation[] = [];
   if (chain.length < LONGEST_CHAIN) {
-    const automations = await Automation.findAll({
-      where: {
-        event_type: events.map(({ type }) => type),
-        is_active: true,
-        active_since: { [Op.lte]: event.created_at },
-      },
+    const automations = await findActive({
+      event_type: events.map(({ type }) => type),
+      active_since: { [Op.lte]: event.created_at },
     });
     for (const automation of automations) {
       if (chain.includes(automation.id) || !isModule(module)) continue;
@@ -294,16 +299,32 @@ const updateRun = (runId: string) =>
     );
   });
 
+/** Whether the same record started the same automation again since. */
+const hasNewerRun = async ({ automation_id, record_id, created_at }: AutomationRun) =>
+  (await AutomationRun.count({
+    where: {
+      automation_id,
+      record_id,
+      is_test: false,
+      status: { [Op.ne]: "not_met" },
+      created_at: { [Op.gt]: created_at },
+    },
+  })) > 0;
+
 const doAction = async (step: AutomationStep, run: AutomationRun): Promise<Done | PutOff> => {
   const automation = run.automation!;
   const { module } = (await findEvent(run.event_type)) ?? {};
   if (!module) return notDone("internal", `Unknown event ${run.event_type}`);
-  if (!automation.is_active && !run.is_test) return notDone("turned_off");
+  if (!isOn(automation) && !run.is_test) return notDone("turned_off");
+  // The page of a record shows the last answer only, and every question costs money.
+  if (automation.agent_id && step.kind === "agent" && (await hasNewerRun(run))) return notDone("newer");
   // Checked again on every attempt: a retry can be a day later.
   const wasDeleted = run.event?.action === "deleted";
   if (!wasDeleted && !(await maySee(automation.created_by, module, run.record_id))) return notDone("no_access");
   return perform({ step, run, automation, module });
 };
+
+const ASKS_FOR_YES = "Waits for your yes";
 
 /** Leaves a step for a person to decide on, who hears about it, or for later. */
 const putOff = (step: AutomationStep, run: AutomationRun, { hold, until, why, request }: PutOff) =>
@@ -322,13 +343,41 @@ const putOff = (step: AutomationStep, run: AutomationRun, { hold, until, why, re
     await Notification.create(
       {
         user_id: run.automation!.created_by,
-        title: `Waits for your yes: ${run.automation!.name} (${run.record_label})`.slice(0, 500),
+        title: `${ASKS_FOR_YES}: ${run.automation!.name} (${run.record_label})`.slice(0, 500),
         module: "run",
         record_id: run.id,
       },
       { transaction },
     );
   });
+
+/** Tells the owner that something needs them, once a day for each automation: the rest stands in Event Manager. */
+const tellOfFailure = async (step: AutomationStep, run: AutomationRun, transaction: Transaction) => {
+  const automation = run.automation!;
+  const isKnown = await AutomationStep.count({
+    where: { id: { [Op.ne]: step.id }, status: "failed", finished_at: { [Op.gt]: new Date(Date.now() - DAY) } },
+    include: [
+      {
+        model: AutomationRun,
+        as: "run",
+        required: true,
+        attributes: [],
+        where: { automation_id: automation.id, is_test: false },
+      },
+    ],
+    transaction,
+  });
+  if (isKnown > 0) return;
+  await Notification.create(
+    {
+      user_id: automation.created_by,
+      title: `Didn't work: ${automation.name} (${run.record_label})`.slice(0, 500),
+      module: "run",
+      record_id: run.id,
+    },
+    { transaction },
+  );
+};
 
 /** Saves how a step went, together with what it makes inside the app. */
 const saveStep = (step: AutomationStep, run: AutomationRun, { attempt, retryAfter, request, store, answer }: Done) => {
@@ -361,6 +410,10 @@ const saveStep = (step: AutomationStep, run: AutomationRun, { attempt, retryAfte
         const context = { ...run.context, answer: { ...run.context.answer, ...answer } };
         await run.update({ context }, { transaction });
       }
+      // Whoever turned it off knows why nothing was done.
+      const isNews = !run.is_test && problem?.code !== "turned_off";
+      if (isNews && step.kind === "agent") await keepAnswer(step, run, transaction);
+      if (isNews && step.status === "failed") await tellOfFailure(step, run, transaction);
       await goOnAfter(step, run.is_test, transaction);
     }),
   );
@@ -370,7 +423,11 @@ const saveStep = (step: AutomationStep, run: AutomationRun, { attempt, retryAfte
 const takeStep = async (step: AutomationStep) => {
   const run = await AutomationRun.findByPk(step.run_id, {
     include: [
-      { model: Automation, as: "automation" },
+      {
+        model: Automation,
+        as: "automation",
+        include: [{ model: AutomationTemplate, as: "agent", attributes: ["is_active"] }],
+      },
       { model: AutomationEvent, as: "event" },
     ],
   });
@@ -396,22 +453,13 @@ const doStep = async (step: AutomationStep, run: AutomationRun) => {
   await updateRun(run.id);
 };
 
-/** Does what is due. True when there may be more. */
-const workOnce = async (): Promise<boolean> => {
-  const events = await AutomationEvent.findAll({
-    where: { status: "new", ...isFree() },
-    order: [["created_at", "ASC"]],
-    limit: EVENTS_AT_ONCE,
-  });
-  for (const event of events) {
-    if (!(await claim(AutomationEvent, event))) continue;
-    await startRuns(event).catch((error) => logger.error(`Automation event ${event.id} failed`, error));
-  }
-
+/** Does the actions that are due: those of agents, or all others. True when there may be more. */
+const takeSteps = async (lane: keyof Rounds["lanes"], limit: number): Promise<boolean> => {
+  const kind = lane === "agents" ? "agent" : { [Op.ne]: "agent" as const };
   const steps = await AutomationStep.findAll({
-    where: { status: ["waiting", "retrying"], next_attempt_at: { [Op.lte]: new Date() }, ...isFree() },
+    where: { kind, status: ["waiting", "retrying"], next_attempt_at: { [Op.lte]: new Date() }, ...isFree() },
     order: [["next_attempt_at", "ASC"]],
-    limit: STEPS_AT_ONCE,
+    limit,
   });
   await Promise.all(
     steps.map(async (step) => {
@@ -422,7 +470,24 @@ const workOnce = async (): Promise<boolean> => {
       }
     }),
   );
-  return events.length > 0 || steps.length > 0;
+  return steps.length > 0;
+};
+
+/** Does what is due, all but what an AI has to answer. True when there may be more. */
+const workOnce = async (): Promise<boolean> => {
+  const events = await AutomationEvent.findAll({
+    where: { status: "new", ...isFree() },
+    order: [["created_at", "ASC"]],
+    limit: EVENTS_AT_ONCE,
+  });
+  for (const event of events) {
+    if (!(await claim(AutomationEvent, event))) continue;
+    await startRuns(event).catch((error) => logger.error(`Automation event ${event.id} failed`, error));
+  }
+  const didSomething = (await takeSteps("others", STEPS_AT_ONCE)) || events.length > 0;
+  // An agent may be next.
+  if (didSomething) wakeLane("agents");
+  return didSomething;
 };
 
 const removeOld = async () => {
@@ -440,9 +505,14 @@ const removeOld = async () => {
   await removeOldUsage();
 };
 
-interface Rounds {
+interface Lane {
+  /** Until there is nothing left to do. */
   working?: Promise<void>;
   isWokenAgain: boolean;
+}
+
+interface Rounds {
+  lanes: { others: Lane; agents: Lane };
   lastCleanUp: number;
   lastLookAtTime: number;
   lastCalendarSync: number;
@@ -453,7 +523,7 @@ let isStarted = false;
 let lookTimer: NodeJS.Timeout | undefined;
 /** Each database is looked after on its own, so that neither waits for the other. */
 const roundsOf = perDatabase<Rounds>(() => ({
-  isWokenAgain: false,
+  lanes: { others: { isWokenAgain: false }, agents: { isWokenAgain: false } },
   lastCleanUp: 0,
   lastLookAtTime: 0,
   lastCalendarSync: 0,
@@ -461,9 +531,14 @@ const roundsOf = perDatabase<Rounds>(() => ({
 }));
 
 const workUntilDone = async () => {
-  const rounds = roundsOf();
-  do rounds.isWokenAgain = false;
-  while ((await workOnce()) || rounds.isWokenAgain);
+  const lane = roundsOf().lanes.others;
+  do lane.isWokenAgain = false;
+  while ((await workOnce()) || lane.isWokenAgain);
+};
+
+const askAgents = async () => {
+  // Something may come after their answers.
+  while (await takeSteps("agents", AGENTS_AT_ONCE)) wakeLane("others");
 };
 
 /** Not at every look, because hardly ever anything is left over. */
@@ -485,25 +560,41 @@ const lookAfterAi = async () => {
 
 const lookForWork = async () => {
   const rounds = roundsOf();
-  try {
-    if (Date.now() - rounds.lastLookAtTime > LOOK_AT_TIME_EVERY) {
-      rounds.lastLookAtTime = Date.now();
-      await forEachDue(startTimed);
-    }
-    // The others don't wait for a slow system. What it brings starts automations too.
-    const fetching = Promise.all([fetchDue(), syncCalendars(), lookAfterAi()]);
-    await workUntilDone();
-    await fetching;
-    await workUntilDone();
-    if (Date.now() - rounds.lastCleanUp > CLEAN_UP_EVERY) {
-      rounds.lastCleanUp = Date.now();
-      await removeOld();
-    }
-  } catch (error) {
-    logger.error(`Automation engine: could not look for work in the ${currentDatabase()} database`, error);
-  } finally {
-    rounds.working = undefined;
+  if (Date.now() - rounds.lastLookAtTime > LOOK_AT_TIME_EVERY) {
+    rounds.lastLookAtTime = Date.now();
+    await forEachDue(startTimed);
+    wakeLane("agents");
   }
+  // The others don't wait for a slow system. What it brings starts automations too.
+  const fetching = Promise.all([fetchDue(), syncCalendars(), lookAfterAi()]);
+  await workUntilDone();
+  await fetching;
+  await workUntilDone();
+  if (Date.now() - rounds.lastCleanUp > CLEAN_UP_EVERY) {
+    rounds.lastCleanUp = Date.now();
+    await removeOld();
+  }
+};
+
+const WORK = { others: lookForWork, agents: askAgents };
+
+const wakeLane = (name: keyof Rounds["lanes"]) => {
+  const lane = roundsOf().lanes[name];
+  if (lane.working) {
+    lane.isWokenAgain = true;
+    return;
+  }
+  const work = async () => {
+    lane.isWokenAgain = false;
+    await WORK[name]().catch((error) =>
+      logger.error(`Automation engine: could not look for work in the ${currentDatabase()} database`, error),
+    );
+    lane.working = undefined;
+    // Something came up after its last look.
+    if (lane.isWokenAgain) wakeLane(name);
+  };
+  // Whoever woke it, the work is that of everybody.
+  lane.working = acrossCompanies(work);
 };
 
 /**
@@ -512,11 +603,11 @@ const lookForWork = async () => {
  */
 export const wakeEngine = async (): Promise<void> => {
   if (!isStarted) return;
-  const rounds = roundsOf();
-  if (rounds.working) rounds.isWokenAgain = true;
-  // Whoever woke it, the work is that of everybody.
-  else rounds.working = acrossCompanies(lookForWork);
-  await rounds.working;
+  const { others, agents } = roundsOf().lanes;
+  wakeLane("others");
+  wakeLane("agents");
+  // One can wake the other.
+  while (others.working || agents.working) await Promise.all([others.working, agents.working]);
 };
 
 /** The same in every database. */
@@ -579,7 +670,12 @@ export const decideStep = async (
     if (count === 0) return false;
     // The bell told them once for each action that waits.
     const notice = await Notification.findOne({
-      where: { user_id: run.automation!.created_by, module: "run", record_id: run.id },
+      where: {
+        user_id: run.automation!.created_by,
+        module: "run",
+        record_id: run.id,
+        title: { [Op.startsWith]: ASKS_FOR_YES },
+      },
       transaction,
     });
     await notice?.destroy({ transaction });

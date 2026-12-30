@@ -15,6 +15,8 @@ export interface AgentReport {
   answered_at: string | null;
   /** Why it had no answer the last time. */
   problem: { title: string; advice: string } | null;
+  /** An event started it, and it hasn't answered yet. With `at`: it is asked again only then, because of `why`. */
+  started: { at: string | null; why?: string | null } | null;
   /** It keeps a part of the page up to date, and was never asked, or a day ago, or was changed since. */
   is_due: boolean;
 }

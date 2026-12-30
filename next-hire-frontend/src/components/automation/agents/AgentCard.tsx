@@ -1,11 +1,13 @@
-import { Eye, Settings } from "lucide-react";
+import { Eye, MousePointerClick, Settings, Zap } from "lucide-react";
 import { IconButton } from "@/components/shared/IconButton";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { formatElapsed, formatExactCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { aboutAgent, lookOf, numbersOf, percent, savedAgent, type Agent } from "./agentLook";
+import type { Catalogue } from "@/services/automationService";
+import { aboutAgent, lookOf, numbersOf, percent, runsWhen, savedAgent, startsByItself, type Agent } from "./agentLook";
 
 const TILES = {
   blue: ["from-blue-100 via-blue-200 to-blue-300 border-blue-300/60", "text-blue-800", "text-blue-900"],
@@ -26,19 +28,34 @@ const Tile = ({ label, value, tone }: { label: string; value: string; tone: keyo
 
 interface AgentCardProps {
   agent: Agent;
+  catalogue: Catalogue;
   /** Such as "Candidates". */
   moduleName: string;
   busy: boolean;
   onSwitch: () => void;
   onView: () => void;
   onConfigure: () => void;
+  /** Chooses when it runs. */
+  onStart: () => void;
 }
 
 /** One AI agent with how it is doing. */
-export const AgentCard = ({ agent, moduleName, busy, onSwitch, onView, onConfigure }: AgentCardProps) => {
+export const AgentCard = ({
+  agent,
+  catalogue,
+  moduleName,
+  busy,
+  onSwitch,
+  onView,
+  onConfigure,
+  onStart,
+}: AgentCardProps) => {
   const { icon: Icon, color } = lookOf(agent);
   const { tasks, successRate, averageMs, savedCost } = numbersOf(agent);
-  const isActive = !!savedAgent(agent)?.is_active;
+  const saved = savedAgent(agent);
+  const isActive = !!saved?.is_active;
+  const isStarted = !!saved && startsByItself(saved);
+  const StartIcon = isStarted ? Zap : MousePointerClick;
   return (
     <Card className="flex flex-col border border-border/30 bg-gradient-to-br from-white via-gray-50/30 to-blue-50/40 backdrop-blur-sm transition-all duration-500 hover:scale-105 hover:border-primary/40 hover:shadow-2xl">
       <CardHeader className="pb-3">
@@ -63,6 +80,19 @@ export const AgentCard = ({ agent, moduleName, busy, onSwitch, onView, onConfigu
           <Tile label="Avg Response" value={formatElapsed(averageMs) ?? "–"} tone="purple" />
           <Tile label="Cost Savings" value={savedCost === null ? "–" : formatExactCurrency(savedCost)} tone="orange" />
         </div>
+        {saved?.is_active && (
+          <div className="mb-4 flex items-start gap-2 text-sm">
+            <StartIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            <p className="min-w-0 [overflow-wrap:anywhere]">
+              {runsWhen(catalogue, saved)}
+              {!isStarted && (
+                <Button variant="link" size="sm" className="mt-1 block h-auto p-0" onClick={onStart}>
+                  Let It Start by Itself
+                </Button>
+              )}
+            </p>
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <Badge variant={isActive ? "default" : "secondary"}>{isActive ? "Active" : "Inactive"}</Badge>
           <div className="flex items-center gap-2">

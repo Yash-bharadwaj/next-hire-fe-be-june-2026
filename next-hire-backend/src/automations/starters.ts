@@ -1,9 +1,11 @@
 import type { AutomationTemplateAttributes } from "../models/Automation";
-import type { TemplateContent } from "./types";
+import type { AgentTrigger, TemplateContent } from "./types";
 
 type Starter = Pick<AutomationTemplateAttributes, "kind" | "name" | "module" | "title" | "content"> & {
   /** When someone would use it. */
   purpose: string;
+  /** What starts it by itself, when that is another event than the usual one. See USUAL_STARTS in agentTriggers.ts. */
+  start?: Pick<AgentTrigger, "event_type" | "timing">;
 };
 
 const text = (value: string) => ({ type: "text" as const, text: value });
@@ -17,6 +19,8 @@ const letter = (content: TemplateContent): TemplateContent => ({
 });
 
 const JOB_AND_CAREER = ["job.description", "candidate.career"];
+/** For those that look for what a candidate can do. Many upload a resume and fill in nothing else. */
+const JOB_AND_RESUME = [...JOB_AND_CAREER, "candidate.resume"];
 
 /** Templates to start from. Each is a copy once someone saves it. */
 export const STARTERS: Starter[] = [
@@ -84,7 +88,7 @@ export const STARTERS: Starter[] = [
       description: "Compares a candidate with the job they applied for: how well they fit, why, and what to ask.",
       instructions:
         "Compare the candidate with the job. Look at the primary skills first, then at the years of experience and what they did. Give examples from their experience. Say clearly what is missing or not known.",
-      readings: JOB_AND_CAREER,
+      readings: JOB_AND_RESUME,
       answers: [
         { key: "fit", label: "Fit", type: "choice", options: ["Strong", "Possible", "Weak"] },
         {
@@ -105,6 +109,7 @@ export const STARTERS: Starter[] = [
     purpose: "Suggest the right interview, and write the invitation",
     module: "submission",
     title: "",
+    start: { event_type: "submission.shortlisted" },
     content: {
       area: "interviews",
       type: "scheduler",
@@ -128,6 +133,7 @@ export const STARTERS: Starter[] = [
     purpose: "Write a personal message about where an application stands",
     module: "submission",
     title: "",
+    start: { event_type: "submission.status_changed" },
     content: {
       area: "communications",
       type: "communicator",
@@ -142,17 +148,17 @@ export const STARTERS: Starter[] = [
   {
     kind: "agent",
     name: "Resume Parser",
-    purpose: "Turn a candidate's experience and education into a short profile",
+    purpose: "Turn a candidate's resume into a short profile",
     module: "candidate",
     title: "",
     content: {
       area: "candidates",
       type: "data-processor",
       permission: "candidates.view",
-      description: "Extracts what matters from a candidate's experience and education, and puts it in order.",
+      description: "Extracts what matters from a candidate's resume, experience and education, and puts it in order.",
       instructions:
-        "Read the candidate's experience and education, and put what matters in order for a recruiter who has one minute. Use only what is there. Mention gaps or missing details without judging them.",
-      readings: ["candidate.career"],
+        "Read the candidate's resume, experience and education, and put what matters in order for a recruiter who has one minute. Use only what is there. Mention gaps or missing details without judging them.",
+      readings: ["candidate.career", "candidate.resume"],
       answers: [
         { key: "current_role", label: "Current Role", type: "text", hint: "Title and company, on one line" },
         { key: "years", label: "Years of Experience", type: "number" },
@@ -175,7 +181,7 @@ export const STARTERS: Starter[] = [
       description: "Identifies and sorts the skills in a job description and in the profile of the candidate.",
       instructions:
         "Find every skill that the job asks for, and every skill that the candidate shows in their experience. Name each skill the usual way, such as JavaScript, so that the two lists can be compared.",
-      readings: JOB_AND_CAREER,
+      readings: JOB_AND_RESUME,
       answers: [
         { key: "asked_skills", label: "Skills the Job Asks For", type: "text", hint: "With commas between them" },
         { key: "own_skills", label: "Skills of the Candidate", type: "text", hint: "With commas between them" },
@@ -210,6 +216,7 @@ export const STARTERS: Starter[] = [
     purpose: "Introduce a candidate to a client in a short report, without contact details",
     module: "submission",
     title: "",
+    start: { event_type: "submission.shortlisted" },
     content: {
       area: "reports",
       type: "content-generator",
@@ -264,7 +271,7 @@ export const STARTERS: Starter[] = [
       description: "Prepares an interview: the questions to ask, and what to look at in the candidate's experience.",
       instructions:
         "Help the interviewer to prepare. Suggest questions that show whether the candidate has the skills for the job, based on what they did before. Ask nothing about private life.",
-      readings: JOB_AND_CAREER,
+      readings: JOB_AND_RESUME,
       answers: [
         { key: "interview_questions", label: "Questions", type: "text", hint: "Five to seven, each on its own line" },
         { key: "look_at", label: "Points to Check", type: "text", hint: "Gaps or claims to check, in two sentences" },

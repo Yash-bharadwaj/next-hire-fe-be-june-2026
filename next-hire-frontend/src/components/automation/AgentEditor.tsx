@@ -93,12 +93,18 @@ const AnswerFieldset = ({ answer, catalogue, onChange, onRemove }: AnswerFieldse
   </section>
 );
 
-/** An agent as it is saved: every answer with its key, and choices or columns only where it has them. */
-const tidy = (form: TemplateInput): TemplateInput => ({
-  ...form,
+/**
+ * An agent as it is saved: every answer with its key, and choices or columns only where it has them. When it
+ * runs is set in AI Workbench, so that is left out.
+ */
+const tidy = ({ kind, name, module, title, content }: TemplateInput): TemplateInput => ({
+  kind,
+  name,
+  module,
+  title,
   content: {
-    ...form.content,
-    answers: withKeys(form.content.answers ?? []).map(({ options, columns, ...answer }) => ({
+    ...content,
+    answers: withKeys(content.answers ?? []).map(({ options, columns, ...answer }) => ({
       ...answer,
       ...(answer.type === "choice" && { options }),
       ...(answer.type === "table" && { columns }),

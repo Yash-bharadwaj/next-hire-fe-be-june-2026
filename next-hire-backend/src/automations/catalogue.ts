@@ -158,6 +158,7 @@ export const MODULES: Record<ModuleKey, Module> = {
       availability_status: "Availability",
       experience_years: "Experience (Years)",
       skills: "Skills",
+      resume_added_at: "Newest Resume",
       phone: "Phone",
       linkedin_url: "LinkedIn",
       current_salary: "Current Salary",
@@ -274,6 +275,8 @@ export interface EventDefinition {
   field?: string;
   from?: string;
   to?: readonly string[];
+  /** Also when a new record has the field from the start. */
+  alsoNew?: true;
   /** What the candidate already gets from the app when this happens, so that nobody writes to them twice. */
   alreadyEmailed?: string;
   /** For an event that time brings about. What was recorded never starts it: timers.ts looks for it. */
@@ -332,6 +335,15 @@ export const EVENTS: EventDefinition[] = [
     label: "Candidate Added",
     phrase: "a candidate is added",
     action: "created",
+  },
+  {
+    type: "candidate.resume_uploaded",
+    module: "candidate",
+    label: "Resume Uploaded",
+    hint: "By the candidate or by a recruiter, also when the candidate is added with it.",
+    phrase: "a resume is uploaded",
+    field: "resume_added_at",
+    alsoNew: true,
   },
   {
     type: "candidate.changed",
@@ -695,6 +707,7 @@ const matches = (event: EventDefinition, { module, action, changes, snapshot }: 
   if (action === "deleted") return false;
   const change = changes[event.field];
   if (action === "created") {
+    if (event.alsoNew) return !!snapshot[event.field];
     return !!event.to && event.from === undefined && event.to.some((value) => isValue(snapshot[event.field!], value));
   }
   if (!change || (event.from !== undefined && !isValue(change.from, event.from))) return false;

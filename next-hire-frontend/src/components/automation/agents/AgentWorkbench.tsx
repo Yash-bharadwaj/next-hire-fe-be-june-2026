@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { ALL, FilterSelect } from "@/components/shared/FilterBar";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SearchInput } from "@/components/shared/SearchInput";
@@ -13,15 +14,16 @@ import type { OverviewProps } from "../TemplatesPage";
 import { AgentCard } from "./AgentCard";
 import { AgentDetailsDialog } from "./AgentDetailsDialog";
 import { AgentDialog } from "./AgentDialog";
-import { aboutAgent, areaOf, savedAgent, type Agent, whereToFind } from "./agentLook";
+import { aboutAgent, areaOf, runsWhen, savedAgent, startsByItself, type Agent } from "./agentLook";
 import { AreaCards } from "./AreaCards";
 import { HourlyCost } from "./HourlyCost";
+import { StartDialog } from "./StartDialog";
 
 /** The parts of the business that have a card even without agents. */
 const ALWAYS_SHOWN = 6;
 
 /** What is open on top of the page. An agent is left out while a new one is made. */
-type Open = { what: "details"; agent: Agent } | { what: "form"; agent?: Agent };
+type Open = { what: "details" | "start"; agent: Agent } | { what: "form"; agent?: Agent };
 
 /** All AI agents: the person's own, and the ready-made ones that they can turn on. */
 export const AgentWorkbench = ({
@@ -35,7 +37,10 @@ export const AgentWorkbench = ({
 }: OverviewProps) => {
   const [area, setArea] = useState(ALL);
   const [search, setSearch] = useState("");
-  const [open, setOpen] = useState<Open>();
+  // An event that belongs to an agent leads to its settings.
+  const [params, setParams] = useSearchParams();
+  const wanted = templates.find(({ id }) => id === params.get("agent"));
+  const [open, setOpen] = useState<Open | undefined>(wanted && { what: "form", agent: wanted });
   const { busy, runAndConfirm } = useAction();
 
   // A ready-made one keeps its place when it is turned on.
@@ -61,17 +66,25 @@ export const AgentWorkbench = ({
       `${agent.name} ${aboutAgent(agent)}`.toLowerCase().includes(words),
   );
 
+  const close = () => {
+    setOpen(undefined);
+    if (!params.has("agent")) return;
+    params.delete("agent");
+    setParams(params, { replace: true });
+  };
+
   const handleSwitch = async (agent: Agent) => {
     const saved = savedAgent(agent);
-    const turn = () => {
-      if (saved) return templateService.switch(saved.id, !saved.is_active);
-      const { kind, name, title: heading, content } = agent;
-      return templateService.create({ kind, name, module: agent.module, title: heading, content });
-    };
+    // One that nothing starts yet asks for that first, or it would be on and do nothing.
+    if (!saved || (!saved.is_active && !startsByItself(saved))) {
+      setOpen({ what: "start", agent });
+      return;
+    }
     const messages = {
-      success: saved?.is_active ? `${agent.name} is off` : `${agent.name} is on. ${whereToFind(agent)}`,
+      success: saved.is_active ? `${agent.name} is off` : `${agent.name} is on. ${runsWhen(catalogue, saved)}.`,
       failure: "Couldn't switch the agent",
     };
+    const turn = () => templateService.switch(saved.id, !saved.is_active);
     if (await runAndConfirm(turn, messages)) await onChanged();
   };
 
@@ -111,11 +124,13 @@ export const AgentWorkbench = ({
             <AgentCard
               key={savedAgent(agent)?.id ?? agent.name}
               agent={agent}
+              catalogue={catalogue}
               moduleName={nameOfArea(agent)}
               busy={busy}
               onSwitch={() => handleSwitch(agent)}
               onView={() => setOpen({ what: "details", agent })}
               onConfigure={() => setOpen({ what: "form", agent })}
+              onStart={() => setOpen({ what: "start", agent })}
             />
           ))}
         </div>
@@ -124,10 +139,18 @@ export const AgentWorkbench = ({
       )}
 
       {open?.what === "details" && (
-        <AgentDetailsDialog agent={open.agent} moduleName={nameOfArea(open.agent)} onClose={() => setOpen(undefined)} />
+        <AgentDetailsDialog
+          agent={open.agent}
+          catalogue={catalogue}
+          moduleName={nameOfArea(open.agent)}
+          onClose={close}
+        />
+      )}
+      {open?.what === "start" && (
+        <StartDialog agent={open.agent} catalogue={catalogue} onSaved={onChanged} onClose={close} />
       )}
       {open?.what === "form" && (
-        <AgentDialog agent={open.agent} catalogue={catalogue} onSaved={onChanged} onClose={() => setOpen(undefined)} />
+        <AgentDialog agent={open.agent} catalogue={catalogue} onSaved={onChanged} onClose={close} />
       )}
     </div>
   );

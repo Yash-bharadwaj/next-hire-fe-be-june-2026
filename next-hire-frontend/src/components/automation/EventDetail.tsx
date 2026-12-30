@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useCatalogue } from "@/hooks/useAutomations";
-import { automationUrls, moduleLabel, recordUrl } from "@/lib/automations";
+import { automationUrls, moduleLabel, recordUrl, templateUrls } from "@/lib/automations";
 import { formatDateTime, formatElapsed } from "@/lib/format";
 import { happenedEventService, outputService, type HappenedEventDetail } from "@/services/automationActivityService";
 import { Changes } from "./Changes";
@@ -142,14 +142,19 @@ export const EventDetail = ({ id }: { id: string }) => {
         <SectionCard title="Events" tone="blue">
           <EmptyState
             icon={Zap}
-            title="No event uses this trigger"
-            description="So nothing was sent or created."
+            title="No agent or event starts with this"
+            description="So nothing was done. An AI agent starts by itself once you choose when it runs."
             action={
               canAutomate &&
               event_type && (
-                <Button asChild variant="outline" size="sm">
-                  <Link to={automationUrls.create({ event: event_type })}>Create Event</Link>
-                </Button>
+                <>
+                  <Button asChild variant="outline" size="sm">
+                    <Link to={templateUrls.list("agent")}>Open AI Workbench</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link to={automationUrls.create({ event: event_type })}>Create Event</Link>
+                  </Button>
+                </>
               )
             }
           />

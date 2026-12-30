@@ -2,6 +2,7 @@ import type { RuleName } from "../access/rules";
 import { answerBy, askAi, searchWeb, type AiUse, type Work } from "../ai/gateway";
 import { AiError, type AiProblem, type Found, type ObjectShape, type Shape } from "../ai/types";
 import { Candidate, Education, Experience, Job, Ticket } from "../models";
+import { readResumeText } from "../services/resumeService";
 import { mayDo } from "./access";
 import { findField, modulesOf, type ModuleKey } from "./catalogue";
 import { withoutPrivate } from "./context";
@@ -13,6 +14,7 @@ import type {
   FilledPlace,
   KeptDetail,
   ProblemCode,
+  RecordedChanges,
   ReportPlace,
 } from "./types";
 
@@ -34,8 +36,15 @@ export const REPORT_PLACES: { key: ReportPlace; module: ModuleKey; label: string
   { key: "whats_new", module: "client", label: "What's New" },
 ];
 
+interface Reading {
+  key: string;
+  module: ModuleKey;
+  label: string;
+  read: (id: string, changes: RecordedChanges) => Promise<unknown>;
+}
+
 /** Longer texts that no event carries, read when an agent is allowed to have them. */
-export const READINGS: { key: string; module: ModuleKey; label: string; read: (id: string) => Promise<unknown> }[] = [
+export const READINGS: Reading[] = [
   {
     key: "job.description",
     module: "job",
@@ -78,6 +87,13 @@ export const READINGS: { key: string; module: ModuleKey; label: string; read: (i
     },
   },
   {
+    key: "candidate.resume",
+    module: "candidate",
+    label: "Candidate Resume, with Contact Details",
+    // One that was just uploaded isn't always the primary one, but it is what the event is about.
+    read: (id, { resume_added_at }) => readResumeText(id, resume_added_at ? "newest" : "primary"),
+  },
+  {
     key: "ticket.description",
     module: "ticket",
     label: "Ticket Description",
@@ -118,6 +134,8 @@ export const readingsFor = (module: ModuleKey) =>
   READINGS.filter((reading) => modulesOf(module).includes(reading.module));
 
 const LONGEST_TEXT = 6000;
+/** Five or six pages. What somebody did first stands at the end. */
+const LONGEST_RESUME = 20_000;
 const LONGEST_ANSWER = 5000;
 
 /** What webhooks and agents before this one found out, by the names that the automation gave it. */
@@ -142,16 +160,14 @@ export const readFor = async (
   const data: Record<string, unknown> = { ...withoutPrivate(module, context, include) };
   for (const { key, module: part, read } of READINGS.filter(({ key }) => readings.includes(key))) {
     const id = context[part]?.id;
-    const text = id && (await read(String(id)));
+    const text = id && (await read(String(id), context.changes));
     if (text) data[part] = { ...(data[part] as object), [key.split(".")[1]]: text };
   }
   const answers = answersSoFar(context, kept);
   if (Object.keys(answers).length) data.answers_before = answers;
-  return JSON.stringify(
-    data,
-    (_key, value) => (typeof value === "string" && value.length > LONGEST_TEXT ? value.slice(0, LONGEST_TEXT) : value),
-    2,
-  );
+  const cut = (key: string, value: unknown) =>
+    typeof value === "string" ? value.slice(0, key === "resume" ? LONGEST_RESUME : LONGEST_TEXT) : value;
+  return JSON.stringify(data, cut, 2);
 };
 
 const LONGEST_DETAIL = 200;

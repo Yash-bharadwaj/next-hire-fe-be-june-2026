@@ -13,7 +13,7 @@ import {
   Webhook,
   type LucideIcon,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Banner } from "@/components/shared/Banner";
 import { Field } from "@/components/shared/Field";
@@ -44,6 +44,7 @@ import {
   newAutomation,
   withAgents,
   suggestName,
+  templateUrls,
   textFields,
   toOptions,
   withEvent,
@@ -440,6 +441,8 @@ export const AutomationEditor = ({ id, from }: { id: string; from: { event?: str
   if (!catalogue.data || !connections.data || !templates.data || (!isNew && !automation.data)) {
     return <FormSkeleton label="Loading event" />;
   }
+  const agentId = automation.data?.agent_id;
+  if (agentId) return <Navigate to={templateUrls.configure(agentId)} replace />;
   const start = newAutomation(catalogue.data, from);
   return (
     <AutomationForm
