@@ -1,5 +1,4 @@
-import { KeyRound, ListChecks, Mail } from "lucide-react";
-import type { Guide, Step } from "@/config/testingGuide";
+import type { Step } from "./types";
 
 /** Jobs as another system might send them. "kind" is the one field that the app can't link by itself. */
 const SAMPLE_JOBS = [
@@ -32,7 +31,7 @@ const SAMPLE_REQUEST = `curl -X POST https://api.example.com/v1/people \\
   -H 'Content-Type: application/json' \\
   -d '{"first_name":"Nina","email":"nina@example.com"}'`;
 
-const PEOPLE: Step[] = [
+export const PEOPLE: Step[] = [
   {
     id: "departments",
     title: "Create Departments",
@@ -113,7 +112,7 @@ const PEOPLE: Step[] = [
   },
   {
     id: "hierarchy",
-    title: "Move People in the Org Hierarchy",
+    title: "Change Who Reports to Whom",
     person: "Administrator",
     pictures: [
       {
@@ -177,7 +176,7 @@ const PEOPLE: Step[] = [
   },
   {
     id: "permissions",
-    title: "Check the Permissions",
+    title: "Check Who May Do What",
     person: "Administrator",
     pictures: [
       {
@@ -207,7 +206,7 @@ const PEOPLE: Step[] = [
   },
   {
     id: "companies",
-    title: "Let Another Company In",
+    title: "Add Another Company",
     person: "Administrator",
     hint: "Sign up in a private window, so that you stay signed in as the administrator.",
     pictures: [
@@ -266,7 +265,7 @@ const PEOPLE: Step[] = [
   },
 ];
 
-const EXTENSIBILITY: Step[] = [
+export const EVENTS: Step[] = [
   {
     id: "create-event",
     title: "Create an Event",
@@ -417,7 +416,7 @@ const EXTENSIBILITY: Step[] = [
   },
   {
     id: "mapping-in",
-    title: "Bring In Jobs with a Mapping",
+    title: "Bring In Jobs",
     person: "Administrator",
     hint: "A mapping says which field of another system goes into which field here. These are two jobs to try it with.",
     sample: { title: "Two jobs from another system", text: JSON.stringify(SAMPLE_JOBS, null, 2) },
@@ -455,7 +454,7 @@ const EXTENSIBILITY: Step[] = [
   },
   {
     id: "mapping-out",
-    title: "Send Data Out with a Mapping",
+    title: "Send Data to Another System",
     person: "Administrator",
     pictures: [
       {
@@ -475,10 +474,10 @@ const EXTENSIBILITY: Step[] = [
   },
 ];
 
-const TOOLS: Step[] = [
+export const TOOLS: Step[] = [
   {
     id: "templates",
-    title: "Create a Template",
+    title: "Create a Letter Template",
     person: "Administrator",
     pictures: [
       {
@@ -512,7 +511,7 @@ const TOOLS: Step[] = [
     id: "integrations",
     title: "Connect Another System",
     person: "Administrator",
-    hint: "Slack, Teams, HubSpot, Twilio and Zapier need an account there. Anything with an API can be tried like this.",
+    hint: "Slack, Teams, HubSpot, Twilio and Zapier need an account there. Any other system can be tried with this example.",
     sample: { title: "An example request", text: SAMPLE_REQUEST },
     pictures: [
       {
@@ -613,7 +612,7 @@ const TOOLS: Step[] = [
   },
   {
     id: "ai-models",
-    title: "Choose AI Models and Set Limits",
+    title: "Choose AI Models and Limits",
     person: "Administrator",
     pictures: [
       {
@@ -640,7 +639,7 @@ const TOOLS: Step[] = [
       },
       { image: "set-usage", title: "What was used", points: ["Usage"] },
     ],
-    result: "Try It shows an answer, with its time, tokens and cost.",
+    result: "Try It shows an answer, how long it took and what it cost.",
     cases: [
       {
         attempt: "Set 1 token per day for each person, and press Try It. Remove the limit afterwards",
@@ -658,21 +657,3 @@ const TOOLS: Step[] = [
     ],
   },
 ];
-
-/** Everything under Settings: how to set it up, and what to try with it. */
-export const SETTINGS_GUIDE: Guide = {
-  path: "/testing/settings",
-  name: "Settings and Extensibility",
-  title: "How to Test the Settings",
-  intro: "How to set up each part, and what to try with it. Do them in any order.",
-  needs: [
-    { icon: KeyRound, title: "The Admin Login", text: "You got it together with this page" },
-    { icon: ListChecks, title: "One Hire First", text: "It gives you a recruiter, a client and a job" },
-    { icon: Mail, title: "The Test Email Address", text: "For everyone who has to get an email" },
-  ],
-  parts: [
-    { title: "People and Access", steps: PEOPLE },
-    { title: "Extensibility", steps: EXTENSIBILITY },
-    { title: "Templates, Integrations and AI", steps: TOOLS },
-  ],
-};

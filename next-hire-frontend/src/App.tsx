@@ -114,10 +114,12 @@ const routes = createRoutesFromElements(
     <Route path="/set-up" element={<SetUp />} />
     <Route path="/stop-emails/:token" element={<StopEmails />} />
 
-    {/* Open to everyone: jobs, and the guide for testers */}
+    {/* The guide for testers. The second address is from before, for old links */}
+    <Route path="/testing" element={<TestingGuide />} />
+    <Route path="/testing/settings" element={<TestingGuide />} />
+
+    {/* Open to everyone: jobs */}
     <Route element={<PublicLayout />}>
-      <Route path="/testing" element={<TestingGuide />} />
-      <Route path="/testing/settings" element={<TestingGuide />} />
       <Route path="/jobs" element={<JobSearch />} />
       <Route path="/job/:id" element={<JobDetailNew />} />
       <Route
