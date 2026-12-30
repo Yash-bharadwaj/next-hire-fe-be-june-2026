@@ -63,6 +63,18 @@ interface SignupPageProps {
   toAccount: (values: Record<string, string>) => Omit<SignupRequest, "email" | "password">;
 }
 
+/** A policy on our website. In a new tab, so that nothing typed here gets lost. */
+const PolicyLink = ({ page, className, children }: { page: string; className: string; children: string }) => (
+  <a
+    href={`https://www.thenexthire.ai/${page}`}
+    target="_blank"
+    rel="noreferrer"
+    className={cn("font-medium underline underline-offset-2", className)}
+  >
+    {children}
+  </a>
+);
+
 /** The way to the sign-in, and to the other kinds of account. */
 export const SignupFooter = ({ theme }: { theme: AuthTheme }) => {
   const { search } = useLocation();
@@ -204,8 +216,14 @@ export const SignupPage = ({
             error={errors.terms}
             label={
               <>
-                I agree to the <span className={cn("font-medium", link)}>Terms</span> and{" "}
-                <span className={cn("font-medium", link)}>Privacy Policy</span>
+                I agree to the{" "}
+                <PolicyLink page="terms" className={link}>
+                  Terms
+                </PolicyLink>{" "}
+                and{" "}
+                <PolicyLink page="privacy" className={link}>
+                  Privacy Policy
+                </PolicyLink>
               </>
             }
           />
