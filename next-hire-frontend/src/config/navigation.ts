@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BookOpen,
   Bot,
   Briefcase,
   Building,
@@ -68,6 +69,7 @@ const RECRUITER_QUICK: NavEntry[] = [
   { title: "Task Planner", url: "/dashboard/calendar", icon: Calendar },
   { title: "Email Center", url: "/dashboard/emails", icon: Mail },
   { title: "Tickets", url: "/dashboard/tickets", icon: Ticket },
+  { title: "Docs", url: "/docs", icon: BookOpen },
 ];
 
 const NAVIGATION: Record<string, RoleNavigation> = {

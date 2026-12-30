@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Menu } from "lucide-react";
-import { Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { Home, Menu } from "lucide-react";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { SearchInput } from "@/components/shared/SearchInput";
 import { DocsMenu } from "@/components/docs/DocsMenu";
@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { DOCS_PATH, NEEDS, PARTS } from "@/config/docs";
 import { useCurrentSection } from "@/hooks/useCurrentSection";
 
+const HOME_PATH = "/dashboard";
 const STEP_IDS = PARTS.flatMap(({ steps }) => steps.map(({ id }) => id));
 
 /** How to try out the app, in pictures. For everyone who has signed in. */
@@ -56,7 +57,9 @@ const Docs = () => {
           </SheetContent>
         </Sheet>
         <div className="hidden shrink-0 sm:block lg:w-72">
-          <BrandLogo />
+          <Link to={HOME_PATH} aria-label="Home" className="inline-block">
+            <BrandLogo />
+          </Link>
         </div>
         <SearchInput
           value={typed}
@@ -65,11 +68,11 @@ const Docs = () => {
           delay={150}
           className="min-w-0 max-w-xl flex-1"
         />
-        <Button asChild variant="outline" className="ml-auto hidden sm:inline-flex">
-          <a href="/dashboard" target="_blank" rel="noreferrer">
-            <ExternalLink />
-            Open the App
-          </a>
+        <Button asChild variant="outline" className="ml-auto">
+          <Link to={HOME_PATH}>
+            <Home />
+            Home
+          </Link>
         </Button>
       </header>
 

@@ -11,6 +11,7 @@ const PAGES: Record<string, RuleName> = {
   "/dashboard/profile": "account.own",
   "/dashboard/my-relationships": "account.own",
   "/dashboard/tickets": "ticket.list",
+  "/docs": "account.own",
   // Leads on to the page of a record, which checks who may see it.
   "/dashboard/open/:module/:id": "account.own",
 
