@@ -1,11 +1,11 @@
 /*
- * What the page under /testing is made of: how to try out the app, in pictures.
+ * What the page under /docs is made of: how to try out the app, in pictures.
  * The arrows with the numbers are part of the pictures, and `points` says what
  * each number means.
  */
 
 export interface Picture {
-  /** Name of the file in assets/testing. */
+  /** Name of the file in assets/docs. */
   image: string;
   title: string;
   /** How to get to this screen, when the picture before doesn't lead there. */

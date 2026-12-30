@@ -1,15 +1,15 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PARTS } from "@/config/testingGuide";
-import { casesId, pictureId, searchGuide } from "@/lib/guideSearch";
+import { PARTS } from "@/config/docs";
+import { casesId, pictureId, searchDocs } from "@/lib/docsSearch";
 
 const steps = PARTS.flatMap((part) => part.steps);
 const images = steps.flatMap(({ pictures = [] }) => pictures.map(({ image }) => image));
 
-describe("the guide for testers", () => {
+describe("the docs", () => {
   it("shows every picture there is, each once", () => {
-    const files = readdirSync(join(process.cwd(), "src/assets/testing")).map((file) => file.replace(/\.webp$/, ""));
+    const files = readdirSync(join(process.cwd(), "src/assets/docs")).map((file) => file.replace(/\.webp$/, ""));
     expect([...images].sort()).toEqual(files.sort());
   });
 
@@ -19,8 +19,8 @@ describe("the guide for testers", () => {
   });
 });
 
-describe("the search in the guide", () => {
-  const idsFor = (typed: string) => searchGuide(PARTS, typed).map(({ step }) => step.id);
+describe("the search in the docs", () => {
+  const idsFor = (typed: string) => searchDocs(PARTS, typed).map(({ step }) => step.id);
 
   it("finds a step by its title first, whatever the capitals", () => {
     expect(idsFor("CREATE a job")[0]).toBe("job");
@@ -28,9 +28,9 @@ describe("the search in the guide", () => {
   });
 
   it("finds what is inside a step, and leads to its place", () => {
-    const [found] = searchGuide(PARTS, "private window");
+    const [found] = searchDocs(PARTS, "private window");
     expect(found.step.id).toBe("join");
-    const slack = searchGuide(PARTS, "slack").find(({ step }) => step.id === "integrations");
+    const slack = searchDocs(PARTS, "slack").find(({ step }) => step.id === "integrations");
     expect(slack?.lines.map(({ target }) => target)).toContain("integrations-cases");
   });
 

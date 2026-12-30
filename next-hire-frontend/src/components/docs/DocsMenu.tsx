@@ -1,15 +1,15 @@
 import { Link } from "react-router-dom";
-import { PARTS } from "@/config/testingGuide";
+import { DOCS_PATH, PARTS } from "@/config/docs";
 import { cn } from "@/lib/utils";
 
-interface GuideMenuProps {
+interface DocsMenuProps {
   /** The id of the step that is being read. */
   current?: string;
   onChoose?: () => void;
 }
 
 /** All steps on one page, one line each. */
-export const GuideMenu = ({ current, onChoose }: GuideMenuProps) => (
+export const DocsMenu = ({ current, onChoose }: DocsMenuProps) => (
   <nav aria-label="Steps" className="space-y-6 text-sm">
     {PARTS.map(({ title, steps }) => (
       <div key={title}>
@@ -18,7 +18,7 @@ export const GuideMenu = ({ current, onChoose }: GuideMenuProps) => (
           {steps.map((step) => (
             <li key={step.id}>
               <Link
-                to={{ pathname: "/testing", hash: `#${step.id}` }}
+                to={{ pathname: DOCS_PATH, hash: `#${step.id}` }}
                 onClick={onChoose}
                 aria-current={step.id === current ? "location" : undefined}
                 className={cn(

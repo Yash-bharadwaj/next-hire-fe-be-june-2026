@@ -1,4 +1,4 @@
-import type { Part, Step } from "@/config/testingGuide";
+import type { Part, Step } from "@/config/docs";
 
 /** Where each piece of a step is on the page, for links straight to it. */
 export const pictureId = (image: string) => `picture-${image}`;
@@ -33,7 +33,7 @@ const linesOf = (step: Step): Line[] => [
 ];
 
 /** The steps that have every word somewhere, those with the words in their title first. */
-export const searchGuide = (parts: Part[], typed: string): Found[] => {
+export const searchDocs = (parts: Part[], typed: string): Found[] => {
   const words = wordsOf(typed);
   if (words.length === 0) return [];
   const hits = (text: string) => words.filter((word) => plain(text).includes(word)).length;

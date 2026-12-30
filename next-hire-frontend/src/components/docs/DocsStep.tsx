@@ -4,11 +4,11 @@ import { Banner } from "@/components/shared/Banner";
 import { ToneBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import type { Case, Picture, Step } from "@/config/testingGuide";
-import { casesId, pictureId } from "@/lib/guideSearch";
+import type { Case, Picture, Step } from "@/config/docs";
+import { casesId, pictureId } from "@/lib/docsSearch";
 import type { Tone } from "@/lib/status";
 
-const IMAGES = import.meta.glob<string>("../../assets/testing/*.webp", {
+const IMAGES = import.meta.glob<string>("../../assets/docs/*.webp", {
   eager: true,
   import: "default",
   query: "?url",
@@ -27,7 +27,7 @@ const PLACE = "scroll-mt-24";
 
 /** What to do on the left, the screen on the right. One below the other where there is no room. */
 const PictureRow = ({ image, title, lead, points }: Picture) => {
-  const picture = { src: IMAGES[`../../assets/testing/${image}.webp`], alt: title, width: 1896, height: 1200 };
+  const picture = { src: IMAGES[`../../assets/docs/${image}.webp`], alt: title, width: 1896, height: 1200 };
   return (
     <div
       id={pictureId(image)}
@@ -103,13 +103,13 @@ const Cases = ({ id, cases }: { id: string; cases: Case[] }) => (
   </table>
 );
 
-interface GuideStepProps {
+interface DocsStepProps {
   step: Step;
   /** Its place in the order, where there is one. */
   number?: number;
 }
 
-export const GuideStep = ({ step, number }: GuideStepProps) => (
+export const DocsStep = ({ step, number }: DocsStepProps) => (
   <section id={step.id} aria-labelledby={`${step.id}-title`} className={`${PLACE} space-y-8`}>
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">

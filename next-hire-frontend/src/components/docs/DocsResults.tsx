@@ -1,8 +1,8 @@
 import { SearchX } from "lucide-react";
 import { Link } from "react-router-dom";
 import { EmptyState } from "@/components/shared/States";
-import { PARTS } from "@/config/testingGuide";
-import { searchGuide, wordsOf } from "@/lib/guideSearch";
+import { DOCS_PATH, PARTS } from "@/config/docs";
+import { searchDocs, wordsOf } from "@/lib/docsSearch";
 
 /** A text with the words that were searched for marked in it. */
 const Marked = ({ text, words }: { text: string; words: string[] }) => {
@@ -24,12 +24,12 @@ const Marked = ({ text, words }: { text: string; words: string[] }) => {
   );
 };
 
-const linkTo = (id: string) => ({ pathname: "/testing", hash: `#${id}` });
+const linkTo = (id: string) => ({ pathname: DOCS_PATH, hash: `#${id}` });
 
 /** What a search found, each with a link to its place on the page. */
-export const GuideResults = ({ search }: { search: string }) => {
+export const DocsResults = ({ search }: { search: string }) => {
   const words = wordsOf(search);
-  const found = searchGuide(PARTS, search);
+  const found = searchDocs(PARTS, search);
   if (found.length === 0) {
     return <EmptyState icon={SearchX} title={`Nothing found for “${search}”`} description="Try another word." />;
   }

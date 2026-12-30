@@ -5,6 +5,8 @@ import type { Part } from "./types";
 
 export type { Case, Part, Picture, Step } from "./types";
 
+export const DOCS_PATH = "/docs";
+
 /** Everything on the page, from top to bottom. */
 export const PARTS: Part[] = [
   { title: "Your First Hire", isInOrder: true, steps: FIRST_HIRE },
