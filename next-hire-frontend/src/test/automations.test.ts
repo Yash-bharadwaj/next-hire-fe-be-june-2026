@@ -471,7 +471,8 @@ describe("events that one save can start together", () => {
 });
 
 describe("when an agent runs", () => {
-  const agent = (more: Partial<Template>) => ({ trigger: null, started_by: [], ...more }) as unknown as Template;
+  const agent = (more: Partial<Template>) =>
+    ({ trigger: null, started_by: [], content: {}, ...more }) as unknown as Template;
   const hired = { event_type: "submission.hired", timing: null, tell_me: true };
 
   it("offers what happens to the record first, then what happens to those that belong to it", () => {
@@ -522,6 +523,11 @@ describe("when an agent runs", () => {
     );
     expect(startHint(catalogue, "submission", null)).toBe(
       "It waits until you press Run in the Overview of a submission.",
+    );
+    const news = { shown_in: "whats_new" };
+    expect(runsWhen(catalogue, agent({ content: news }))).toBe("Runs when you open What's New");
+    expect(startHint(catalogue, "client", null, news)).toBe(
+      "It starts when you open What's New of a business partner and the last news is a day old.",
     );
     expect(startHint(catalogue, "task", null)).toBe("Nothing starts it, unless one of your events uses it.");
   });

@@ -200,7 +200,13 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
               rows={3}
             />
           </Field>
-          <StartFields catalogue={catalogue} module={module} trigger={trigger} onChange={setTrigger} />
+          <StartFields
+            catalogue={catalogue}
+            module={module}
+            content={content}
+            trigger={trigger}
+            onChange={setTrigger}
+          />
           <Field label={agent ? "Permission" : "Required Permission"}>
             <OptionSelect
               value={content.permission ?? ""}

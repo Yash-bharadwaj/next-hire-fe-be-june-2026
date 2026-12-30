@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { whenText } from "@/lib/automations";
 import type { Catalogue } from "@/services/automationService";
-import type { AgentTrigger, Starter, Template } from "@/services/templateService";
+import type { AgentTrigger, Starter, Template, TemplateContent } from "@/services/templateService";
 
 /** One of the person's agents, or a ready-made one that they haven't turned on yet. */
 export type Agent = Starter | Template;
@@ -64,7 +64,16 @@ const PAGES: Record<string, string> = {
 };
 
 /** What a start means for an agent about such a record, for the person who chooses it. */
-export const startHint = (catalogue: Catalogue, module: string, trigger: AgentTrigger | null): string => {
+export const startHint = (
+  catalogue: Catalogue,
+  module: string,
+  trigger: AgentTrigger | null,
+  { shown_in }: TemplateContent = {},
+): string => {
+  if (shown_in) {
+    const itself = trigger ? `It starts by itself ${whenText(catalogue, trigger)}, and` : "It starts";
+    return `${itself} when you open What's New of a business partner and the last news is a day old.`;
+  }
   const page = PAGES[module];
   if (trigger) {
     const itself = `It starts by itself ${whenText(catalogue, trigger)}.`;
@@ -74,16 +83,18 @@ export const startHint = (catalogue: Catalogue, module: string, trigger: AgentTr
 };
 
 /** When an agent runs, in a few words: "Runs when a submission is received". */
-export const runsWhen = (catalogue: Catalogue, { trigger, started_by = [] }: Template): string => {
+export const runsWhen = (catalogue: Catalogue, { trigger, started_by = [], content }: Template): string => {
   const starts = [
     ...(trigger ? [whenText(catalogue, trigger)] : []),
+    ...(content.shown_in ? ["when you open What's New"] : []),
     ...(started_by.length ? [`in ${started_by.join(", ")}`] : []),
   ];
   return `Runs ${starts.join(", and ") || "only when you press Run"}`;
 };
 
 /** Whether anything starts it, or only a person does. */
-export const startsByItself = ({ trigger, started_by = [] }: Template) => !!trigger || started_by.length > 0;
+export const startsByItself = ({ trigger, started_by = [], content }: Template) =>
+  !!trigger || !!content.shown_in || started_by.length > 0;
 
 /** Where the answers of an agent are. */
 export const whereToFind = ({ module, content }: Agent): string => {

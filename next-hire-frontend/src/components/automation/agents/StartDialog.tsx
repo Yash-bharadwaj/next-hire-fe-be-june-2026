@@ -42,7 +42,7 @@ export const StartDialog = ({ agent, catalogue, onSaved, onClose }: StartDialogP
     setProblem(gap);
     if (gap) return;
     const done = await run(store, {
-      success: `${agent.name} is on. ${trigger ? `It runs ${whenText(catalogue, trigger)}.` : startHint(catalogue, agent.module, null)}`,
+      success: `${agent.name} is on. ${trigger ? `It runs ${whenText(catalogue, trigger)}.` : startHint(catalogue, agent.module, null, agent.content)}`,
       failure: "Couldn't turn on the agent",
     });
     if (!done) return;
@@ -66,7 +66,13 @@ export const StartDialog = ({ agent, catalogue, onSaved, onClose }: StartDialogP
             void handleSubmit();
           }}
         >
-          <StartFields catalogue={catalogue} module={agent.module} trigger={trigger} onChange={setTrigger} />
+          <StartFields
+            catalogue={catalogue}
+            module={agent.module}
+            content={agent.content}
+            trigger={trigger}
+            onChange={setTrigger}
+          />
           {problem && <Banner tone="error" title={problem} />}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
