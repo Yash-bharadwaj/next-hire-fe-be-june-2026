@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  BusinessPartner,
   CreateBusinessPartnerRequest,
   BusinessPartnerFields,
   BusinessPartnerSource,
@@ -72,18 +71,10 @@ const emptyForm: FormState = {
 interface BusinessPartnerFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  mode: "create" | "edit";
-  initialData?: BusinessPartner | null;
   onSubmit: (data: CreateBusinessPartnerRequest) => Promise<boolean>;
 }
 
-const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
-  open,
-  onOpenChange,
-  mode,
-  initialData,
-  onSubmit,
-}) => {
+const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({ open, onOpenChange, onSubmit }) => {
   const [formData, setFormData] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [leftEmail, setLeftEmail] = useState(false);
@@ -94,7 +85,7 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
   const isNamesake = (name: string) => name.trim().toLowerCase() === formData.name.trim().toLowerCase();
   const lookForNamesake = async () => {
     const name = formData.name.trim();
-    if (!name || mode === "edit") return;
+    if (!name) return;
     const found = await businessPartnerService.getBusinessPartners({ scope: "all", search: name }).catch(() => null);
     setNamesake(found?.data.businessPartners.find((partner) => isNamesake(partner.name))?.name ?? "");
   };
@@ -104,38 +95,8 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
     setLeftEmail(false);
     setNamesake("");
 
-    if (mode === "edit" && initialData) {
-      setFormData({
-        name: initialData.name || "",
-        primary_email: initialData.primary_email || "",
-        primary_phone: initialData.primary_phone || "",
-        website: initialData.website || "",
-        domain: initialData.domain || "",
-        is_lead: !!initialData.is_lead,
-        is_client: !!initialData.is_client,
-        is_vendor: !!initialData.is_vendor,
-        address1: initialData.address1 || "",
-        address2: initialData.address2 || "",
-        city: initialData.city || "",
-        state: initialData.state || "",
-        country: initialData.country || "",
-        postal_code: initialData.postal_code || "",
-        industry: initialData.industry || "",
-        company_size: initialData.company_size || "",
-        annual_revenue:
-          initialData.annual_revenue !== undefined && initialData.annual_revenue !== null
-            ? initialData.annual_revenue.toString()
-            : "",
-        tax_id: initialData.tax_id || "",
-        source: initialData.source || "other",
-        status: initialData.status || "prospect",
-        priority: initialData.priority || "medium",
-        notes: initialData.notes || "",
-      });
-    } else {
-      setFormData(emptyForm);
-    }
-  }, [open, mode, initialData]);
+    setFormData(emptyForm);
+  }, [open]);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setFormData((prev) => ({ ...prev, [key]: value }));
@@ -146,9 +107,7 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
     setLeftEmail(true);
     if (isEmailWrong) return;
 
-    // Send empty fields too when editing, or clearing one would not be saved.
-    const blank = mode === "edit" ? null : undefined;
-    const text = (value: string) => value.trim() || blank;
+    const text = (value: string) => value.trim() || undefined;
 
     const payload: BusinessPartnerFields & { name: string } = {
       name: formData.name.trim(),
@@ -169,8 +128,8 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
       country: text(formData.country),
       postal_code: text(formData.postal_code),
       industry: text(formData.industry),
-      company_size: (formData.company_size as CompanySize) || blank,
-      annual_revenue: formData.annual_revenue.trim() ? parseFloat(formData.annual_revenue) : blank,
+      company_size: (formData.company_size as CompanySize) || undefined,
+      annual_revenue: formData.annual_revenue.trim() ? parseFloat(formData.annual_revenue) : undefined,
       tax_id: text(formData.tax_id),
       notes: text(formData.notes),
     };
@@ -186,7 +145,7 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
       <SheetContent side="right" className="w-full sm:max-w-xl flex flex-col p-0">
         {/* Fixed header */}
         <SheetHeader className="px-6 py-4 border-b">
-          <SheetTitle>{mode === "create" ? "Add Business Partner" : "Edit Business Partner"}</SheetTitle>
+          <SheetTitle>Add Business Partner</SheetTitle>
           <SheetDescription>The company, how to reach it and who looks after it.</SheetDescription>
         </SheetHeader>
 
@@ -434,7 +393,7 @@ const BusinessPartnerFormDialog: React.FC<BusinessPartnerFormDialogProps> = ({
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={!formData.name.trim()} loading={saving}>
-            {mode === "create" ? "Add Business Partner" : "Save Changes"}
+            Add Business Partner
           </Button>
         </SheetFooter>
       </SheetContent>

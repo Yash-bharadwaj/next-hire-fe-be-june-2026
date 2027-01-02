@@ -15,6 +15,7 @@ export const PAY_FIELDS: ReadonlySet<string> = new Set([
   "ai_estimated_pay_at",
   "current_salary",
   "expected_salary",
+  "compensation",
   "salary", // of a placement; what a job offers is salary_min and salary_max, which are public
   "totalRevenue",
   "revenueGenerated",

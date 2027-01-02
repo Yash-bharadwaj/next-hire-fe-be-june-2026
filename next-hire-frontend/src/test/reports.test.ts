@@ -1,3 +1,4 @@
+import type { Catalogue } from "@/services/automationService";
 import { describe, expect, it } from "vitest";
 import { whereToFind } from "@/components/automation/agents/agentLook";
 import { exportOf } from "@/components/reports/reportExport";
@@ -77,9 +78,20 @@ describe("documents", () => {
 
 describe("agents", () => {
   it("says where an agent is once it is on", () => {
+    const catalogue = {
+      page_sections: {
+        job: [
+          { key: "overview", label: "Overview" },
+          { key: "notes", label: "Notes" },
+        ],
+      },
+    } as unknown as Catalogue;
     const agent = (module: string, content = {}) => ({ module, content }) as Template;
-    expect(whereToFind(agent("job"))).toBe("Its answers are in the Overview of a job, under AI Agents.");
-    expect(whereToFind(agent("client", { shown_in: "whats_new" }))).toMatch(/What's New/);
-    expect(whereToFind(agent("task"))).toBe("Its answers are in Event Manager.");
+    expect(whereToFind(catalogue, agent("job"))).toBe("Its answers are in the Overview of a job, under AI Agents.");
+    expect(whereToFind(catalogue, agent("job", { section: "notes", popup: true }))).toBe(
+      "Its answers are in the Notes of a job, under AI Agents, and open in a popup.",
+    );
+    expect(whereToFind(catalogue, agent("client", { shown_in: "whats_new" }))).toMatch(/What's New/);
+    expect(whereToFind(catalogue, agent("task"))).toBe("Its answers are in Event Manager.");
   });
 });

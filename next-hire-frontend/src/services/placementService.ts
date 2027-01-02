@@ -3,11 +3,37 @@ import { type ApiResponse, apiClient } from "@/lib/api";
 
 export type PlacementStatus = "active" | "completed" | "terminated" | "on_hold";
 export type PlacementType = "permanent" | "contract" | "temporary" | "temp_to_perm";
+export type PayPeriod = "hour" | "month" | "year";
 export type WorkArrangement = "onsite" | "remote" | "hybrid";
 export type OnboardingStatus = "pending" | "in_progress" | "completed";
 export type RenewalStatus = "pending" | "renewed" | "not_renewed";
 export type PlacementNoteCategory = "technical" | "behavioral" | "feedback" | "general";
 export type PlacementDocumentType = "PDF" | "DOC" | "DOCX" | "IMG" | "OTHER";
+
+/** One line of what someone is paid, such as "HRA". */
+export interface CompensationItem {
+  name: string;
+  kind: "earning" | "deduction" | "employer";
+  basis: "amount" | "percent";
+  /** Null until someone fills it in. */
+  value: number | null;
+}
+
+export interface OnboardingDocument {
+  name: string;
+  required: boolean;
+  status: "missing" | "received" | "approved" | "not_needed";
+}
+
+/** A kind of employment that the company works with, designed in Settings. */
+export interface PlacementTypeSetup {
+  name: string;
+  placement_type: PlacementType;
+  country: string | null;
+  pay_period: PayPeriod;
+  compensation: CompensationItem[];
+  documents: { name: string; required: boolean }[];
+}
 
 export interface PlacementNote {
   id: string;
@@ -52,6 +78,13 @@ export interface Placement extends WithAccess {
   billing_rate?: number;
   commission_amount?: number;
   commission_percentage?: number;
+
+  /** The kind of employment, with a copy of what belongs to it. */
+  employment_type?: string | null;
+  pay_period?: PayPeriod | null;
+  /** Left out for whoever may not see pay. */
+  compensation?: CompensationItem[];
+  onboarding_documents?: OnboardingDocument[];
 
   status: PlacementStatus;
   termination_reason?: string;
@@ -218,6 +251,18 @@ export interface PlacementStatsResponse {
 class PlacementService {
   private baseUrl = "/placements";
 
+  async getPlacementTypes(): Promise<PlacementTypeSetup[]> {
+    const response = await apiClient.get<{ placement_types: PlacementTypeSetup[] }>("/company/placement-types");
+    return response.data.data.placement_types;
+  }
+
+  async savePlacementTypes(placement_types: PlacementTypeSetup[]): Promise<PlacementTypeSetup[]> {
+    const response = await apiClient.put<{ placement_types: PlacementTypeSetup[] }>("/company/placement-types", {
+      placement_types,
+    });
+    return response.data.data.placement_types;
+  }
+
   async getPlacementById(id: string): Promise<SinglePlacementResponse> {
     const response = await apiClient.get<SinglePlacementResponse["data"]>(`${this.baseUrl}/${id}`);
     return response.data;
@@ -235,13 +280,6 @@ class PlacementService {
 
   async deletePlacement(id: string): Promise<ApiResponse<unknown>> {
     const response = await apiClient.delete(`${this.baseUrl}/${id}`);
-    return response.data;
-  }
-
-  async updateOnboardingStatus(id: string, onboarding_status: OnboardingStatus): Promise<SinglePlacementResponse> {
-    const response = await apiClient.patch<SinglePlacementResponse["data"]>(`${this.baseUrl}/${id}/onboarding`, {
-      onboarding_status,
-    });
     return response.data;
   }
 

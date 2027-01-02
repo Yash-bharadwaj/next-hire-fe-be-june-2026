@@ -18,10 +18,13 @@ import { Fact, FactGrid, IconLine } from "@/components/shared/Facts";
 import { IconCard } from "@/components/shared/IconCard";
 import { JobSkillLists } from "@/components/jobs/JobFacts";
 import { ContactLines, ProfileLinks, SkillsFact, TextFact } from "@/components/shared/PersonFacts";
+import { EditableFields } from "@/components/shared/RecordEdit";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { ScoreBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { formatCompactCurrency, formatDateTime, formatDay, formatPay, formatYears } from "@/lib/format";
+import type { RecordEdit } from "@/hooks/useRecordEdit";
+import { SUBMISSION_NAMES } from "@/lib/submissionFields";
 import { getMatchLevelLabel, type summarizeSkillMatrix } from "@/lib/skillMatching";
 import { getStatusLabel, humanize } from "@/lib/status";
 import type { Submission } from "@/services/submissionService";
@@ -118,6 +121,7 @@ const ClientCard = ({ job }: { job: Submission["job"] }) => {
 };
 
 interface SubmissionOverviewTabProps {
+  edit: RecordEdit;
   submission: Submission;
   skills: ReturnType<typeof summarizeSkillMatrix>;
   canManage: boolean;
@@ -125,7 +129,13 @@ interface SubmissionOverviewTabProps {
 }
 
 /** The job, the candidate, the client and what was sent in. */
-export const SubmissionOverviewTab = ({ submission, skills, canManage, openTaskCount }: SubmissionOverviewTabProps) => {
+export const SubmissionOverviewTab = ({
+  submission,
+  edit,
+  skills,
+  canManage,
+  openTaskCount,
+}: SubmissionOverviewTabProps) => {
   const { seesPay } = useAccess();
   const { submitter } = submission;
   const daysActive = Math.max(0, Math.round((Date.now() - new Date(submission.submitted_at).getTime()) / MS_PER_DAY));
@@ -151,19 +161,23 @@ export const SubmissionOverviewTab = ({ submission, skills, canManage, openTaskC
       </div>
       <ClientCard job={submission.job} />
       <IconCard icon={CheckSquare} title="Application Details">
-        <FactGrid>
-          <Fact label="Submitted">{formatDateTime(submission.submitted_at)}</Fact>
-          {seesPay && (
-            <Fact label="Expected Salary">
-              {formatCompactCurrency(submission.expected_salary, submission.job?.salary_currency)}
+        <EditableFields edit={edit} names={SUBMISSION_NAMES}>
+          <FactGrid>
+            <Fact label="Submitted">{formatDateTime(submission.submitted_at)}</Fact>
+            {seesPay && (
+              <Fact label="Expected Salary">
+                {formatCompactCurrency(submission.expected_salary, submission.job?.salary_currency)}
+              </Fact>
+            )}
+            {submission.availability_date && (
+              <Fact label="Availability">{formatDay(submission.availability_date)}</Fact>
+            )}
+            <Fact label="Submitted By">
+              {submitter && `${describeSubmitter(submitter)} (${humanize(submitter.role)})`}
             </Fact>
-          )}
-          {submission.availability_date && <Fact label="Availability">{formatDay(submission.availability_date)}</Fact>}
-          <Fact label="Submitted By">
-            {submitter && `${describeSubmitter(submitter)} (${humanize(submitter.role)})`}
-          </Fact>
-        </FactGrid>
-        <TextFact label="Cover Letter" text={submission.cover_letter} />
+          </FactGrid>
+          <TextFact label="Cover Letter" text={submission.cover_letter} />
+        </EditableFields>
       </IconCard>
     </div>
   );

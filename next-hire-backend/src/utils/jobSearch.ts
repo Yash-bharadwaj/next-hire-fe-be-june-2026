@@ -10,6 +10,8 @@ export interface JobSearchFilters {
   search?: string;
   /** Taken from a sentence by the AI: most of them must appear. */
   terms?: string[];
+  /** When that finds nothing: one of these in the title or the skills is enough. */
+  anyTerms?: string[];
   location?: string;
   job_type?: string;
   company_name?: string;
@@ -43,8 +45,18 @@ export const asksForSkill = (skills: string[]): Conditions => ({
     .flatMap((pattern) => [{ required_skills: { [likeOp]: pattern } }, { preferred_skills: { [likeOp]: pattern } }]),
 });
 
+const atLeast = (column: string, amount: number | string) => ({
+  [Op.or]: [{ [column]: { [Op.is]: null } }, { [column]: { [Op.gte]: Number(amount) } }],
+});
+const atMost = (column: string, amount: number | string) => ({
+  [Op.or]: [{ [column]: { [Op.is]: null } }, { [column]: { [Op.lte]: Number(amount) } }],
+});
+
+/** For staff: what is open, and every job they work on, also as a draft or paused. */
+const staffSearchScope = (staff: Viewer): WhereOptions => ({ [Op.or]: [openJobScope(), jobStaffScope(staff)] });
+
 /**
- * Open jobs that match the filters. Used by the public job list, the
+ * Jobs that match the filters: the open ones, and for staff their own too. Used by the public job list, the
  * candidates' and vendors' job pages and the recruiters' search, so the same
  * filters find the same jobs everywhere.
  *
@@ -54,14 +66,22 @@ export const asksForSkill = (skills: string[]): Conditions => ({
  */
 export const buildJobSearch = (
   filters: JobSearchFilters,
-  { staff, scope = openJobScope() }: { staff?: Viewer; scope?: WhereOptions } = {},
+  { staff, scope = staff ? staffSearchScope(staff) : openJobScope() }: { staff?: Viewer; scope?: WhereOptions } = {},
 ): Conditions => {
-  const { search, terms, location, job_type, company_name, remote_work_allowed } = filters;
+  const { search, terms, anyTerms, location, job_type, company_name, remote_work_allowed } = filters;
   const { salary_min, salary_max, experience_min, experience_max } = filters;
   const inText = (matches: (columns: string[]) => WhereOptions): WhereOptions => {
-    const open = ["title", "company_name", "external_description"];
+    const open = [
+      ...["title", "company_name", "external_description", "required_skills", "preferred_skills"],
+      ...["job_id", "location", "city"],
+    ];
     if (!staff) return matches(open);
-    return { [Op.or]: [matches(open), { [Op.and]: [jobStaffScope(staff), matches([...open, "description"])] }] };
+    return {
+      [Op.or]: [
+        matches(open),
+        { [Op.and]: [jobStaffScope(staff), matches([...open, "description", "client_job_id"])] },
+      ],
+    };
   };
   const skills = (Array.isArray(filters.skills) ? filters.skills : (filters.skills ?? "").split(","))
     .map((skill) => String(skill).trim())
@@ -80,13 +100,21 @@ export const buildJobSearch = (
       ),
     );
   }
-  if (location) conditions.push(searchAny(location, ["location", "city", "state"]));
+  if (anyTerms?.length) {
+    conditions.push({
+      [Op.or]: anyTerms.flatMap((term) =>
+        ["title", "required_skills", "preferred_skills"].map((column) => ({ [column]: containing(term) })),
+      ),
+    });
+  }
+  if (location) conditions.push(searchAny(location, ["location", "city", "state", "country"]));
   if (job_type) conditions.push({ job_type });
   if (company_name) conditions.push(searchAny(company_name, ["company_name"]));
-  if (salary_min) conditions.push({ salary_min: { [Op.gte]: Number(salary_min) } });
-  if (salary_max) conditions.push({ salary_max: { [Op.lte]: Number(salary_max) } });
-  if (experience_min) conditions.push({ experience_min: { [Op.gte]: Number(experience_min) } });
-  if (experience_max) conditions.push({ experience_max: { [Op.lte]: Number(experience_max) } });
+  // The ranges have to meet. A job that doesn't say what it pays or asks for isn't left out.
+  if (salary_min) conditions.push(atLeast("salary_max", salary_min));
+  if (salary_max) conditions.push(atMost("salary_min", salary_max));
+  if (experience_min) conditions.push(atLeast("experience_max", experience_min));
+  if (experience_max) conditions.push(atMost("experience_min", experience_max));
   if (String(remote_work_allowed) === "true") conditions.push({ remote_work_allowed: true });
   if (skills.length > 0) conditions.push(mentionsAnySkill(skills));
   return { [Op.and]: conditions };

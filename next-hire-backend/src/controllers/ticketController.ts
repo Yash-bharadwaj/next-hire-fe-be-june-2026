@@ -15,6 +15,11 @@ const profileIncludes = () => [
   { model: Vendor, as: "vendorProfile", attributes: ["company_name"] },
 ];
 
+const people = () => [
+  { model: User, as: "reporter", attributes: ["id", "email"], include: profileIncludes() },
+  { model: User, as: "assignee", attributes: ["id", "email"], include: profileIncludes() },
+];
+
 // Resolve a single display name for a User across whichever role profile it has
 const resolveName = (user?: User | null): string => {
   if (!user) return "Unknown";
@@ -36,7 +41,7 @@ const serializeTicket = (ticket: Ticket) => {
   };
 };
 
-/** The tickets someone may see. Goes with the "ticket.manage" rule. */
+/** The tickets someone may see. Goes with the "ticket.view" rule. */
 const ticketScope = ({ userId, role }: NonNullable<AuthRequest["user"]>): Conditions => {
   if (role === "admin") return {};
   if (role !== "recruiter") return { reporter_id: userId };
@@ -46,14 +51,17 @@ const ticketScope = ({ userId, role }: NonNullable<AuthRequest["user"]>): Condit
 export const listTickets = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tickets = await Ticket.findAll({
     where: ticketScope(req.user!),
-    include: [
-      { model: User, as: "reporter", attributes: ["id", "email"], include: profileIncludes() },
-      { model: User, as: "assignee", attributes: ["id", "email"], include: profileIncludes() },
-    ],
+    include: people(),
     order: [["created_at", "DESC"]],
   });
 
   res.json({ success: true, data: { tickets: tickets.map(serializeTicket) } });
+});
+
+export const getTicket = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const ticket = await Ticket.findByPk(req.params.ticketId, { include: people() });
+  if (!ticket) throw createError("Ticket not found", 404);
+  res.json({ success: true, data: { ticket: serializeTicket(ticket) } });
 });
 
 const CATEGORIES = ["Technical", "Bug", "Feature Request", "Performance", "Integration", "Other"];
@@ -77,10 +85,7 @@ export const createTicket = asyncHandler(async (req: AuthRequest, res: Response)
   });
 
   const created = await Ticket.findByPk(ticket.id, {
-    include: [
-      { model: User, as: "reporter", attributes: ["id", "email"], include: profileIncludes() },
-      { model: User, as: "assignee", attributes: ["id", "email"], include: profileIncludes() },
-    ],
+    include: people(),
   });
 
   res
@@ -112,10 +117,7 @@ export const updateTicket = asyncHandler(async (req: AuthRequest, res: Response)
   });
 
   const updated = await Ticket.findByPk(ticket.id, {
-    include: [
-      { model: User, as: "reporter", attributes: ["id", "email"], include: profileIncludes() },
-      { model: User, as: "assignee", attributes: ["id", "email"], include: profileIncludes() },
-    ],
+    include: people(),
   });
 
   res.json({ success: true, message: "Ticket updated successfully", data: { ticket: serializeTicket(updated!) } });

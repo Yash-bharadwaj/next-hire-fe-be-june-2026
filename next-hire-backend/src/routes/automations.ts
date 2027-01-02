@@ -55,7 +55,9 @@ import {
   listLogos,
   listTemplates,
   previewTemplate,
+  readPageFile,
   readTheirFile,
+  suggestTemplate,
   saveHourlyCost,
   sendTestTemplate,
   updateTemplate,
@@ -68,7 +70,7 @@ import {
   testOneConnection,
   testOneService,
 } from "../controllers/integrationController";
-import { testLimiter } from "../middleware/rateLimits";
+import { aiLimiter, testLimiter } from "../middleware/rateLimits";
 import { validate } from "../middleware/validate";
 
 const byId = [param("id").isUUID().withMessage("Valid id is required"), validate];
@@ -134,6 +136,8 @@ templateRoutes.post("/", "automation.use", createTemplate);
 templateRoutes.post("/preview", "automation.use", previewTemplate);
 templateRoutes.post("/sample", "automation.use", getSample);
 templateRoutes.post("/read-file", "automation.use", readTheirFile);
+templateRoutes.post("/read-page", "automation.use", readPageFile);
+templateRoutes.post("/suggest", "automation.use", aiLimiter, suggestTemplate);
 templateRoutes.put("/hourly-cost", "automation.use", saveHourlyCost);
 templateRoutes.get("/logos", "automation.use", listLogos);
 templateRoutes.post("/logos", "automation.use", addLogo);

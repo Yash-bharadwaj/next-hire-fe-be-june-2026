@@ -15,6 +15,7 @@ import {
   getJobDetails,
   getJobSubmissions,
   getSubmissionDetails,
+  updateSubmission,
   updateSubmissionStatus,
   addJobNote,
   updateJobNote,
@@ -172,6 +173,20 @@ const attachmentValidation = [
   body("document_type").optional().isIn(["PDF", "DOC", "DOCX", "IMG", "OTHER"]).withMessage("Invalid document type"),
   body("valid_from").optional().isISO8601().withMessage("Valid 'valid from' date required"),
   body("valid_to").optional().isISO8601().withMessage("Valid 'valid to' date required"),
+];
+
+const updateSubmissionValidation = [
+  param("submissionId").isUUID().withMessage("Valid submission ID is required"),
+  body("expected_salary")
+    .optional({ values: "null" })
+    .isFloat({ min: 0 })
+    .withMessage("Expected salary must be a positive number"),
+  body("availability_date").optional({ values: "null" }).isISO8601().withMessage("Valid date is required"),
+  body("cover_letter")
+    .optional({ values: "null" })
+    .isString()
+    .isLength({ max: 20000 })
+    .withMessage("The cover letter must be less than 20000 characters"),
 ];
 
 const updateSubmissionStatusValidation = [
@@ -395,6 +410,7 @@ router.get(
   validate,
   getSubmissionDetails,
 );
+router.put("/submissions/:submissionId", "submission.manage", updateSubmissionValidation, validate, updateSubmission);
 router.put(
   "/submissions/:submissionId/status",
   "submission.manage",

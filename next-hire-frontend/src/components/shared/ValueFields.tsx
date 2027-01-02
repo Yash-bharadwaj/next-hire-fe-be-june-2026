@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CitySelect, CountrySelect, CurrencySelect, StateSelect } from "@/components/location-fields";
+import { CheckField } from "@/components/shared/CheckField";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { Field } from "@/components/shared/Field";
 import { RemovableChip } from "@/components/shared/RemovableChip";
@@ -10,6 +11,7 @@ import { TagInput } from "@/components/shared/TagInput";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import type { FormField, FormValue, FormValues } from "@/lib/valueForm";
 
 interface ValueFieldsProps {
@@ -17,6 +19,8 @@ interface ValueFieldsProps {
   values: FormValues;
   onChange: (changes: FormValues) => void;
   disabled?: boolean;
+  /** As many fields side by side as there is room for, for the rows of a list. */
+  dense?: boolean;
   /** Shown after the short fields, for something that can't be changed here. */
   extra?: ReactNode;
 }
@@ -24,7 +28,7 @@ interface ValueFieldsProps {
 const isWide = ({ type }: FormField) => type === "multiline" || type === "tags";
 
 /** A simple form from a list of fields: short ones in two columns, long ones below. */
-export const ValueFields = ({ fields, values, onChange, disabled = false, extra }: ValueFieldsProps) => {
+export const ValueFields = ({ fields, values, onChange, disabled = false, dense = false, extra }: ValueFieldsProps) => {
   const renderControl = (field: FormField) => {
     const { name, type = "text", placeholder, notBefore } = field;
     const value = values[name];
@@ -51,7 +55,7 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
             value={value}
             onChange={(event) => change(event.target.value)}
             disabled={disabled}
-            rows={4}
+            rows={field.rows ?? 4}
             placeholder={placeholder}
           />
         );
@@ -71,7 +75,7 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
             value={value}
             onChange={change}
             disabled={disabled}
-            placeholder={`Select ${field.label.toLowerCase()}`}
+            placeholder={placeholder ?? `Select ${field.label.toLowerCase()}`}
             options={field.options ?? []}
           />
         );
@@ -85,7 +89,7 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
         return (
           <DatePicker
             value={value}
-            min={notBefore ? String(values[notBefore] ?? "") || undefined : undefined}
+            min={(notBefore && String(values[notBefore] ?? "")) || field.min}
             onChange={change}
             required={field.required}
             disabled={disabled}
@@ -128,19 +132,49 @@ export const ValueFields = ({ fields, values, onChange, disabled = false, extra 
     }
   };
 
-  const renderField = (field: FormField) => (
-    <Field key={field.name} label={field.label} required={!disabled && field.required} hint={field.hint}>
-      {renderControl(field)}
-    </Field>
-  );
+  const renderField = (field: FormField) =>
+    field.type === "check" ? (
+      <CheckField
+        key={field.name}
+        className="self-end pb-2"
+        label={field.label}
+        checked={values[field.name] === "true"}
+        disabled={disabled}
+        onChange={(checked) => onChange({ [field.name]: String(checked) })}
+      />
+    ) : (
+      <Field key={field.name} label={field.label} required={!disabled && field.required} hint={field.hint}>
+        {renderControl(field)}
+      </Field>
+    );
+
+  // Long fields have a line of their own, where they are in the list. Short ones in a row share theirs.
+  const groups = fields.reduce<FormField[][]>((all, field) => {
+    const last = all[all.length - 1];
+    if (last && !isWide(field) && !isWide(last[0])) last.push(field);
+    else all.push([field]);
+    return all;
+  }, []);
+  const lastShort = groups.map(([first]) => isWide(first)).lastIndexOf(false);
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 empty:hidden md:grid-cols-2">
-        {fields.filter((field) => !isWide(field)).map(renderField)}
-        {extra}
-      </div>
-      {fields.filter(isWide).map(renderField)}
+    <div className={cn("flex flex-col", dense ? "gap-3" : "gap-6")}>
+      {groups.map((group, index) =>
+        isWide(group[0]) ? (
+          renderField(group[0])
+        ) : (
+          <div
+            key={group[0].name}
+            className={cn(
+              "grid grid-cols-1",
+              dense ? "gap-3 sm:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]" : "gap-6 md:grid-cols-2",
+            )}
+          >
+            {group.map(renderField)}
+            {index === lastShort && extra}
+          </div>
+        ),
+      )}
     </div>
   );
 };

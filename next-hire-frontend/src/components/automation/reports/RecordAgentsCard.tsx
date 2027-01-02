@@ -7,8 +7,9 @@ import { SectionCard } from "@/components/shared/SectionCard";
 import { Button } from "@/components/ui/button";
 import { formatTimeAgo } from "@/lib/format";
 import type { FilledPlace } from "@/services/templateService";
+import { AgentPopup } from "./AgentPopup";
 import { AgentReportBody } from "./AgentReportBody";
-import { onRequest, useRecordAgents, type RecordAgents } from "./useRecordAgents";
+import { onTab, useRecordAgents, type RecordAgents } from "./useRecordAgents";
 
 /** Where the menu of a page leads to. */
 export const AGENTS_CARD = "ai-agents";
@@ -27,14 +28,24 @@ const copy = async ({ name, value }: FilledPlace) => {
 
 interface RecordAgentsCardProps {
   agents: RecordAgents;
+  /** The tab it stands on. */
+  tab?: string;
+  /** Whether agents that don't say where they belong are here. */
+  isMain?: boolean;
   /** What else this page can do with an answer. */
   actionsFor?: (answer: FilledPlace) => ReactNode;
   className?: string;
 }
 
 /** The person's AI agents for this record. Each works when it is asked, and its last answer stays here. */
-export const RecordAgentsCard = ({ agents, actionsFor, className }: RecordAgentsCardProps) => {
-  const shown = onRequest(agents);
+export const RecordAgentsCard = ({
+  agents,
+  tab = "overview",
+  isMain = true,
+  actionsFor,
+  className,
+}: RecordAgentsCardProps) => {
+  const shown = onTab(agents, tab, isMain);
   if (!shown.length) return null;
   return (
     <div id={AGENTS_CARD} className={className}>
@@ -67,7 +78,7 @@ export const RecordAgentsCard = ({ agents, actionsFor, className }: RecordAgents
                     variant="outline"
                     disabled={!agents.canAsk}
                     loading={isBusy}
-                    onClick={() => void agents.ask(agent.id)}
+                    onClick={() => agents.run(agent)}
                   >
                     {!isBusy && (answered_at ? <RefreshCw /> : <Play />)}
                     {answered_at ? "Run Again" : "Run"}
@@ -101,10 +112,15 @@ export const RecordAgentsCard = ({ agents, actionsFor, className }: RecordAgents
 interface AgentsOfRecordProps {
   module: string;
   recordId: string;
-  className?: string;
 }
 
-/** The same card, for a page that does nothing else with the agents. */
-export const AgentsOfRecord = ({ module, recordId, className }: AgentsOfRecordProps) => (
-  <RecordAgentsCard agents={useRecordAgents(module, recordId)} className={className} />
-);
+/** The same card, for a place without tabs that does nothing else with the agents. */
+export const AgentsOfRecord = ({ module, recordId }: AgentsOfRecordProps) => {
+  const agents = useRecordAgents(module, recordId);
+  return (
+    <>
+      <RecordAgentsCard agents={agents} />
+      <AgentPopup agents={agents} />
+    </>
+  );
+};

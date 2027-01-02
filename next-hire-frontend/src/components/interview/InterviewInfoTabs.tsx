@@ -17,13 +17,17 @@ import { Fact, FactGrid, IconLine } from "@/components/shared/Facts";
 import { IconButton } from "@/components/shared/IconButton";
 import { IconCard } from "@/components/shared/IconCard";
 import { ContactLines, ProfileLinks, SkillsFact, TextFact } from "@/components/shared/PersonFacts";
+import { EditableFields } from "@/components/shared/RecordEdit";
 import { StarRating } from "@/components/shared/StarRating";
 import { EmptyState } from "@/components/shared/States";
 import { ScoreBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { formatCompactCurrency, formatDateTime, formatDuration, formatPay, formatYears } from "@/lib/format";
+import type { RecordEdit } from "@/hooks/useRecordEdit";
+import { SCHEDULE_NAMES } from "@/lib/interviewFields";
 import { getStatusLabel } from "@/lib/status";
 import type { Interview } from "@/services/interviewService";
+import { ChosenTime, WhoIsTold } from "./InterviewDialogs";
 import { DEFAULT_MINUTES, getCandidateName, getInterviewerName, TYPE_ICONS } from "./interviewView";
 import { useAccess } from "@/hooks/useAccess";
 
@@ -44,26 +48,34 @@ const MeetingLink = ({ url }: { url: string }) => {
   );
 };
 
-export const InterviewOverviewTab = ({ interview }: { interview: Interview }) => {
+export const InterviewOverviewTab = ({ interview, edit }: { interview: Interview; edit: RecordEdit }) => {
   const job = interview.submission?.job;
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <IconCard icon={Calendar} title="Interview">
-        <IconLine icon={Calendar}>{formatDateTime(interview.scheduled_at)}</IconLine>
-        <IconLine icon={Clock}>{formatDuration(interview.duration_minutes || DEFAULT_MINUTES)}</IconLine>
-        <IconLine icon={TYPE_ICONS[interview.interview_type]}>
-          {getStatusLabel("interviewType", interview.interview_type)}
-        </IconLine>
-        <IconLine icon={MapPin}>{interview.location}</IconLine>
-        {interview.meeting_link && <MeetingLink url={interview.meeting_link} />}
-        <IconLine icon={User}>Interviewer: {getInterviewerName(interview)}</IconLine>
-        <IconLine icon={MessageSquare}>{interview.notes && `Latest note: ${interview.notes}`}</IconLine>
-        {interview.rating && (
-          <Fact label="Rating">
-            <StarRating value={interview.rating} />
-          </Fact>
+        <EditableFields edit={edit} names={SCHEDULE_NAMES}>
+          <IconLine icon={Calendar}>{formatDateTime(interview.scheduled_at)}</IconLine>
+          <IconLine icon={Clock}>{formatDuration(interview.duration_minutes || DEFAULT_MINUTES)}</IconLine>
+          <IconLine icon={TYPE_ICONS[interview.interview_type]}>
+            {getStatusLabel("interviewType", interview.interview_type)}
+          </IconLine>
+          <IconLine icon={MapPin}>{interview.location}</IconLine>
+          {interview.meeting_link && <MeetingLink url={interview.meeting_link} />}
+          <IconLine icon={User}>Interviewer: {getInterviewerName(interview)}</IconLine>
+          <IconLine icon={MessageSquare}>{interview.notes && `Notes: ${interview.notes}`}</IconLine>
+          {interview.rating && (
+            <Fact label="Rating">
+              <StarRating value={interview.rating} />
+            </Fact>
+          )}
+          <TextFact label="Feedback" text={interview.feedback} />
+        </EditableFields>
+        {edit.editing && (
+          <>
+            <ChosenTime submissionId={interview.submission_id} values={edit.values} />
+            <WhoIsTold />
+          </>
         )}
-        <TextFact label="Feedback" text={interview.feedback} />
       </IconCard>
       <IconCard icon={Briefcase} title="Job">
         {job ? (

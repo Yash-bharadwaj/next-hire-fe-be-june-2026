@@ -13,7 +13,7 @@ import { findCountry } from "../services/locationService";
 import { materialOfFile } from "../services/documentText";
 import { deleteStoredDocument, uploadDocument } from "../services/storageService";
 import { buildPagination, parseListQuery, parsePaging } from "../utils/listQuery";
-import { buildJobSearch, JOB_SEARCH_FIELDS } from "../utils/jobSearch";
+import { buildJobSearch, JOB_SEARCH_FIELDS, type JobSearchFilters } from "../utils/jobSearch";
 import { JOB_LIST_ATTRIBUTES } from "../utils/listAttributes";
 import { withSubmissionCounts } from "../utils/submissionCounts";
 
@@ -99,32 +99,38 @@ export const aiSearchJobs = asyncHandler(async (req: AuthRequest, res: Response)
 
   const extracted = await parseJobSearch(req.user!.userId, query);
 
-  const whereConditions = buildJobSearch(
-    {
-      terms: toJobSearchTerms(extracted.keywords),
-      location: extracted.location || undefined,
-      job_type: extracted.job_type || undefined,
-      salary_min: extracted.salary_min ?? undefined,
-      experience_min: extracted.experience_min ?? undefined,
-      remote_work_allowed: extracted.remote_work_allowed ?? undefined,
-    },
-    { staff: req.user },
-  );
+  const terms = toJobSearchTerms(extracted.keywords);
+  const findWith = (filters: JobSearchFilters) =>
+    Job.findAndCountAll({
+      where: buildJobSearch(filters, { staff: req.user }),
+      attributes: JOB_LIST_ATTRIBUTES,
+      include: jobSearchListIncludes,
+      order: [["created_at", "DESC"]],
+      limit,
+      offset,
+    });
 
-  const { count, rows: jobs } = await Job.findAndCountAll({
-    where: whereConditions,
-    attributes: JOB_LIST_ATTRIBUTES,
-    include: jobSearchListIncludes,
-    order: [["created_at", "DESC"]],
-    limit,
-    offset,
+  let found = await findWith({
+    terms,
+    location: extracted.location || undefined,
+    job_type: extracted.job_type || undefined,
+    salary_min: extracted.salary_min ?? undefined,
+    experience_min: extracted.experience_min ?? undefined,
+    remote_work_allowed: extracted.remote_work_allowed ?? undefined,
   });
+  // One detail too many shouldn't hide the job that somebody means, so the words alone are tried next.
+  const relaxed = found.count === 0 && terms.length > 0;
+  if (relaxed) found = await findWith({ terms });
+  if (relaxed && found.count === 0) found = await findWith({ anyTerms: terms });
+  const { count, rows: jobs } = found;
 
   res.json({
     success: true,
     data: {
       jobs: await withSubmissionCounts(jobs),
       extracted,
+      /** Nothing matched the whole sentence, so these match some of its words. */
+      relaxed: relaxed && count > 0,
       pagination: buildPagination(count, page, limit),
     },
   });

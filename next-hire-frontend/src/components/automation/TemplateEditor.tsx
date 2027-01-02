@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Send, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Send, Sparkles, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Banner } from "@/components/shared/Banner";
@@ -23,11 +23,14 @@ import {
   type TemplateContent,
   type TemplateInput,
 } from "@/services/templateService";
+import { AiIsOff } from "./AiIsOff";
 import { BlockFields } from "./BlockFields";
 import { DetailText } from "./DetailText";
 import { LogoField } from "./LogoField";
+import { OwnPageFields, UploadPage } from "./OwnPageFields";
 import { TemplatePreview } from "./TemplatePreview";
 import { VersionsCard } from "./VersionsCard";
+import { WriteWithAiDialog } from "./WriteWithAiDialog";
 
 const MAX_BLOCKS = 60;
 
@@ -38,12 +41,20 @@ interface PartProps {
 }
 
 /** The parts of an email or document, in the order they appear. */
-const Blocks = ({ template: { module, content }, catalogue, onChange }: PartProps) => {
+const Blocks = ({ template: { kind, module, content }, catalogue, onChange }: PartProps) => {
   const blocks = content.blocks ?? [];
   const change = (next: Block[]) => onChange({ ...content, blocks: next });
   const nameOf = (type: Block["type"]) => catalogue.choices.blocks.find(({ key }) => key === type)?.label ?? type;
   return (
     <SectionCard title="Content" tone="blue" contentClassName="space-y-3">
+      {kind === "document" && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3">
+          <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">
+            Do you have a finished design, such as an offer letter of several pages? Use the file as it is.
+          </p>
+          <UploadPage label="Use HTML or Word File" onRead={(page) => onChange({ ...content, page })} />
+        </div>
+      )}
       {blocks.map((block, index) => (
         <section key={index} aria-label={`${nameOf(block.type)}, part ${index + 1}`} className="rounded-lg border p-3">
           <BlockFields
@@ -90,7 +101,7 @@ const Blocks = ({ template: { module, content }, catalogue, onChange }: PartProp
 };
 
 /** The paper of a document, and what stands on every sheet. */
-const PageFields = ({ template: { module, content }, catalogue, onChange }: PartProps) => {
+const PaperFields = ({ template: { module, content }, catalogue, onChange }: PartProps) => {
   const { paper } = content;
   if (!paper) return null;
   const { paper_sizes, paper_directions } = catalogue.choices;
@@ -113,23 +124,27 @@ const PageFields = ({ template: { module, content }, catalogue, onChange }: Part
           />
         </Field>
       </div>
-      <DetailText
-        label="Header"
-        rows={2}
-        value={content.header ?? ""}
-        onChange={(header) => onChange({ ...content, header })}
-        fields={fields}
-        maxLength={1000}
-        placeholder="Your agency's name and address"
-      />
-      <DetailText
-        label="Footer"
-        rows={2}
-        value={content.footer ?? ""}
-        onChange={(footer) => onChange({ ...content, footer })}
-        fields={fields}
-        maxLength={1000}
-      />
+      {!content.page && (
+        <>
+          <DetailText
+            label="Header"
+            rows={2}
+            value={content.header ?? ""}
+            onChange={(header) => onChange({ ...content, header })}
+            fields={fields}
+            maxLength={1000}
+            placeholder="Your agency's name and address"
+          />
+          <DetailText
+            label="Footer"
+            rows={2}
+            value={content.footer ?? ""}
+            onChange={(footer) => onChange({ ...content, footer })}
+            fields={fields}
+            maxLength={1000}
+          />
+        </>
+      )}
     </SectionCard>
   );
 };
@@ -152,6 +167,7 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
   const saving = useAction();
   const { leave, markSaved } = useUnsavedChanges(form);
   const testing = useAction();
+  const [asking, setAsking] = useState(false);
   const { kind, module } = form;
   const kindLabel = catalogue.choices.templates.find(({ key }) => key === kind)?.label ?? kind;
   const kindName = inSentence(kindLabel);
@@ -203,6 +219,15 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
         onBack={() => leave(() => navigate(templateUrls.list(kind)))}
         actions={
           <>
+            <Button
+              variant="outline"
+              disabled={isBusy || !catalogue.can_use_ai || !module}
+              title={module ? undefined : "Choose what it is about first"}
+              onClick={() => setAsking(true)}
+            >
+              <Sparkles />
+              Write with AI
+            </Button>
             {kind === "email" && (
               <Button
                 variant="outline"
@@ -229,6 +254,9 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
         <Banner title={`Used by ${usedBy.join(", ")}`}>
           <p>What you change here counts from the next time it runs.</p>
         </Banner>
+      )}
+      {!catalogue.can_use_ai && (
+        <AiIsOff>You can write templates yourself. AI needs an API key of your company.</AiIsOff>
       )}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="min-w-0 space-y-4">
@@ -264,10 +292,21 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
               fields={recordFields(catalogue, module)}
               maxLength={200}
             />
-            <LogoField value={form.content.logo} onChange={(logo) => setContent({ ...form.content, logo })} />
+            {!form.content.page && (
+              <LogoField value={form.content.logo} onChange={(logo) => setContent({ ...form.content, logo })} />
+            )}
           </SectionCard>
-          <Blocks {...shared} />
-          <PageFields {...shared} />
+          {form.content.page ? (
+            <OwnPageFields
+              page={form.content.page}
+              module={module}
+              catalogue={catalogue}
+              onChange={(page) => setContent({ ...form.content, page })}
+            />
+          ) : (
+            <Blocks {...shared} />
+          )}
+          <PaperFields {...shared} />
         </div>
         <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
           <TemplatePreview template={form} catalogue={catalogue} />
@@ -280,6 +319,23 @@ export const TemplateEditor = ({ start, template, catalogue, onSaved }: Template
           )}
         </div>
       </div>
+      {asking && (kind === "email" || kind === "document") && (
+        <WriteWithAiDialog
+          kind={kind}
+          module={module}
+          hasContent={
+            !!form.content.page || (form.content.blocks ?? []).some((block) => "text" in block && !!block.text)
+          }
+          onWritten={({ name, title, blocks }) =>
+            change({
+              name: form.name.trim() ? form.name : name,
+              title,
+              content: { ...form.content, page: undefined, blocks },
+            })
+          }
+          onClose={() => setAsking(false)}
+        />
+      )}
     </div>
   );
 };

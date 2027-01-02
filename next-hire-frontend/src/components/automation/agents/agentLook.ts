@@ -54,13 +54,20 @@ export const aboutAgent = (agent: Agent): string =>
 
 /** The pages on which an agent can be asked and answers, by the kind of record that it reads. */
 const PAGES: Record<string, string> = {
-  job: "the Overview of a job",
-  candidate: "the Overview of a candidate",
-  submission: "the Overview of a submission",
-  interview: "the Overview of an interview",
-  placement: "the Overview of a placement",
-  client: "the Overview of a business partner",
-  ticket: "a ticket",
+  job: "a job",
+  candidate: "a candidate",
+  submission: "a submission",
+  interview: "an interview",
+  placement: "a placement",
+  client: "a business partner",
+};
+
+/** The page and the tab that an agent answers on, such as "the Notes of a job". Nothing for records without a page. */
+const pageOf = ({ page_sections }: Catalogue, module: string, { section }: TemplateContent): string | undefined => {
+  if (module === "ticket") return "a ticket";
+  const sections = page_sections?.[module] ?? [];
+  const { label = "Overview" } = sections.find(({ key }) => key === section) ?? sections[0] ?? {};
+  return PAGES[module] && `the ${label} of ${PAGES[module]}`;
 };
 
 /** What a start means for an agent about such a record, for the person who chooses it. */
@@ -68,13 +75,13 @@ export const startHint = (
   catalogue: Catalogue,
   module: string,
   trigger: AgentTrigger | null,
-  { shown_in }: TemplateContent = {},
+  content: TemplateContent = {},
 ): string => {
-  if (shown_in) {
+  if (content.shown_in) {
     const itself = trigger ? `It starts by itself ${whenText(catalogue, trigger)}, and` : "It starts";
     return `${itself} when you open What's New of a business partner and the last news is a day old.`;
   }
-  const page = PAGES[module];
+  const page = pageOf(catalogue, module, content);
   if (trigger) {
     const itself = `It starts by itself ${whenText(catalogue, trigger)}.`;
     return page ? `${itself} You can also press Run in ${page}.` : itself;
@@ -97,10 +104,12 @@ export const startsByItself = ({ trigger, started_by = [], content }: Template) 
   !!trigger || !!content.shown_in || started_by.length > 0;
 
 /** Where the answers of an agent are. */
-export const whereToFind = ({ module, content }: Agent): string => {
+export const whereToFind = (catalogue: Catalogue, { module, content }: Agent): string => {
   if (content.shown_in) return "Its answers are in What's New of a business partner.";
-  const page = PAGES[module];
-  return page ? `Its answers are in ${page}, under AI Agents.` : "Its answers are in Event Manager.";
+  const page = pageOf(catalogue, module, content);
+  return page
+    ? `Its answers are in ${page}, under AI Agents${content.popup ? ", and open in a popup" : ""}.`
+    : "Its answers are in Event Manager.";
 };
 
 /** What an agent did in the last 30 days. Zeros for one that never worked. */

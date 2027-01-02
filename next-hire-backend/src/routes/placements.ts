@@ -93,6 +93,11 @@ const updatePlacementValidation = [
     .optional({ values: "null" })
     .isInt({ min: 1, max: 5 })
     .withMessage("Performance rating must be between 1 and 5"),
+  body("employment_type")
+    .optional({ values: "null" })
+    .isString()
+    .isLength({ max: 120 })
+    .withMessage("Choose the employment type from the list"),
   body("renewal_status")
     .optional({ values: "null" })
     .isIn(["pending", "renewed", "not_renewed"])

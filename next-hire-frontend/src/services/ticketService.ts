@@ -60,6 +60,11 @@ class TicketService {
     return response.data as { success: boolean; data: { tickets: Ticket[] } };
   }
 
+  async getTicket(id: string): Promise<{ success: boolean; data: { ticket: Ticket } }> {
+    const response = await apiClient.get<{ ticket: Ticket }>(`${this.baseUrl}/${id}`);
+    return response.data as { success: boolean; data: { ticket: Ticket } };
+  }
+
   async getAssignees(): Promise<{ success: boolean; data: { assignees: TicketAssignee[] } }> {
     const response = await apiClient.get<{ assignees: TicketAssignee[] }>(`${this.baseUrl}/assignees`);
     return response.data as { success: boolean; data: { assignees: TicketAssignee[] } };

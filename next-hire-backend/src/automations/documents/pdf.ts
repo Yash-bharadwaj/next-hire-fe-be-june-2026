@@ -8,8 +8,8 @@ import { findLogo } from "./pictures";
  * Noto Sans, because the fonts that every PDF reader has lack the rupee sign and
  * most accents. Each Indian script has a font of its own, which has Latin too.
  */
-const FONTS = path.join(process.cwd(), "assets", "fonts");
-const SCRIPTS = [
+export const FONTS = path.join(process.cwd(), "assets", "fonts");
+export const SCRIPTS = [
   "Devanagari",
   "Bengali",
   "Gujarati",
@@ -22,11 +22,11 @@ const SCRIPTS = [
 ] as const;
 const IN_SCRIPT = SCRIPTS.map((script) => [script, new RegExp(`\\p{Script=${script}}`, "u")] as const);
 
-const LATIN = "Latin";
+export const LATIN = "Latin";
 const scriptOf = (letter: string) => IN_SCRIPT.find(([, letters]) => letters.test(letter))?.[0];
 
 /** The text in pieces that each need one font. Signs and spaces stay with the letters before them. */
-const inPieces = (text: string): { script: string; text: string }[] => {
+export const inPieces = (text: string): { script: string; text: string }[] => {
   const pieces: { script: string; text: string }[] = [];
   for (const letter of text) {
     const last = pieces[pieces.length - 1];
@@ -38,13 +38,13 @@ const inPieces = (text: string): { script: string; text: string }[] => {
   return pieces;
 };
 
-const fontOf = (script: string, weight: "Regular" | "Bold" = "Regular") =>
+export const fontOf = (script: string, weight: "Regular" | "Bold" = "Regular") =>
   path.join(FONTS, script === LATIN ? `NotoSans-${weight}.ttf` : `NotoSans${script}-Regular.ttf`);
 
 const DARK = "#1c2a25";
 const SOFT = "#5b6b65";
 const LINE = "#d9e2de";
-const MARGIN = 51; // 18 mm
+export const MARGIN = 51; // 18 mm
 const CODE_SIZE = 110;
 
 type Pdf = PDFKit.PDFDocument;
@@ -228,6 +228,11 @@ const finishPages = (pdf: Pdf, footer: string | undefined) => {
 
 export const toPdf = async (document: FilledDocument): Promise<Buffer> => {
   const paper: Paper = document.paper ?? { size: "A4", direction: "portrait" };
+  if (document.page) {
+    // Loaded only when somebody needs it, because few do.
+    const { pageToPdf } = await import("./ownPagePdf");
+    return pageToPdf(document.page, document.title, paper);
+  }
   const pdf = new PDFDocument({
     size: paper.size === "Letter" ? "LETTER" : "A4",
     layout: paper.direction,

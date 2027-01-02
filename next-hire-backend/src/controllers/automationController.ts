@@ -7,7 +7,7 @@ import { Op } from "sequelize";
 import { canEmailCandidate } from "../automations/actions";
 import { IMPORTS } from "../automations/mappings/targets";
 import { EVENTS, RECORD_LISTS, MODULES, modulesOf, toDefinition, type ModuleKey } from "../automations/catalogue";
-import { PERMISSIONS, READINGS, REPORT_PLACES, WEB_MODULES } from "../automations/agents";
+import { PAGE_SECTIONS, PERMISSIONS, READINGS, REPORT_PLACES, WEB_MODULES } from "../automations/agents";
 import { isOn, USUAL_STARTS } from "../automations/agentTriggers";
 import { describeConnection as showConnection, readConnection } from "../automations/connectionInput";
 import { resumeConnection, runTest } from "../automations/engine";
@@ -64,6 +64,7 @@ export const getCatalogue = asyncHandler(async (req: AuthRequest, res: Response)
       /** The records about which an agent can search the web, and where its answers can be shown. */
       web_modules: WEB_MODULES,
       report_places: REPORT_PLACES,
+      page_sections: PAGE_SECTIONS,
       /** What most often starts an agent about each kind of record. */
       usual_starts: USUAL_STARTS,
       choices: CHOICES,

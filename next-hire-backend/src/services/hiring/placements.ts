@@ -1,9 +1,10 @@
 import type { CreationAttributes, Transaction } from "sequelize";
 import { acrossCompanies } from "../../config/company";
-import { Candidate, type Job, Placement, sequelize, type Submission, User } from "../../models";
+import { Candidate, Job, Placement, sequelize, type Submission, User } from "../../models";
 import { createError } from "../../utils/appError";
 import { logger } from "../../utils/logger";
 import { todayIn } from "../../utils/timeZone";
+import { startWithType } from "../placementTypes";
 import { withPlacementStatus, withSubmissionStatus } from "../statusChanges";
 import { holdSubmission, type ChangedBy } from "./shared";
 
@@ -99,15 +100,17 @@ export const syncPlacement = async (
   }
 
   if (status !== "offered" && status !== "hired") return;
+  const placement_type = PLACEMENT_TYPES[job.job_type] ?? "permanent";
   const placement = await Placement.create(
     {
+      ...(await startWithType(job, placement_type, transaction)),
       job_id: job.id,
       candidate_id: submission.candidate_id,
       submission_id: submission.id,
       recruiter_id: job.assigned_to || job.created_by || userId,
       vendor_id: await findVendorId(submission),
       start_date: firstDay(job, today),
-      placement_type: PLACEMENT_TYPES[job.job_type] ?? "permanent",
+      placement_type,
       salary: submission.expected_salary || job.salary_min || 0,
       salary_currency: job.salary_currency || "USD",
       status: status === "hired" ? "active" : "on_hold",
@@ -134,12 +137,19 @@ export const recordPlacement = (submissionId: string, details: PlacementDetails,
     const existing = await findLatest(submission.id, transaction);
     if (existing?.status === "active") throw createError("This candidate already has a placement for this job", 409);
 
+    const job = await Job.findByPk(submission.job_id, { attributes: ["id", "country", "tax_terms"], transaction });
+    const start =
+      job && !existing
+        ? await startWithType(job, details.placement_type ?? "permanent", transaction, details.employment_type)
+        : {};
+
     const waiting = existing?.status === "on_hold" ? existing : undefined;
     if (waiting) await changePlacement(waiting, { ...details, status: "active" }, transaction);
     const placement =
       waiting ??
       (await Placement.create(
         {
+          ...start,
           ...details,
           job_id: submission.job_id,
           candidate_id: submission.candidate_id,

@@ -1,6 +1,6 @@
 import { isAllowed } from "@/lib/access";
 import { RefreshButton } from "@/components/shared/RefreshButton";
-import { EditPlacementDialog, RecordPlacementDialog } from "@/components/placement/PlacementDialogs";
+import { RecordPlacementDialog } from "@/components/placement/PlacementDialogs";
 import {
   COMMISSION_REPORT,
   EXPORT_COLUMNS,
@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Plus, Trophy, Banknote, Trash2, FileText, Pencil, TrendingUp, Award } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { editLink } from "@/lib/editLink";
 import { useServerTable } from "@/hooks/useServerTable";
 import { usePlacementStats, usePlacementManagement } from "@/hooks/usePlacements";
 import { Placement } from "@/services/placementService";
@@ -143,7 +144,6 @@ const Placements = () => {
   const { deletePlacement } = usePlacementManagement();
 
   const [recording, setRecording] = useState(false);
-  const [editing, setEditing] = useState<Placement | null>(null);
 
   // Reports cover every matching placement, not only the page on screen.
   const handleReport = async ({ title, describe, columns }: PlacementReport) => {
@@ -252,7 +252,12 @@ const Placements = () => {
           renderCell: ({ record }) =>
             isAllowed(record, "placement.manage") && (
               <div className="flex items-center gap-1">
-                <IconButton label="Edit Placement" icon={Pencil} size="icon-xs" onClick={() => setEditing(record)} />
+                <IconButton
+                  label="Edit Placement"
+                  icon={Pencil}
+                  size="icon-xs"
+                  onClick={() => navigate(editLink(`/dashboard/placements/${record.id}`))}
+                />
                 <IconButton
                   label="Delete Placement"
                   icon={Trash2}
@@ -391,16 +396,6 @@ const Placements = () => {
           onClose={() => setRecording(false)}
           onDone={() => {
             setRecording(false);
-            refresh();
-          }}
-        />
-      )}
-      {editing && (
-        <EditPlacementDialog
-          placement={editing}
-          onClose={() => setEditing(null)}
-          onDone={() => {
-            setEditing(null);
             refresh();
           }}
         />

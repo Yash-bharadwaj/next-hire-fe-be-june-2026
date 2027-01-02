@@ -234,6 +234,8 @@ interface DocumentsPanelProps {
   documents: DocumentRecord[];
   /** Only recruiters add files; others open them. */
   canEdit?: boolean;
+  /** What to do to add one, while the page only shows them. */
+  hint?: string;
   onUpload: (data: DocumentUploadData) => Promise<void>;
   // Optional - most entities' generic "attachments" have no delete endpoint
   // at all on the backend. Only provide this where one genuinely exists.
@@ -244,6 +246,7 @@ export const DocumentsPanel = ({
   title = "Documents",
   documents,
   canEdit = true,
+  hint,
   onUpload,
   onDelete,
 }: DocumentsPanelProps) => {
@@ -353,6 +356,7 @@ export const DocumentsPanel = ({
               compact
               icon={FileText}
               title={search ? "No documents match your search." : "No documents uploaded yet."}
+              description={!search && hint}
             />
           ) : (
             filteredDocuments.map((doc) => {

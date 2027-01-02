@@ -40,6 +40,8 @@ import { agentReports } from "./0035-agent-reports";
 import { candidatesWithoutEmail } from "./0036-candidates-without-email";
 import { recordReports } from "./0037-record-reports";
 import { agentTriggers } from "./0038-agent-triggers";
+import { interviewDetails } from "./0039-interview-details";
+import { placementTypes } from "./0040-placement-types";
 
 /**
  * Database changes, each applied once per database and in this order. There are
@@ -101,6 +103,8 @@ const migrations: Migration[] = [
   candidatesWithoutEmail,
   recordReports,
   agentTriggers,
+  interviewDetails,
+  placementTypes,
 ];
 
 const TABLE = "schema_migrations";

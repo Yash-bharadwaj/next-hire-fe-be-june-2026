@@ -7,11 +7,25 @@ import { jsonArrayColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
 import type { StoredNote, StoredAttachment } from "../types/records";
 
+/** Something to ask, with what the candidate said. */
+export interface InterviewQuestion {
+  question: string;
+  answer?: string | null;
+  /** From 1 to 5. */
+  rating?: number | null;
+}
+
 export interface InterviewAttributes {
   id: string;
   interview_id: string; // Human readable ID like INT-0001
   submission_id: string;
+  /** The team member who holds it, or who looks after it when someone outside the team does. */
   interviewer_id: string;
+  /** Someone outside the team who holds it, such as a manager of the client. */
+  interviewer_email?: string | null;
+  interviewer_name?: string | null;
+  questions?: InterviewQuestion[];
+  summary?: string | null;
   interview_type: "phone" | "video" | "in_person" | "technical" | "behavioral";
   scheduled_at: Date;
   duration_minutes: number;
@@ -38,6 +52,10 @@ export class Interview extends Model<InterviewAttributes, InterviewCreationAttri
   public interview_id!: string;
   public submission_id!: string;
   public interviewer_id!: string;
+  public interviewer_email?: string | null;
+  public interviewer_name?: string | null;
+  public questions?: InterviewQuestion[];
+  public summary?: string | null;
   public interview_type!: "phone" | "video" | "in_person" | "technical" | "behavioral";
   public scheduled_at!: Date;
   public duration_minutes!: number;
@@ -89,6 +107,19 @@ Interview.init(
         model: User,
         key: "id",
       },
+    },
+    interviewer_email: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    interviewer_name: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    questions: jsonArrayColumn("questions"),
+    summary: {
+      type: DataTypes.TEXT,
+      allowNull: true,
     },
     interview_type: {
       type: DataTypes.ENUM("phone", "video", "in_person", "technical", "behavioral"),

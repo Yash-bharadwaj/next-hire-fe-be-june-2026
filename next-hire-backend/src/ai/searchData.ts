@@ -183,8 +183,8 @@ const prepareAll = async () => {
 };
 
 export interface Matches {
-  /** With how alike they are, from 0 to 1, the most alike first. */
-  matches: { id: string; likeness: number }[];
+  /** With how alike they are, from 0 to 1, the most alike first. Without it for those found by their words. */
+  matches: { id: string; likeness?: number }[];
   /** Candidates that can't be found, because their profile says nothing or isn't prepared yet. */
   skippedCount: number;
 }

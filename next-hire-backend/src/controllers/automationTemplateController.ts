@@ -14,6 +14,7 @@ import { mayUse } from "../access/permissions";
 import { layOutEmail } from "../automations/documents/email";
 import { sendDocument } from "../automations/documents/send";
 import { toHtmlDocument, toHtmlEmail } from "../automations/documents/html";
+import { pageOfFile } from "../automations/documents/ownPage";
 import { keepLogo } from "../automations/documents/pictures";
 import { toPlainText } from "../automations/documents/text";
 import { findTeamMember } from "../automations/people";
@@ -28,6 +29,8 @@ import { AuthRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { mayUseAi } from "../middleware/rateLimits";
 import { Automation, AutomationPicture, AutomationTemplate, sequelize } from "../models";
+import { writeTemplate } from "../ai/work/templates";
+import { materialOf } from "../services/documentText";
 import { getHourlyCostOf, saveHourlyCostOf } from "../services/settingsService";
 import { canSendEmail, deliverEmail, inboxOf } from "../utils/email";
 import { searchAny } from "../utils/listQuery";
@@ -235,6 +238,39 @@ export const getSample = asyncHandler(async (req: AuthRequest, res: Response) =>
   const paths = modulesOf(module).flatMap((part) => MODULES[part].fields.map(({ name }) => `${part}.${name}`));
   const examples = Object.fromEntries(paths.map((path) => [path, fill(`{{${path}}}`).slice(0, 300)]));
   res.json({ success: true, data: { record: labelOf(module, context), examples } });
+});
+
+/** A file as it was sent, in base64. */
+const sentFile = (value: unknown): Buffer => {
+  const file = typeof value === "string" ? Buffer.from(value, "base64") : undefined;
+  if (!file?.length) throw createError("Choose a file", 400);
+  return file;
+};
+
+/** An HTML or Word file as the page of a document. Nothing is saved. */
+export const readPageFile = asyncHandler(async (req: AuthRequest, res: Response) => {
+  res.json({ success: true, data: { page: await pageOfFile(sentFile(req.body.data)) } });
+});
+
+const LONGEST_WISH = 2000;
+
+/** Has the AI write a first version, also from an older document. Nothing is saved. */
+export const suggestTemplate = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { kind, module, wish, data } = req.body;
+  if (kind !== "email" && kind !== "document") throw createError("The AI writes emails and documents", 400);
+  if (!isModule(module)) throw createError("Choose what it is about first", 400);
+  const words = typeof wish === "string" ? wish.trim() : "";
+  if (!words) throw createError("Say what you need", 400);
+  if (words.length > LONGEST_WISH) throw createError(`Say it in up to ${LONGEST_WISH} characters`, 400);
+  const details = modulesOf(module).flatMap((part) =>
+    MODULES[part].fields.map(({ name, label }) => ({
+      path: `${part}.${name}`,
+      label: `${MODULES[part].label}: ${label}`,
+    })),
+  );
+  const reference = data ? await materialOf(sentFile(data)) : undefined;
+  const { name, title, parts } = await writeTemplate(req.user!.userId, { kind, wish: words, details, reference });
+  res.json({ success: true, data: { name, title, blocks: parts } });
 });
 
 const isValue = (value: unknown) => value === null || ["string", "number", "boolean"].includes(typeof value);

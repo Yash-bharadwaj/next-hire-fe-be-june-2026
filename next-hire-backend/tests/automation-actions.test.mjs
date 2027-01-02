@@ -192,6 +192,19 @@ test("an action can wait", async () => {
   await automation.off();
 });
 
+test("a task is made at once, and the days to wait are the days until it is due", async () => {
+  const automation = await automate("job.paused", [
+    { kind: "task", to: "me", title: "Remind me", due_in_days: 0, wait: { amount: 1, unit: "days" } },
+  ]);
+  const job = await newJob();
+  await get(recruiter, `/recruiter/jobs/${job.id}`, put({ status: "paused" }));
+  await automation.run("done");
+  const [task] = await tasksNamed("Remind me");
+  const today = new Date(new Date().toISOString().slice(0, 10)).getTime();
+  assert.equal(new Date(task.due_date).getTime(), today + DAY);
+  await automation.off();
+});
+
 const schedule = async (title, distance) => {
   const job = await newJob({ title });
   const submission = { id: await apply(job) };

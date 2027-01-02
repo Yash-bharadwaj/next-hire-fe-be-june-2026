@@ -1,3 +1,4 @@
+import { editLink } from "@/lib/editLink";
 import { AppLoader } from "@/components/ui/spinner";
 import { CutTextTooltip } from "@/components/shared/CutTextTooltip";
 import { useEffect } from "react";
@@ -26,6 +27,12 @@ import { PageBoundary } from "@/components/PageBoundary";
 import { preloadPage, usePreloadPages } from "@/hooks/usePreloadPages";
 import { lazyPage } from "@/lib/lazyPage";
 
+/** Jobs had a page of their own for editing. Its address still works. */
+const EditJob = () => {
+  const { id } = useParams();
+  return <Navigate to={editLink(`/dashboard/jobs/${id}`)} state={useLocation().state} replace />;
+};
+
 const Preview = import.meta.env.DEV ? lazyPage(() => import("./pages/Preview")) : null;
 const Layout = lazyPage(() => import("./components/Layout"));
 const Home = lazyPage(() => import("./pages/Home"));
@@ -48,6 +55,7 @@ const BusinessPartners = lazyPage(() => import("./pages/BusinessPartners"));
 const BusinessPartnerDetail = lazyPage(() => import("./pages/BusinessPartnerDetail"));
 const Reports = lazyPage(() => import("./pages/Reports"));
 const Tickets = lazyPage(() => import("./pages/Tickets"));
+const TicketDetail = lazyPage(() => import("./pages/TicketDetail"));
 const OpenRecord = lazyPage(() => import("./pages/OpenRecord"));
 const AdvancedSearch = lazyPage(() => import("./pages/AdvancedSearch"));
 const SearchJobs = lazyPage(() => import("./pages/SearchJobs"));
@@ -161,7 +169,7 @@ const routes = createRoutesFromElements(
         <Route path="dashboards" element={<Dashboards />} />
         <Route path="jobs" element={<Jobs />} />
         <Route path="jobs/new" element={<AddNewJob />} />
-        <Route path="jobs/:id/edit" element={<AddNewJob />} />
+        <Route path="jobs/:id/edit" element={<EditJob />} />
         <Route path="candidates" element={<Candidates />} />
         <Route path="candidates/:id" element={<CandidateDetail />} />
         <Route path="business-partners" element={<BusinessPartners />} />
@@ -193,6 +201,7 @@ const routes = createRoutesFromElements(
         <Route path="interviews/:id" element={<InterviewDetail />} />
         <Route path="onboarding" element={<Onboarding />} />
         <Route path="tickets" element={<Tickets />} />
+        <Route path="tickets/:id" element={<TicketDetail />} />
         <Route path="open/:module/:id" element={<OpenRecord />} />
         <Route path="connect/google" element={<ConnectGoogle />} />
         <Route path="account" element={<AccountManagement />} />

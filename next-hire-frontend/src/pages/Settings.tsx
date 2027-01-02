@@ -9,6 +9,7 @@ import Companies from "./Companies";
 import CompanyProfile from "./CompanyProfile";
 import UserManagement from "./UserManagement";
 import Permissions from "./Permissions";
+import PlacementTypes from "./PlacementTypes";
 import Roles from "./Roles";
 import ApplicationUsageReport from "./ApplicationUsageReport";
 import Integrations from "./Integrations";
@@ -18,6 +19,7 @@ import MappingBuilder from "./MappingBuilder";
 
 const TABS: Record<string, ComponentType> = {
   company: CompanyProfile,
+  "placement-types": PlacementTypes,
   users: UserManagement,
   permissions: Permissions,
   roles: Roles,

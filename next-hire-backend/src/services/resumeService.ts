@@ -63,8 +63,8 @@ const makePrimary = async (candidate: Candidate, resume: CandidateResume, transa
   await candidate.update({ resume_url: resume.file_url }, { transaction });
 };
 
-/** Stores the file and returns its key. The first résumé becomes the primary one. */
-export const addResume = async (candidate: Candidate, file: Express.Multer.File) => {
+/** Stores the file and returns its key. The first résumé becomes the primary one, and one that takes the place of the old. */
+export const addResume = async (candidate: Candidate, file: Express.Multer.File, { isMain = false } = {}) => {
   await migrateLegacyResume(candidate);
   const { key } = await uploadDocument(file.path, file.filename, file.mimetype);
   await sequelize.transaction(async (transaction) => {
@@ -73,7 +73,7 @@ export const addResume = async (candidate: Candidate, file: Express.Multer.File)
       { candidate_id: candidate.id, file_url: key, file_name: file.originalname, is_primary: false },
       { transaction },
     );
-    if (count === 0) await makePrimary(candidate, resume, transaction);
+    if (count === 0 || isMain) await makePrimary(candidate, resume, transaction);
     // What says to agents and events that there is a resume to read.
     await candidate.update({ resume_added_at: new Date() }, { transaction });
   });

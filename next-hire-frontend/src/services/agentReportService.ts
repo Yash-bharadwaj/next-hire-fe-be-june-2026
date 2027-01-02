@@ -9,6 +9,10 @@ export interface AgentReport {
     description: string | null;
     /** The part of the page that it keeps up to date, such as "whats_new". Others work when they are asked. */
     shown_in: string | null;
+    /** The tab of the page that holds its answers. Empty: the usual one. */
+    section?: string | null;
+    /** Its answer also opens in a popup. */
+    popup?: boolean;
   };
   answers: FilledPlace[];
   web: WebSources | null;

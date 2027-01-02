@@ -41,10 +41,7 @@ export const IDEAS: Idea[] = [
     problem: "Applications pile up unread",
     name: "Screen every applicant",
     event_type: "submission.created",
-    actions: [
-      { kind: "agent", agent_id: "", keep: [] },
-      { kind: "notice", to: "me", title: `Screened: ${FOR_JOB}` },
-    ],
+    actions: [{ kind: "agent", agent_id: "", keep: [] }],
   },
   {
     key: "quiet-job",

@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { useDebounced } from "@/hooks/useDebounced";
 import { getErrorMessage } from "@/lib/errors";
-import { templateGap } from "@/lib/templates";
+import { findOpenPlaces, templateGap } from "@/lib/templates";
 import type { Catalogue } from "@/services/automationService";
 import { templateService, type TemplateInput } from "@/services/templateService";
 import { FilledPlaces } from "./FilledPlaces";
@@ -30,6 +30,7 @@ export const TemplatePreview = ({ template, catalogue }: { template: TemplateInp
     staleTime: 0,
     gcTime: 60_000,
   });
+  const openPlaces = findOpenPlaces(settled);
   const missing = data?.places.filter(({ value }) => value === null).length ?? 0;
 
   return (
@@ -44,6 +45,13 @@ export const TemplatePreview = ({ template, catalogue }: { template: TemplateInp
           <p className="text-sm text-muted-foreground">{gap}. Then the preview follows what you write.</p>
         ) : (
           error && <Banner tone="warning" title={getErrorMessage(error, "Couldn't create the preview")} />
+        )}
+        {openPlaces.length > 0 && (
+          <Banner tone="warning" title="Still to fill in">
+            <p className="[overflow-wrap:anywhere]">
+              {openPlaces.join(", ")} would be sent like this. Write what belongs there, or insert a detail.
+            </p>
+          </Banner>
         )}
         {data ? (
           <>

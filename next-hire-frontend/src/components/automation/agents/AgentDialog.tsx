@@ -33,7 +33,7 @@ import { agentFormGap, readParameters, USUAL_MINUTES } from "@/lib/agents";
 import { instructionsGap } from "@/lib/templates";
 import type { Catalogue } from "@/services/automationService";
 import { templateService, type TemplateContent, type TemplateInput } from "@/services/templateService";
-import { AgentReach, hasReach } from "../AgentReach";
+import { AgentReach, NO_REACH, hasReach } from "../AgentReach";
 import { DetailText } from "../DetailText";
 import { areaOf, savedAgent, type Agent } from "./agentLook";
 import { StartFields } from "./StartFields";
@@ -130,7 +130,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
   };
 
   const nameField = (
-    <Field label="Agent Name">
+    <Field label="Agent Name" required>
       <Input
         value={name}
         onChange={({ target }) => setName(target.value)}
@@ -140,7 +140,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
     </Field>
   );
   const contextField = (
-    <Field label={agent ? "Context" : "Context/Module"}>
+    <Field label={agent ? "Context" : "Context/Module"} required>
       <OptionSelect
         value={area}
         onChange={(next) => {
@@ -148,7 +148,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
           // Another record brings other permissions along.
           change({
             area: next,
-            ...(record !== module && { permission: undefined, search_web: undefined, shown_in: undefined }),
+            ...(record !== module && { permission: undefined, ...NO_REACH }),
           });
           setModule(record);
           if (record !== module) setTrigger(suggestedTrigger(catalogue, { module: record }));
@@ -180,7 +180,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
             {agent ? (
               contextField
             ) : (
-              <Field label="Agent Type">
+              <Field label="Agent Type" required>
                 <OptionSelect
                   value={content.type ?? ""}
                   onChange={(type) => change({ type })}
@@ -191,7 +191,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
             )}
           </div>
           {!agent && contextField}
-          <Field label="Description">
+          <Field label="Description" required={!agent}>
             <Textarea
               value={content.description ?? ""}
               onChange={({ target }) => change({ description: target.value })}
@@ -207,7 +207,7 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
             trigger={trigger}
             onChange={setTrigger}
           />
-          <Field label={agent ? "Permission" : "Required Permission"}>
+          <Field label={agent ? "Permission" : "Required Permission"} required={!agent}>
             <OptionSelect
               value={content.permission ?? ""}
               onChange={(permission) => change({ permission })}
@@ -285,8 +285,9 @@ export const AgentDialog = ({ agent, catalogue, onSaved, onClose }: AgentDialogP
               />
             </Field>
           )}
-          {problem && <Banner tone="error" title={problem} />}
-          <DialogFooter className="gap-2">
+          <DialogFooter className="flex-wrap gap-2">
+            {/* Down here, where it is seen without scrolling. */}
+            {problem && <Banner tone="error" title={problem} className="basis-full" />}
             {saved && (
               <div className="flex flex-wrap items-center gap-1 sm:mr-auto">
                 <Button type="button" variant="outline" onClick={() => navigate(templateUrls.edit("agent", saved.id))}>

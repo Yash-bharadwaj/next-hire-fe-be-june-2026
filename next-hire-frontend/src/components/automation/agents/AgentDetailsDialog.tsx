@@ -62,7 +62,7 @@ export const AgentDetailsDialog = ({ agent, catalogue, moduleName, onClose }: Ag
           <Section title="When It Runs">
             <p className="text-muted-foreground">
               {saved?.is_active ? `${runsWhen(catalogue, saved)}. ` : "It is off. "}
-              {whereToFind(agent)}
+              {whereToFind(catalogue, agent)}
             </p>
           </Section>
           <div className="grid gap-6 sm:grid-cols-2">

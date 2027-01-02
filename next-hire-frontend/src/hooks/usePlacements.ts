@@ -1,11 +1,6 @@
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import {
-  placementService,
-  CreatePlacementRequest,
-  UpdatePlacementRequest,
-  OnboardingStatus,
-} from "@/services/placementService";
+import { placementService, CreatePlacementRequest, UpdatePlacementRequest } from "@/services/placementService";
 import { useAuth } from "@/contexts/AuthContext";
 
 export const usePlacementDetail = (placementId: string | undefined) => {
@@ -18,6 +13,18 @@ export const usePlacementDetail = (placementId: string | undefined) => {
   });
   return { placement, ...query };
 };
+
+export const PLACEMENT_TYPES_KEY = ["company", "placement-types"];
+
+/** The kinds of employment of the company. */
+export const usePlacementTypes = (enabled = true) =>
+  useApiQuery({
+    key: PLACEMENT_TYPES_KEY,
+    load: () => placementService.getPlacementTypes(),
+    enabled,
+    failureMessage: "Couldn't load placement types",
+    missingShownByPage: true,
+  });
 
 export const usePlacementManagement = () => {
   const { busy, run, runAndConfirm } = useAction();
@@ -40,13 +47,7 @@ export const usePlacementManagement = () => {
       failure: "Couldn't delete placement",
     });
 
-  const updateOnboardingStatus = (placementId: string, status: OnboardingStatus) =>
-    run(async () => (await placementService.updateOnboardingStatus(placementId, status)).data.placement, {
-      success: "Onboarding status updated",
-      failure: "Couldn't update onboarding status",
-    });
-
-  return { loading: busy, createPlacement, updatePlacement, deletePlacement, updateOnboardingStatus };
+  return { loading: busy, createPlacement, updatePlacement, deletePlacement };
 };
 
 export const usePlacementStats = () => {

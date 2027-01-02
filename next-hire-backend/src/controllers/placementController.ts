@@ -17,6 +17,7 @@ import { AuthenticatedRequest } from "../middleware/auth";
 import { asyncHandler, createError } from "../middleware/errorHandler";
 import { prepareNotesAndAttachmentsForResponse } from "../utils/notesAndAttachments";
 import { editableFields } from "../access/fields";
+import { readCompensation, readOnboardingDocuments, readPayPeriod } from "../services/placementTypes";
 import { type Viewer } from "../access/viewer";
 import { createNoteHandlers } from "../utils/noteHandlers";
 import { monthGroupExpr } from "../utils/dateGrouping";
@@ -339,7 +340,7 @@ export const createPlacement = asyncHandler(async (req: AuthenticatedRequest, re
     throw createError("Submission not found or invalid", 404);
   }
 
-  const details = editableFields("placement", req.body) as Parameters<typeof recordPlacement>[1];
+  const details = readPlacement(req.body) as Parameters<typeof recordPlacement>[1];
   const placement = await recordPlacement(submission.id, details, req.user!.userId);
 
   // Fetch the created placement with associations
@@ -370,6 +371,16 @@ export const createPlacement = asyncHandler(async (req: AuthenticatedRequest, re
   });
 });
 
+/** What an edit may change, with the lists checked. */
+const readPlacement = (body: Record<string, unknown>) => {
+  const values: Record<string, unknown> = editableFields("placement", body);
+  if ("compensation" in values) values.compensation = readCompensation(values.compensation);
+  if ("onboarding_documents" in values)
+    values.onboarding_documents = readOnboardingDocuments(values.onboarding_documents);
+  if ("pay_period" in values) values.pay_period = readPayPeriod(values.pay_period);
+  return values;
+};
+
 // Update placement
 export const updatePlacement = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
@@ -380,7 +391,7 @@ export const updatePlacement = asyncHandler(async (req: AuthenticatedRequest, re
     throw createError("Placement not found", 404);
   }
 
-  const updateData: Record<string, unknown> = editableFields("placement", req.body);
+  const updateData = readPlacement(req.body);
 
   for (const field of ["start_date", "end_date", "termination_date", "onboarding_completed_at", "renewal_date"]) {
     if (updateData[field]) updateData[field] = new Date(String(updateData[field]));

@@ -13,14 +13,18 @@ import {
 import { MonthlyTrendChart } from "@/components/charts";
 import { Fact, FactGrid } from "@/components/shared/Facts";
 import { IconCard } from "@/components/shared/IconCard";
+import { EditableFields } from "@/components/shared/RecordEdit";
 import { SimpleTable } from "@/components/shared/SimpleTable";
 import { EmptyState } from "@/components/shared/States";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Timeline, type TimelineEvent } from "@/components/shared/Timeline";
 import { useAccess } from "@/hooks/useAccess";
-import { formatDate, formatDateTime, formatPersonName } from "@/lib/format";
+import type { RecordEdit } from "@/hooks/useRecordEdit";
+import { COMPANY_NAMES, RELATIONSHIP_NAMES } from "@/lib/partnerFields";
+import { formatCurrency, formatDate, formatDateTime, formatPersonName } from "@/lib/format";
 import { getStatusLabel } from "@/lib/status";
 import {
+  type BusinessPartnerDetailStats,
   type BusinessPartnerRevenueTrend,
   businessPartnerService,
   type BusinessPartner,
@@ -37,11 +41,12 @@ const ACTIVITY: Record<BusinessPartnerActivityItem["type"], Pick<TimelineEvent, 
 
 interface PartnerOverviewTabProps {
   partner: BusinessPartner;
+  edit: RecordEdit;
   activity: BusinessPartnerActivityItem[];
   loading: boolean;
 }
 
-export const PartnerOverviewTab = ({ partner, activity, loading }: PartnerOverviewTabProps) => {
+export const PartnerOverviewTab = ({ partner, edit, activity, loading }: PartnerOverviewTabProps) => {
   const address = [
     partner.address1,
     partner.address2,
@@ -52,53 +57,66 @@ export const PartnerOverviewTab = ({ partner, activity, loading }: PartnerOvervi
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <IconCard icon={Building2} title="Company Information">
-          <FactGrid columns={2}>
-            <Fact label="Website">
-              {partner.website ? (
-                <a
-                  href={partner.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-blue-600 hover:underline"
-                >
-                  {partner.domain || partner.website}
-                  <ExternalLink className="size-4 shrink-0" />
-                </a>
-              ) : (
-                partner.domain
-              )}
-            </Fact>
-            <Fact label="Address">{address.length > 0 && address.map((line) => <p key={line}>{line}</p>)}</Fact>
-            <Fact label="Industry">{partner.industry}</Fact>
-            <Fact label="Company Size" className="capitalize">
-              {partner.company_size}
-            </Fact>
-            <Fact label="Tax ID">{partner.tax_id}</Fact>
-            <Fact label="Source">{businessPartnerService.getSourceLabel(partner.source)}</Fact>
-          </FactGrid>
+          <EditableFields edit={edit} names={COMPANY_NAMES}>
+            <FactGrid columns={2}>
+              <Fact label="Website">
+                {partner.website ? (
+                  <a
+                    href={partner.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 text-blue-600 hover:underline"
+                  >
+                    {partner.domain || partner.website}
+                    <ExternalLink className="size-4 shrink-0" />
+                  </a>
+                ) : (
+                  partner.domain
+                )}
+              </Fact>
+              <Fact label="Address">{address.length > 0 && address.map((line) => <p key={line}>{line}</p>)}</Fact>
+              <Fact label="Industry">{partner.industry}</Fact>
+              <Fact label="Company Size" className="capitalize">
+                {partner.company_size}
+              </Fact>
+              <Fact label="Tax ID">{partner.tax_id}</Fact>
+              <Fact label="Source">{businessPartnerService.getSourceLabel(partner.source)}</Fact>
+              <Fact label="Annual Revenue">
+                {partner.annual_revenue != null && formatCurrency(Number(partner.annual_revenue))}
+              </Fact>
+            </FactGrid>
+          </EditableFields>
         </IconCard>
         <IconCard icon={User} title="Contact & Follow-up">
-          <FactGrid columns={2}>
-            <Fact label="Email">
-              {partner.primary_email && (
-                <a href={`mailto:${partner.primary_email}`} className="text-blue-600 hover:underline">
-                  {partner.primary_email}
-                </a>
-              )}
-            </Fact>
-            <Fact label="Phone">
-              {partner.primary_phone && (
-                <a href={`tel:${partner.primary_phone}`} className="text-blue-600 hover:underline">
-                  {partner.primary_phone}
-                </a>
-              )}
-            </Fact>
-            <Fact label="Account Manager">{formatPersonName(partner.assignee)}</Fact>
-            <Fact label="Created">{formatDate(partner.created_at)}</Fact>
-            <Fact label="Last Activity">
-              {partner.last_activity_at ? formatDate(partner.last_activity_at) : "No activity yet"}
-            </Fact>
-          </FactGrid>
+          <EditableFields edit={edit} names={RELATIONSHIP_NAMES}>
+            <FactGrid columns={2}>
+              <Fact label="Email">
+                {partner.primary_email && (
+                  <a href={`mailto:${partner.primary_email}`} className="text-blue-600 hover:underline">
+                    {partner.primary_email}
+                  </a>
+                )}
+              </Fact>
+              <Fact label="Phone">
+                {partner.primary_phone && (
+                  <a href={`tel:${partner.primary_phone}`} className="text-blue-600 hover:underline">
+                    {partner.primary_phone}
+                  </a>
+                )}
+              </Fact>
+              <Fact label="Account Manager">{formatPersonName(partner.assignee)}</Fact>
+              <Fact label="Created">{formatDate(partner.created_at)}</Fact>
+              <Fact label="Last Activity">
+                {partner.last_activity_at ? formatDate(partner.last_activity_at) : "No activity yet"}
+              </Fact>
+              <Fact label="Priority">{getStatusLabel("priority", partner.priority)}</Fact>
+            </FactGrid>
+            {partner.notes && (
+              <Fact label="Notes">
+                <span className="whitespace-pre-wrap">{partner.notes}</span>
+              </Fact>
+            )}
+          </EditableFields>
         </IconCard>
       </div>
       <IconCard icon={Activity} title="Recent Activity" loading={loading}>
@@ -137,11 +155,15 @@ export const PartnerActivityTab = ({ activity, loading }: Pick<PartnerOverviewTa
 
 interface PartnerSnapshotTabProps {
   revenue: BusinessPartnerRevenueTrend | null;
+  figures: BusinessPartnerDetailStats | null;
   loading: boolean;
 }
 
-/** What the placements of the last six months brought in. */
-export const PartnerSnapshotTab = ({ revenue, loading }: PartnerSnapshotTabProps) => {
+/** The order in which a job goes through them. */
+const JOB_STATUSES = ["draft", "active", "paused", "closed"];
+
+/** The jobs of the client by status, and what its placements brought in. */
+export const PartnerSnapshotTab = ({ revenue, figures, loading }: PartnerSnapshotTabProps) => {
   const { seesPay } = useAccess();
   const { trend = [], currency = null } = revenue ?? {};
   const inCurrency = {
@@ -156,8 +178,41 @@ export const PartnerSnapshotTab = ({ revenue, loading }: PartnerSnapshotTabProps
     ...(seesPay ? [inCurrency] : []),
     { icon: Users, title: "Placement Metrics", kind: "bar", dataKey: "placements", label: "Placements", color: "150" },
   ] as const;
+  const jobs = figures?.jobsByStatus ?? {};
+  const amounts = Object.entries(figures?.revenue ?? {});
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <IconCard
+        icon={Briefcase}
+        title="Jobs by Status"
+        description={`${figures?.totalJobs ?? 0} in total`}
+        loading={!figures}
+      >
+        <FactGrid>
+          {JOB_STATUSES.map((status) => (
+            <Fact key={status} label={getStatusLabel("job", status)}>
+              {String(jobs[status] ?? 0)}
+            </Fact>
+          ))}
+        </FactGrid>
+      </IconCard>
+      {seesPay && (
+        <IconCard
+          icon={BarChart3}
+          title="Calculated Revenue"
+          description="The commission of all placements that are active or completed"
+          loading={!figures}
+        >
+          <FactGrid>
+            {(amounts.length ? amounts : [[figures?.revenueCurrency ?? "USD", 0] as const]).map(([code, amount]) => (
+              <Fact key={code} label={`Revenue (${code})`}>
+                {formatCurrency(amount, code)}
+              </Fact>
+            ))}
+            <Fact label="Placements">{String(figures?.totalPlacements ?? 0)}</Fact>
+          </FactGrid>
+        </IconCard>
+      )}
       {charts.map(({ icon, title, kind, dataKey, label, color }) => (
         <IconCard
           key={dataKey}

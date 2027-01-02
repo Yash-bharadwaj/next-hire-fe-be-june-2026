@@ -21,9 +21,20 @@ export const newBlock = (type: Block["type"]): Block => {
       return { type, rows: [{ label: "", text: "" }] };
     case "list":
       return { type, list: "" };
+    case "table":
+      return { type, columns: ["", ""], rows: [["", ""]] };
     case "line":
       return { type };
   }
+};
+
+/** A table with more or fewer columns. What is in the others stays. */
+export const withColumns = (
+  { columns, rows }: Extract<Block, { type: "table" }>,
+  count: number,
+): Block & { type: "table" } => {
+  const resize = (cells: string[]) => Array.from({ length: count }, (_, index) => cells[index] ?? "");
+  return { type: "table", columns: resize(columns), rows: rows.map(resize) };
 };
 
 /** One more thing for an agent to say. Its key comes with its name, when it is saved. */
@@ -90,6 +101,12 @@ const blockGap = (block: Block): string | undefined => {
       return block.rows.every(({ label, text }) => label.trim() && text.trim())
         ? undefined
         : "Finish each row of the details, or remove it";
+    case "table":
+      if (!block.rows.length) return "Add a row, or remove the table";
+      if (block.columns.some((column) => !column.trim())) return "Give each column of the table a name";
+      return block.rows.every((row) => row.some((cell) => cell.trim()))
+        ? undefined
+        : "Fill in each row of the table, or remove it";
     case "line":
       return undefined;
   }
@@ -100,8 +117,10 @@ const textsOf = ({ title, content }: TemplateInput): string[] => [
   title,
   content.header ?? "",
   content.footer ?? "",
+  content.page ?? "",
   ...(content.blocks ?? []).flatMap((block) => {
     if (block.type === "details") return block.rows.map(({ text }) => text);
+    if (block.type === "table") return block.rows.flat();
     return "text" in block ? [block.text] : [];
   }),
 ];
@@ -128,6 +147,27 @@ const agentGap = ({ instructions, answers = [] }: TemplateContent): string | und
   return table && `Give the table "${table.label}" its columns`;
 };
 
+/** In a page the single braces of its looks are no mistake, so only whole details count. */
+const pageGap = (page: string, fields: ReturnType<typeof recordFields>) => {
+  const places = (page.match(/\{\{[^{}]*\}\}/g) ?? []).join(" ");
+  return unknownDetail(places, fields, "This");
+};
+
+const GAP = /\[[^[\]\n<>]{2,80}\]/g;
+
+/** What still has to be written by hand, such as "[Reporting manager]". It would go out like that. */
+export const findOpenPlaces = (template: TemplateInput): string[] => [
+  ...new Set(
+    textsOf(template).flatMap(
+      (text) =>
+        text
+          .replace(/<[^>]*>/g, " ")
+          .replace(/\{\{[^{}]*\}\}/g, " ")
+          .match(GAP) ?? [],
+    ),
+  ),
+];
+
 /** What keeps a template from being shown or saved, or undefined when it is complete. */
 export const templateGap = (catalogue: Catalogue, template: TemplateInput): string | undefined => {
   const { kind, module, title, content } = template;
@@ -135,6 +175,7 @@ export const templateGap = (catalogue: Catalogue, template: TemplateInput): stri
   if (!module) return "Choose what it is about";
   if (kind === "agent") return agentGap(content) ?? instructionsGap(catalogue, module, content.instructions);
   if (!title.trim()) return kind === "email" ? "Write the subject" : "Give the document a title";
+  if (content.page) return pageGap(content.page, recordFields(catalogue, module));
   if (!content.blocks?.length) return "Add a part";
   const open = content.blocks.map(blockGap).find(Boolean);
   if (open) return open;

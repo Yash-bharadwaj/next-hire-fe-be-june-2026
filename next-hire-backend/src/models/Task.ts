@@ -21,6 +21,7 @@ export interface TaskAttributes {
   job_id?: string; // Optional link to job
   submission_id?: string; // Optional link to submission
   business_partner_id?: string; // Optional link to a business partner (client)
+  interview_id?: string; // Made with this interview, and due when it takes place
   completed_at?: Date | null;
   created_at?: Date;
   updated_at?: Date;
@@ -44,6 +45,7 @@ export class Task extends Model<TaskAttributes, TaskCreationAttributes> implemen
   public job_id?: string;
   public submission_id?: string;
   public business_partner_id?: string;
+  public interview_id?: string;
   public completed_at?: Date | null;
 
   // Timestamps
@@ -139,6 +141,15 @@ Task.init(
         key: "id",
       },
       onDelete: "SET NULL",
+    },
+    interview_id: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: {
+        model: "interviews",
+        key: "id",
+      },
+      onDelete: "CASCADE",
     },
     completed_at: {
       type: DataTypes.DATE,

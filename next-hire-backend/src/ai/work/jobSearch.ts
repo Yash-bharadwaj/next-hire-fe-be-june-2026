@@ -1,4 +1,5 @@
 import { askAi } from "../gateway";
+import { explainAi } from "../problems";
 import { AiError, type ObjectShape } from "../types";
 import { number, oneOf, text, texts, yes } from "./answers";
 import { JOB_TYPES, type JobType } from "./jobs";
@@ -10,6 +11,8 @@ export interface ParsedJobSearch {
   remote_work_allowed?: boolean;
   experience_min?: number;
   salary_min?: number;
+  /** Why the AI could not read the search, when it couldn't. */
+  ai_problem?: string;
 }
 
 const SHAPE: ObjectShape = {
@@ -73,7 +76,7 @@ export const parseJobSearch = async (userId: string, query: string): Promise<Par
   try {
     return await understandJobSearch(userId, query);
   } catch (error) {
-    if (error instanceof AiError) return plainWords(query);
+    if (error instanceof AiError) return { ...plainWords(query), ai_problem: explainAi(error).title };
     throw error;
   }
 };

@@ -1,5 +1,4 @@
 import { isAllowed } from "@/lib/access";
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, Calendar, CheckCircle, Clock, Pencil, Eye, Trash2, User, XCircle } from "lucide-react";
 import { RowActionsTrigger } from "@/components/ActionsMenuTrigger";
@@ -15,11 +14,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { editLink } from "@/lib/editLink";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useInterviewManagement } from "@/hooks/useInterviews";
 import { formatDateTime, formatDuration } from "@/lib/format";
 import type { Interview } from "@/services/interviewService";
-import { EditInterviewDialog } from "./InterviewDialogs";
 import {
   canCancel,
   isAhead,
@@ -169,7 +168,7 @@ interface InterviewsByJobProps {
 
 /** Interviews grouped by the job they are for. */
 export const InterviewsByJob = ({ interviews, statusCountsByJob = {}, onChanged }: InterviewsByJobProps) => {
-  const [editing, setEditing] = useState<Interview | null>(null);
+  const navigate = useNavigate();
   const groups = groupBy(interviews, ({ submission }) => submission?.job?.id ?? "");
   return (
     <div className="space-y-4">
@@ -188,23 +187,13 @@ export const InterviewsByJob = ({ interviews, statusCountsByJob = {}, onChanged 
               <InterviewCard
                 key={interview.id}
                 interview={interview}
-                onEdit={() => setEditing(interview)}
+                onEdit={() => navigate(editLink(`/dashboard/interviews/${interview.id}`))}
                 onChanged={onChanged}
               />
             ))}
           </div>
         </JobGroup>
       ))}
-      {editing && (
-        <EditInterviewDialog
-          interview={editing}
-          onClose={() => setEditing(null)}
-          onDone={() => {
-            setEditing(null);
-            onChanged();
-          }}
-        />
-      )}
     </div>
   );
 };

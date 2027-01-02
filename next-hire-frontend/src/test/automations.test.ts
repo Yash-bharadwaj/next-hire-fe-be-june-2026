@@ -29,7 +29,16 @@ import { numbersOf } from "@/components/automation/agents/agentLook";
 import { formatExactCurrency } from "@/lib/format";
 import { runsWhen, startHint } from "@/components/automation/agents/agentLook";
 import { agentFormGap, readParameters } from "@/lib/agents";
-import { emptyTemplate, listOptions, templateGap, withKeys } from "@/lib/templates";
+import { replaceWords } from "@/lib/ownPage";
+import {
+  emptyTemplate,
+  findOpenPlaces,
+  listOptions,
+  newBlock,
+  templateGap,
+  withColumns,
+  withKeys,
+} from "@/lib/templates";
 import type {
   Action,
   AgentAction,
@@ -530,5 +539,51 @@ describe("when an agent runs", () => {
       "It starts when you open What's New of a business partner and the last news is a day old.",
     );
     expect(startHint(catalogue, "task", null)).toBe("Nothing starts it, unless one of your events uses it.");
+  });
+});
+
+describe("a table and a page of one's own", () => {
+  const document = (content: object) => ({
+    kind: "document" as const,
+    module: "job",
+    name: "Offer",
+    title: "Offer",
+    content,
+  });
+
+  it("says what is missing in a table, and keeps the cells when a column is added or taken off", () => {
+    const empty = newBlock("table") as Extract<ReturnType<typeof newBlock>, { type: "table" }>;
+    expect(templateGap(catalogue, document({ blocks: [empty] }))).toBe("Give each column of the table a name");
+    const table = { ...empty, columns: ["Part", "Amount"], rows: [["Basic", "40%"]] };
+    expect(templateGap(catalogue, document({ blocks: [table] }))).toBeUndefined();
+    expect(templateGap(catalogue, document({ blocks: [{ ...table, rows: [] }] }))).toContain("Add a row");
+    expect(withColumns(table, 3)).toEqual({
+      type: "table",
+      columns: ["Part", "Amount", ""],
+      rows: [["Basic", "40%", ""]],
+    });
+    expect(withColumns(table, 1).rows).toEqual([["Basic"]]);
+  });
+
+  it("checks the details in a page, and needs no parts beside it", () => {
+    expect(templateGap(catalogue, document({ page: "<p>{{job.priority}}</p>" }))).toBeUndefined();
+    expect(templateGap(catalogue, document({ page: "<p>{{job.nothing}}</p>" }))).toContain("job.nothing");
+  });
+
+  it("finds what still has to be written by hand, and not what looks like it", () => {
+    const text = "Dear {{job.priority}}, regards [Recruiter Name] and [Recruiter Name]. See [1].";
+    expect(findOpenPlaces(document({ blocks: [{ type: "text", text }] }))).toEqual(["[Recruiter Name]"]);
+    expect(findOpenPlaces(document({ page: '<p title="[no]">On [Start Date]</p>' }))).toEqual(["[Start Date]"]);
+    expect(findOpenPlaces(document({ blocks: [{ type: "text", text: "Kind regards" }] }))).toEqual([]);
+  });
+
+  it("puts a detail in the place of words, and only where people read them", () => {
+    const page = '<p class="Asha">Dear Asha, Asha &amp; Co</p><p>{{Asha}}</p>';
+    expect(replaceWords(page, "Asha", "{{candidate.first_name}}")).toEqual({
+      page: '<p class="Asha">Dear {{candidate.first_name}}, {{candidate.first_name}} &amp; Co</p><p>{{Asha}}</p>',
+      count: 2,
+    });
+    expect(replaceWords(page, "& Co", "x").count).toBe(1);
+    expect(replaceWords(page, " ", "x").count).toBe(0);
   });
 });

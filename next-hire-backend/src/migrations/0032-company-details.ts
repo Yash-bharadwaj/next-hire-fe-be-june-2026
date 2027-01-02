@@ -25,6 +25,8 @@ export const companyDetails: Migration = {
       await addColumnIfMissing("companies", name, { type: DataTypes.STRING(length), allowNull: true });
     }
     await addColumnIfMissing("recruiters", "company_details", { type: DataTypes.JSON, allowNull: true });
+    // Of 0040, and here already because what follows reads every column of a company.
+    await addColumnIfMissing("companies", "placement_types", { type: DataTypes.TEXT, allowNull: true });
     // Not a moment earlier: this reads companies and recruiters with all their columns.
     await settleCompanies();
   },

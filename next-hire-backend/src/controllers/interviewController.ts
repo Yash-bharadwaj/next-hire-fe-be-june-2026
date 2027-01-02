@@ -17,6 +17,7 @@ import { interviewScope } from "../utils/jobPermissions";
 import { sequelize } from "../config/database";
 import { changeInterview, saveScheduledInterview } from "../services/hiring/interviews";
 import { emailInterview, findInterview, invitationOf, isStillPlanned } from "../services/interviewEmails";
+import { inviteGuestLater, readGuest } from "../services/guestInterviewer";
 import { inviteTeamLater } from "../services/teamInvitations";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
@@ -24,7 +25,9 @@ import { runInBackground } from "../utils/background";
 import { zoneOf } from "../utils/timeZone";
 import { findTeamMember } from "../automations/people";
 import { aboutCandidate, aboutJob } from "../ai/work/profiles";
+import { suggestQuestions, summarizeInterview } from "../ai/work/interviews";
 import { scoreFit } from "../ai/work/scoring";
+import type { InterviewQuestion } from "../models/Interview";
 import {
   normalizeNotesHistory,
   normalizeAttachments,
@@ -390,6 +393,7 @@ export const createInterview = asyncHandler(async (req: AuthRequest, res: Respon
       location,
       meeting_link,
       notes,
+      ...readGuest(req.body),
     },
     { userId: userId!, timeZone: zoneOf(req) },
     { replace: req.body.replace === true },
@@ -468,6 +472,19 @@ export const getInterviewCalendar = asyncHandler(async (req: AuthRequest, res: R
     .send(file.content);
 });
 
+/** What to ask, as the page sends it. Lines that were left empty are dropped. */
+const readQuestions = (given: unknown): InterviewQuestion[] =>
+  ((given ?? []) as Record<string, unknown>[]).flatMap(({ question, answer, rating }) => {
+    const text = typeof question === "string" ? question.trim() : "";
+    if (!text) return [];
+    const stars = Number(rating);
+    return {
+      question: text,
+      answer: typeof answer === "string" && answer.trim() ? answer.trim() : null,
+      rating: stars >= 1 && stars <= 5 ? Math.round(stars) : null,
+    };
+  });
+
 // Update interview
 export const updateInterview = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
@@ -532,6 +549,9 @@ export const updateInterview = asyncHandler(async (req: AuthRequest, res: Respon
     status: status || interview.status,
     feedback: feedback !== undefined ? feedback : interview.feedback,
     rating: rating !== undefined ? rating : interview.rating,
+    ...readGuest(req.body),
+    ...(req.body.questions !== undefined && { questions: readQuestions(req.body.questions) }),
+    ...(req.body.summary !== undefined && { summary: req.body.summary }),
   };
   await changeInterview(interview, values, { userId: req.user!.userId, timeZone: zoneOf(req) });
 
@@ -591,9 +611,7 @@ export const addInterviewAttachment = interviewNoteHandlers.addAttachment;
 // "Assign to AI Agent" - have the AI (re-)evaluate this candidate against the
 // job and persist the result as the submission's real ai_score, the same way
 // as in a search, so this is never a fabricated number.
-export const assignInterviewAiAgent = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-
+const findWithProfile = async (id: string) => {
   const interview = await Interview.findByPk(id, {
     include: [
       {
@@ -624,16 +642,58 @@ export const assignInterviewAiAgent = asyncHandler(async (req: AuthRequest, res:
   if (!job || !candidate) {
     throw createError("Job or candidate information is missing for this interview", 400);
   }
+  return { interview, job, candidate };
+};
+
+export const assignInterviewAiAgent = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { interview, job, candidate } = await findWithProfile(req.params.id);
 
   const result = await scoreFit(req.user!.userId, aboutJob(job), aboutCandidate(candidate.toJSON()));
 
-  await interview.submission!.update({ ai_score: result.score });
+  await interview.submission!.update({ ai_score: result.score, ai_reasoning: result.reasoning });
 
   res.json({
     success: true,
     message: `AI agent scored this candidate at ${result.score}%`,
     data: { ai_score: result.score, reasoning: result.reasoning },
   });
+});
+
+/** Suggests what to ask. The page adds it to the list, and nothing is kept until someone saves that. */
+export const suggestInterviewQuestions = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { interview, job, candidate } = await findWithProfile(req.params.id);
+  const questions = await suggestQuestions(req.user!.userId, {
+    job: aboutJob(job),
+    candidate: aboutCandidate(candidate.toJSON()),
+    kind: interview.interview_type.replace("_", " "),
+    asked: (interview.questions ?? []).map(({ question }) => question),
+  });
+  res.json({ success: true, data: { questions } });
+});
+
+/** Writes a summary from the answers, the feedback and the notes. Also only a suggestion. */
+export const suggestInterviewSummary = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { interview, job } = await findWithProfile(req.params.id);
+  // A private note is for whoever wrote it.
+  const notes = (await normalizeNotesHistory(interview.notes_history)).filter(
+    (note) => !note.isPrivate || note.by === req.user!.userId,
+  );
+  const answered = (interview.questions ?? []).filter(({ answer, rating }) => answer || rating);
+  const said = [
+    ...answered.map(({ question, answer, rating }) =>
+      [`Question: ${question}`, answer && `Answer: ${answer}`, rating && `Rated ${rating} of 5`]
+        .filter(Boolean)
+        .join("\n"),
+    ),
+    interview.feedback && `Feedback: ${interview.feedback}`,
+    interview.rating && `Rated ${interview.rating} of 5`,
+    ...notes.map(({ title, content }) => `Note: ${[title, content].filter(Boolean).join(": ")}`),
+  ].filter(Boolean);
+  if (said.length === 0) {
+    throw createError("There is nothing to sum up yet. Save answers, feedback or a note first.", 400);
+  }
+  const summary = await summarizeInterview(req.user!.userId, [`Job: ${job.title}`, ...said].join("\n\n"));
+  res.json({ success: true, data: { summary } });
 });
 
 // Delete interview (recruiters only)
@@ -666,6 +726,7 @@ export const deleteInterview = asyncHandler(async (req: AuthRequest, res: Respon
     const sender = await findTeamMember(req.user!.userId);
     runInBackground("interview email", () => emailInterview(planned, "cancelled", zoneOf(req), sender));
     inviteTeamLater({ before: planned }, zoneOf(req), req.user!.userId);
+    inviteGuestLater({ before: planned }, zoneOf(req), req.user!.userId);
   }
 
   res.json({

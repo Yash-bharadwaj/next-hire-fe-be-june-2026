@@ -64,6 +64,20 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     longest: 4096,
     typical: { input: 1200, output: 350, unit: "emails" },
   },
+  interviews: {
+    label: "Prepare Interviews",
+    description: "Suggests questions for an interview, and sums up how it went",
+    kind: "text",
+    longest: 4096,
+    typical: { input: 1500, output: 450, unit: "interviews" },
+  },
+  templates: {
+    label: "Write Templates",
+    description: "Writes the first version of an email or a document in the Communication Manager",
+    kind: "text",
+    longest: 8192,
+    typical: { input: 900, output: 1200, unit: "templates" },
+  },
   agents: {
     label: "AI Agents",
     description: "Answers for the agents that work in events",

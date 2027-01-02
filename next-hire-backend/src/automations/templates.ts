@@ -3,7 +3,8 @@ import { putAt } from "../utils/putAt";
 import { buildContext } from "./context";
 import { findList, MODULES, plainFields, type ModuleKey } from "./catalogue";
 import { applyRules } from "./mappings/changes";
-import { createFiller, nameOf, type Filler } from "./texts";
+import { escape } from "./documents/html";
+import { createFiller, fillPlaces, nameOf, type Filler } from "./texts";
 import type {
   AutomationContext,
   FilledBlock,
@@ -79,6 +80,8 @@ export const fillTemplate = async (
         return { type: "details", rows: block.rows.map(({ label, text }) => ({ label, text: fill(text) })) };
       case "code":
         return { ...block, text: fill(block.text) };
+      case "table":
+        return { type: "table", columns: block.columns, rows: block.rows.map((row) => row.map(fill)) };
       case "line":
         return block;
       case "list": {
@@ -98,6 +101,10 @@ export const fillTemplate = async (
     ...(content.footer && { footer: fill(content.footer) }),
     ...(content.paper && { paper: content.paper }),
     ...(content.logo && { logo: content.logo }),
+    // What fills it is text, never a part of the page.
+    ...(content.page && {
+      page: fillPlaces(content.page, (path) => escape(fill(`{{${path}}}`)).replace(/\r?\n/g, "<br>")),
+    }),
   };
   return { document, places: [...filler.places(), ...lists] };
 };

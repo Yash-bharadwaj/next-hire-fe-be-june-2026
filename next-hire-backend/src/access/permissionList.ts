@@ -207,7 +207,7 @@ export const PERMISSIONS: Record<PermissionKey, Permission> = {
   "company.edit": {
     group: "Administration",
     label: "Edit Company Profile",
-    description: "Change the company's name, address, contact details and tax ID",
+    description: "Change the company's name, address, contact details and tax ID, and its placement types",
     rules: ["company.editOwn"],
   },
   "companies.manage": {

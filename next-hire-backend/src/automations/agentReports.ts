@@ -79,9 +79,9 @@ const describe = async (agent: AutomationTemplate, about: About) => {
   const [last, started] = await Promise.all([newest(agent.id, about), findStarted(agent.id, about)]);
   const shown = last?.status === "failed" ? await newest(agent.id, about, "done") : last;
   const problem = last?.problem && explain({ code: last.problem });
-  const { description = null, shown_in = null } = agent.content as AgentContent;
+  const { description = null, shown_in = null, section = null, popup = false } = agent.content as AgentContent;
   return {
-    agent: { id: agent.id, name: agent.name, description, shown_in },
+    agent: { id: agent.id, name: agent.name, description, shown_in, section, popup },
     answers: shown?.answers ?? [],
     web: shown?.web ?? null,
     answered_at: shown?.created_at ?? null,

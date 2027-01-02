@@ -179,7 +179,7 @@ test("someone who works there uses the AI of the company, sees how it is set up,
   const { manage, features, providers, mine } = await page(member);
   assert.equal(manage, null);
   assert.deepEqual(providers, [{ key: "openai", name: "OpenAI", is_working: true }]);
-  assert.equal(features.length, 8);
+  assert.equal(features.length, 10);
   assert.equal(mine.tokens, 0);
   const attempts = [
     ["/ai/usage"],
@@ -290,7 +290,10 @@ test("a busy model is asked once more, then the backup, and nothing that wasn't 
   ai.states["AIza-main-provider-00001"] = "busy";
   await choose(owner, "jobs", { model: "google/gemini-3.5-flash-lite", backup: null });
   ai.forget();
-  assert.match(await refusal(owner, "/jobs/parse-text", post({ text: POSTING })), /^503 The AI provider is too busy/);
+  assert.match(
+    await refusal(owner, "/jobs/parse-text", post({ text: POSTING })),
+    /^503 Google Gemini is too busy right now \(used for Read Job Descriptions\)/,
+  );
   assert.deepEqual(asked(), ["google", "google"]);
   await choose(owner, "jobs", { backup: "openai/gpt-6-luna" });
   ai.forget();

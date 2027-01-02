@@ -5,7 +5,9 @@ import { createError } from "../../utils/appError";
 import { bookMeeting } from "../calendar/interviews";
 import { emailInterviewLater, isStillPlanned, occasionOf, whenOf } from "../interviewEmails";
 import { withSubmissionStatus } from "../statusChanges";
+import { inviteGuestLater } from "../guestInterviewer";
 import { inviteTeamLater } from "../teamInvitations";
+import { followWithTask } from "./interviewTask";
 import { holdSubmission, type ChangedBy } from "./shared";
 
 /** Where an application stays, whatever happens to an interview: decided already, or in a named round. */
@@ -19,6 +21,9 @@ export interface InterviewDetails {
   /** Left empty, an online interview keeps its link or gets a new one. */
   meeting_link?: string;
   interviewer_id?: string;
+  /** Someone outside the team. Null gives it back to the team. */
+  interviewer_email?: string | null;
+  interviewer_name?: string | null;
   notes?: string;
 }
 
@@ -33,6 +38,7 @@ const tellEveryone = (before: Interview | undefined, after: Interview, { userId,
   const occasion = before ? occasionOf(before, after) : "scheduled";
   if (occasion) emailInterviewLater(after.id, occasion, timeZone, userId);
   inviteTeamLater({ before, after }, timeZone, userId);
+  inviteGuestLater({ before, after }, timeZone, userId);
 };
 
 const asItIs = (interview: Interview) => interview.get({ plain: true }) as Interview;
@@ -84,6 +90,8 @@ export const saveScheduledInterview = async (
     location: values.location,
     meeting_link: values.meeting_link?.trim() || existing?.meeting_link,
     interviewer_id: values.interviewer_id || existing?.interviewer_id || userId,
+    interviewer_email: values.interviewer_email,
+    interviewer_name: values.interviewer_name,
     notes: values.notes,
   };
   if (!details.meeting_link && isOnline(interviewType)) {
@@ -102,6 +110,7 @@ export const saveScheduledInterview = async (
           { ...details, id, submission_id: submission.id, status: "scheduled", created_by: userId },
           { transaction },
         );
+    await followWithTask(saved, userId, transaction);
     await moveAlong(held, "interview_scheduled", userId, transaction);
     return saved;
   });
@@ -115,6 +124,7 @@ export const changeInterview = async (interview: Interview, values: Partial<Inte
   await sequelize.transaction(async (transaction) => {
     const submission = await holdSubmission(interview.submission_id, transaction);
     await interview.update(values, { transaction });
+    await followWithTask(interview, interview.created_by, transaction);
     const tookPlace = interview.status === "completed" && before.status !== "completed";
     if (tookPlace) await moveAlong(submission, "interviewed", by.userId, transaction);
   });
@@ -134,5 +144,6 @@ export const cancelPlannedInterview = async (
   }
   const before = asItIs(interview);
   await interview.update({ status: "cancelled" }, { transaction });
+  await followWithTask(interview, interview.created_by, transaction);
   transaction.afterCommit(() => tellEveryone(before, interview, by));
 };

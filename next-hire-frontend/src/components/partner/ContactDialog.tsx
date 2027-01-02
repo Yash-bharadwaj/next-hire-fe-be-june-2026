@@ -20,16 +20,14 @@ const FIELDS: FormField[] = [
 
 interface ContactDialogProps {
   partnerId: string;
-  /** Leave out to add a new one. */
-  contact?: BusinessPartnerContact;
   onClose: () => void;
   onSaved: (contact: BusinessPartnerContact) => void;
 }
 
-/** Adds or changes a person at a business partner. */
-export const ContactDialog = ({ partnerId, contact, onClose, onSaved }: ContactDialogProps) => {
-  const [values, setValues] = useState(() => toFormValues(FIELDS, contact));
-  const [isPrimary, setIsPrimary] = useState(contact?.is_primary ?? false);
+/** Adds a person at a business partner. */
+export const ContactDialog = ({ partnerId, onClose, onSaved }: ContactDialogProps) => {
+  const [values, setValues] = useState(() => toFormValues(FIELDS));
+  const [isPrimary, setIsPrimary] = useState(false);
   const { busy, run } = useAction();
 
   const handleSave = async () => {
@@ -37,21 +35,18 @@ export const ContactDialog = ({ partnerId, contact, onClose, onSaved }: ContactD
       ...toServerValues(FIELDS, values),
       is_primary: isPrimary,
     } as unknown as CreateBusinessPartnerContactRequest;
-    const saved = await run(
-      () =>
-        contact
-          ? businessPartnerService.updateContact(partnerId, contact.id, request)
-          : businessPartnerService.createContact(partnerId, request),
-      { success: contact ? "Contact updated" : "Contact added", failure: "Couldn't save contact" },
-    );
+    const saved = await run(() => businessPartnerService.createContact(partnerId, request), {
+      success: "Contact added",
+      failure: "Couldn't save contact",
+    });
     if (saved) onSaved(saved);
   };
 
   return (
     <FormDialog
-      title={contact ? "Edit Contact" : "Add Contact"}
+      title="Add Contact"
       description="A person you deal with at this company."
-      confirmText={contact ? "Save Changes" : "Add Contact"}
+      confirmText="Add Contact"
       disabled={Boolean(findMissing(FIELDS, values))}
       busy={busy}
       onConfirm={handleSave}

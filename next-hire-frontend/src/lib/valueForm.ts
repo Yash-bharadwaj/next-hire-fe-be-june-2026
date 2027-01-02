@@ -18,12 +18,15 @@ export interface FormField {
     | "phone"
     | "number"
     | "date"
+    | "time"
     | "multiline"
     | "tags"
     | "select"
     /** A select with a search box, for a long list. */
     | "search"
     | "rating"
+    /** Yes or no: "true" when it is ticked. */
+    | "check"
     | "country"
     | "currency"
     | "state"
@@ -31,10 +34,16 @@ export interface FormField {
   placeholder?: string;
   required?: boolean;
   max?: number;
+  /** What something new starts with. */
+  usual?: string;
   /** A count, such as years: no fractions. */
   whole?: boolean;
   options?: { value: string; label: string }[];
   tone?: Tone;
+  /** For a day: the first one that can be chosen. */
+  min?: string;
+  /** How many lines a long text shows. */
+  rows?: number;
   /** For a day: the name of the one it can't lie before. */
   notBefore?: string;
   /** Shown, but decided by another field. */
@@ -49,12 +58,15 @@ export interface FormField {
 export const toFormValues = (fields: FormField[], record: object = {}): FormValues => {
   const stored = record as Record<string, unknown>;
   return Object.fromEntries(
-    fields.map(({ name, type }) => [
+    fields.map(({ name, type, usual }) => [
       name,
       type === "tags"
         ? ((stored[name] as string[] | null) ?? [])
         : // A day comes with a time.
-          String(stored[name] ?? (type === "currency" ? "USD" : "")).slice(0, type === "date" ? 10 : undefined),
+          String(stored[name] ?? usual ?? (type === "currency" ? "USD" : "")).slice(
+            0,
+            type === "date" ? 10 : undefined,
+          ),
     ]),
   );
 };
@@ -65,6 +77,7 @@ export const toServerValues = (fields: FormField[], values: FormValues): Record<
     fields.map(({ name, type }) => {
       const value = values[name];
       if (Array.isArray(value)) return [name, value];
+      if (type === "check") return [name, value === "true"];
       const text = value.trim();
       const isNumber = type === "number" || type === "rating";
       return [name, text === "" ? null : isNumber ? Number(text) : text];

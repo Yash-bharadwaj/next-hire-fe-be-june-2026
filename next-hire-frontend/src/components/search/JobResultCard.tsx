@@ -28,6 +28,7 @@ export const JobResultCard = ({ job }: { job: Job }) => {
               <h3 className="truncate text-base font-semibold text-foreground transition-colors group-hover:text-blue-700">
                 {job.title}
               </h3>
+              {job.status !== "active" && <StatusBadge kind="job" value={job.status} className="shrink-0" />}
               <StatusBadge kind="jobType" value={job.job_type} className="shrink-0" />
               {job.remote_work_allowed && (
                 <Badge variant="outline" className="shrink-0">

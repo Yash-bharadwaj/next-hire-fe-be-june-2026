@@ -519,6 +519,7 @@ const actionGap = (action: Action, fields: FieldInfo[], fits: Fits, connections:
     if (action.template_id) {
       return fits(action.template_id, "email") ? undefined : "Choose an email that fits this trigger";
     }
+    if (action.title === undefined) return "Choose an email template";
   }
   const what = { email: "email a subject", task: "task a name", notice: "notice a message" }[action.kind];
   if (!action.title?.trim()) return `Give the ${what}`;
@@ -605,6 +606,15 @@ export const withEvent = (catalogue: Catalogue, automation: AutomationInput, eve
   };
 };
 
+const HOURS: Record<Wait["unit"], number> = { minutes: 1 / 60, hours: 1, days: 24 };
+
+/** A task is created at once, so one that was told to wait is due after that time instead. The server does the same. */
+export const withoutTaskWait = (action: Action): Action => {
+  if (action.kind !== "task" || !action.wait) return action;
+  const { wait, ...task } = action;
+  return { ...task, due_in_days: (task.due_in_days ?? 0) + Math.floor((wait.amount * HOURS[wait.unit]) / 24) };
+};
+
 /** An empty action of this kind, for the person most likely meant. */
 export const newAction = (kind: ActionKind, event?: CatalogueEvent): Action => {
   switch (kind) {
@@ -613,9 +623,9 @@ export const newAction = (kind: ActionKind, event?: CatalogueEvent): Action => {
     case "call":
       return { kind, connection_id: "", operation: "", values: {} };
     case "email":
-      return { kind, to: event?.can_email_candidate ? "candidate" : "me", title: "", text: "" };
+      return { kind, to: event?.can_email_candidate ? "candidate" : "me" };
     case "task":
-      return { kind, to: "me", title: "", priority: "medium" };
+      return { kind, to: "me", title: "", priority: "medium", due_in_days: 1 };
     case "notice":
       return { kind, to: "me", title: "" };
     case "document":
@@ -649,7 +659,7 @@ const RECORD_PAGES: Record<string, (id: string) => string> = {
   placement: (id) => `/dashboard/placements/${id}`,
   client: (id) => `/dashboard/business-partners/${id}`,
   task: () => "/dashboard/calendar",
-  ticket: () => "/dashboard/tickets",
+  ticket: (id) => `/dashboard/tickets/${id}`,
   run: (id) => automationUrls.run(id),
   connection: () => automationUrls.list,
   // A key that stopped working, or a limit that is nearly reached.

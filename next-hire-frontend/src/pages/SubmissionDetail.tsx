@@ -1,5 +1,5 @@
 import { useGoBack } from "@/hooks/useGoBack";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
 import { DocumentsPanel } from "@/components/DocumentsPanel";
+import { EditButtons, EditBar } from "@/components/shared/RecordEdit";
 import { JobProfitabilityPanel } from "@/components/JobProfitabilityPanel";
 import { NotesPanel } from "@/components/NotesPanel";
 import { ScheduleInterviewDialog } from "@/components/interview/InterviewDialogs";
@@ -41,12 +42,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { AgentsOfRecord } from "@/components/automation/reports/RecordAgentsCard";
+import { AssignToAgentMenu } from "@/components/automation/reports/AssignToAgentMenu";
+import { PageAgents } from "@/components/automation/reports/PageAgents";
+import { RecordAgentsCard } from "@/components/automation/reports/RecordAgentsCard";
+import { useRecordAgents } from "@/components/automation/reports/useRecordAgents";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isAllowed } from "@/lib/access";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { useJobProfitability } from "@/hooks/useJobProfitability";
+import { useAccess } from "@/hooks/useAccess";
+import { useRecordEdit } from "@/hooks/useRecordEdit";
+import { submissionFields } from "@/lib/submissionFields";
 import { useSubmission, useSubmissionManagement } from "@/hooks/useSubmissions";
 import { useTasks } from "@/hooks/useTasks";
 import { formatDate, formatDateTime, formatDay, formatPay, formatYears } from "@/lib/format";
@@ -63,12 +70,14 @@ interface ActionsProps {
   scoring: boolean;
   onScore: () => void;
   onOpen: (dialog: OpenDialog) => void;
+  /** The part of the menu with the AI agents. */
+  agentMenu: ReactNode;
 }
 
 /** Reviewed, and waiting for an interview to be planned. */
 const READY_FOR_INTERVIEW = ["submitted", "under_review", "shortlisted"];
 
-const RecruiterActions = ({ submission, scoring, onScore, onOpen }: ActionsProps) => {
+const RecruiterActions = ({ submission, scoring, onScore, onOpen, agentMenu }: ActionsProps) => {
   const navigate = useNavigate();
   const readyForInterview = READY_FOR_INTERVIEW.includes(submission.status);
   return (
@@ -96,17 +105,18 @@ const RecruiterActions = ({ submission, scoring, onScore, onOpen }: ActionsProps
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onScore} disabled={scoring}>
             <Bot />
-            Assign to AI Agent
+            Score with AI
           </DropdownMenuItem>
+          {agentMenu}
         </DropdownMenuContent>
       </DropdownMenu>
       {readyForInterview ? (
-        <Button onClick={() => onOpen("interview")}>
+        <Button variant="outline" onClick={() => onOpen("interview")}>
           <Calendar />
           Schedule Interview
         </Button>
       ) : (
-        <Button onClick={() => onOpen("status")}>
+        <Button variant="outline" onClick={() => onOpen("status")}>
           <Pencil />
           Update Status
         </Button>
@@ -121,6 +131,8 @@ const SubmissionDetail = () => {
   const goBack = useGoBack(LIST_PATH);
   const confirm = useConfirm();
   const { submission, loading, error, errorStatus, refresh } = useSubmission(id);
+  const [tab, setTab] = useState("overview");
+  const agents = useRecordAgents("submission", submission?.id);
   const { withdrawApplication } = useSubmissionManagement();
   const { busy: scoring, run } = useAction();
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
@@ -129,6 +141,28 @@ const SubmissionDetail = () => {
   const canSeeFigures = isAllowed(submission?.job, "job.viewFigures");
   const profitability = useJobProfitability(canSeeFigures ? submission?.job_id : undefined);
   const { tasks } = useTasks({ submission_id: submission?.id }, canManage);
+
+  const { seesPay } = useAccess();
+  const { run: save } = useAction();
+  const edit = useRecordEdit({
+    record: submission ?? undefined,
+    fieldsOf: () => submissionFields(seesPay),
+    allFields: submissionFields(true),
+    mayEdit: canManage,
+    alsoChanged: profitability.isDirty,
+    onCancel: () => void profitability.refetch(),
+    onSave: async (changes) => {
+      if (profitability.isDirty && !(await profitability.handleSave())) return false;
+      if (Object.keys(changes).length === 0) return true;
+      const saved = await save(() => recruiterService.updateSubmission(submission!.id, changes), {
+        success: "Submission updated",
+        failure: "Couldn't update the submission",
+      });
+      if (!saved) return false;
+      await refresh();
+      return true;
+    },
+  });
 
   if (loading) return <DetailSkeleton label="Loading submission" />;
   if (error || !submission) {
@@ -206,10 +240,18 @@ const SubmissionDetail = () => {
             )}
           </>
         }
-        onBack={() => void profitability.leave(goBack)}
+        onBack={() => void edit.leave(goBack)}
         actions={
           canManage ? (
-            <RecruiterActions submission={submission} scoring={scoring} onScore={handleScore} onOpen={setOpenDialog} />
+            <EditButtons label="Edit Submission" mayEdit edit={edit}>
+              <RecruiterActions
+                submission={submission}
+                scoring={scoring}
+                onScore={handleScore}
+                onOpen={setOpenDialog}
+                agentMenu={<AssignToAgentMenu agents={agents} onChosen={(next = "overview") => setTab(next)} />}
+              />
+            </EditButtons>
           ) : (
             isAllowed(submission, "submission.withdraw") &&
             submissionService.canWithdraw(submission.status) && (
@@ -241,7 +283,9 @@ const SubmissionDetail = () => {
         ]}
       />
 
-      <Tabs defaultValue="overview">
+      <EditBar edit={edit} parts="Notes, tasks and documents" />
+
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           {canManage && <TabsTrigger value="matching">AI Matching</TabsTrigger>}
@@ -256,20 +300,21 @@ const SubmissionDetail = () => {
         <TabsContent value="overview">
           <SubmissionOverviewTab
             submission={submission}
+            edit={edit}
             skills={summarizeSkillMatrix(skillMatrix)}
             canManage={canManage}
             openTaskCount={tasks.filter(({ status }) => status !== "completed").length}
           />
-          <AgentsOfRecord module="submission" recordId={submission.id} className="mt-6" />
+          <RecordAgentsCard agents={agents} className="mt-6" />
         </TabsContent>
 
-        <TabsContent value="notes">
+        <TabsContent value="notes" keep={edit.editing}>
           <NotesPanel
             otherReaders="The candidate and their vendor"
             title="Submission Notes"
             description="Keep track of important observations and updates"
             notes={submission.notes_history || []}
-            canEdit={canManage}
+            {...edit.parts(canManage)}
             onAdd={async (data) => {
               await recruiterService.addSubmissionNote(submission.id, data);
               refresh();
@@ -290,7 +335,7 @@ const SubmissionDetail = () => {
           <DocumentsPanel
             title="Submission Documents"
             documents={submission.attachments || []}
-            canEdit={canManage}
+            {...edit.parts(canManage)}
             onUpload={async (data) => {
               await recruiterService.addSubmissionAttachment(submission.id, data);
               refresh();
@@ -320,15 +365,20 @@ const SubmissionDetail = () => {
                 onScore={handleScore}
               />
             </TabsContent>
-            <TabsContent value="tasks">
+            <TabsContent value="tasks" keep={edit.editing}>
               <TasksPanel
                 title="Tasks"
+                {...edit.parts()}
                 scope={{ submission_id: submission.id }}
                 emptyText="No tasks for this submission yet."
               />
             </TabsContent>
             <TabsContent value="profitability">
-              <JobProfitabilityPanel state={profitability} job={job} />
+              <JobProfitabilityPanel
+                state={profitability}
+                job={job}
+                canEdit={edit.editing && isAllowed(job, "job.manage")}
+              />
             </TabsContent>
             <TabsContent value="pitch">
               <SubmissionPitchTab submission={submission} skillMatrix={skillMatrix} />
@@ -336,6 +386,7 @@ const SubmissionDetail = () => {
           </>
         )}
       </Tabs>
+      <PageAgents agents={agents} tab={tab} />
 
       {openDialog === "status" && <ChangeStatusDialog {...dialog} />}
       {openDialog === "assignment" && <ChangeAssignmentDialog {...dialog} />}

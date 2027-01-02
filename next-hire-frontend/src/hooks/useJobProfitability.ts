@@ -1,7 +1,6 @@
 import { getErrorMessage } from "@/lib/errors";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { toast } from "sonner";
-import { useAskBeforeLeaving } from "@/hooks/useUnsavedChanges";
 import { recruiterService, JobProfitability } from "@/services/recruiterService";
 
 export interface ProfitabilityTotals {
@@ -115,14 +114,12 @@ export function useJobProfitability(jobId: string | undefined) {
   };
 
   const isDirty = profitability !== null && JSON.stringify(profitability) !== savedSnapshotRef.current;
-  const leave = useAskBeforeLeaving(isDirty);
 
   return {
     profitability,
     loading,
     saving,
     isDirty,
-    leave,
     totals: computeProfitabilityTotals(profitability),
     updateDraft,
     handleSave,

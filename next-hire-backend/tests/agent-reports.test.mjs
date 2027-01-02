@@ -330,3 +330,33 @@ test("an agent only works for someone who may do what it needs", async () => {
   assert.match(`${report.problem.title} ${report.problem.advice}`, /may|allowed|permission/i);
   assert.deepEqual(report.answers, []);
 });
+
+test("an agent answers in the section that was chosen for it, and in a popup when asked to", async () => {
+  const owner = await newCompany();
+  const content = { instructions: "Look", answers: [{ key: "a", label: "A", type: "text" }] };
+  const input = {
+    kind: "agent",
+    module: "job",
+    name: "Notes agent",
+    content: { ...content, section: "notes", popup: true },
+  };
+  const agent = await save(owner.token, input);
+  await get(owner.token, `/automation-templates/${agent.id}`, put({ is_active: true }));
+  const job = await get(owner.token, "/recruiter/jobs", {
+    json: {
+      title: "Cook",
+      description: "Text",
+      company_name: "A",
+      location: "Pune",
+      job_type: "contract",
+      status: "active",
+    },
+  });
+  const { reports } = await get(owner.token, `/agent-reports/job/${job.id}`);
+  const shown = reports.find((report) => report.agent.id === agent.id).agent;
+  assert.deepEqual([shown.section, shown.popup], ["notes", true]);
+  const wrong = { json: { ...input, content: { ...content, section: "kitchen" } } };
+  assert.match(await refusal(owner.token, "/automation-templates", wrong), /^400 .*no such section/);
+  const { page_sections } = await get(owner.token, "/automations/catalogue");
+  assert.ok(page_sections.job.some(({ key }) => key === "notes"));
+});

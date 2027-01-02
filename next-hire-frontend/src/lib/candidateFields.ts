@@ -1,6 +1,7 @@
 import { statusOptions } from "@/lib/status";
 import type { CandidateProfile } from "@/services/candidateSearchService";
 import type { FormField } from "@/lib/valueForm";
+import type { RecordList } from "@/hooks/useRecordEdit";
 
 const NAME: FormField[] = [
   { name: "first_name", label: "First Name", required: true },
@@ -94,3 +95,89 @@ export const POOL_CANDIDATE_FIELDS = [
   SKILLS,
   BIO,
 ];
+
+/** Where each field stands on the profile. */
+export const CONTACT_NAMES = [...NAME, EMAIL, ...CONTACT, { name: "linkedin_url" }, { name: "portfolio_url" }].map(
+  ({ name }) => name,
+);
+export const WORK_NAMES = [AVAILABILITY, EXPERIENCE, ...PAY, { name: "rating" }].map(({ name }) => name);
+
+const asOptions = (labels: Record<string, string>) =>
+  Object.entries(labels).map(([value, label]) => ({ value, label }));
+
+export const SKILL_LEVELS = {
+  beginner: "Beginner",
+  intermediate: "Intermediate",
+  advanced: "Advanced",
+  expert: "Expert",
+};
+const SKILL_KINDS = {
+  technical: "Technical",
+  soft: "Soft Skill",
+  language: "Language",
+  certification: "Certification",
+  other: "Other",
+};
+
+const START: FormField = { name: "start_date", label: "Start Date", type: "date" };
+const END: FormField = { name: "end_date", label: "End Date", type: "date", notBefore: "start_date" };
+
+/** The parts of a profile that have several entries. */
+export const CANDIDATE_LISTS: Record<string, RecordList> = {
+  candidateSkills: {
+    noun: "skill",
+    dense: true,
+    fields: [
+      { name: "skill_name", label: "Skill", required: true, placeholder: "Such as ABAP" },
+      { name: "category", label: "Kind", type: "select", usual: "technical", options: asOptions(SKILL_KINDS) },
+      {
+        name: "proficiency_level",
+        label: "Level",
+        type: "select",
+        usual: "intermediate",
+        options: asOptions(SKILL_LEVELS),
+      },
+      { name: "years_of_experience", label: "Years", type: "number", max: 60, whole: true },
+      { name: "is_primary", label: "Primary skill", type: "check" },
+    ],
+  },
+  experiences: {
+    noun: "job",
+    fields: [
+      { name: "job_title", label: "Job Title", required: true },
+      { name: "company_name", label: "Company", required: true },
+      { name: "location", label: "Location" },
+      { ...START, required: true },
+      { ...END, hint: "Not used for the current job" },
+      { name: "is_current", label: "Works here now", type: "check" },
+      { name: "description", label: "Description", type: "multiline" },
+    ],
+  },
+  education: {
+    noun: "education",
+    fields: [
+      { name: "degree", label: "Degree", required: true },
+      { name: "field_of_study", label: "Field of Study" },
+      { name: "institution_name", label: "School or University", required: true },
+      { name: "grade", label: "Grade" },
+      START,
+      END,
+      { name: "is_current", label: "Still studying", type: "check" },
+    ],
+  },
+};
+
+type Skill = Pick<NonNullable<CandidateProfile["candidateSkills"]>[number], "id" | "skill_name"> &
+  Partial<NonNullable<CandidateProfile["candidateSkills"]>[number]>;
+
+/** The skills of a candidate, the primary ones first. Older profiles only have a plain list of them. */
+export const skillsOf = ({ candidateSkills, skills }: Pick<CandidateProfile, "candidateSkills" | "skills">): Skill[] =>
+  candidateSkills?.length
+    ? [...candidateSkills].sort((one, other) => Number(other.is_primary) - Number(one.is_primary))
+    : (skills ?? []).map((skill_name) => ({ id: skill_name, skill_name }));
+
+/** The same entries on someone's own profile. */
+const inOwnWords = (list: string, labels: Record<string, string>) =>
+  CANDIDATE_LISTS[list].fields.map((field) => ({ ...field, label: labels[field.name] ?? field.label }));
+export const OWN_EXPERIENCE_FIELDS = inOwnWords("experiences", { is_current: "I work here now" });
+export const OWN_SKILL_FIELDS = inOwnWords("candidateSkills", {});

@@ -149,6 +149,8 @@ export interface Catalogue {
   /** The records about which an AI agent can search the web, and where its answers can be shown. */
   web_modules: string[];
   report_places: { key: string; module: string; label: string }[];
+  /** The tabs of a record's page that can hold the answers of an agent, by module. The first is the usual one. */
+  page_sections?: Record<string, Choice[]>;
   /** What most often starts an AI agent, by the module that it is about. Missing for the minutes in which the app is updated before the server. */
   usual_starts?: Record<string, Pick<AgentTrigger, "event_type" | "timing">>;
   /** Longer texts that an AI agent can be allowed to read. */

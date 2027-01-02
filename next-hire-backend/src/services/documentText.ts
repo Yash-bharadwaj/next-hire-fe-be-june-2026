@@ -40,7 +40,7 @@ const readWord = async (buffer: Buffer): Promise<string> => {
 };
 
 /** As it is written today, by Notepad's "Unicode", or by an old program. */
-const readPlain = (buffer: Buffer): string => {
+export const readPlain = (buffer: Buffer): string => {
   if (buffer[0] === 0xff && buffer[1] === 0xfe) return new TextDecoder("utf-16le").decode(buffer);
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(buffer);

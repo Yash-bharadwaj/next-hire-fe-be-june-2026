@@ -1,6 +1,7 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 import { User } from "./User";
+import type { PlacementType } from "./placementParts";
 
 /** How many people work there. */
 export const COMPANY_SIZES = ["1-10", "11-50", "51-200", "201-500", "501+"] as const;
@@ -46,6 +47,8 @@ export interface CompanyAttributes extends CompanyDetails {
   our_key_limit?: number | null;
   /** When a day and a month begin for it. */
   time_zone: string;
+  /** Its kinds of employment. Null: the usual ones, see services/placementTypes.ts. */
+  placement_types?: PlacementType[] | null;
   created_at?: Date;
   updated_at?: Date;
 }
@@ -64,6 +67,7 @@ export class Company
   declare may_use_our_key: boolean;
   declare our_key_limit: number | null;
   declare time_zone: string;
+  declare placement_types: PlacementType[] | null;
   declare industry: string | null;
   declare size: CompanyDetails["size"];
   declare website: string | null;
@@ -87,6 +91,17 @@ Company.init(
     may_use_our_key: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     our_key_limit: { type: DataTypes.DOUBLE, allowNull: true },
     time_zone: { type: DataTypes.STRING(60), allowNull: false, defaultValue: "UTC" },
+    placement_types: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+      get(this: Company) {
+        const stored = this.getDataValue("placement_types") as unknown as string | null;
+        return stored ? (JSON.parse(stored) as PlacementType[]) : null;
+      },
+      set(this: Company, types: PlacementType[] | null) {
+        this.setDataValue("placement_types", (types && JSON.stringify(types)) as unknown as PlacementType[] | null);
+      },
+    },
     industry: { type: DataTypes.STRING(60), allowNull: true },
     size: { type: DataTypes.STRING(20), allowNull: true },
     website: { type: DataTypes.STRING(255), allowNull: true },

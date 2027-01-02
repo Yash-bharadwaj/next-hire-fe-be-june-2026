@@ -3,6 +3,7 @@ import { body, param } from "express-validator";
 import { validate } from "../middleware/validate";
 import {
   listTickets,
+  getTicket,
   createTicket,
   updateTicket,
   deleteTicket,
@@ -36,6 +37,7 @@ const updateTicketValidation = [
 router.get("/", "ticket.list", listTickets);
 router.get("/assignees", "ticket.assign", listAssignableUsers);
 router.post("/", "ticket.create", createTicketValidation, validate, createTicket);
+router.get("/:ticketId", "ticket.view", [param("ticketId").isUUID()], validate, getTicket);
 router.put("/:ticketId", "ticket.manage", updateTicketValidation, validate, updateTicket);
 router.delete("/:ticketId", "ticket.delete", [param("ticketId").isUUID()], validate, deleteTicket);
 

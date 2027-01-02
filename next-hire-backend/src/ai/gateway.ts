@@ -180,6 +180,7 @@ const tryModel = async <Result>(
     watch();
     if (use.input_tokens + use.output_tokens > 0) onUse?.(use);
     if (await noteKey(key, problem)) await tellAboutKey(company, at, problem);
+    details.at = { provider: at, feature, isOurs: key.isOurs };
     throw outcome;
   }
   const use = await settle(usage, setup, started, outcome);

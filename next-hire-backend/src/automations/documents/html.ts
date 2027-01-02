@@ -3,7 +3,7 @@ import type { FilledBlock, FilledDocument, Paper } from "../types";
 import { drawCode, findLogo, inPage, type PictureSource } from "./pictures";
 
 const SIGNS: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-const escape = (text: string) => text.replace(/[&<>"']/g, (sign) => SIGNS[sign]);
+export const escape = (text: string) => text.replace(/[&<>"']/g, (sign) => SIGNS[sign]);
 
 /** A very long word, such as a web address, can break in the middle. Otherwise it pushes the page off its paper. */
 const toBreakable = (text: string) =>
@@ -94,6 +94,7 @@ const PRINT = (paper: Paper) => `<style>
 @page{size:${paper.size} ${paper.direction};margin:18mm}
 .sheet,.sheet>*>tr>td{border-collapse:collapse;width:100%;padding:0;vertical-align:top}
 .edge{display:none}
+.new-sheet{break-before:page}
 @media print{main{padding:0!important;max-width:none!important}tr.row,img,h2{break-inside:avoid}h2{break-after:avoid}}
 @supports not (font:-apple-system-body){
 @page{margin:0}
@@ -107,16 +108,27 @@ const EDGE = `<div class="edge"></div>`;
  * A document as a page of its own, which prints on the paper it was made for.
  * It sits in a table because browsers repeat the foot of a table on every sheet.
  */
-export const toHtmlDocument = async ({ title, header, footer, blocks, logo, paper = PLAIN_PAPER }: FilledDocument) =>
+export const toHtmlDocument = async ({
+  title,
+  header,
+  footer,
+  blocks,
+  logo,
+  page: ownPage,
+  paper = PLAIN_PAPER,
+}: FilledDocument) =>
   page(
     title,
     PRINT(paper),
     `<main style="max-width:${paper.direction === "portrait" ? 720 : 1000}px;margin:0 auto;padding:40px 32px;box-sizing:border-box">
 <table role="presentation" class="sheet"><thead><tr><td>${EDGE}</td></tr></thead><tbody><tr><td>
-${await toHtmlLogo(logo, inPage)}
+${
+  ownPage ??
+  `${await toHtmlLogo(logo, inPage)}
 ${header ? `<header style="color:#5b6b65;font-size:13px;border-bottom:${LINE};padding-bottom:16px;margin-bottom:24px">${toHtmlText(header)}</header>` : ""}
 <h1 style="font-size:24px;line-height:1.3;margin:0 0 20px">${toHtmlText(title)}</h1>
-${await blocksOf(blocks, inPage)}
+${await blocksOf(blocks, inPage)}`
+}
 </td></tr></tbody>
 <tfoot><tr><td>${footer ? `<footer style="color:#5b6b65;font-size:12px;border-top:${LINE};padding-top:12px;margin-top:16px">${toHtmlText(footer)}</footer>` : ""}${EDGE}</td></tr></tfoot>
 </table>

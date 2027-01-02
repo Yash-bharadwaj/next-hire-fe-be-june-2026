@@ -1,12 +1,11 @@
-import { isAllowed, type WithAccess } from "@/lib/access";
-import { useState, type ReactNode } from "react";
+import type { WithAccess } from "@/lib/access";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   Briefcase,
   ChevronDown,
   Clock,
   Banknote,
   Plus,
-  Save,
   Star,
   Target,
   Trash2,
@@ -100,16 +99,22 @@ interface NumberInputProps {
   onChange: (value: number) => void;
 }
 
-const NumberInput = ({ label, value, onChange }: NumberInputProps) => (
-  <Input
-    aria-label={label}
-    type="number"
-    min={0}
-    className="w-24"
-    value={value}
-    onChange={(event) => onChange(Number(event.target.value))}
-  />
-);
+/** Whether the figures are changed or only looked at. */
+const CanEdit = createContext(false);
+
+const NumberInput = ({ label, value, onChange }: NumberInputProps) => {
+  if (!useContext(CanEdit)) return <span className="tabular-nums">{value.toLocaleString("en-US")}</span>;
+  return (
+    <Input
+      aria-label={label}
+      type="number"
+      min={0}
+      className="w-24"
+      value={value}
+      onChange={(event) => onChange(Number(event.target.value))}
+    />
+  );
+};
 
 interface PanelSectionProps {
   title: string;
@@ -200,11 +205,12 @@ interface JobProfitabilityPanelProps {
   state: ReturnType<typeof useJobProfitability>;
   /** Says how to start while nothing is entered: with the bill rate of a contract, or the fee for a hire. */
   job?: Parameters<typeof firstRate>[0] & WithAccess;
+  canEdit: boolean;
 }
 
-export const JobProfitabilityPanel = ({ state, job }: JobProfitabilityPanelProps) => {
+export const JobProfitabilityPanel = ({ state, job, canEdit }: JobProfitabilityPanelProps) => {
   const currency = job?.salary_currency || "USD";
-  const { profitability, loading, saving, totals, updateDraft, handleSave } = state;
+  const { profitability, loading, totals, updateDraft } = state;
   const money = (amount: number) => formatCurrency(amount, currency);
   const pct = (amount: number) => formatPct(amount, totals.totalRevenue);
 
@@ -241,7 +247,11 @@ export const JobProfitabilityPanel = ({ state, job }: JobProfitabilityPanelProps
             )}
           </TableCell>
           <TableCell className={cn("font-semibold", TONES[tone].text)}>
-            {hourly ? money(amount) : <NumberInput label={label} value={amount} onChange={change("amount")} />}
+            {hourly || !canEdit ? (
+              money(amount)
+            ) : (
+              <NumberInput label={label} value={amount} onChange={change("amount")} />
+            )}
           </TableCell>
           <TableCell className="text-sm text-muted-foreground">{pct(amount)}</TableCell>
         </TableRow>
@@ -262,159 +272,162 @@ export const JobProfitabilityPanel = ({ state, job }: JobProfitabilityPanelProps
   ];
 
   return (
-    // Whoever may only look sees the same figures, without being able to type in them.
-    <fieldset disabled={!isAllowed(job, "job.manage")} className="min-w-0 space-y-6">
-      <div className="flex items-center justify-between">
+    <CanEdit.Provider value={canEdit}>
+      <div className="space-y-6">
         <h3 className="text-base font-semibold text-foreground">Profitability Analysis</h3>
-        <Button onClick={handleSave} loading={saving}>
-          <Save />
-          Save
-        </Button>
-      </div>
 
-      {isEmpty && start && (
-        <Banner
-          title="Nothing is entered yet"
-          action={
-            <Button size="sm" variant="outline" onClick={() => fillIn(start)}>
-              Fill In From Job
-            </Button>
-          }
-        >
-          The job names a bill rate of about {money(start.rate)} an hour. Start with it for a working year, then add
-          what the work costs you.
-        </Banner>
-      )}
-      {isEmpty && job && job.job_type !== "contract" && (
-        <Banner title="Nothing is entered yet">
-          The client pays the salary of this hire. Enter your fee under Fees and Incentives, then add what the hire
-          costs you.
-        </Banner>
-      )}
-
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        {summary.map(({ label, value, tone }) => (
-          <Card key={tone} className={cn("card-gradient shadow-lg", TONES[tone].border)}>
-            <CardContent className="p-4 text-center">
-              <p className={cn("text-xl font-semibold", TONES[tone].text)}>{money(value)}</p>
-              <p className="text-sm text-muted-foreground">{label}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <PanelSection title="Revenue" icon={TrendingUp} tone="green">
-        <Table>
-          <Headings names={["Component", "Rate", "Hours", "Amount", "%"]} />
-          <TableBody>{LINES.revenue.map(renderLine("revenue", "green"))}</TableBody>
-        </Table>
-      </PanelSection>
-
-      <PanelSection title="Direct Cost" icon={Banknote} tone="red">
-        <Table>
-          <Headings names={["Component", "Rate", "Hours", "Amount", "%"]} />
-          <TableBody>{LINES.direct_cost.map(renderLine("direct_cost", "red"))}</TableBody>
-        </Table>
-      </PanelSection>
-
-      <PanelSection title="Overheads" icon={Briefcase} tone="orange">
-        <Table>
-          <Headings names={["Component", "Amount", "%"]} />
-          <TableBody>
-            {OVERHEADS.map(({ label, key }) => (
-              <TableRow key={key}>
-                <TableCell className="font-medium">{label}</TableCell>
-                <TableCell>
-                  <NumberInput
-                    label={label}
-                    value={profitability.overheads[key] ?? 0}
-                    onChange={(value) =>
-                      updateDraft((draft) => ({ ...draft, overheads: { ...draft.overheads, [key]: value } }))
-                    }
-                  />
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {pct(profitability.overheads[key] ?? 0)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </PanelSection>
-
-      <PanelSection
-        title="One-Time Costs"
-        icon={Clock}
-        tone="blue"
-        action={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setCosts((costs) => [...costs, { label: "New Cost", amount: 0 }])}
+        {canEdit && isEmpty && start && (
+          <Banner
+            title="Nothing is entered yet"
+            action={
+              <Button size="sm" variant="outline" onClick={() => fillIn(start)}>
+                Fill In From Job
+              </Button>
+            }
           >
-            <Plus />
-            Add Line
-          </Button>
-        }
-      >
-        {profitability.one_time_costs.length === 0 ? (
-          <EmptyState compact title="No one-time costs added" />
-        ) : (
+            The job names a bill rate of about {money(start.rate)} an hour. Start with it for a working year, then add
+            what the work costs you.
+          </Banner>
+        )}
+        {canEdit && isEmpty && job && job.job_type !== "contract" && (
+          <Banner title="Nothing is entered yet">
+            The client pays the salary of this hire. Enter your fee under Fees and Incentives, then add what the hire
+            costs you.
+          </Banner>
+        )}
+
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+          {summary.map(({ label, value, tone }) => (
+            <Card key={tone} className={cn("card-gradient shadow-lg", TONES[tone].border)}>
+              <CardContent className="p-4 text-center">
+                <p className={cn("text-xl font-semibold", TONES[tone].text)}>{money(value)}</p>
+                <p className="text-sm text-muted-foreground">{label}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        <PanelSection title="Revenue" icon={TrendingUp} tone="green">
           <Table>
+            <Headings names={["Component", "Rate", "Hours", "Amount", "%"]} />
+            <TableBody>{LINES.revenue.map(renderLine("revenue", "green"))}</TableBody>
+          </Table>
+        </PanelSection>
+
+        <PanelSection title="Direct Cost" icon={Banknote} tone="red">
+          <Table>
+            <Headings names={["Component", "Rate", "Hours", "Amount", "%"]} />
+            <TableBody>{LINES.direct_cost.map(renderLine("direct_cost", "red"))}</TableBody>
+          </Table>
+        </PanelSection>
+
+        <PanelSection title="Overheads" icon={Briefcase} tone="orange">
+          <Table>
+            <Headings names={["Component", "Amount", "%"]} />
             <TableBody>
-              {profitability.one_time_costs.map((cost, index) => (
-                <TableRow key={index}>
-                  <TableCell>
-                    <Input
-                      aria-label="Cost Name"
-                      value={cost.label}
-                      onChange={(event) => setCost(index, { label: event.target.value })}
-                    />
-                  </TableCell>
+              {OVERHEADS.map(({ label, key }) => (
+                <TableRow key={key}>
+                  <TableCell className="font-medium">{label}</TableCell>
                   <TableCell>
                     <NumberInput
-                      label="Cost Amount"
-                      value={cost.amount}
-                      onChange={(amount) => setCost(index, { amount })}
+                      label={label}
+                      value={profitability.overheads[key] ?? 0}
+                      onChange={(value) =>
+                        updateDraft((draft) => ({ ...draft, overheads: { ...draft.overheads, [key]: value } }))
+                      }
                     />
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{pct(cost.amount)}</TableCell>
-                  <TableCell>
-                    <IconButton
-                      label="Delete"
-                      icon={Trash2}
-                      danger
-                      variant="outline"
-                      onClick={() => setCosts((costs) => costs.filter((_, at) => at !== index))}
-                    />
+                  <TableCell className="text-sm text-muted-foreground">
+                    {pct(profitability.overheads[key] ?? 0)}
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        )}
-      </PanelSection>
+        </PanelSection>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <MarginCard
-          title="Operating Margin"
-          icon={Target}
-          tone="yellow"
-          from={{ label: "Gross Margin", value: money(totals.grossMargin) }}
-          minus={{ label: "Overheads", value: money(totals.totalOverheads) }}
-          total={money(totals.operatingMargin)}
-          share={pct(totals.operatingMargin)}
-        />
-        <MarginCard
-          title="Net Margin"
-          icon={Star}
-          tone="purple"
-          from={{ label: "Operating Margin", value: money(totals.operatingMargin) }}
-          minus={{ label: "One-Time Costs", value: money(totals.totalOneTimeCosts) }}
-          total={money(totals.netMargin)}
-          share={pct(totals.netMargin)}
-        />
+        <PanelSection
+          title="One-Time Costs"
+          icon={Clock}
+          tone="blue"
+          action={
+            canEdit && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setCosts((costs) => [...costs, { label: "New Cost", amount: 0 }])}
+              >
+                <Plus />
+                Add Line
+              </Button>
+            )
+          }
+        >
+          {profitability.one_time_costs.length === 0 ? (
+            <EmptyState compact title="No one-time costs added" />
+          ) : (
+            <Table>
+              <TableBody>
+                {profitability.one_time_costs.map((cost, index) => (
+                  <TableRow key={index}>
+                    <TableCell>
+                      {!canEdit ? (
+                        cost.label
+                      ) : (
+                        <Input
+                          aria-label="Cost Name"
+                          value={cost.label}
+                          onChange={(event) => setCost(index, { label: event.target.value })}
+                        />
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <NumberInput
+                        label="Cost Amount"
+                        value={cost.amount}
+                        onChange={(amount) => setCost(index, { amount })}
+                      />
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{pct(cost.amount)}</TableCell>
+                    <TableCell>
+                      {canEdit && (
+                        <IconButton
+                          label="Delete"
+                          icon={Trash2}
+                          danger
+                          variant="outline"
+                          onClick={() => setCosts((costs) => costs.filter((_, at) => at !== index))}
+                        />
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </PanelSection>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <MarginCard
+            title="Operating Margin"
+            icon={Target}
+            tone="yellow"
+            from={{ label: "Gross Margin", value: money(totals.grossMargin) }}
+            minus={{ label: "Overheads", value: money(totals.totalOverheads) }}
+            total={money(totals.operatingMargin)}
+            share={pct(totals.operatingMargin)}
+          />
+          <MarginCard
+            title="Net Margin"
+            icon={Star}
+            tone="purple"
+            from={{ label: "Operating Margin", value: money(totals.operatingMargin) }}
+            minus={{ label: "One-Time Costs", value: money(totals.totalOneTimeCosts) }}
+            total={money(totals.netMargin)}
+            share={pct(totals.netMargin)}
+          />
+        </div>
       </div>
-    </fieldset>
+    </CanEdit.Provider>
   );
 };

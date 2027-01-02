@@ -4,18 +4,16 @@ import { Field } from "@/components/shared/Field";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import { ValueFields } from "@/components/shared/ValueFields";
-import { useAccess } from "@/hooks/useAccess";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { usePlacementManagement } from "@/hooks/usePlacements";
+import { usePlacementManagement, usePlacementTypes } from "@/hooks/usePlacements";
 import { MAX_PAGE_SIZE } from "@/lib/constants";
 import { formatFullName } from "@/lib/format";
-import { changeTerms, newPlacementFields, placementFields } from "@/lib/placementFields";
+import { changeTerms, newPlacementFields } from "@/lib/placementFields";
 import { getStatusLabel } from "@/lib/status";
-import { findMissing, toFormValues, toServerValues, withoutEmpty, type FormValues } from "@/lib/valueForm";
+import { findMissing, toFormValues, toServerValues, withoutEmpty } from "@/lib/valueForm";
 import { jobService } from "@/services/jobService";
-import type { CreatePlacementRequest, Placement, UpdatePlacementRequest } from "@/services/placementService";
+import type { CreatePlacementRequest } from "@/services/placementService";
 import { submissionService } from "@/services/submissionService";
-import { getCandidateName } from "./placementReports";
 
 const NEW_TERMS = { placement_type: "permanent", work_arrangement: "onsite" };
 
@@ -30,7 +28,8 @@ export const RecordPlacementDialog = ({ onClose, onDone }: RecordPlacementDialog
   const [submissionId, setSubmissionId] = useState("");
   const [terms, setTerms] = useState(() => toFormValues(newPlacementFields({}), NEW_TERMS));
   const { createPlacement, loading: saving } = usePlacementManagement();
-  const fields = newPlacementFields(terms);
+  const types = usePlacementTypes().data ?? undefined;
+  const fields = newPlacementFields(terms, types);
 
   const { data: jobs, loading: jobsLoading } = useApiQuery({
     key: ["jobs", "options"],
@@ -118,50 +117,7 @@ export const RecordPlacementDialog = ({ onClose, onDone }: RecordPlacementDialog
       <ValueFields
         fields={fields}
         values={terms}
-        onChange={(changes) => setTerms((known) => changeTerms(known, changes))}
-      />
-    </FormDialog>
-  );
-};
-
-interface EditPlacementDialogProps {
-  placement: Placement;
-  onClose: () => void;
-  onDone: () => void;
-}
-
-export const EditPlacementDialog = ({ placement, onClose, onDone }: EditPlacementDialogProps) => {
-  const { seesPay } = useAccess();
-  // With every field that a choice can bring up.
-  const [values, setValues] = useState<FormValues>(() =>
-    toFormValues(placementFields({ status: "terminated", placement_type: "contract" }, true), placement),
-  );
-  const fields = placementFields(values, seesPay);
-  const { updatePlacement, loading: saving } = usePlacementManagement();
-
-  const handleSave = async () => {
-    const missing = findMissing(fields, values);
-    if (missing) {
-      toast.error(`${missing.label} is required`);
-      return;
-    }
-    if (await updatePlacement(placement.id, toServerValues(fields, values) as UpdatePlacementRequest)) onDone();
-  };
-
-  return (
-    <FormDialog
-      size="lg"
-      title="Edit Placement"
-      description={`${placement.placement_id}, ${getCandidateName(placement)}`}
-      confirmText="Save Changes"
-      busy={saving}
-      onConfirm={handleSave}
-      onClose={onClose}
-    >
-      <ValueFields
-        fields={fields}
-        values={values}
-        onChange={(changes) => setValues((known) => changeTerms(known, changes))}
+        onChange={(changes) => setTerms((known) => changeTerms(known, changes, types))}
       />
     </FormDialog>
   );

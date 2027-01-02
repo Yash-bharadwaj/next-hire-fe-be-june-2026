@@ -36,6 +36,59 @@ export const REPORT_PLACES: { key: ReportPlace; module: ModuleKey; label: string
   { key: "whats_new", module: "client", label: "What's New" },
 ];
 
+/** The tabs of a record's page that can hold the answers of an agent. The first is the usual one. */
+export const PAGE_SECTIONS: Partial<Record<ModuleKey, { key: string; label: string }[]>> = {
+  job: [
+    { key: "overview", label: "Overview" },
+    { key: "sourcing-funnel", label: "Sourcing Funnel" },
+    { key: "notes", label: "Notes" },
+    { key: "attachments", label: "Attachments" },
+    { key: "todos", label: "Tasks" },
+    { key: "team", label: "Team" },
+    { key: "timeline", label: "Timeline" },
+    { key: "stats", label: "Stats" },
+  ],
+  candidate: [
+    { key: "overview", label: "Overview" },
+    { key: "submissions", label: "Submissions" },
+    { key: "interviews", label: "Interviews" },
+    { key: "notes", label: "Notes" },
+    { key: "documents", label: "Documents" },
+    { key: "timeline", label: "Timeline" },
+  ],
+  submission: [
+    { key: "overview", label: "Overview" },
+    { key: "notes", label: "Notes" },
+    { key: "documents", label: "Documents" },
+    { key: "timeline", label: "Timeline" },
+  ],
+  interview: [
+    { key: "ai", label: "AI Results" },
+    { key: "overview", label: "Overview" },
+    { key: "applicant", label: "Applicant" },
+    { key: "questions", label: "Questions" },
+    { key: "summary", label: "Summary" },
+    { key: "notes", label: "Notes" },
+    { key: "documents", label: "Documents" },
+  ],
+  placement: [
+    { key: "overview", label: "Overview" },
+    { key: "submission", label: "Submission" },
+    { key: "notes", label: "Notes" },
+    { key: "documents", label: "Documents" },
+    { key: "onboarding", label: "Onboarding" },
+  ],
+  client: [
+    { key: "overview", label: "Overview" },
+    { key: "contacts", label: "Contacts" },
+    { key: "activity", label: "Activity" },
+    { key: "tasks", label: "Tasks" },
+    { key: "documents", label: "Documents" },
+    { key: "notes", label: "Notes" },
+    { key: "snapshot", label: "Client Snapshot" },
+  ],
+};
+
 interface Reading {
   key: string;
   module: ModuleKey;

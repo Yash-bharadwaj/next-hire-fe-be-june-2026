@@ -3,8 +3,9 @@ import { isUuid } from "../utils/uuid";
 import { AutomationConnection, AutomationEventType, AutomationPicture } from "../models";
 import { TEMPLATE_KINDS, type AutomationTemplateAttributes } from "../models/Automation";
 import { canEmailCandidate, keptBy } from "./actions";
+import { cleanPage } from "./documents/ownPage";
 import { LONGEST_ANSWER } from "../ai/features";
-import { keptOf, permissionsFor, readingsFor, REPORT_PLACES, WEB_MODULES } from "./agents";
+import { keptOf, permissionsFor, readingsFor, PAGE_SECTIONS, REPORT_PLACES, WEB_MODULES } from "./agents";
 import {
   findEvent,
   findField,
@@ -423,6 +424,9 @@ export const readTrigger = async (module: ModuleKey, value: unknown, owner: stri
   };
 };
 
+/** More don't fit on a sheet of paper. */
+const MAX_TABLE_COLUMNS = 8;
+
 const readBlock = (module: ModuleKey, value: unknown): Block => {
   if (!isObject(value)) return refuse("A part of the template is not valid");
   const setting = { module };
@@ -459,6 +463,22 @@ const readBlock = (module: ModuleKey, value: unknown): Block => {
       const name = label(value.label, "The text under a QR code");
       return { type: "code", text: readText(setting, value.text, "The QR code", 500), ...(name && { label: name }) };
     }
+    case "table": {
+      const { columns, rows } = value;
+      if (!Array.isArray(columns) || columns.length === 0 || columns.length > MAX_TABLE_COLUMNS) {
+        return refuse(`A table needs 1 to ${MAX_TABLE_COLUMNS} columns`);
+      }
+      if (!Array.isArray(rows) || rows.length === 0 || rows.length > MAX_ROWS) {
+        return refuse(`A table needs 1 to ${MAX_ROWS} rows`);
+      }
+      // A cell can stay empty, such as the one before a total.
+      const readCell = (cell: unknown) => (cell ? readText(setting, cell, "A cell of a table", 1000) : "");
+      return {
+        type: "table",
+        columns: columns.map((column) => label(column, "The name of a column") || refuse("Give each column a name")),
+        rows: rows.map((row) => columns.map((_, index) => readCell(Array.isArray(row) ? row[index] : ""))),
+      };
+    }
     case "line":
       return { type: "line" };
     default:
@@ -481,7 +501,13 @@ const readLogoId = async (value: unknown) => {
 };
 
 const readContent = async (kind: "email" | "document", module: ModuleKey, value: unknown): Promise<TemplateContent> => {
-  const { blocks, header, footer, paper, logo } = isObject(value) ? value : {};
+  const { blocks, header, footer, paper, logo, page } = isObject(value) ? value : {};
+  if (kind === "document" && typeof page === "string" && page.trim()) {
+    const clean = cleanPage(page);
+    const unknown = fieldsIn(clean).find((path) => path !== RECORD_LINK && !findField(module, path));
+    if (unknown) refuse(`There is no detail "${unknown}" here`);
+    return { blocks: [], page: clean, paper: readPaper(paper) };
+  }
   if (!Array.isArray(blocks) || blocks.length === 0 || blocks.length > MAX_BLOCKS) {
     return refuse(`A template needs 1 to ${MAX_BLOCKS} parts`);
   }
@@ -690,14 +716,21 @@ const readAgentProfile = (
 };
 
 /** Whether it searches the web, and where its answers are shown. */
-const readAgentReach = (module: ModuleKey, { search_web, shown_in }: Partial<AgentContent>) => {
+const readAgentReach = (module: ModuleKey, { search_web, shown_in, section, popup }: Partial<AgentContent>) => {
   if (search_web && !WEB_MODULES.includes(module)) {
     refuse("Only agents about business partners and jobs can search the web");
   }
   if (shown_in && !REPORT_PLACES.some((place) => place.key === shown_in && place.module === module)) {
     refuse("The answers can't be shown there");
   }
-  return { ...(search_web && { search_web: true as const }), ...(shown_in && { shown_in }) };
+  if (section && !PAGE_SECTIONS[module]?.some(({ key }) => key === section)) {
+    refuse("The page of this record has no such section");
+  }
+  return {
+    ...(search_web && { search_web: true as const }),
+    ...(shown_in ? { shown_in } : section && { section }),
+    ...(popup && { popup: true as const }),
+  };
 };
 
 const readAgentContent = (module: ModuleKey, value: unknown): AgentContent => {

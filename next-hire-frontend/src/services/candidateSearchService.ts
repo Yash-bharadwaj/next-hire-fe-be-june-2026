@@ -102,6 +102,18 @@ export interface ParsedResumeData {
   summary?: string;
 }
 
+/** A candidate who may be the person of an uploaded resume. */
+export interface SimilarCandidate {
+  id: string;
+  candidate_id?: string;
+  name: string;
+  email: string | null;
+  location?: string;
+  /** 0 to 100 */
+  score: number;
+  reasons: string[];
+}
+
 export interface ParseResumeResponse {
   success: boolean;
   message: string;
@@ -119,6 +131,8 @@ export interface MatchCandidatesResponse {
     job?: { id: string; job_id: string; title: string };
     candidates: CandidateProfile[];
     skipped_count: number;
+    /** Why the AI could not take part. Null when it did. */
+    notice?: { title: string; advice: string } | null;
   };
 }
 
@@ -211,9 +225,12 @@ class CandidateSearchService {
   async addResume(
     candidateId: string,
     file: File,
+    /** Whether it takes the place of the main resume. */
+    { isMain = false } = {},
   ): Promise<{ success: boolean; data: { resumes: CandidateResume[] } }> {
     const formData = new FormData();
     formData.append("resume", file);
+    if (isMain) formData.append("is_main", "true");
     const response = await apiClient.upload<{ resumes: CandidateResume[] }>(
       `${this.baseUrl}/${candidateId}/resumes`,
       formData,
@@ -250,9 +267,11 @@ class CandidateSearchService {
   }
 
   // Upload + AI-parse a resume file and create a candidate record from it
-  async parseResume(file: File): Promise<ParseResumeResponse> {
+  async parseResume(file: File, { addAnyway = false } = {}): Promise<ParseResumeResponse> {
     const formData = new FormData();
     formData.append("resume", file);
+    // Somebody like this is here already, and a person said that it is another one.
+    if (addAnyway) formData.append("add_anyway", "true");
     const response = await apiClient.upload<ParseResumeResponse["data"]>(
       `${this.baseUrl}/parse-resume`,
       formData,

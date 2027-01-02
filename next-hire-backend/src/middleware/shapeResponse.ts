@@ -14,6 +14,7 @@ const INTERNAL_FIELDS = new Set([
   "billing_rate",
   "commission_amount",
   "commission_percentage",
+  "compensation",
   "ai_score",
   "ai_reasoning",
   "ai_estimated_pay_min",
@@ -108,7 +109,7 @@ const PUBLIC_JOB_FIELDS = new Set([
 ]);
 
 /** How an interview went is for the team. A public note is the way to share it. */
-const INTERNAL_INTERVIEW_FIELDS = new Set(["rating", "feedback"]);
+const INTERNAL_INTERVIEW_FIELDS = new Set(["rating", "feedback", "questions", "summary", "interviewer_email"]);
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

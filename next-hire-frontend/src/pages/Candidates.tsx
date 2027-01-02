@@ -1,3 +1,5 @@
+import { SimilarCandidatesDialog } from "@/components/candidate-detail/SimilarCandidatesDialog";
+import type { SimilarCandidate } from "@/services/candidateSearchService";
 import { Allowed } from "@/components/shared/Allowed";
 import { cn } from "@/lib/utils";
 import { isAllowed } from "@/lib/access";
@@ -154,6 +156,9 @@ const Candidates = () => {
     navigate(`/dashboard/candidates/${candidateId}`);
   };
 
+  /** An uploaded resume of somebody who may be here already. */
+  const [unsure, setUnsure] = useState<{ file: File; similar: SimilarCandidate[]; canAdd: boolean }>();
+
   const handleEditCandidate = (candidateId: string) => {
     navigate(`/dashboard/candidates/${candidateId}?edit=true`);
   };
@@ -191,9 +196,9 @@ const Candidates = () => {
     }
   };
 
-  const handleParseResume = async (file: File) => {
+  const handleParseResume = async (file: File, addAnyway = false) => {
     try {
-      const result = await candidateSearchService.parseResume(file);
+      const result = await candidateSearchService.parseResume(file, { addAnyway });
       const candidate = result.data.candidate;
       const name = formatFullName(candidate);
 
@@ -206,7 +211,12 @@ const Candidates = () => {
       refresh();
       return true;
     } catch (err) {
-      const existingId = isAxiosError(err) && err.response?.data?.data?.existing_candidate_id;
+      const found = isAxiosError(err) ? err.response?.data?.data : undefined;
+      if (found?.similar?.length) {
+        setUnsure({ file, similar: found.similar, canAdd: !!found.can_add });
+        return true;
+      }
+      const existingId = found?.existing_candidate_id;
       toast.error(getErrorMessage(err, "The resume could not be read"), {
         action: existingId
           ? { label: "View Candidate", onClick: () => navigate(`/dashboard/candidates/${existingId}`) }
@@ -612,7 +622,20 @@ const Candidates = () => {
           steps={RESUME_IMPORT_STEPS}
           submitLabel="Add Candidate"
           onClose={() => setShowParseDialog(false)}
-          onSubmitFile={handleParseResume}
+          onSubmitFile={(file) => handleParseResume(file)}
+        />
+      )}
+      {unsure && (
+        <SimilarCandidatesDialog
+          {...unsure}
+          onAdd={async () => {
+            if (await handleParseResume(unsure.file, true)) setUnsure(undefined);
+          }}
+          onReplaced={() => {
+            setUnsure(undefined);
+            refresh();
+          }}
+          onClose={() => setUnsure(undefined)}
         />
       )}
     </div>

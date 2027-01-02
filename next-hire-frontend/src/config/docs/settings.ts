@@ -205,6 +205,31 @@ export const PEOPLE: Step[] = [
     ],
   },
   {
+    id: "placement-types",
+    title: "Set Up Pay and Documents",
+    person: "Administrator",
+    hint: "Each kind of employment has its own pay and its own documents, such as Full Time - India or Contract (1099) - USA.",
+    pictures: [
+      {
+        image: "set-placement-types",
+        title: "Placement Types",
+        points: ["Placement Types", "Choose one, or create your own", "What the pay is made of"],
+      },
+    ],
+    result: "A new placement starts with this pay, and Onboarding asks for these documents.",
+    cases: [
+      {
+        attempt: "Add a component, such as Joining Bonus, and save. Then make an offer",
+        answer: "The new placement has it under Compensation",
+      },
+      { attempt: "Open a placement from before", answer: "It stays as it was. It has its own copy" },
+      {
+        attempt: "Scroll down to Onboarding Documents, and take a document off",
+        answer: "New placements no longer ask for it",
+      },
+    ],
+  },
+  {
     id: "companies",
     title: "Add Another Company",
     person: "Administrator",
@@ -291,7 +316,12 @@ export const EVENTS: Step[] = [
         image: "set-event-then",
         title: "Then",
         lead: "Press Create a Task.",
-        points: ["What the task says", "Insert a detail: Candidate: First Name", "Save and Turn On"],
+        points: [
+          "What the task says",
+          "Insert a detail: Candidate: First Name",
+          "In how many days it is due",
+          "Save and Turn On",
+        ],
       },
       {
         image: "set-event-task",
@@ -321,6 +351,10 @@ export const EVENTS: Step[] = [
       },
       { attempt: "Turn the event off, and shortlist somebody in Hyderabad", answer: "No task" },
       {
+        attempt: "Let something else happen too, such as an email",
+        answer: "Each event does one thing. Create a second one with the same trigger",
+      },
+      {
         attempt: "Press Save and Run Now in any event",
         answer: "It runs once with your newest record. Emails, tasks and notices go only to you",
       },
@@ -335,8 +369,8 @@ export const EVENTS: Step[] = [
       {
         image: "set-event-ask",
         title: "An email that waits for you",
-        lead: "Create an event for Submission Rejected, with Send an Email.",
-        points: ["Ask me before it is done"],
+        lead: "Create an event for Submission Rejected, with Send an Email to the candidate.",
+        points: ["One of your email templates for submissions", "Ask me before it is done"],
       },
       {
         image: "set-waiting",
@@ -367,7 +401,7 @@ export const EVENTS: Step[] = [
       },
       {
         attempt: "Use the suggestion “Applications pile up unread”. Then add a candidate to a job",
-        answer: "An AI answer about the candidate under Outputs, and a notice under the bell",
+        answer: "An AI answer about the candidate under Outputs",
       },
       {
         attempt: "Use “A job goes cold and nobody notices”, and press Save and Run Now",
@@ -491,6 +525,12 @@ export const TOOLS: Step[] = [
         points: ["Insert a detail, such as the job title", "The preview uses a real candidate", "Save"],
       },
       {
+        image: "set-own-document",
+        title: "Or your own letter",
+        lead: "Create an empty document, and press Use HTML or Word File. The design and the pages stay as they are.",
+        points: ["Words that change each time, such as a name", "The detail that takes their place", "Replace"],
+      },
+      {
         image: "set-document",
         title: "The finished letter",
         lead: "Create an event for Offer Made with Create a Document. Make an offer, then open Outputs.",
@@ -505,6 +545,14 @@ export const TOOLS: Step[] = [
         answer: "It goes only to you",
       },
       { attempt: "Choose the template in an event with Send an Email", answer: "The email looks like the preview" },
+      {
+        attempt: "Press Write with AI, and say what you need. An older letter can be the reference",
+        answer: "A first version, with the details in the right places",
+      },
+      {
+        attempt: "Press Table, and choose the number of columns",
+        answer: "A table, such as Basic, HRA and the other parts of an offer",
+      },
     ],
   },
   {
@@ -599,6 +647,14 @@ export const TOOLS: Step[] = [
         attempt: "Open Candidate Matcher in Event Binding, and press Activity",
         answer: "Each time it ran, and how it went",
       },
+      {
+        attempt: "Add two agents for jobs, and choose Notes for one under Show the Answer In",
+        answer: "Each answers in its own section of the job",
+      },
+      {
+        attempt: "Tick “Also open the answer in a popup”, and run the agent from Actions",
+        answer: "The answer opens where you are, and stays on the page too",
+      },
       { attempt: "Open the same job as a colleague", answer: "No agents. Everyone has their own" },
       { attempt: "Turn off Job Description Generator, and open the job again", answer: "It is gone from the page" },
       { attempt: "Turn the agent off while an event uses it", answer: "It says which event that is, and stays on" },
@@ -617,8 +673,8 @@ export const TOOLS: Step[] = [
         lead: "In AI Workbench, press Add AI Agent. Its Context/Module is Business Partners.",
         points: [
           "Insert a detail: Business Partner: Name",
+          "Show the Answer In: What's New",
           "Search the web first",
-          "Show the answer in What's New",
           "Answer: Table. Then the columns, such as Date, Headline, Summary and Link",
         ],
       },

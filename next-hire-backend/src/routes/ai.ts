@@ -15,7 +15,15 @@ import {
   putPrice,
   tryOne,
 } from "../controllers/aiController";
-import { addToCompany, getCompanies, getOwn, putCompany, putOwn } from "../controllers/companyController";
+import {
+  addToCompany,
+  getCompanies,
+  getOwn,
+  putCompany,
+  putOwn,
+  getPlacementTypes,
+  putPlacementTypes,
+} from "../controllers/companyController";
 import { companyDetailRules, companyNameRule } from "../validation/companyDetails";
 import { aiLimiter, passwordLimiter, testLimiter } from "../middleware/rateLimits";
 import { validate } from "../middleware/validate";
@@ -125,6 +133,10 @@ export default ai;
 export const ownCompanyRoutes = accessRouter();
 ownCompanyRoutes.get("/", "company.editOwn", getOwn);
 ownCompanyRoutes.put("/", "company.editOwn", companyNameRule(), companyDetailRules(), validate, putOwn);
+
+// What the pay of a placement is made of and which documents it needs, by kind of employment.
+ownCompanyRoutes.get("/placement-types", "recruiter.viewTeam", getPlacementTypes);
+ownCompanyRoutes.put("/placement-types", "company.editOwn", putPlacementTypes);
 
 const knownId = param("id").isUUID().withMessage("This company no longer exists");
 

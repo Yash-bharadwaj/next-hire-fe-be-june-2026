@@ -222,6 +222,8 @@ export type Block =
   | { type: "list"; list: string }
   /** A QR code of a text, such as the link of an interview. */
   | { type: "code"; text: string; label?: string }
+  /** A table that the person filled in, such as the parts of a salary. */
+  | { type: "table"; columns: string[]; rows: string[][] }
   | { type: "line" };
 
 export interface Paper {
@@ -237,6 +239,8 @@ export interface TemplateContent {
   paper?: Paper;
   /** The id of a picture at the top. */
   logo?: string;
+  /** A document of somebody's own design, as HTML. It takes the place of the blocks. See documents/ownPage.ts. */
+  page?: string;
 }
 
 /** Where an agent can show its answers: in "What's New" of a client. */
@@ -264,6 +268,10 @@ export interface AgentContent {
   search_web?: true;
   /** Its answers have a place of their own on the page of a record. See agentReports.ts. */
   shown_in?: ReportPlace;
+  /** The tab of the record's page on which its answers are. See PAGE_SECTIONS in agents.ts. */
+  section?: string;
+  /** Its answer also opens in a popup when somebody asks it. */
+  popup?: true;
   /** Private fields it may read, such as "candidate.expected_salary". */
   include?: string[];
   /** Longer texts it may read. See READINGS in agents.ts. */
@@ -364,7 +372,6 @@ export interface MappingContent {
 export type FilledBlock =
   | Exclude<Block, { type: "list" }>
   | { type: "bullets"; items: string[] }
-  | { type: "table"; columns: string[]; rows: string[][] }
   /** What the receiver of an email of the app itself should do. */
   | { type: "button"; label: string; url: string };
 

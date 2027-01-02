@@ -68,6 +68,8 @@ const PersonField = ({
 
 const EmailFields = (props: PartProps<EmailAction>) => {
   const { action, event, catalogue, templates, fields, onChange } = props;
+  // A new email has neither a template nor a text, until the person chooses.
+  const isCustom = !action.template_id && action.title !== undefined;
   return (
     <>
       {!catalogue.can_send_email && (
@@ -77,18 +79,19 @@ const EmailFields = (props: PartProps<EmailAction>) => {
       )}
       <PersonField {...props} label="To" onChange={(next) => onChange({ ...action, to: next.to })} />
       <TemplateSelect
-        label="Email"
+        label="Email Template"
         kind="email"
         value={action.template_id}
+        isOpen={!isCustom && !action.template_id}
         onChange={(template_id) =>
-          onChange({ ...action, template_id, ...(template_id && { title: undefined, text: undefined }) })
+          onChange({ ...action, template_id, title: template_id ? undefined : "", text: template_id ? undefined : "" })
         }
         templates={templates}
         event={event}
-        noneLabel="Custom Text"
-        hint="Answers go to your own email address."
+        noneLabel="Write It Here"
+        hint="Your templates from Communication Manager. Answers go to your own email address."
       />
-      {!action.template_id && (
+      {isCustom && (
         <>
           <DetailText
             label="Subject"
@@ -152,7 +155,7 @@ const TaskFields = (props: PartProps<TaskAction>) => {
             options={toOptions(catalogue.choices.priorities)}
           />
         </Field>
-        <Field label="Due After (Days)" hint="0 is the same day.">
+        <Field label="Remind In (Days)" hint="The task is created at once. 0 is due today, 1 tomorrow.">
           <Input
             type="number"
             min={0}
@@ -245,8 +248,8 @@ const AgentFields = ({
         }
       />
       {action.agent_id && isLast && (
-        <Banner title="Nothing uses its answer yet">
-          <p>You can read it in the activity. Add an action below to do something with it, such as a notice.</p>
+        <Banner title="Where its answer goes">
+          <p>To the page of the record, under AI Agents. The settings of the agent say in which section.</p>
         </Banner>
       )}
       {action.keep.length > 0 && !isLast && (
@@ -391,11 +394,14 @@ export const ActionFields = ({
       {action.kind === "agent" && <AgentFields {...shared} action={action} takenKeys={takenKeys} isLast={isLast} />}
       {action.kind === "document" && <DocumentFields {...shared} action={action} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
-        <CheckField
-          label="Wait First"
-          checked={!!action.wait}
-          onChange={(isOn) => onChange({ ...action, wait: isOn ? { amount: 1, unit: "days" } : undefined })}
-        />
+        {/* A task is created at once, and has a day on which it is due. */}
+        {action.kind !== "task" && (
+          <CheckField
+            label="Wait First"
+            checked={!!action.wait}
+            onChange={(isOn) => onChange({ ...action, wait: isOn ? { amount: 1, unit: "days" } : undefined })}
+          />
+        )}
         {action.wait && (
           <div className="w-56">
             <AmountInput

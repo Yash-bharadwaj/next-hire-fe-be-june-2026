@@ -1,13 +1,12 @@
 import { Briefcase, Globe } from "lucide-react";
+import { NO_JOB_FILTERS, type JobFilters } from "@/components/search/jobFilters";
 import { JobResultCard } from "@/components/search/JobResultCard";
 import { AiSearchBox, SearchPanel } from "@/components/search/SearchPanel";
 import { SearchResults } from "@/components/search/SearchResults";
 import {
   describeFilters,
-  NO_FILTERS,
   toSearchParams,
   type FilterChip,
-  type SearchFilters,
   type SearchRequest,
 } from "@/components/search/searchFilters";
 import { useSearchPage } from "@/components/search/useSearchPage";
@@ -19,14 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { formatCount } from "@/lib/format";
 import { getStatusLabel, statusOptions } from "@/lib/status";
-import { jobService, type AiJobSearchExtracted, type JobType } from "@/services/jobService";
-
-interface JobFilters extends SearchFilters {
-  jobType: JobType | "any";
-  remoteOnly: boolean;
-}
-
-const NO_JOB_FILTERS: JobFilters = { ...NO_FILTERS, jobType: "any", remoteOnly: false };
+import { jobService, type AiJobSearchExtracted } from "@/services/jobService";
 
 const describeJobFilters = (filters: JobFilters): FilterChip<JobFilters>[] => {
   const chips: FilterChip<JobFilters>[] = describeFilters(filters);
@@ -44,7 +36,7 @@ const describeJobFilters = (filters: JobFilters): FilterChip<JobFilters>[] => {
 const loadJobs = async (request: SearchRequest<JobFilters>) => {
   if (request.kind === "ai") {
     const { data } = await jobService.aiSearchJobs(request.prompt);
-    return { jobs: data.jobs ?? [], extracted: data.extracted, pagination: undefined };
+    return { jobs: data.jobs ?? [], extracted: data.extracted, relaxed: data.relaxed, pagination: undefined };
   }
   if (request.kind === "job") throw new Error("Jobs can't be matched to a job");
   const { filters, page } = request;
@@ -59,7 +51,7 @@ const loadJobs = async (request: SearchRequest<JobFilters>) => {
 };
 
 /** What the AI understood from the sentence. */
-const SearchedFor = ({ extracted }: { extracted: AiJobSearchExtracted }) => (
+const SearchedFor = ({ extracted, relaxed }: { extracted: AiJobSearchExtracted; relaxed?: boolean }) => (
   <div className="flex flex-wrap items-center gap-1.5 pt-1">
     <span className="text-xs font-medium text-muted-foreground">Searched for:</span>
     {extracted.keywords.map((keyword) => (
@@ -67,10 +59,11 @@ const SearchedFor = ({ extracted }: { extracted: AiJobSearchExtracted }) => (
         {keyword}
       </Badge>
     ))}
-    {extracted.ai_unavailable && (
-      <span className="ml-1 text-xs text-amber-600">
-        (AI is unavailable at the moment, so only the words were matched)
-      </span>
+    {relaxed && (
+      <span className="ml-1 text-xs text-amber-600">No job fits all of it, so these match some of the words.</span>
+    )}
+    {extracted.ai_problem && (
+      <span className="ml-1 text-xs text-amber-600">{extracted.ai_problem}. Only the words were matched.</span>
     )}
   </div>
 );
@@ -94,12 +87,15 @@ const SearchJobs = () => {
     const total = results.pagination?.totalItems ?? jobs.length;
     return applied.length > 0
       ? `${formatCount(total, "job")} matching your filters`
-      : `${formatCount(total, "open job")} right now`;
+      : `${formatCount(total, "job")} right now`;
   };
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Search Jobs" description="Find open roles with smart filters or a plain-English AI search" />
+      <PageHeader
+        title="Search Jobs"
+        description="Find open roles, and your own jobs in any status, with smart filters or a plain-English AI search"
+      />
 
       <SearchPanel
         openSections={search.openSections}
@@ -112,13 +108,13 @@ const SearchJobs = () => {
             searching={searching && isAi}
             onSearch={search.searchAi}
           >
-            {results?.extracted && <SearchedFor extracted={results.extracted} />}
+            {results?.extracted && <SearchedFor extracted={results.extracted} relaxed={results.relaxed} />}
           </AiSearchBox>
         }
         filters={filters}
         onFiltersChange={setFilters}
         chips={describeJobFilters(filters)}
-        keywordsPlaceholder="Title, company, description..."
+        keywordsPlaceholder="Title, skill, company, job ID..."
         salaryLabel="Salary ($)"
         searching={searching && !isAi}
         onSearch={search.searchFilters}
@@ -152,7 +148,7 @@ const SearchJobs = () => {
           title: "Search for jobs",
           description: "Describe the role you want in AI Search, or use the filters for precise criteria.",
         }}
-        nothing={{ title: "No jobs found", description: "There are no open jobs right now." }}
+        nothing={{ title: "No jobs found", description: "There are no jobs to show right now." }}
         hasFilters={applied.length > 0}
         onClearFilters={search.clear}
         onOpenFilters={search.openFilters}

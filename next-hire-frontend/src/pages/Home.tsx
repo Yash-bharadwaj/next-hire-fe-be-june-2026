@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ActivityFeed } from "@/components/home/ActivityFeed";
 import { CandidateOverview, MissingProfileParts } from "@/components/home/CandidateOverview";
 import { HOME_CARDS } from "@/components/home/homeCards";
+import { MyTasks } from "@/components/home/MyTasks";
 import { VendorOpenRoles } from "@/components/home/VendorOpenRoles";
 import { OutlookCalendar } from "@/components/OutlookCalendar";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -68,6 +69,7 @@ const Home = () => {
           <CandidateOverview />
         </>
       )}
+      {role === "recruiter" && mayOpen("/dashboard/calendar") && <MyTasks />}
       {role === "vendor" && <VendorOpenRoles />}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">

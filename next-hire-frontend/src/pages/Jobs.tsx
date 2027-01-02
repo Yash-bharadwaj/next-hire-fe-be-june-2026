@@ -1,3 +1,4 @@
+import { editLink } from "@/lib/editLink";
 import { Allowed } from "@/components/shared/Allowed";
 import { ALL } from "@/components/shared/FilterBar";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
@@ -300,7 +301,7 @@ const Jobs = () => {
   };
 
   const handleEditJob = (jobId: string) => {
-    navigate(`/dashboard/jobs/${jobId}/edit`);
+    navigate(editLink(`/dashboard/jobs/${jobId}`));
   };
 
   const handleFindMatches = (jobId: string) => {
@@ -311,8 +312,8 @@ const Jobs = () => {
     try {
       const { job, taken_number } = (await request()).data;
       toast.success(`Created draft job "${job.title}". Review and publish when ready.`);
-      // The posting may have the number of a job that is here already. The form shows which one.
-      navigate(`/dashboard/jobs/${job.id}/edit`, { state: { taken_number } });
+      // The posting may have the number of a job that is here already. The page of the job shows which one.
+      navigate(editLink(`/dashboard/jobs/${job.id}`), { state: { taken_number } });
       return true;
     } catch (err) {
       toast.error(getErrorMessage(err, "Couldn't create the job"));

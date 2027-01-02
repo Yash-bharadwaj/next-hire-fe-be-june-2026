@@ -1,6 +1,16 @@
 export type ProviderKey = "google" | "openai" | "anthropic" | "openrouter";
 
-export type FeatureKey = "resumes" | "jobs" | "job_search" | "search_data" | "scoring" | "pay" | "emails" | "agents";
+export type FeatureKey =
+  | "resumes"
+  | "jobs"
+  | "job_search"
+  | "search_data"
+  | "scoring"
+  | "pay"
+  | "emails"
+  | "interviews"
+  | "templates"
+  | "agents";
 
 /** Every way in which the AI can give no answer. In words in ai/problems.ts. */
 export type AiProblem =
@@ -150,6 +160,8 @@ export class AiError extends Error {
       limit?: LimitKey;
       /** We stopped waiting, so nobody knows whether it was charged. */
       timedOut?: boolean;
+      /** Whose key was used for what, so that a message can name it. */
+      at?: { provider: ProviderKey; feature: FeatureKey; isOurs: boolean };
     } = {},
   ) {
     super(problem);

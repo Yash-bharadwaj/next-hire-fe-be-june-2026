@@ -26,7 +26,7 @@ import {
   type TemplateInput,
 } from "@/services/templateService";
 import { AgentAnswers } from "./AgentAnswers";
-import { AgentReach, hasReach } from "./AgentReach";
+import { AgentReach, NO_REACH, hasReach } from "./AgentReach";
 import { AiIsOff } from "./AiIsOff";
 import { DetailText } from "./DetailText";
 import { PrivateDetails } from "./PrivateDetails";
@@ -206,7 +206,7 @@ export const AgentEditor = ({ start, template, catalogue, onSaved }: AgentEditor
                   onChange={(next) =>
                     change({
                       module: next,
-                      content: { ...content, include: [], readings: [], search_web: undefined, shown_in: undefined },
+                      content: { ...content, include: [], readings: [], ...NO_REACH },
                     })
                   }
                   options={toOptions(catalogue.modules)}

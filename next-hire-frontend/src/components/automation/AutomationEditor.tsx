@@ -49,6 +49,7 @@ import {
   toOptions,
   withEvent,
   withAction,
+  withoutTaskWait,
   turnedOnText,
 } from "@/lib/automations";
 import { removeAt, replaceAt } from "@/lib/lists";
@@ -75,7 +76,6 @@ import { TimingFields } from "./TimingFields";
 import { VersionsCard } from "./VersionsCard";
 
 const MAX_CONDITIONS = 10;
-const MAX_ACTIONS = 5;
 const ACTION_ICONS: Record<ActionKind, LucideIcon> = {
   email: Mail,
   task: ListTodo,
@@ -118,7 +118,7 @@ const AutomationForm = ({
   const navigate = useNavigate();
   const [form, setForm] = useState<AutomationInput>(() => {
     const { name, event_type, timing, match, conditions, actions, is_active } = automation ?? start;
-    return { name, event_type, timing, match, conditions, actions, is_active };
+    return { name, event_type, timing, match, conditions, actions: actions.map(withoutTaskWait), is_active };
   });
   // A test saves first, so a new automation can exist before this page is left.
   const [savedId, setSavedId] = useState(automation?.id);
@@ -311,10 +311,10 @@ const AutomationForm = ({
               />
             </SectionCard>
           ))}
-          {form.actions.length < MAX_ACTIONS && (
+          {form.actions.length === 0 && (
             <SectionCard
               tone="blue"
-              title={<PartTitle word={form.actions.length ? "And" : "Then"}>Add Action</PartTitle>}
+              title={<PartTitle word="Then">Choose Action</PartTitle>}
               contentClassName="grid grid-cols-2 gap-2 sm:grid-cols-4"
             >
               {catalogue.choices.actions.map(({ key, label }) => {
@@ -325,7 +325,7 @@ const AutomationForm = ({
                     variant="outline"
                     className="h-auto flex-col gap-2 whitespace-normal py-4"
                     disabled={!event}
-                    onClick={() => setActions([...form.actions, newAction(key, event)])}
+                    onClick={() => setActions([newAction(key, event)])}
                   >
                     <Icon />
                     {label}
@@ -333,6 +333,13 @@ const AutomationForm = ({
                 );
               })}
             </SectionCard>
+          )}
+          {form.actions.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {form.actions.length > 1
+                ? "This event was made with several actions, and still does all of them. A new event does one thing."
+                : "An event does one thing. For anything else, create another event with the same trigger."}
+            </p>
           )}
         </div>
 

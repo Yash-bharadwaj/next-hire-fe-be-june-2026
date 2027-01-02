@@ -1,7 +1,7 @@
 import { isAllowed } from "@/lib/access";
 import { getErrorMessage } from "@/lib/errors";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { Field } from "@/components/shared/Field";
+import { ValueFormDialog } from "@/components/shared/ValueFormDialog";
 import { RowActionsTrigger } from "@/components/ActionsMenuTrigger";
 import { StatCardGrid } from "@/components/shared/StatCard";
 import { statusOptions, PRIORITY_OPTIONS } from "@/lib/status";
@@ -9,25 +9,12 @@ import { RefreshButton } from "@/components/shared/RefreshButton";
 import { FilterBar, ALL } from "@/components/shared/FilterBar";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { AgentsOfRecord } from "@/components/automation/reports/RecordAgentsCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import {
   Ticket as TicketIcon,
   Plus,
@@ -52,24 +39,14 @@ import { useAccess } from "@/hooks/useAccess";
 import { useConfirm } from "@/hooks/use-confirm";
 import { formatDate } from "@/lib/format";
 import type { TicketState } from "@/lib/ticketDraft";
-import { ticketService, Ticket, TicketStatus, TicketPriority, TICKET_CATEGORIES } from "@/services/ticketService";
+import { ticketFields } from "@/lib/ticketFields";
+import { withoutEmpty } from "@/lib/valueForm";
+import { useTicketAssignees } from "@/hooks/useTickets";
+import { editLink } from "@/lib/editLink";
+import { ticketService, type CreateTicketRequest, type Ticket } from "@/services/ticketService";
 import { CardListSkeleton } from "@/components/Skeletons";
 
-interface TicketFormState {
-  title: string;
-  description: string;
-  category: string;
-  priority: TicketPriority;
-  assignee_id: string;
-}
-
-const EMPTY_FORM: TicketFormState = {
-  title: "",
-  description: "",
-  category: "",
-  priority: "medium",
-  assignee_id: "",
-};
+const pageOf = ({ id }: Ticket) => `/dashboard/tickets/${id}`;
 
 const DEFAULT_FILTERS = { search: "", status: ALL, priority: ALL };
 
@@ -90,13 +67,7 @@ const Tickets = () => {
     failureMessage: "Couldn't load tickets",
   });
   const tickets = data ?? [];
-  const { data: assigneesData } = useApiQuery({
-    key: ["tickets", "assignees"],
-    load: async () => (await ticketService.getAssignees()).data.assignees,
-    enabled: isStaff,
-    failureMessage: "Couldn't load the people a ticket can be assigned to",
-  });
-  const assignees = assigneesData ?? [];
+  const assignees = useTicketAssignees();
 
   const { filters, setFilters, clearFilters } = useUrlFilters(DEFAULT_FILTERS);
 
@@ -105,83 +76,25 @@ const Tickets = () => {
   const { state, pathname } = useLocation();
   const draft = (state as Partial<TicketState> | null)?.ticket;
   const [isNewTicketOpen, setIsNewTicketOpen] = useState(!!draft);
-  const [newTicket, setNewTicket] = useState<TicketFormState>({ ...EMPTY_FORM, ...draft });
   const [creating, setCreating] = useState(false);
-
-  const [viewingTicket, setViewingTicket] = useState<Ticket | null>(null);
-  const [editingTicket, setEditingTicket] = useState<Ticket | null>(null);
-  const [editForm, setEditForm] = useState<TicketFormState & { status: TicketStatus }>({
-    ...EMPTY_FORM,
-    status: "open",
-  });
-  const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const resetNewTicketForm = () => {
-    setNewTicket(EMPTY_FORM);
+  const closeNewTicket = () => {
+    setIsNewTicketOpen(false);
     if (draft) navigate(pathname, { replace: true });
   };
 
-  const handleCreateTicket = async () => {
-    if (!newTicket.title.trim() || !newTicket.description.trim() || !newTicket.category) {
-      toast.error("Title, category, and description are required");
-      return;
-    }
+  const handleCreateTicket = async (values: Record<string, unknown>) => {
     try {
       setCreating(true);
-      await ticketService.createTicket({
-        title: newTicket.title.trim(),
-        description: newTicket.description.trim(),
-        category: newTicket.category,
-        priority: newTicket.priority,
-        assignee_id: isStaff && newTicket.assignee_id ? newTicket.assignee_id : undefined,
-      });
+      await ticketService.createTicket(withoutEmpty(values) as unknown as CreateTicketRequest);
       toast.success("Ticket created");
-      setIsNewTicketOpen(false);
-      resetNewTicketForm();
+      closeNewTicket();
       loadTickets();
     } catch (err) {
       toast.error(getErrorMessage(err, "Couldn't create ticket"));
     } finally {
       setCreating(false);
-    }
-  };
-
-  const openEditDialog = (ticket: Ticket) => {
-    setEditingTicket(ticket);
-    setEditForm({
-      title: ticket.title,
-      description: ticket.description,
-      category: ticket.category,
-      priority: ticket.priority,
-      assignee_id: ticket.assignee_id || "",
-      status: ticket.status,
-    });
-  };
-
-  const handleSaveEdit = async () => {
-    if (!editingTicket) return;
-    if (!editForm.title.trim() || !editForm.description.trim() || !editForm.category) {
-      toast.error("Title, category, and description are required");
-      return;
-    }
-    try {
-      setSaving(true);
-      await ticketService.updateTicket(editingTicket.id, {
-        title: editForm.title.trim(),
-        description: editForm.description.trim(),
-        category: editForm.category,
-        priority: editForm.priority,
-        status: editForm.status,
-        assignee_id: editForm.assignee_id || null,
-      });
-      toast.success("Ticket updated");
-      setEditingTicket(null);
-      loadTickets();
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Couldn't update ticket"));
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -242,84 +155,6 @@ const Tickets = () => {
     closed: tickets.filter((t) => t.status === "closed").length,
   };
 
-  const renderTicketFormFields = (
-    form: TicketFormState,
-    setForm: (updater: (f: TicketFormState) => TicketFormState) => void,
-  ) => (
-    <>
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Title" htmlFor="title" required>
-          <Input
-            id="title"
-            placeholder="Brief description of the issue"
-            value={form.title}
-            onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-          />
-        </Field>
-        <Field label="Category" htmlFor="category" required>
-          <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
-            <SelectTrigger id="category">
-              <SelectValue placeholder="Select category" />
-            </SelectTrigger>
-            <SelectContent>
-              {TICKET_CATEGORIES.map((cat) => (
-                <SelectItem key={cat} value={cat}>
-                  {cat}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Priority" htmlFor="priority">
-          <Select
-            value={form.priority}
-            onValueChange={(v) => setForm((f) => ({ ...f, priority: v as TicketPriority }))}
-          >
-            <SelectTrigger id="priority">
-              <SelectValue placeholder="Select priority" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="high">High</SelectItem>
-              <SelectItem value="medium">Medium</SelectItem>
-              <SelectItem value="low">Low</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-        {isStaff && (
-          <Field label="Assign To" htmlFor="assignee">
-            <Select
-              value={form.assignee_id || "unassigned"}
-              onValueChange={(v) => setForm((f) => ({ ...f, assignee_id: v === "unassigned" ? "" : v }))}
-            >
-              <SelectTrigger id="assignee">
-                <SelectValue placeholder="Select assignee" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="unassigned">Unassigned</SelectItem>
-                {assignees.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    {a.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
-      </div>
-      <Field label="Description" htmlFor="description" required>
-        <Textarea
-          id="description"
-          placeholder="Detailed description of the issue..."
-          className="min-h-[100px]"
-          value={form.description}
-          onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-        />
-      </Field>
-    </>
-  );
-
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -329,44 +164,10 @@ const Tickets = () => {
         actions={
           <>
             <RefreshButton onClick={loadTickets} loading={refreshing} />
-            <Dialog
-              open={isNewTicketOpen}
-              onOpenChange={(open) => {
-                setIsNewTicketOpen(open);
-                if (!open) resetNewTicketForm();
-              }}
-            >
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus />
-                  Create Ticket
-                </Button>
-              </DialogTrigger>
-              <DialogContent size="lg">
-                <DialogHeader>
-                  <DialogTitle>Create Ticket</DialogTitle>
-                  <DialogDescription>Tell us what went wrong and how urgent it is.</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4">
-                  {renderTicketFormFields(newTicket, setNewTicket)}
-                  <DialogFooter>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setIsNewTicketOpen(false);
-                        resetNewTicketForm();
-                      }}
-                      disabled={creating}
-                    >
-                      Cancel
-                    </Button>
-                    <Button onClick={handleCreateTicket} loading={creating}>
-                      Create Ticket
-                    </Button>
-                  </DialogFooter>
-                </div>
-              </DialogContent>
-            </Dialog>
+            <Button onClick={() => setIsNewTicketOpen(true)}>
+              <Plus />
+              Create Ticket
+            </Button>
           </>
         }
       />
@@ -439,7 +240,11 @@ const Tickets = () => {
                         <span className="text-sm tabular-nums text-muted-foreground shrink-0">
                           {ticket.ticket_number}
                         </span>
-                        <h2 className="font-semibold text-foreground truncate">{ticket.title}</h2>
+                        <h2 className="truncate font-semibold text-foreground">
+                          <Link to={pageOf(ticket)} className="hover:underline">
+                            {ticket.title}
+                          </Link>
+                        </h2>
                       </div>
                     </div>
 
@@ -470,12 +275,12 @@ const Tickets = () => {
                         <RowActionsTrigger disabled={deletingId === ticket.id} />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setViewingTicket(ticket)}>
+                        <DropdownMenuItem onClick={() => navigate(pageOf(ticket))}>
                           <Eye />
                           View Details
                         </DropdownMenuItem>
                         {isAllowed(ticket, "ticket.manage") && (
-                          <DropdownMenuItem onClick={() => openEditDialog(ticket)}>
+                          <DropdownMenuItem onClick={() => navigate(editLink(pageOf(ticket)))}>
                             <Pencil />
                             Edit Ticket
                           </DropdownMenuItem>
@@ -515,87 +320,19 @@ const Tickets = () => {
         </div>
       )}
 
-      {/* View Ticket Dialog */}
-      <Dialog open={!!viewingTicket} onOpenChange={(open) => !open && setViewingTicket(null)}>
-        <DialogContent>
-          {viewingTicket && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <span className="text-sm tabular-nums text-muted-foreground">{viewingTicket.ticket_number}</span>
-                  {viewingTicket.title}
-                </DialogTitle>
-                <DialogDescription>{viewingTicket.category}</DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 text-sm">
-                <div className="flex items-center gap-2">
-                  <StatusBadge kind="ticket" value={viewingTicket.status} />
-                  <StatusBadge kind="priority" value={viewingTicket.priority} />
-                </div>
-                <p className="text-foreground/80 whitespace-pre-wrap">{viewingTicket.description}</p>
-                <div className="space-y-1 text-muted-foreground">
-                  <div className="flex items-center gap-2">
-                    <User className="size-4" /> Reported by {viewingTicket.reporter_name}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <User className="size-4" />
-                    {viewingTicket.assignee_name ? `Assigned to ${viewingTicket.assignee_name}` : "Unassigned"}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Calendar className="size-4" /> Created {formatDate(viewingTicket.created_at)}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Calendar className="size-4" /> Updated {formatDate(viewingTicket.updated_at)}
-                  </div>
-                </div>
-              </div>
-              <AgentsOfRecord module="ticket" recordId={viewingTicket.id} />
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setViewingTicket(null)}>
-                  Close
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Ticket Dialog (staff only) */}
-      <Dialog open={!!editingTicket} onOpenChange={(open) => !open && setEditingTicket(null)}>
-        <DialogContent size="lg">
-          <DialogHeader>
-            <DialogTitle>Edit Ticket {editingTicket?.ticket_number}</DialogTitle>
-            <DialogDescription>Change the details or move it to another status.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            {renderTicketFormFields(editForm, (updater) => setEditForm((f) => ({ ...updater(f), status: f.status })))}
-            <Field label="Status" htmlFor="status">
-              <Select
-                value={editForm.status}
-                onValueChange={(v) => setEditForm((f) => ({ ...f, status: v as TicketStatus }))}
-              >
-                <SelectTrigger id="status">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="open">Open</SelectItem>
-                  <SelectItem value="in-progress">In Progress</SelectItem>
-                  <SelectItem value="resolved">Resolved</SelectItem>
-                  <SelectItem value="closed">Closed</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setEditingTicket(null)} disabled={saving}>
-                Cancel
-              </Button>
-              <Button onClick={handleSaveEdit} loading={saving}>
-                Save Changes
-              </Button>
-            </DialogFooter>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {isNewTicketOpen && (
+        <ValueFormDialog
+          title="Create Ticket"
+          description="Tell us what went wrong and how urgent it is."
+          confirmText="Create Ticket"
+          size="lg"
+          fields={ticketFields({ assignees, isNew: true })}
+          record={draft}
+          busy={creating}
+          onSave={(values) => void handleCreateTicket(values)}
+          onClose={closeNewTicket}
+        />
+      )}
     </div>
   );
 };

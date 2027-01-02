@@ -1,4 +1,4 @@
-import type { BusinessPartner, Interview, Placement, Task } from "../models";
+import type { BusinessPartner, Interview, Placement, Task, Ticket } from "../models";
 import { isJobOwner, isJobStaff, knowsJob, mayHideJob } from "../utils/jobPermissions";
 import {
   automation,
@@ -66,6 +66,11 @@ const mayHandleTask = (record: Task, me: Viewer) => {
 };
 /** For what stays with one person, whoever they report to: their own calendar, emails and events. */
 const madeIt = (record: { created_by?: string | null }, { userId }: Viewer) => record.created_by === userId;
+
+const reportedIt = (record: Ticket, me: Viewer) => record.reporter_id === me.userId;
+/** A new ticket is open to every recruiter until one of them takes it on. */
+const looksAfterTicket = (record: Ticket, me: Viewer) =>
+  !record.assignee_id || [record.reporter_id, record.assignee_id].includes(me.userId);
 
 /**
  * Every rule of the app, in one place. A route names its rule when it is
@@ -197,12 +202,17 @@ export const RULES = {
     vendor: madeIt,
     admin: madeIt,
   }),
-  // A new ticket is open to every recruiter until one of them takes it on.
   "ticket.list": EVERYONE_SIGNED_IN,
   "ticket.create": EVERYONE_SIGNED_IN,
   "ticket.assign": STAFF,
+  "ticket.view": on(ticket, {
+    candidate: reportedIt,
+    recruiter: looksAfterTicket,
+    vendor: reportedIt,
+    admin: () => true,
+  }),
   "ticket.manage": on(ticket, {
-    recruiter: (record, me) => !record.assignee_id || [record.reporter_id, record.assignee_id].includes(me.userId),
+    recruiter: looksAfterTicket,
     admin: () => true,
   }),
   "ticket.delete": on(ticket, {

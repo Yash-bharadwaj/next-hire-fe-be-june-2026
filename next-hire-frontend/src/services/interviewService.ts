@@ -33,6 +33,12 @@ export interface InterviewDocument {
   at: string;
 }
 
+export interface InterviewQuestion {
+  question: string;
+  answer?: string | null;
+  rating?: number | null;
+}
+
 export interface Interview extends WithAccess {
   id: string;
   /** The number people use, such as "INT-0002". */
@@ -43,7 +49,13 @@ export interface Interview extends WithAccess {
   duration_minutes: number;
   location?: string;
   meeting_link?: string;
+  /** The team member who holds it, or who looks after it when a guest does. */
   interviewer_id?: string;
+  /** Someone outside the team who holds it. */
+  interviewer_email?: string | null;
+  interviewer_name?: string | null;
+  questions?: InterviewQuestion[];
+  summary?: string | null;
   notes?: string;
   status: InterviewStatus;
   feedback?: string;
@@ -57,6 +69,8 @@ export interface Interview extends WithAccess {
     id: string;
     status: string;
     ai_score?: number;
+    /** Why the AI gave that score. */
+    ai_reasoning?: string;
     expected_salary?: number;
     salary_currency?: string;
     cover_letter?: string;
@@ -130,6 +144,8 @@ export interface CreateInterviewRequest {
   location?: string;
   meeting_link?: string;
   interviewer_id?: string;
+  interviewer_email?: string;
+  interviewer_name?: string;
   notes?: string;
   /** Moves the interview that is already planned. Without it the server refuses. */
   replace?: true;
@@ -146,6 +162,10 @@ export interface UpdateInterviewRequest {
   status?: InterviewStatus;
   feedback?: string | null;
   rating?: number | null;
+  interviewer_email?: string | null;
+  interviewer_name?: string | null;
+  questions?: InterviewQuestion[];
+  summary?: string | null;
 }
 
 export type InterviewsResponse = PaginatedResponse<Interview, "interviews">;
@@ -274,6 +294,26 @@ class InterviewService {
       AI_TIMEOUT_MS,
     );
     return response.data;
+  }
+
+  /** Questions that the AI would ask. Nothing is saved. */
+  async suggestQuestions(id: string): Promise<string[]> {
+    const response = await apiClient.post<{ questions: string[] }>(
+      `${this.baseUrl}/${id}/suggest-questions`,
+      {},
+      AI_TIMEOUT_MS,
+    );
+    return response.data.data.questions;
+  }
+
+  /** What the AI makes of the answers, the feedback and the notes. Nothing is saved. */
+  async suggestSummary(id: string): Promise<string> {
+    const response = await apiClient.post<{ summary: string }>(
+      `${this.baseUrl}/${id}/suggest-summary`,
+      {},
+      AI_TIMEOUT_MS,
+    );
+    return response.data.data.summary;
   }
 
   async getInterviewStats(): Promise<InterviewStatsResponse> {

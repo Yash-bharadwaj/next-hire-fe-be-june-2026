@@ -324,6 +324,8 @@ export interface Task extends WithAccess {
   job_id?: string;
   submission_id?: string;
   business_partner_id?: string;
+  /** Made with this interview, and due when it takes place. */
+  interview_id?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -510,6 +512,12 @@ class RecruiterService {
     } = {},
   ): Promise<SubmissionsResponse> {
     const response = await apiClient.get<SubmissionsResponse["data"]>(`/recruiter/jobs/${jobId}/submissions`, filters);
+    return response.data;
+  }
+
+  /** What was sent in with a submission. Its status has a call of its own. */
+  async updateSubmission(submissionId: string, data: Record<string, unknown>): Promise<ApiResponse> {
+    const response = await apiClient.put<ApiResponse["data"]>(`/recruiter/submissions/${submissionId}`, data);
     return response.data;
   }
 
@@ -710,6 +718,9 @@ class RecruiterService {
       submission_id?: string;
       business_partner_id?: string;
       open_work_of?: string;
+      assigned_to_me?: boolean;
+      /** Those still to be done. */
+      open?: boolean;
     } = {},
   ): Promise<TasksResponse> {
     const response = await apiClient.get<TasksResponse["data"]>("/recruiter/tasks", filters);

@@ -47,6 +47,7 @@ import {
   type Person,
   type ProblemCode,
   type TaskAction,
+  TIME_UNITS,
   type TemplateContent,
   type WebhookAction,
 } from "./types";
@@ -294,12 +295,17 @@ const callSystem = async (action: CallAction, work: Work): Promise<Done | PutOff
   };
 };
 
+/** In how many days a task is due. One that was told to wait first is due after the wait. */
+const daysUntilDue = ({ due_in_days, wait }: TaskAction): number | undefined =>
+  wait ? (due_in_days ?? 0) + Math.floor((wait.amount * TIME_UNITS[wait.unit]) / TIME_UNITS.days) : due_in_days;
+
 const createTask = async (action: TaskAction, work: Work): Promise<Done | PutOff> => {
   const person = await findPerson(action.to, work);
   if (!person) return notDone("no_person");
   const { run, automation } = work;
   const { title, text, places } = textsOf(action, work);
   const { job, submission, client } = run.context;
+  const days = daysUntilDue(action);
   const request = { to: person.name, title, text, places };
   if (needsYes(work)) return { hold: "to_approve", request };
   return done({
@@ -313,8 +319,7 @@ const createTask = async (action: TaskAction, work: Work): Promise<Done | PutOff
           created_by: automation.created_by,
           priority: action.priority,
           status: "not_started",
-          due_date:
-            action.due_in_days === undefined ? undefined : dayFromNow(action.due_in_days, timeZoneOf(automation)),
+          due_date: days === undefined ? undefined : dayFromNow(days, timeZoneOf(automation)),
           job_id: job?.id as string | undefined,
           submission_id: submission?.id as string | undefined,
           business_partner_id: client?.id as string | undefined,

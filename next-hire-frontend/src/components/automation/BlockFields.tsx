@@ -11,6 +11,7 @@ import { listOptions } from "@/lib/templates";
 import type { Catalogue } from "@/services/automationService";
 import type { Block } from "@/services/templateService";
 import { DetailText } from "./DetailText";
+import { TableFields } from "./TableFields";
 
 const MAX_ROWS = 60;
 
@@ -146,6 +147,13 @@ export const BlockFields = ({ block, module, catalogue, onChange, actions }: Blo
             <Plus />
             Add Row
           </Button>
+        </div>
+      );
+    case "table":
+      return (
+        <div className="space-y-3">
+          <PartHeader title="Table" actions={actions} />
+          <TableFields block={block} fields={fields} onChange={onChange} />
         </div>
       );
     case "line":

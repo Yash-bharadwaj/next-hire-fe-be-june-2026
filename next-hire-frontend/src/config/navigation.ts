@@ -112,6 +112,7 @@ const SETTINGS: RoleNavigation = {
       label: "Settings",
       entries: [
         { title: "Company Profile", url: "/dashboard/settings?tab=company", icon: Building },
+        { title: "Placement Types", url: "/dashboard/settings?tab=placement-types", icon: Trophy },
         { title: "Org Hierarchy", url: "/dashboard/org-hierarchy", icon: Network },
         { title: "Permissions", url: "/dashboard/settings?tab=permissions", icon: Shield },
         { title: "Roles", url: "/dashboard/settings?tab=roles", icon: Crown },

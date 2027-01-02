@@ -1027,6 +1027,14 @@ export const getRelatedJobsForSubmission = asyncHandler(async (req: Authenticate
   });
 });
 
+/** What was sent in with a submission. Its status moves through the hiring steps instead. */
+export const updateSubmission = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const submission = await Submission.findByPk(req.params.submissionId);
+  if (!submission) throw createError("Submission not found", 404);
+  await submission.update(editableFields("submission", req.body));
+  res.json({ success: true, message: "Submission updated", data: { submission } });
+});
+
 // Update submission status
 export const updateSubmissionStatus = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const { submissionId } = req.params;
@@ -1145,7 +1153,7 @@ export const createTask = asyncHandler(async (req: AuthenticatedRequest, res: Re
 // List tasks
 export const listTasks = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user?.userId;
-  const { status, priority, assigned_to_me, job_id, submission_id, business_partner_id } = req.query;
+  const { status, open, priority, assigned_to_me, job_id, submission_id, business_partner_id } = req.query;
 
   const { page, limit, offset } = parsePaging(req.query, 20);
 
@@ -1159,13 +1167,15 @@ export const listTasks = asyncHandler(async (req: AuthenticatedRequest, res: Res
     else if (submission_id) whereConditions.submission_id = submission_id;
     else Object.assign(whereConditions, { business_partner_id }, knownTasks(req.user!));
   } else if (assigned_to_me === "true") {
-    whereConditions.assigned_to = userId;
+    Object.assign(whereConditions, taskScope(req.user!), { assigned_to: userId });
   } else {
     Object.assign(whereConditions, taskScope(req.user!));
   }
 
   if (status) {
     whereConditions.status = status;
+  } else if (open === "true") {
+    whereConditions.status = { [Op.in]: ["not_started", "in_progress"] };
   }
 
   if (priority) {
@@ -1193,7 +1203,9 @@ export const listTasks = asyncHandler(async (req: AuthenticatedRequest, res: Res
         attributes: ["id", "business_partner_number", "name"],
       },
     ],
+    // Those without a day come last. SQLite and Postgres don't agree on that by themselves.
     order: [
+      [literal(`CASE WHEN "Task"."due_date" IS NULL THEN 1 ELSE 0 END`), "ASC"],
       ["due_date", "ASC"],
       ["created_at", "DESC"],
     ],

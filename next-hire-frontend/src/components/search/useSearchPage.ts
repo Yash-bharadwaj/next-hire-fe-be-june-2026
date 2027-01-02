@@ -14,7 +14,7 @@ interface UseSearchPageOptions<F, R> {
   given?: SearchRequest<F> | null;
 }
 
-interface SavedSearch<F> {
+export interface SavedSearch<F> {
   filters: F;
   chosen: SearchRequest<F> | null;
   openSections: SearchSection[];

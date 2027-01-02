@@ -168,6 +168,41 @@ export const FIRST_HIRE: Step[] = [
         answer: "The same details as from a PDF. The file is under Documents",
       },
       { attempt: "In Candidates, press Show Drafts", answer: "Only the candidates without an email address" },
+      {
+        attempt: "Upload the resume of somebody who is here already",
+        answer: "Who it may be, with a matching score. Replace the resume, add another person, or cancel",
+      },
+    ],
+  },
+  {
+    id: "edit",
+    title: "Change a Record",
+    person: "Recruiter",
+    hint: "Jobs, candidates, submissions, interviews, placements, business partners and tickets all work like this.",
+    pictures: [
+      {
+        image: "record-view",
+        title: "Looking at it",
+        lead: "Open a candidate. Nothing can be changed by accident here.",
+        points: ["Edit"],
+      },
+      {
+        image: "record-edit",
+        title: "Changing it",
+        points: ["Every tab can be changed now", "Save Changes saves them all. Cancel keeps what was there"],
+      },
+    ],
+    result: "The page shows the new details, and nothing can be changed any more.",
+    cases: [
+      {
+        attempt: "Change something on two tabs, and press Save Changes once",
+        answer: "Both are saved",
+      },
+      { attempt: "Change something, then press Cancel", answer: "It asks first. Then everything is as before" },
+      {
+        attempt: "While you edit, open Notes and press Add Note. Write something, and press Save Changes at the top",
+        answer: "The note is saved too",
+      },
     ],
   },
   {
@@ -194,7 +229,7 @@ export const FIRST_HIRE: Step[] = [
         image: "interview",
         title: "Scheduling an interview",
         lead: "On the application, press Schedule Interview.",
-        points: ["Date", "Time", "Who holds it", "Schedule Interview"],
+        points: ["Date", "Time", "Somebody on the team, or anybody else by email", "Schedule Interview"],
       },
       {
         image: "interview-open",
@@ -204,10 +239,25 @@ export const FIRST_HIRE: Step[] = [
       {
         image: "interview-done",
         title: "After the interview",
-        points: ["Completed", "Rating", "Save Changes"],
+        points: ["Summary", "Completed", "Rating", "Save Changes"],
       },
     ],
     result: "The application moves to Interviewed by itself.",
+    cases: [
+      {
+        attempt: "Plan another one, and choose Outside the team under Interviewer Is. Use the test address",
+        answer: "The invitation is in the test inbox. The interviewer needs no account",
+      },
+      { attempt: "Open Home after planning it", answer: "The interview is under My Tasks, with its day and time" },
+      {
+        attempt: "In the interview, open Questions and press Suggest with AI",
+        answer: "Questions for this job and this candidate. They are kept once you press Save Changes",
+      },
+      {
+        attempt: "Write down a few answers, then press Summarize with AI under Summary",
+        answer: "A short summary of how it went",
+      },
+    ],
   },
   {
     id: "hire",
@@ -224,7 +274,12 @@ export const FIRST_HIRE: Step[] = [
       {
         image: "commission",
         title: "Salary and commission",
-        points: ["Salary: 1800000", "Currency: INR", "Commission: 10. The amount works itself out. Save Changes"],
+        points: [
+          "Compensation",
+          "Salary: 1800000",
+          "Currency: INR",
+          "Commission: 10. The amount works itself out. Save Changes",
+        ],
       },
       {
         image: "hired",
@@ -234,6 +289,16 @@ export const FIRST_HIRE: Step[] = [
       },
     ],
     result: "10% of ₹18,00,000 is ₹1,80,000.",
+    cases: [
+      {
+        attempt: "While you edit, choose another Employment Type under Compensation",
+        answer: "The pay has other components, and Onboarding asks for other documents",
+      },
+      {
+        attempt: "Choose one that is paid by the hour instead of the year",
+        answer: "It asks for the salary again, because a yearly amount isn't an hourly one",
+      },
+    ],
   },
   {
     id: "numbers",

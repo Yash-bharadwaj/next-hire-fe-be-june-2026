@@ -23,6 +23,8 @@ import {
   addInterviewAttachment,
   sendInterviewReminder,
   assignInterviewAiAgent,
+  suggestInterviewQuestions,
+  suggestInterviewSummary,
 } from "../controllers/interviewController";
 
 const router = accessRouter();
@@ -49,6 +51,15 @@ const updateNoteValidation = buildUpdateNoteValidation("interview");
 const noteIdValidation = buildNoteIdValidation("interview");
 const attachmentValidation = buildAttachmentValidation("interview");
 
+/** An interviewer outside the team. */
+const guestRules = [
+  body("interviewer_email")
+    .optional({ values: "falsy" })
+    .isEmail()
+    .withMessage("Enter a valid email address for the interviewer"),
+  body("interviewer_name").optional({ values: "null" }).isString().withMessage("The name must be a text"),
+];
+
 const createInterviewValidation = [
   body("submission_id").isUUID().withMessage("Valid submission ID is required"),
   body("interview_type")
@@ -61,6 +72,7 @@ const createInterviewValidation = [
     .isInt({ min: 15, max: 480 })
     .withMessage("Duration must be between 15 and 480 minutes"),
   body("interviewer_id").optional().isUUID().withMessage("Valid interviewer ID required"),
+  ...guestRules,
   body("location").optional().isString().withMessage("Location must be a string"),
   body("meeting_link").optional({ values: "falsy" }).isURL().withMessage("Meeting link must be a valid URL"),
 ];
@@ -85,6 +97,19 @@ const updateInterviewValidation = [
   body("meeting_link").optional({ values: "falsy" }).isURL().withMessage("Meeting link must be a valid URL"),
   body("interviewer_id").optional({ values: "null" }).isUUID().withMessage("Valid interviewer ID is required"),
   body("notes").optional({ values: "null" }).isString().withMessage("Notes must be a string"),
+  ...guestRules,
+  body("questions").optional({ values: "null" }).isArray({ max: 100 }).withMessage("100 questions at most"),
+  body("questions.*.question").optional().isString().isLength({ max: 1000 }).withMessage("A question is too long"),
+  body("questions.*.answer")
+    .optional({ values: "null" })
+    .isString()
+    .isLength({ max: 10_000 })
+    .withMessage("An answer is too long"),
+  body("summary")
+    .optional({ values: "null" })
+    .isString()
+    .isLength({ max: 20_000 })
+    .withMessage("The summary is too long"),
   body("feedback").optional({ values: "null" }).isString().withMessage("Feedback must be a string"),
 ];
 
@@ -116,6 +141,24 @@ router.post("/:id/send-reminder", "interview.manage", interviewIdValidation, val
 
 // Have the AI agent (re-)score this candidate against the job (recruiters only)
 router.post("/:id/ai-score", "interview.manage", aiLimiter, interviewIdValidation, validate, assignInterviewAiAgent);
+
+// Suggestions for the page, which a person saves (the team member who holds it, or works on the job)
+router.post(
+  "/:id/suggest-questions",
+  "interview.manage",
+  aiLimiter,
+  interviewIdValidation,
+  validate,
+  suggestInterviewQuestions,
+);
+router.post(
+  "/:id/suggest-summary",
+  "interview.manage",
+  aiLimiter,
+  interviewIdValidation,
+  validate,
+  suggestInterviewSummary,
+);
 
 // Notes
 router.post("/:id/notes", "interview.comment", addNoteValidation, validate, addInterviewNote);

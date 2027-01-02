@@ -15,6 +15,8 @@ export type Block =
   | { type: "details"; rows: DetailRow[] }
   | { type: "list"; list: string }
   | { type: "code"; text: string; label?: string }
+  /** One that the person fills in, such as the parts of a salary. */
+  | { type: "table"; columns: string[]; rows: string[][] }
   | { type: "line" };
 
 export interface DetailRow {
@@ -82,6 +84,8 @@ export interface TemplateContent {
   key?: string;
   /** The id of a picture at the top of an email or document. */
   logo?: string;
+  /** A document of somebody's own design, as HTML. It takes the place of the blocks. */
+  page?: string;
   /** The rest is only for documents. */
   header?: string;
   footer?: string;
@@ -93,6 +97,10 @@ export interface TemplateContent {
   search_web?: true;
   /** The page on which its answers are shown, such as "whats_new" of a business partner. */
   shown_in?: string;
+  /** The tab of the record's page on which its answers are. */
+  section?: string;
+  /** Its answer also opens in a popup when somebody asks it. */
+  popup?: true;
   /** Private details that the agent may read. */
   include?: string[];
   /** Longer texts that it may read. */
@@ -294,6 +302,13 @@ export interface ImportRow {
   record_id?: string;
 }
 
+/** What AI wrote, before a person looked at it. */
+export interface WrittenTemplate {
+  name: string;
+  title: string;
+  blocks: Block[];
+}
+
 export type FileFormat = "html" | "pdf";
 
 const read = async <T>(request: Promise<AxiosResponse<ApiResponse<T>>>): Promise<T> => (await request).data.data;
@@ -320,6 +335,13 @@ export const templateService = {
   listLogos: async () => (await read(apiClient.get<{ logos: Logo[] }>(`${URL}/logos`))).logos,
   /** Takes a JPEG as a data URL. */
   addLogo: async (data: string) => (await read(apiClient.post<{ logo: Logo }>(`${URL}/logos`, { data }))).logo,
+
+  /** An HTML or Word file, in base64, as the page of a document. */
+  readPage: async (data: string) =>
+    (await read(apiClient.post<{ page: string }>(`${URL}/read-page`, { data }, 60_000))).page,
+  /** Has AI write a first version. Nothing is saved. */
+  suggest: (wish: { kind: "email" | "document"; module: string; wish: string; data?: string }) =>
+    read(apiClient.post<WrittenTemplate>(`${URL}/suggest`, wish, AI_TIMEOUT_MS)),
 
   /** What someone is writing, filled with their newest record. Nothing is saved. */
   preview: (template: TemplateInput) =>

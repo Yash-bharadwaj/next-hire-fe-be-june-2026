@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react";
-import { toast } from "sonner";
+import type { ReactNode } from "react";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { ValueFields } from "@/components/shared/ValueFields";
-import { findProblem, toFormValues, toServerValues, type FormField } from "@/lib/valueForm";
+import { useValueForm } from "@/hooks/useValueForm";
+import type { FormField } from "@/lib/valueForm";
 
 interface ValueFormDialogProps {
   title: string;
@@ -20,7 +20,7 @@ interface ValueFormDialogProps {
   children?: ReactNode;
 }
 
-/** A dialog that adds or edits something from a list of fields. Show it only while it is open. */
+/** A dialog that adds something from a list of fields. Show it only while it is open. */
 export const ValueFormDialog = ({
   title,
   description,
@@ -33,13 +33,7 @@ export const ValueFormDialog = ({
   onClose,
   children,
 }: ValueFormDialogProps) => {
-  const [values, setValues] = useState(() => toFormValues(fields, record));
-
-  const handleConfirm = () => {
-    const problem = findProblem(fields, values, record);
-    if (problem) toast.error(problem);
-    else onSave(toServerValues(fields, values));
-  };
+  const { values, change, submit } = useValueForm({ fields, record, onSave });
 
   return (
     <FormDialog
@@ -48,14 +42,10 @@ export const ValueFormDialog = ({
       confirmText={confirmText}
       busy={busy}
       size={size}
-      onConfirm={handleConfirm}
+      onConfirm={submit}
       onClose={onClose}
     >
-      <ValueFields
-        fields={fields}
-        values={values}
-        onChange={(changes) => setValues((known) => ({ ...known, ...changes }))}
-      />
+      <ValueFields fields={fields} values={values} onChange={change} />
       {children}
     </FormDialog>
   );

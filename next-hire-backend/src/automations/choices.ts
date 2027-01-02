@@ -116,6 +116,7 @@ export const CHOICES = {
     { key: "text", label: "Text" },
     { key: "heading", label: "Heading" },
     { key: "details", label: "Details" },
+    { key: "table", label: "Table" },
     { key: "list", label: "List" },
     { key: "code", label: "QR Code" },
     { key: "line", label: "Line" },

@@ -10,22 +10,22 @@ import { StatusBadge, ConfidentialBadge } from "@/components/shared/StatusBadge"
 import { useEffect, useMemo, useState } from "react";
 import { BulkUpdateDialog } from "@/components/BulkUpdateDialog";
 import { AssignToAgentMenu } from "@/components/automation/reports/AssignToAgentMenu";
+import { PageAgents } from "@/components/automation/reports/PageAgents";
 import { useRecordAgents } from "@/components/automation/reports/useRecordAgents";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { isAllowed } from "@/lib/access";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MapPin, Banknote, Calendar, User, Pencil, Brain, UserCog, ArrowLeft, Sparkles, UserPlus } from "lucide-react";
+import { MapPin, Banknote, Calendar, User, Brain, UserCog, ArrowLeft, Sparkles, UserPlus } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { recruiterService } from "@/services/recruiterService";
+import { recruiterService, type SameClientJob } from "@/services/recruiterService";
 import { JobProfitabilityPanel } from "@/components/JobProfitabilityPanel";
 import { useJobProfitability, formatPct } from "@/hooks/useJobProfitability";
 import { ActionsMenuTrigger } from "@/components/ActionsMenuTrigger";
@@ -36,6 +36,10 @@ import { DetailSkeleton } from "@/components/Skeletons";
 import { useQueryClient } from "@tanstack/react-query";
 import { JobOverviewTab } from "@/components/job-detail/JobOverviewTab";
 import { averageHourlyRate, getJobView } from "@/components/job-detail/jobView";
+import { JobEditSections } from "@/components/job-form/JobEditSections";
+import { SameJobDialog } from "@/components/job-form/SameJobDialog";
+import { useJobEdit } from "@/components/job-form/useJobEdit";
+import { EditButtons, EditBar } from "@/components/shared/RecordEdit";
 import { JobStatsTab } from "@/components/job-detail/JobStatsTab";
 import { JobTeamTab } from "@/components/job-detail/JobTeamTab";
 import { JobTimelineTab } from "@/components/job-detail/JobTimelineTab";
@@ -73,18 +77,6 @@ const JobDetail = () => {
   const teamOptions = useTeamMembers();
   const [activeTab, setActiveTab] = useState("overview");
 
-  // Warn (don't block) if the user switches away from the Profitability tab
-  // with unsaved edits - the panel has no autosave, so those edits are
-  // otherwise silently lost the moment another tab unmounts the inputs.
-  const handleTabChange = (next: string) => {
-    if (activeTab === "profitability" && next !== "profitability" && profitabilityState.isDirty) {
-      toast.error("Unsaved profitability changes", {
-        description: "Your edits on the Profitability tab haven't been saved.",
-      });
-    }
-    setActiveTab(next);
-  };
-
   // Job data - fetched from the recruiter-scoped endpoint so the same
   // request resolves the client, client contact, primary recruiter, and
   // account manager associations needed throughout this page.
@@ -102,6 +94,24 @@ const JobDetail = () => {
   });
   const agents = useRecordAgents("job", job?.id);
   const profitabilityState = useJobProfitability(isAllowed(job, "job.viewFigures") ? job?.id : undefined);
+
+  const edit = useJobEdit({
+    job,
+    mayEdit: isAllowed(job, "job.manage"),
+    alsoChanged: profitabilityState.isDirty,
+    onSaveOthers: profitabilityState.handleSave,
+    onCancel: () => void profitabilityState.refetch(),
+    onSaved: refresh,
+    onProblem: () => setActiveTab("overview"),
+  });
+  // A draft that the AI made of a posting that is here already. See Jobs.tsx.
+  const { taken_number } = (useLocation().state ?? {}) as { taken_number?: string };
+  const [importedSame, setImportedSame] = useState<SameClientJob | null>(null);
+  useEffect(() => {
+    if (!taken_number) return;
+    // Without an answer there is only no popup.
+    void recruiterService.findJobWithClientNumber(taken_number).then(setImportedSame, () => undefined);
+  }, [taken_number]);
 
   const submissionsKey = ["job-submissions", id];
   const { data: loadedSubmissions, refresh: refreshSubmissions } = useApiQuery({
@@ -256,7 +266,7 @@ const JobDetail = () => {
         recordId={job.job_id || `#${String(currentJob.id ?? "").slice(0, 8)}`}
         title={currentJob.jobTitle}
         description={currentJob.experience}
-        onBack={() => void profitabilityState.leave(goBack)}
+        onBack={() => void edit.leave(goBack)}
         badges={
           <>
             <StatusBadge kind="job" value={job.status} />
@@ -267,18 +277,13 @@ const JobDetail = () => {
           </>
         }
         actions={
-          <>
+          <EditButtons label="Edit Job" mayEdit={mayManage} edit={edit}>
             <FindById noun="job" endpoint="/recruiter/jobs" rowsKey="jobs" idField="job_id" path="/dashboard/jobs" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <ActionsMenuTrigger />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-48">
-                <DropdownMenuItem disabled={!mayManage} onClick={() => navigate(`/dashboard/jobs/${job.id}/edit`)}>
-                  <Pencil />
-                  Edit Job
-                </DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-gray-200" />
                 <DropdownMenuItem disabled={!isAllowed(job, "job.assign")} onClick={() => setAssignDialogOpen(true)}>
                   <UserCog />
                   Change Assignment
@@ -289,16 +294,16 @@ const JobDetail = () => {
                     AI Pay Rate
                   </DropdownMenuItem>
                 )}
-                <AssignToAgentMenu agents={agents} onChosen={() => handleTabChange("overview")} />
+                <AssignToAgentMenu agents={agents} onChosen={(tab = "overview") => setActiveTab(tab)} />
               </DropdownMenuContent>
             </DropdownMenu>
             {job.status === "active" && mayManage && (
-              <Button onClick={openManualSearch}>
+              <Button variant="outline" onClick={openManualSearch}>
                 <UserPlus />
                 Add Candidates
               </Button>
             )}
-          </>
+          </EditButtons>
         }
         facts={[
           { icon: Banknote, label: "Pay", value: currentJob.salary },
@@ -346,7 +351,9 @@ const JobDetail = () => {
         ]}
       />
 
-      <Tabs value={activeTab} onValueChange={handleTabChange}>
+      <EditBar edit={edit} parts="Team members, notes, tasks and documents" />
+
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="sourcing-funnel">Sourcing Funnel</TabsTrigger>
@@ -365,6 +372,7 @@ const JobDetail = () => {
             hiredCount={hiredCandidates}
             agents={agents}
             onChanged={refresh}
+            fields={edit.editing ? <JobEditSections job={job} edit={edit} /> : undefined}
           />
         </TabsContent>
 
@@ -377,9 +385,9 @@ const JobDetail = () => {
           />
         </TabsContent>
 
-        <TabsContent value="notes" className="space-y-6">
+        <TabsContent value="notes" keep={edit.editing} className="space-y-6">
           <NotesPanel
-            canEdit={mayManage}
+            {...edit.parts(mayManage)}
             title="Job Notes & Comments"
             description="Internal notes and feedback about this job"
             notes={normalizedJobNotes}
@@ -403,7 +411,7 @@ const JobDetail = () => {
 
         <TabsContent value="attachments" className="space-y-6">
           <DocumentsPanel
-            canEdit={mayManage}
+            {...edit.parts(mayManage)}
             title="Job Attachments"
             documents={normalizedJobAttachments}
             onUpload={async (data) => {
@@ -427,18 +435,24 @@ const JobDetail = () => {
           <JobStatsTab job={job} submissions={submissions} />
         </TabsContent>
 
-        <TabsContent value="todos" className="space-y-6">
-          <TasksPanel title="Job Tasks" scope={{ job_id: job.id }} emptyText="No tasks for this job yet." />
+        <TabsContent value="todos" keep={edit.editing} className="space-y-6">
+          <TasksPanel
+            {...edit.parts()}
+            title="Job Tasks"
+            scope={{ job_id: job.id }}
+            emptyText="No tasks for this job yet."
+          />
         </TabsContent>
 
         <TabsContent value="team" className="space-y-6">
-          <JobTeamTab job={job} onJobChanged={refresh} />
+          <JobTeamTab job={job} editing={edit.editing} />
         </TabsContent>
 
         <TabsContent value="profitability" className="space-y-6">
-          <JobProfitabilityPanel state={profitabilityState} job={job} />
+          <JobProfitabilityPanel state={profitabilityState} job={job} canEdit={edit.editing} />
         </TabsContent>
       </Tabs>
+      <PageAgents agents={agents} tab={activeTab} />
 
       <ManualSearchDialog
         jobId={job.id}
@@ -448,6 +462,13 @@ const JobDetail = () => {
         onOpenChange={setShowManualSearch}
         onAdded={refreshSubmissions}
       />
+
+      {importedSame && (
+        <SameJobDialog same={importedSame} closeLabel="Keep the Draft" onClose={() => setImportedSame(null)}>
+          The posting has the number of a job that you have already. The draft was saved without the number, so that you
+          can compare the two.
+        </SameJobDialog>
+      )}
 
       {showPayRate && <PayRateDialog job={job} onEstimated={refresh} onClose={() => setShowPayRate(false)} />}
 

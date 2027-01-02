@@ -47,8 +47,12 @@ const reads = (answer) => {
     return typeof answer === "function" ? answer(question) : answer;
   };
 };
-const readResume = (token, ...file) =>
-  call(token, "/candidate-search/parse-resume", { form: formWith("resume", ...file) });
+/** The same person comes back with every file, so each is another one on purpose. */
+const readResume = (token, ...file) => {
+  const form = formWith("resume", ...file);
+  form.set("add_anyway", "true");
+  return call(token, "/candidate-search/parse-resume", { form });
+};
 
 test("a Word file is read whole, old or new, whatever it is called and whoever wrote it", async () => {
   const rtf = String.raw`{\rtf1\ansi{\fonttbl{\f0 Arial;}}{\*\generator Msftedit;}\uc1 Ananya \b Krishnan\b0\par +91 98450 12345\par J\'f6rg, \u8377?32 LPA\par}`;

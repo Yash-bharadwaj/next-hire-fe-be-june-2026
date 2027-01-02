@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, test } from "node:test";
 import { extractText } from "unpdf";
+import { startAiStandIn } from "./aiStandIn.mjs";
 import { startMailServer, startServer } from "./helpers.mjs";
 
 const readPdf = async (content) => {
@@ -26,9 +27,12 @@ await new Promise((resolve) => receiver.listen(0, "127.0.0.1", resolve));
 after(() => receiver.close());
 const at = (path) => `http://127.0.0.1:${receiver.address().port}${path}`;
 
+const ai = await startAiStandIn();
 const { mails, settings } = await startMailServer();
 const { origin, call, get, newAccount, runSql, runsOf, recruiter, candidate } = await startServer({
   ...settings,
+  ...ai.settings,
+  GEMINI_API_KEY: "AIza-key-of-the-host-0000",
   AUTOMATION_ALLOW_PRIVATE_ADDRESSES: "true",
   AUTOMATION_RETRY_MS: "50,50",
   FRONTEND_URL: "https://app.example.com",
@@ -426,4 +430,107 @@ test("a template that can't work is refused with a reason", async () => {
     json: { name: "A", event_type: "job.created", actions: [{ kind: "document", template_id: theirs.id }] },
   });
   assert.match(notMine.text, /Choose a template/);
+});
+
+const OFFER = `<!DOCTYPE html><html><head><style>.band{background:#123456;color:#fff} p{margin:4px}</style>
+  <script>alert(1)</script></head><body onload="alert(2)">
+  <div class="band"><h1>Offer for {{candidate.first_name}}</h1></div>
+  <p>Place: {{job.location}} <a href="javascript:alert(3)">here</a> <img src="https://tracker.example.com/p.png"></p>
+  <table><tr><th>Part</th><th>Amount</th></tr><tr><td>Basic</td><td>₹ 40,000</td></tr></table>
+  <div style="page-break-before: always"><p>Second sheet, नमस्ते</p></div></body></html>`;
+const readPage = (content) =>
+  call(recruiter, "/automation-templates/read-page", { json: { data: Buffer.from(content).toString("base64") } });
+
+test("a design of one's own stays as it is, without anything that runs or calls home", async () => {
+  const { status, body } = await readPage(OFFER);
+  assert.equal(status, 200);
+  const { page } = body.data;
+  assert.match(page, /#123456|rgb\(18, 52, 86\)/, "the looks go along with the parts");
+  assert.match(page, /\{\{candidate\.first_name\}\}/);
+  assert.doesNotMatch(page, /script|onload|alert|tracker/i);
+
+  const design = await template("document", "submission", "Own offer", { page });
+  const automation = await automate("submission.created", [{ kind: "document", template_id: design.id }]);
+  await apply(await newJob({ title: "Own page job", location: "<i>Pune</i>" }));
+  const [step] = (await automation.run("done")).steps;
+  const path = `/automation-outputs/${step.id}/document`;
+  const html = (await download(path)).content.toString("utf8");
+  assert.match(html, /Offer for \w+/);
+  assert.match(html, /&lt;i&gt;Pune&lt;\/i&gt;/, "a detail can't bring parts of its own");
+  assert.doesNotMatch(html, /\{\{/);
+  const pdf = await readPdf((await download(`${path}?format=pdf`)).content);
+  for (const words of ["Offer for", "Basic", "40,000", "Second sheet"])
+    assert.ok(pdf.text.replace(/\s+/g, " ").includes(words), `"${words}" is missing in: ${pdf.text}`);
+  await automation.off();
+
+  // Saved by hand, past the button, it is cleaned all the same.
+  const sly = await template("document", "job", "Sly", { page: "<p onclick='x()'>Hi</p><script>x()</script>" });
+  assert.doesNotMatch(JSON.stringify(sly.content), /onclick|script/);
+  const unknown = {
+    name: "A",
+    kind: "document",
+    module: "job",
+    title: "A",
+    content: { page: "<p>{{job.salary_of_boss}}</p>" },
+  };
+  assert.match(await call(recruiter, "/automation-templates", { json: unknown }).then(({ text }) => text), /no detail/);
+  assert.equal((await readPage("")).status, 400);
+  assert.equal((await readPage("PK\u0003\u0004 no real Word file")).status, 422);
+});
+
+test("a table has as many columns as one likes, in the page, the PDF and the email", async () => {
+  const table = {
+    type: "table",
+    columns: ["Part", "Monthly", "Yearly"],
+    rows: [
+      ["Basic", "{{job.location}}", ""],
+      ["HRA", "1", "12"],
+    ],
+  };
+  const pay = await template("document", "job", "Pay", { blocks: [table] });
+  assert.deepEqual(pay.content.blocks, [table]);
+  for (const [format, type] of [
+    ["html", "text/html"],
+    ["pdf", "application/pdf"],
+  ]) {
+    const reply = await call(recruiter, "/automation-templates/preview", {
+      json: { kind: "document", module: "job", title: "Pay", content: pay.content, format },
+    });
+    assert.equal(reply.status, 200, type);
+  }
+  const wrong = async (more) =>
+    (
+      await call(recruiter, "/automation-templates", {
+        json: { name: "A", kind: "document", module: "job", title: "A", content: { blocks: [{ ...table, ...more }] } },
+      })
+    ).status;
+  assert.equal(await wrong({ columns: [] }), 400);
+  assert.equal(await wrong({ columns: Array(9).fill("x") }), 400);
+  assert.equal(await wrong({ rows: [["{{job.nothing}}", "", ""]] }), 400);
+});
+
+test("AI writes a first version, and a detail that isn't there doesn't get through", async () => {
+  let asked;
+  ai.says = (question) => {
+    asked = question;
+    return {
+      name: "Warm offer",
+      title: "Offer for {{job.title}}",
+      parts: [
+        { type: "text", text: "Dear {{candidate.first_name}}" },
+        { type: "table", columns: ["Part", "Amount"], rows: [{ cells: ["Basic", "{{placement.salary}}"] }] },
+      ],
+    };
+  };
+  const suggest = (json) => call(recruiter, "/automation-templates/suggest", { json });
+  const reply = await suggest({ kind: "document", module: "submission", wish: "A warm offer with a pay table" });
+  assert.equal(reply.status, 200, reply.text);
+  assert.match(JSON.stringify(asked), /A warm offer with a pay table/);
+  const { name, title, blocks } = reply.body.data;
+  assert.equal(name, "Warm offer");
+  assert.deepEqual(blocks[1], { type: "table", columns: ["Part", "Amount"], rows: [["Basic", "[placement.salary]"]] });
+  const saved = await template("document", "submission", title, { blocks });
+  assert.ok(saved.id, "what it wrote can be saved as it is");
+  assert.equal((await suggest({ kind: "document", module: "submission", wish: "" })).status, 400);
+  assert.equal((await suggest({ kind: "mapping", module: "job", wish: "x" })).status, 400);
 });

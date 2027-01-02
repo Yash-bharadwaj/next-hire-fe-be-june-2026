@@ -221,7 +221,9 @@ const startTimed = async ({ automation, event, take }: TimedStart) => {
   });
 };
 
-const startOf = ({ wait }: Action) => new Date(Date.now() + (wait ? wait.amount * TIME_UNITS[wait.unit] : 0));
+/** A task is made at once, so that people see it coming. Its wait says when it is due: see `createTask`. */
+const startOf = ({ kind, wait }: Action) =>
+  new Date(Date.now() + (wait && kind !== "task" ? wait.amount * TIME_UNITS[wait.unit] : 0));
 
 type Names = Awaited<ReturnType<typeof namesOf>>;
 

@@ -142,6 +142,7 @@ const EXPECTED = [
      GET /recruiter/goals
      PUT /recruiter/goals
      GET /recruiter/team
+     GET /company/placement-types
      GET /recruiter/settings/pay-rate-prompt
      PUT /recruiter/settings/pay-rate-prompt
      POST /recruiter/jobs
@@ -168,6 +169,8 @@ const EXPECTED = [
      POST /automation-templates
      POST /automation-templates/preview
      POST /automation-templates/read-file
+     POST /automation-templates/read-page
+     POST /automation-templates/suggest
      GET /automation-templates/first-message
      POST /automation-templates/first-message
      POST /automation-templates/sample
@@ -234,6 +237,7 @@ const EXPECTED = [
     ADMINISTRATORS,
     `GET /company
      PUT /company
+     PUT /company/placement-types
      POST /team
      PUT /team
      POST /team/import
@@ -271,6 +275,7 @@ const EXPECTED = [
      POST /recruiter/jobs/:jobId/source-candidates
      GET /recruiter/jobs/:jobId/submissions
      GET /recruiter/submissions/:submissionId
+     PUT /recruiter/submissions/:submissionId
      PUT /recruiter/submissions/:submissionId/status
      POST /recruiter/submissions/:submissionId/notes
      POST /recruiter/submissions/:submissionId/attachments
@@ -286,6 +291,8 @@ const EXPECTED = [
      DELETE /interviews/:id
      POST /interviews/:id/send-reminder
      POST /interviews/:id/ai-score
+     POST /interviews/:id/suggest-questions
+     POST /interviews/:id/suggest-summary
      POST /placements`,
   ],
   [
@@ -369,7 +376,8 @@ const EXPECTED = [
   ["owner", "PUT /emails/:emailId"],
   [
     "admin owner",
-    `PUT /tickets/:ticketId
+    `GET /tickets/:ticketId
+     PUT /tickets/:ticketId
      DELETE /tickets/:ticketId`,
   ],
   [

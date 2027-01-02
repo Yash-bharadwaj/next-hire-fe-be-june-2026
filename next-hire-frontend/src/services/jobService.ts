@@ -109,12 +109,13 @@ export interface AiJobSearchExtracted {
   remote_work_allowed?: boolean;
   experience_min?: number;
   salary_min?: number;
-  ai_unavailable?: boolean;
+  /** Why the AI could not read the sentence, when it couldn't. */
+  ai_problem?: string;
 }
 
 export interface AiJobSearchResponse {
   success: boolean;
-  data: JobsResponse["data"] & { extracted: AiJobSearchExtracted };
+  data: JobsResponse["data"] & { extracted: AiJobSearchExtracted; relaxed?: boolean };
 }
 
 export interface SingleJobResponse {

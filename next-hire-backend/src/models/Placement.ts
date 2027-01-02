@@ -7,6 +7,7 @@ import { Candidate } from "./Candidate";
 import { Submission } from "./Submission";
 import { currencyColumn, decimalColumn, jsonArrayColumn } from "../utils/sequelizeFields";
 import { nextRecordNumber } from "../utils/recordNumbers";
+import type { CompensationItem, OnboardingDocument, PayPeriod } from "./placementParts";
 import type { StoredNote, StoredAttachment } from "../types/records";
 
 export interface PlacementAttributes {
@@ -29,6 +30,13 @@ export interface PlacementAttributes {
   billing_rate?: number; // For contract positions
   commission_amount?: number;
   commission_percentage?: number;
+
+  /** The kind of employment, such as "Contract - India", and a copy of what belongs to it. */
+  employment_type?: string | null;
+  /** What the salary is for. */
+  pay_period?: PayPeriod | null;
+  compensation?: CompensationItem[];
+  onboarding_documents?: OnboardingDocument[];
 
   // Status and tracking
   status: "active" | "completed" | "terminated" | "on_hold";
@@ -86,6 +94,10 @@ export class Placement extends Model<PlacementAttributes, PlacementCreationAttri
   public billing_rate?: number;
   public commission_amount?: number;
   public commission_percentage?: number;
+  public employment_type?: string | null;
+  public pay_period?: PayPeriod | null;
+  public compensation?: CompensationItem[];
+  public onboarding_documents?: OnboardingDocument[];
 
   public status!: "active" | "completed" | "terminated" | "on_hold";
   public termination_reason?: string | null;
@@ -192,6 +204,16 @@ Placement.init(
     billing_rate: decimalColumn("billing_rate", 10, 2),
     commission_amount: decimalColumn("commission_amount", 10, 2),
     commission_percentage: decimalColumn("commission_percentage", 5, 2, { validate: { min: 0, max: 100 } }),
+    employment_type: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    pay_period: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    compensation: jsonArrayColumn("compensation"),
+    onboarding_documents: jsonArrayColumn("onboarding_documents"),
     status: {
       type: DataTypes.ENUM("active", "completed", "terminated", "on_hold"),
       allowNull: false,

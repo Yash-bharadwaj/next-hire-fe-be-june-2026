@@ -41,6 +41,10 @@ export interface BusinessPartnerDetailStats {
   totalJobs: number;
   totalPlacements: number;
   totalContacts: number;
+  /** How many jobs have each status. */
+  jobsByStatus?: Record<string, number>;
+  /** What placements brought in, one amount for each currency. Left out for those who may not see pay. */
+  revenue?: Record<string, number>;
   revenueGenerated: number;
   // null when the underlying placements span more than one currency, since a
   // single sum can't be labeled with one currency symbol in that case.
@@ -331,9 +335,7 @@ class BusinessPartnerService {
     return response.data;
   }
 
-  async getRevenueTrend(
-    id: string,
-  ): Promise<{ success: boolean; data: BusinessPartnerRevenueTrend }> {
+  async getRevenueTrend(id: string): Promise<{ success: boolean; data: BusinessPartnerRevenueTrend }> {
     const response = await apiClient.get<BusinessPartnerRevenueTrend>(
       `${this.baseUrl}/${id}/revenue-trend`,
       hereAndNow(),

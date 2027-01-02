@@ -11,24 +11,29 @@ import {
 import { useAccess } from "@/hooks/useAccess";
 import { templateUrls } from "@/lib/automations";
 import { AGENTS_CARD } from "./RecordAgentsCard";
-import { onRequest, type RecordAgents } from "./useRecordAgents";
+import type { RecordAgent, RecordAgents } from "./useRecordAgents";
 
 interface AssignToAgentMenuProps {
   agents: RecordAgents;
-  /** Brings the card with the answers in view, such as by opening its tab. */
-  onChosen: () => void;
+  /** Opens the tab that the agent answers on. Without a name it is the usual one. */
+  onChosen: (tab?: string) => void;
 }
+
+/** The tabs of the agents that keep a part of the page up to date. */
+const PLACES: Record<string, string> = { whats_new: "whats-new" };
 
 /** In the Actions menu of a record: gives it to one of the person's agents, whose answer comes on the page. */
 export const AssignToAgentMenu = ({ agents, onChosen }: AssignToAgentMenuProps) => {
   const { may } = useAccess();
   const navigate = useNavigate();
-  const shown = onRequest(agents);
+  const shown = agents.agents ?? [];
   if (!may("automation.use")) return null;
 
-  const choose = (agentId: string) => {
-    void agents.ask(agentId);
-    onChosen();
+  const choose = ({ agent }: RecordAgent) => {
+    agents.run(agent);
+    // The popup shows the answer where the person is.
+    if (agent.popup) return;
+    onChosen((agent.shown_in && PLACES[agent.shown_in]) ?? agent.section ?? undefined);
     // Once the tab is open and the menu is closed.
     setTimeout(
       () => document.getElementById(AGENTS_CARD)?.scrollIntoView({ behavior: "smooth", block: "center" }),
@@ -43,10 +48,14 @@ export const AssignToAgentMenu = ({ agents, onChosen }: AssignToAgentMenuProps) 
         Assign to AI Agent
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="max-w-72">
-        {shown.map(({ agent, isBusy }) => (
-          <DropdownMenuItem key={agent.id} disabled={isBusy || !agents.canAsk} onClick={() => choose(agent.id)}>
+        {shown.map((report) => (
+          <DropdownMenuItem
+            key={report.agent.id}
+            disabled={report.isBusy || !agents.canAsk}
+            onClick={() => choose(report)}
+          >
             <Bot />
-            <span className="truncate">{agent.name}</span>
+            <span className="truncate">{report.agent.name}</span>
           </DropdownMenuItem>
         ))}
         {!shown.length && (

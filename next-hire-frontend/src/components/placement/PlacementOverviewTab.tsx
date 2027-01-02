@@ -14,13 +14,21 @@ import {
 import { Fact, FactGrid, IconLine } from "@/components/shared/Facts";
 import { IconCard } from "@/components/shared/IconCard";
 import { ContactLines, ProfileLinks, SkillsFact } from "@/components/shared/PersonFacts";
+import { EditableFields } from "@/components/shared/RecordEdit";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { formatDate, formatDay, formatPay, formatPersonName, formatYears } from "@/lib/format";
+import type { RecordEdit } from "@/hooks/useRecordEdit";
+import { DETAIL_NAMES, TERMS_NAMES } from "@/lib/placementFields";
 import { getStatusLabel } from "@/lib/status";
 import type { Placement } from "@/services/placementService";
 import { formatMoney, getCandidateName } from "./placementReports";
 import { useAccess } from "@/hooks/useAccess";
+
+interface PlacementOverviewProps {
+  placement: Placement;
+  edit: RecordEdit;
+}
 
 const CandidateCard = ({ placement }: { placement: Placement }) => {
   const { candidate } = placement;
@@ -66,50 +74,58 @@ const JobCard = ({ job }: { job: Placement["job"] }) => (
   </IconCard>
 );
 
-const TermsCard = ({ placement }: { placement: Placement }) => {
+const TermsCard = ({ placement, edit }: PlacementOverviewProps) => {
   const { seesPay } = useAccess();
   const money = (amount?: number | null) => formatMoney(amount, placement.salary_currency);
   return (
     <IconCard icon={Banknote} title="Placement Terms">
-      <FactGrid columns={2}>
-        {seesPay && (
-          <>
-            <Fact label="Salary / Rate">{money(placement.salary)}</Fact>
-            <Fact label="Billing Rate">{placement.billing_rate != null && `${money(placement.billing_rate)}/hr`}</Fact>
-            <Fact label="Commission">{money(placement.commission_amount)}</Fact>
-            <Fact label="Commission %">
-              {placement.commission_percentage != null && `${placement.commission_percentage}%`}
-            </Fact>
-          </>
-        )}
-        <Fact label="Start Date">{formatDay(placement.start_date)}</Fact>
-        <Fact label="End Date">{placement.end_date && formatDay(placement.end_date)}</Fact>
-        <Fact label="Location">{placement.location}</Fact>
-        <Fact label="Work Arrangement">{getStatusLabel("workArrangement", placement.work_arrangement)}</Fact>
-        <Fact label="Placement Type">{getStatusLabel("placementType", placement.placement_type)}</Fact>
-      </FactGrid>
+      <EditableFields edit={edit} names={TERMS_NAMES}>
+        <FactGrid columns={2}>
+          {seesPay && (
+            <>
+              <Fact label="Salary / Rate">{money(placement.salary)}</Fact>
+              <Fact label="Billing Rate">
+                {placement.billing_rate != null && `${money(placement.billing_rate)}/hr`}
+              </Fact>
+            </>
+          )}
+          <Fact label="Employment Type">{placement.employment_type}</Fact>
+          <Fact label="Placement Type">{getStatusLabel("placementType", placement.placement_type)}</Fact>
+          <Fact label="Start Date">{formatDay(placement.start_date)}</Fact>
+          <Fact label="End Date">{placement.end_date && formatDay(placement.end_date)}</Fact>
+          <Fact label="Location">{placement.location}</Fact>
+          <Fact label="Work Arrangement">{getStatusLabel("workArrangement", placement.work_arrangement)}</Fact>
+        </FactGrid>
+      </EditableFields>
     </IconCard>
   );
 };
 
-const DetailsCard = ({ placement }: { placement: Placement }) => (
+const DetailsCard = ({ placement, edit }: PlacementOverviewProps) => (
   <IconCard icon={UserCheck} title="Details & Recruiter">
-    <FactGrid columns={2}>
-      <Fact label="Placement ID">{placement.placement_id}</Fact>
-      <Fact label="Status">
-        <StatusBadge kind="placement" value={placement.status} />
-      </Fact>
-      <Fact label="Onboarding">{getStatusLabel("onboarding", placement.onboarding_status)}</Fact>
-      <Fact label="Department">{placement.department}</Fact>
-      <Fact label="Reporting Manager">{placement.reporting_manager}</Fact>
-      <Fact label="Recruiter">{formatPersonName(placement.recruiter)}</Fact>
-      <Fact label="Recruiter Email">{placement.recruiter?.email}</Fact>
-      <Fact label="Performance Rating">
-        {placement.performance_rating != null && `${placement.performance_rating} / 5`}
-      </Fact>
-      <Fact label="Vendor">{placement.vendor?.email}</Fact>
-      <Fact label="Created">{formatDate(placement.created_at)}</Fact>
-    </FactGrid>
+    <EditableFields edit={edit} names={DETAIL_NAMES}>
+      <FactGrid columns={2}>
+        <Fact label="Placement ID">{placement.placement_id}</Fact>
+        <Fact label="Status">
+          <StatusBadge kind="placement" value={placement.status} />
+        </Fact>
+        <Fact label="Onboarding">{getStatusLabel("onboarding", placement.onboarding_status)}</Fact>
+        <Fact label="Department">{placement.department}</Fact>
+        <Fact label="Reporting Manager">{placement.reporting_manager}</Fact>
+        <Fact label="Recruiter">{formatPersonName(placement.recruiter)}</Fact>
+        <Fact label="Recruiter Email">{placement.recruiter?.email}</Fact>
+        <Fact label="Performance Rating">
+          {placement.performance_rating != null && `${placement.performance_rating} / 5`}
+        </Fact>
+        <Fact label="Vendor">{placement.vendor?.email}</Fact>
+        <Fact label="Created">{formatDate(placement.created_at)}</Fact>
+      </FactGrid>
+      {placement.notes && (
+        <Fact label="Notes">
+          <span className="whitespace-pre-wrap">{placement.notes}</span>
+        </Fact>
+      )}
+    </EditableFields>
   </IconCard>
 );
 
@@ -137,13 +153,13 @@ const ContractTimeline = ({ start_date, end_date }: Placement) => {
   );
 };
 
-export const PlacementOverviewTab = ({ placement }: { placement: Placement }) => (
+export const PlacementOverviewTab = ({ placement, edit }: PlacementOverviewProps) => (
   <div className="space-y-4">
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <CandidateCard placement={placement} />
       <JobCard job={placement.job} />
-      <TermsCard placement={placement} />
-      <DetailsCard placement={placement} />
+      <TermsCard placement={placement} edit={edit} />
+      <DetailsCard placement={placement} edit={edit} />
     </div>
     <ContractTimeline {...placement} />
     {placement.termination_reason && (

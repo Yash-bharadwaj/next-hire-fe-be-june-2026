@@ -136,6 +136,18 @@ describe("the terms of a placement", () => {
     expect(changeTerms(terms, { commission_amount: "5000" }).commission_amount).toBe("5000");
   });
 
+  it("asks for the salary again when another type pays by the hour", () => {
+    const type = { country: null, compensation: [], documents: [] };
+    const types = [
+      { ...type, name: "Full Time", placement_type: "permanent" as const, pay_period: "year" as const },
+      { ...type, name: "Hourly", placement_type: "contract" as const, pay_period: "hour" as const },
+    ];
+    const yearly = { ...terms, employment_type: "Full Time", pay_period: "year" };
+    const hourly = changeTerms(yearly, { employment_type: "Hourly" }, types);
+    expect(hourly).toMatchObject({ placement_type: "contract", pay_period: "hour", salary: "" });
+    expect(changeTerms(yearly, { employment_type: "Full Time" }, types).salary).toBe("1200000");
+  });
+
   it("asks for a reason only when a placement ended, and shows pay only to those who may see it", () => {
     const names = (values: FormValues, seesPay = true) => placementFields(values, seesPay).map(({ name }) => name);
     expect(names({ status: "terminated" })).toContain("termination_reason");

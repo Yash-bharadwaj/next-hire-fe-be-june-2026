@@ -524,23 +524,27 @@ export const getBusinessPartnerJobs = asyncHandler(async (req: AuthenticatedRequ
 export const getBusinessPartnerDetailStats = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
 
-  const [activeJobs, totalJobs, totalContacts, placements] = await Promise.all([
-    Job.count({ where: { ...theirJobs(req, id), status: "active" } }),
-    Job.count({ where: theirJobs(req, id) }),
+  const [jobsByStatus, totalContacts, placements] = await Promise.all([
+    Job.count({ where: theirJobs(req, id), group: ["status"] }),
     BusinessPartnerContact.count({ where: { business_partner_id: id } }),
     findPlacements(req, id),
   ]);
-  const { amount, currency } = asOneAmount(revenueOf(placements), placements[0]?.salary_currency);
+  const revenue = revenueOf(placements);
+  const { amount, currency } = asOneAmount(revenue, placements[0]?.salary_currency);
+  const jobs = Object.fromEntries(jobsByStatus.map(({ status, count }) => [String(status), Number(count)]));
 
   res.status(200).json({
     success: true,
     data: {
-      activeJobs,
-      totalJobs,
+      activeJobs: jobs.active ?? 0,
+      totalJobs: Object.values(jobs).reduce((sum, count) => sum + count, 0),
+      jobsByStatus: jobs,
       totalPlacements: placements.length,
       totalContacts,
       revenueGenerated: amount,
       revenueCurrency: currency,
+      /** One amount for each currency. */
+      revenue,
     },
   });
 });

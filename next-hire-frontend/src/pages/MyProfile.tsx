@@ -20,6 +20,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAction } from "@/hooks/useAction";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { useUnsavedParts } from "@/hooks/usePartForms";
+import { useAskBeforeLeaving } from "@/hooks/useUnsavedChanges";
 import { findMissing, toFormValues, toServerValues, type FormValues } from "@/lib/valueForm";
 
 // Lists that are saved entry by entry, not with the rest of the form.
@@ -45,6 +47,9 @@ export default function MyProfile() {
   const [tab, setTab] = useState(useSearchParams()[0].get("tab") ?? "");
   /** What was typed while editing; null when not editing. */
   const [draft, setDraft] = useState<FormValues | null>(null);
+  const { hasUnsavedParts } = useUnsavedParts();
+  const before = JSON.stringify(data && toFormValues(fields, data));
+  const leave = useAskBeforeLeaving(hasUnsavedParts || (draft !== null && JSON.stringify(draft) !== before));
 
   if (loading) return <FormSkeleton label="Loading profile" />;
   if (!data) return <ErrorState title={error ?? "Couldn't load profile"} onRetry={refresh} />;
@@ -75,7 +80,7 @@ export default function MyProfile() {
 
   const actions = editing ? (
     <>
-      <Button variant="outline" onClick={() => setDraft(null)} disabled={busy}>
+      <Button variant="outline" onClick={() => void leave(() => setDraft(null))} disabled={busy}>
         <X />
         Cancel
       </Button>
@@ -136,7 +141,7 @@ export default function MyProfile() {
           ))}
         </TabsList>
         {tabs.map((entry) => (
-          <TabsContent key={entry.tab} value={entry.tab}>
+          <TabsContent key={entry.tab} value={entry.tab} keep={hasUnsavedParts}>
             {entry.content}
           </TabsContent>
         ))}

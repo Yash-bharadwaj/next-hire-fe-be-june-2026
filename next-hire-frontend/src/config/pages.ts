@@ -11,6 +11,7 @@ const PAGES: Record<string, RuleName> = {
   "/dashboard/profile": "account.own",
   "/dashboard/my-relationships": "account.own",
   "/dashboard/tickets": "ticket.list",
+  "/dashboard/tickets/:id": "ticket.list",
   "/docs": "account.own",
   // Leads on to the page of a record, which checks who may see it.
   "/dashboard/open/:module/:id": "account.own",
@@ -41,6 +42,7 @@ const PAGES: Record<string, RuleName> = {
   "/dashboard/settings?tab=integrations": "automation.use",
   "/dashboard/settings?tab=ai-models": "ai.view",
   "/dashboard/settings?tab=company": "company.editOwn",
+  "/dashboard/settings?tab=placement-types": "company.editOwn",
   "/dashboard/settings?tab=companies": "company.manage",
   "/dashboard/settings?tab=ai-workbench": "automation.use",
   "/dashboard/settings?tab=event-binding": "automation.use",

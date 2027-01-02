@@ -27,7 +27,8 @@ export const getCandidateName = ({ submission }: Interview) =>
   [submission?.candidate?.first_name, submission?.candidate?.last_name].filter(Boolean).join(" ") ||
   "Unknown candidate";
 
-export const getInterviewerName = ({ interviewer }: Interview) => formatPersonName(interviewer) || "Not set";
+export const getInterviewerName = ({ interviewer, interviewer_email, interviewer_name }: Interview) =>
+  interviewer_email ? interviewer_name || interviewer_email : formatPersonName(interviewer) || "Not set";
 
 export const getPlace = ({ interview_type, location, meeting_link }: Interview) => {
   if (interview_type === "phone") return "Phone call";

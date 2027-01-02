@@ -23,6 +23,7 @@ const isOnItsWay = ({ started }: AgentReport) => !!started && !started.at;
 export const useRecordAgents = (module: string, recordId?: string) => {
   const { may } = useAccess();
   const queryClient = useQueryClient();
+  const [popupId, setPopupId] = useState<string>();
   const [asked, setAsked] = useState<Record<string, Asked>>({});
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["agent-reports", module, recordId],
@@ -61,6 +62,14 @@ export const useRecordAgents = (module: string, recordId?: string) => {
     /** Whether the company has an AI model for agents. */
     canAsk: !!data?.can_use_ai,
     ask,
+    /** Asks an agent because somebody pressed its name or Run, so its popup may open. */
+    run: ({ id, popup }: AgentReport["agent"]) => {
+      if (popup) setPopupId(id);
+      void ask(id);
+    },
+    /** The agent whose answer is open in a popup. */
+    popupId,
+    closePopup: () => setPopupId(undefined),
     loading: isLoading,
     error,
     retry: refetch,
@@ -69,5 +78,6 @@ export const useRecordAgents = (module: string, recordId?: string) => {
 
 export type RecordAgents = ReturnType<typeof useRecordAgents>;
 
-/** Those that somebody has to ask. The others keep a part of the page up to date by themselves. */
-export const onRequest = ({ agents = [] }: RecordAgents) => agents.filter(({ agent }) => !agent.shown_in);
+/** Those that answer on this tab. The main one also has those that don't say where. */
+export const onTab = ({ agents = [] }: RecordAgents, tab: string, isMain: boolean) =>
+  agents.filter(({ agent }) => !agent.shown_in && (agent.section ? agent.section === tab : isMain));

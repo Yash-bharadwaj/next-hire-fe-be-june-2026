@@ -1,4 +1,6 @@
 import { createError, type AppError } from "../utils/appError";
+import { FEATURES } from "./features";
+import { PROVIDERS } from "./providers";
 import type { AiError, AiProblem, LimitKey } from "./types";
 
 interface Explanation {
@@ -124,10 +126,24 @@ const LIMITS: Record<LimitKey, Pick<Explanation, "title" | "advice">> = (() => {
   };
 })();
 
-const explainAi = ({ problem, details }: Pick<AiError, "problem" | "details">): Explanation => ({
-  ...AI_PROBLEMS[problem],
-  ...(details.limit && LIMITS[details.limit]),
-});
+/** Names the provider, whose key it was and what it is used for, so that nobody has to guess which key to look at. */
+const nameKey = ({ title, advice, status }: Explanation, { provider, feature, isOurs }: KeyInUse): Explanation => {
+  const { name } = PROVIDERS[provider];
+  const named = title
+    .replace("the AI provider", name)
+    .replace("The AI provider", name)
+    .replace("The chosen AI model", `The chosen model of ${name}`);
+  const owned = isOurs
+    ? named.replace(/your company's/i, (words) => `${words[0] === "Y" ? "T" : "t"}he Next Hire's`)
+    : named;
+  return { title: `${owned} (used for ${FEATURES[feature].label})`, advice, status };
+};
+type KeyInUse = NonNullable<AiError["details"]["at"]>;
+
+export const explainAi = ({ problem, details }: Pick<AiError, "problem" | "details">): Explanation => {
+  if (details.limit) return { ...AI_PROBLEMS[problem], ...LIMITS[details.limit] };
+  return details.at ? nameKey(AI_PROBLEMS[problem], details.at) : AI_PROBLEMS[problem];
+};
 
 /** For a request that needed the answer: the same in one message. */
 export const toAppError = (error: AiError): AppError => {

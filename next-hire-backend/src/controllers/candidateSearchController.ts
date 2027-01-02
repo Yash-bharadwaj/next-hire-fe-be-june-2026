@@ -2,6 +2,7 @@ import { mapLimited } from "../utils/mapLimited";
 import { Response } from "express";
 import { Includeable, Op, literal } from "sequelize";
 import { createCandidateFor, giveAddress, KNOWN_ELSEWHERE, unknownPassword } from "../services/newRecords";
+import { createHash } from "node:crypto";
 import fs from "fs/promises";
 import {
   Interview,
@@ -23,6 +24,7 @@ import { jobStaffScope } from "../utils/jobPermissions";
 import { AuthRequest } from "../middleware/auth";
 import { logger } from "../utils/logger";
 import { answerBy } from "../ai/gateway";
+import { explainAi } from "../ai/problems";
 import { findByText, findForJob, prepareNewCandidate, searcherOf, type Matches } from "../ai/searchData";
 import { AiError } from "../ai/types";
 import { aboutCandidate, aboutJob, skillNamesOf, type CandidateProfile } from "../ai/work/profiles";
@@ -30,7 +32,9 @@ import { parseResume, type ParsedResume, type SkillCategory } from "../ai/work/r
 import { scoreFit } from "../ai/work/scoring";
 import { materialOfFile } from "../services/documentText";
 import { parsePeriod } from "../utils/flexibleDate";
+import { updateCandidateParts } from "../services/candidateParts";
 import { addResume, deleteResume, listResumes } from "../services/resumeService";
+import { findSimilarCandidates } from "../services/similarCandidates";
 import { deleteCandidateRecords } from "../services/candidateDeletion";
 import { uploadDocument } from "../services/storageService";
 import { buildPagination, getFacetOptions, ListFields, parseListQuery, searchAny } from "../utils/listQuery";
@@ -151,7 +155,9 @@ export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Respo
 
   // Search in name and bio
   if (search) {
-    conditions.push(searchAny(search, ["first_name", "last_name", "candidate_id", "bio", "location", "user.email"]));
+    conditions.push(
+      searchAny(search, ["first_name", "last_name", "candidate_id", "skills", "bio", "location", "user.email"]),
+    );
   }
 
   // Location filter
@@ -190,10 +196,14 @@ export const searchCandidates = asyncHandler(async (req: AuthRequest, res: Respo
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean);
     if (names.length > 0) {
-      const list = names.map((name) => sequelize.escape(name)).join(", ");
+      // The skill itself, or one word of a longer name: "abap" finds "SAP ABAP", and "java" not "JavaScript".
+      const ways = names
+        .flatMap((name) => [name, `${name} %`, `% ${name}`, `% ${name} %`, `${name}.%`])
+        .map((way) => `LOWER("skill_name") LIKE ${sequelize.escape(way)}`)
+        .join(" OR ");
       conditions.push({
         id: {
-          [Op.in]: literal(`(SELECT "candidate_id" FROM "candidate_skills" WHERE LOWER("skill_name") IN (${list}))`),
+          [Op.in]: literal(`(SELECT "candidate_id" FROM "candidate_skills" WHERE ${ways})`),
         },
       });
     }
@@ -347,6 +357,7 @@ export const updateCandidateByRecruiter = asyncHandler(async (req: AuthRequest, 
   await sequelize.transaction(async (transaction) => {
     await giveAddress(candidate, req.body.email, transaction);
     await candidate.update(updateData, { transaction });
+    await updateCandidateParts(candidate, req.body, transaction);
   });
 
   const updated = await Candidate.findByPk(id, {
@@ -430,6 +441,27 @@ export const deleteCandidate = asyncHandler(async (req: AuthRequest, res: Respon
 });
 
 // Upload + AI-parse a resume and create a full candidate record from it (recruiter-only)
+/** What was read a moment ago, so that a person's answer to a question about it doesn't have the AI read it again. */
+const justRead = new Map<string, ParsedResume>();
+const REMEMBER_FOR = 10 * 60_000;
+
+const readResumeFile = async (userId: string, { path, originalname }: Express.Multer.File): Promise<ParsedResume> => {
+  const key = `${userId} ${originalname} ${createHash("sha256")
+    .update(await fs.readFile(path))
+    .digest("hex")}`;
+  const known = justRead.get(key);
+  if (known) return known;
+  const parsed = await parseResume(userId, await materialOfFile(path));
+  justRead.set(key, parsed);
+  setTimeout(() => justRead.delete(key), REMEMBER_FOR).unref();
+  return parsed;
+};
+
+/**
+ * Creates a candidate from a resume. When somebody like this is here already, it
+ * asks first: the answer is 409 with `similar`, and the app sends the file again
+ * with `add_anyway` if it is another person. To replace a resume, see addCandidateResume.
+ */
 export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthRequest, res: Response) => {
   if (!req.file) {
     throw createError("A resume file is required", 400);
@@ -440,7 +472,7 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
 
   let parsed: ParsedResume;
   try {
-    parsed = await parseResume(req.user!.userId, await materialOfFile(tempFilePath));
+    parsed = await readResumeFile(req.user!.userId, req.file);
   } catch (error) {
     await cleanupTempFile();
     throw error;
@@ -463,7 +495,10 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
         message: isListed
           ? `A candidate with the email address ${email} is here already.`
           : `Someone with the email address ${email} is known here, but hasn't confirmed the address yet. They appear in the list as soon as they do, or when a vendor submits them.`,
-        data: { existing_candidate_id: existingCandidate.id },
+        data: {
+          existing_candidate_id: existingCandidate.id,
+          ...(isListed && { similar: await findSimilarCandidates(parsed), can_add: false }),
+        },
       });
       return;
     }
@@ -476,6 +511,17 @@ export const parseResumeAndCreateCandidate = asyncHandler(async (req: AuthReques
       success: false,
       message: `The email ${email} is already registered to an existing ${existingUser.role} account, so it can't be used for a new candidate profile. Please upload a resume with a different email address.`,
       data: { existing_candidate_id: null },
+    });
+    return;
+  }
+
+  const similar = req.body.add_anyway === "true" ? [] : await findSimilarCandidates(parsed);
+  if (similar.length > 0) {
+    await cleanupTempFile();
+    res.status(409).json({
+      success: false,
+      message: "This candidate may be here already.",
+      data: { existing_candidate_id: null, similar, can_add: true },
     });
     return;
   }
@@ -734,6 +780,52 @@ const keywordOverlapScore = (queryText: string, profileText: string): number => 
   return matched / keywords.length;
 };
 
+const wordsOf = (text: string) =>
+  Array.from(new Set(text.toLowerCase().split(/[^\p{L}\p{N}+#]+/u))).filter(
+    (word) => word.length > 2 && !QUERY_STOPWORDS.has(word),
+  );
+const MOST_WORDS = 20;
+/** How many profiles are compared by their words. */
+const MOST_COMPARED = 500;
+
+/** Candidates who share a word or a skill with what is asked for. This needs no AI. */
+const findByWords = async (words: string[]): Promise<Matches> => {
+  const wanted = words.slice(0, MOST_WORDS);
+  if (wanted.length === 0) return { matches: [], skippedCount: 0 };
+  const has = wanted.map(containing);
+  const inJobs = wanted
+    .map((word) => `LOWER("job_title") LIKE ${sequelize.escape(`%${word.toLowerCase()}%`)}`)
+    .join(" OR ");
+  const candidates = await Candidate.findAll({
+    attributes: ["id"],
+    where: {
+      [Op.and]: [
+        findableCandidates(),
+        {
+          [Op.or]: [
+            ...["skills", "bio", "location"].flatMap((column) => has.map((match) => ({ [column]: match }))),
+            { id: { [Op.in]: literal(`(SELECT "candidate_id" FROM "experiences" WHERE ${inJobs})`) } },
+          ],
+        },
+      ],
+    },
+    order: [["updated_at", "DESC"]],
+    limit: MOST_COMPARED,
+  });
+  return { matches: candidates.map(({ id }) => ({ id })), skippedCount: 0 };
+};
+
+/** The closest by meaning, or by words when the AI can't say. Then it says why, because such a list is a poorer one. */
+const findWithFallback = async (find: () => Promise<Matches>, words: string[]) => {
+  try {
+    return { found: await find(), notice: null };
+  } catch (error) {
+    if (!(error instanceof AiError)) throw error;
+    const { title, advice } = explainAi(error);
+    return { found: await findByWords(words), notice: { title, advice } };
+  }
+};
+
 type ScoredCandidate = CandidateProfile & { matchScore: number; matchReasoning?: string };
 
 /** How many of the closest candidates an AI judges, one question each. The others keep the simple score. */
@@ -769,14 +861,19 @@ const scoreMatches = async (userId: string, { matches }: Matches, { text, skills
   const likeness = new Map(matches.map((match) => [match.id, match.likeness]));
   const scored = candidates.map((candidate) => {
     const profile: CandidateProfile = candidate.toJSON();
-    const alike = likeness.get(candidate.id) ?? 0;
-    const simple = skills.length
-      ? 0.7 * alike + 0.3 * skillOverlapScore(skills, skillNamesOf(profile))
-      : 0.4 * alike + 0.6 * keywordOverlapScore(text, aboutCandidate(profile, { withPlace }));
+    const alike = likeness.get(candidate.id);
+    const words = keywordOverlapScore(text, aboutCandidate(profile, { withPlace }));
+    const shared = skills.length ? skillOverlapScore(skills, skillNamesOf(profile)) : words;
+    const weight = skills.length ? 0.7 : 0.4;
+    // Without the AI only what they share counts.
+    const simple = alike === undefined ? shared : weight * alike + (1 - weight) * shared;
     return { ...profile, matchScore: Math.round(simple * 100), matchReasoning: NOT_JUDGED } as ScoredCandidate;
   });
   const byScore = (one: ScoredCandidate, other: ScoredCandidate) => other.matchScore - one.matchScore;
   scored.sort(byScore);
+  const isByWords = matches.every(({ likeness }) => likeness === undefined);
+  if (isByWords)
+    scored.splice(0, scored.length, ...scored.filter(({ matchScore }) => matchScore > 0).slice(0, MOST_MATCHES));
 
   let isOver = false;
   await mapLimited(scored.slice(0, JUDGED), JUDGED_AT_ONCE, async (candidate) => {
@@ -802,10 +899,14 @@ export const matchCandidatesForJob = asyncHandler(async (req: AuthRequest, res: 
   }
 
   const until = answerBy();
-  const found = await findForJob(await searcherOf(userId), job, MOST_MATCHES);
+  const jobSkills = [...(job.required_skills || []), ...(job.preferred_skills || [])];
+  const { found, notice } = await findWithFallback(
+    async () => findForJob(await searcherOf(userId), job, MOST_MATCHES),
+    jobSkills.length > 0 ? jobSkills : wordsOf(job.title),
+  );
   const candidates = await scoreMatches(userId, found, {
     text: aboutJob(job),
-    skills: [...(job.required_skills || []), ...(job.preferred_skills || [])],
+    skills: jobSkills,
     until,
   });
 
@@ -815,6 +916,7 @@ export const matchCandidatesForJob = asyncHandler(async (req: AuthRequest, res: 
       job: { id: job.id, job_id: job.job_id, title: job.title },
       candidates,
       skipped_count: found.skippedCount,
+      notice,
     },
   });
 });
@@ -828,12 +930,15 @@ export const matchCandidatesByText = asyncHandler(async (req: AuthRequest, res: 
   }
 
   const until = answerBy();
-  const found = await findByText(await searcherOf(userId), text.trim(), MOST_MATCHES);
+  const { found, notice } = await findWithFallback(
+    async () => findByText(await searcherOf(userId), text.trim(), MOST_MATCHES),
+    wordsOf(text),
+  );
   const candidates = await scoreMatches(userId, found, { text: text.trim(), withPlace: true, until });
 
   res.json({
     success: true,
-    data: { candidates, skipped_count: found.skippedCount },
+    data: { candidates, skipped_count: found.skippedCount, notice },
   });
 });
 
@@ -851,7 +956,7 @@ export const addCandidateResume = asyncHandler(async (req: AuthRequest, res: Res
     throw createError("Candidate not found", 404);
   }
 
-  await addResume(candidate, req.file);
+  await addResume(candidate, req.file, { isMain: req.body.is_main === "true" });
   res.json({
     success: true,
     message: "Resume uploaded successfully",

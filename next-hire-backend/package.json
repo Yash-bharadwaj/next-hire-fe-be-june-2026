@@ -40,11 +40,16 @@
     "express-rate-limit": "^7.1.5",
     "express-validator": "^7.0.1",
     "helmet": "^7.1.0",
+    "html-to-pdfmake": "^3.0.1",
     "jsonwebtoken": "^9.0.2",
+    "juice": "^12.4.0",
+    "linkedom": "^0.18.15",
+    "mammoth": "^1.13.1",
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",
     "nodemailer": "^11.1.0",
     "pdfkit": "^0.21.0",
+    "pdfmake": "^0.3.17",
     "pg": "^8.11.3",
     "qrcode": "^1.5.4",
     "sequelize": "^6.35.0",
@@ -79,6 +84,9 @@
   },
   "overrides": {
     "uuid": "^11.1.1",
-    "tar": "^8.2.1"
+    "tar": "^8.2.1",
+    "linkedom": {
+      "htmlparser2": "^11.0.0"
+    }
   }
 }

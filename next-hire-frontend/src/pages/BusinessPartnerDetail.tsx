@@ -15,22 +15,24 @@ import { DetailHeader } from "@/components/shared/DetailHeader";
 import { RecordError } from "@/components/shared/States";
 import { partnerTypeOf } from "@/lib/status";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { useState, useEffect } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useConfirm } from "@/hooks/use-confirm";
 import { Button } from "@/components/ui/button";
-import { AgentsOfRecord } from "@/components/automation/reports/RecordAgentsCard";
+import { AssignToAgentMenu } from "@/components/automation/reports/AssignToAgentMenu";
+import { PageAgents } from "@/components/automation/reports/PageAgents";
+import { RecordAgentsCard } from "@/components/automation/reports/RecordAgentsCard";
+import { useRecordAgents } from "@/components/automation/reports/useRecordAgents";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Mail, Pencil, Share2, UserCog, Newspaper, Trash2 } from "lucide-react";
+import { Mail, Share2, UserCog, Newspaper, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import BusinessPartnerFormDialog from "@/components/BusinessPartnerFormDialog";
+import { EditButtons, EditBar } from "@/components/shared/RecordEdit";
 import { NotesPanel } from "@/components/NotesPanel";
 import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { useBusinessPartner, useBusinessPartnerManagement } from "@/hooks/useBusinessPartners";
@@ -40,6 +42,11 @@ import { ActionsMenuTrigger, RowActionsTrigger } from "@/components/ActionsMenuT
 import { DetailSkeleton } from "@/components/Skeletons";
 import { TasksPanel } from "@/components/TasksPanel";
 import { useAccess } from "@/hooks/useAccess";
+import { useAction } from "@/hooks/useAction";
+import { useRecordEdit, type RecordRow } from "@/hooks/useRecordEdit";
+import { CONTACT_LIST, PARTNER_FIELDS, saveContacts } from "@/lib/partnerFields";
+
+const LISTS = { contacts: CONTACT_LIST };
 
 const BusinessPartnerDetail = () => {
   const { seesPay } = useAccess();
@@ -47,10 +54,8 @@ const BusinessPartnerDetail = () => {
   const navigate = useNavigate();
   const goBack = useGoBack("/dashboard/business-partners");
   const confirm = useConfirm();
-  const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("overview");
-
-  const [showEditDialog, setShowEditDialog] = useState(false);
+  const agents = useRecordAgents("client", id);
 
   const { businessPartner: partner, loading, error, errorStatus, refresh } = useBusinessPartner(id || "");
   const { updateBusinessPartner, deleteBusinessPartner, loading: saving } = useBusinessPartnerManagement();
@@ -75,25 +80,33 @@ const BusinessPartnerDetail = () => {
     }
   };
 
-  // Auto-open edit dialog when navigated here with ?edit=true (from the list page's edit icon)
-  useEffect(() => {
-    if (searchParams.get("edit") === "true" && partner) {
-      setShowEditDialog(true);
-      const next = new URLSearchParams(searchParams);
-      next.delete("edit");
-      setSearchParams(next, { replace: true });
-    }
-  }, [searchParams, setSearchParams, partner]);
-
-  const handleUpdatePartner = async (data: UpdateBusinessPartnerRequest) => {
-    if (!id) return false;
-    const updated = await updateBusinessPartner(id, data);
-    if (updated) {
-      refresh();
-      return true;
-    }
-    return false;
-  };
+  const { run } = useAction();
+  const record = useMemo(() => partner && { ...partner, contacts }, [partner, contacts]);
+  const edit = useRecordEdit({
+    record: record ?? undefined,
+    fieldsOf: () => PARTNER_FIELDS,
+    allFields: PARTNER_FIELDS,
+    lists: LISTS,
+    mayEdit: isAllowed(partner, "client.manage"),
+    onSave: async ({ contacts: changedContacts, ...changes }) => {
+      if (
+        Object.keys(changes).length > 0 &&
+        !(await updateBusinessPartner(id!, changes as UpdateBusinessPartnerRequest))
+      )
+        return false;
+      const saved =
+        !changedContacts ||
+        (await run(
+          async () => {
+            await saveContacts(id!, contacts, edit.rowsOf("contacts") as RecordRow[]);
+            return true;
+          },
+          { success: "Contacts updated", failure: "Couldn't save the contacts" },
+        ));
+      await Promise.all([refresh(), refreshContacts(), refreshStats()]);
+      return Boolean(saved);
+    },
+  });
 
   const handleArchivePartner = async () => {
     if (!id || !partner) return;
@@ -187,9 +200,9 @@ const BusinessPartnerDetail = () => {
             <StatusBadge kind="partner" value={partner.status} />
           </>
         }
-        onBack={goBack}
+        onBack={() => void edit.leave(goBack)}
         actions={
-          <>
+          <EditButtons label="Edit Partner" mayEdit={mayManage} edit={edit}>
             <FindById
               noun="business partner"
               endpoint="/business-partners"
@@ -210,11 +223,6 @@ const BusinessPartnerDetail = () => {
                 <ActionsMenuTrigger />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem disabled={!mayManage} onClick={() => setShowEditDialog(true)}>
-                  <Pencil />
-                  Edit Partner
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setActiveTab("whats-new")}>
                   <Newspaper />
                   What's New
@@ -223,6 +231,7 @@ const BusinessPartnerDetail = () => {
                   <UserCog />
                   Change Assignment
                 </DropdownMenuItem>
+                <AssignToAgentMenu agents={agents} onChosen={(tab = "overview") => setActiveTab(tab)} />
               </DropdownMenuContent>
             </DropdownMenu>
             {isAllowed(partner, "client.delete") && (
@@ -238,11 +247,13 @@ const BusinessPartnerDetail = () => {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-          </>
+          </EditButtons>
         }
         figures={partnerStats}
         figuresLoading={loadingPart.stats}
       />
+
+      <EditBar edit={edit} parts="Notes, tasks and documents" />
 
       {/* Main Content Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -258,17 +269,18 @@ const BusinessPartnerDetail = () => {
         </TabsList>
 
         <TabsContent value="overview">
-          <PartnerOverviewTab partner={partner} activity={activity} loading={loadingPart.activity} />
-          <AgentsOfRecord module="client" recordId={partner.id} className="mt-6" />
+          <PartnerOverviewTab partner={partner} edit={edit} activity={activity} loading={loadingPart.activity} />
+          <RecordAgentsCard agents={agents} className="mt-6" />
         </TabsContent>
 
         <TabsContent value="contacts">
           <PartnerContactsTab
             partnerId={partner.id}
             contacts={contacts}
-            canEdit={mayManage}
+            edit={edit}
+            mayManage={mayManage}
             loading={loadingPart.contacts}
-            onChanged={() => {
+            onAdded={() => {
               refreshContacts();
               refreshStats();
             }}
@@ -279,9 +291,10 @@ const BusinessPartnerDetail = () => {
           <PartnerActivityTab activity={activity} loading={loadingPart.activity} />
         </TabsContent>
 
-        <TabsContent value="tasks">
+        <TabsContent value="tasks" keep={edit.editing}>
           <TasksPanel
             title="Tasks"
+            {...edit.parts()}
             scope={{ business_partner_id: partner.id }}
             emptyText="No tasks for this partner yet."
           />
@@ -289,7 +302,7 @@ const BusinessPartnerDetail = () => {
 
         <TabsContent value="documents">
           <DocumentsPanel
-            canEdit={mayManage}
+            {...edit.parts(mayManage)}
             title="Partner Documents"
             documents={partner.attachments || []}
             onUpload={async (data) => {
@@ -303,9 +316,9 @@ const BusinessPartnerDetail = () => {
           />
         </TabsContent>
 
-        <TabsContent value="notes">
+        <TabsContent value="notes" keep={edit.editing}>
           <NotesPanel
-            canEdit={mayManage}
+            {...edit.parts(mayManage)}
             title="Partner Notes"
             description="Notes and feedback about this business relationship"
             notes={partner.notes_history || []}
@@ -325,23 +338,15 @@ const BusinessPartnerDetail = () => {
         </TabsContent>
 
         <TabsContent value="snapshot">
-          <PartnerSnapshotTab revenue={revenueTrend} loading={loadingPart.revenue} />
+          <PartnerSnapshotTab revenue={revenueTrend} figures={detailStats ?? null} loading={loadingPart.revenue} />
         </TabsContent>
 
         <TabsContent value="whats-new" className="space-y-4">
-          {mayManage && <PartnerNews partnerId={partner.id} />}
+          {mayManage && <PartnerNews agents={agents} />}
           <PartnerJobsTab jobs={partnerJobs} loading={loadingPart.jobs} />
         </TabsContent>
       </Tabs>
-
-      {/* Edit Partner Dialog */}
-      <BusinessPartnerFormDialog
-        open={showEditDialog}
-        onOpenChange={setShowEditDialog}
-        mode="edit"
-        initialData={partner}
-        onSubmit={handleUpdatePartner}
-      />
+      <PageAgents agents={agents} tab={activeTab} />
 
       {reassigning && (
         <ReassignDialog

@@ -5,10 +5,12 @@ import { FEATURES } from "./features";
 import { compareTexts, searcherOf } from "./searchData";
 import type { FeatureKey } from "./types";
 import { parseJobDescription } from "./work/jobs";
+import { suggestQuestions } from "./work/interviews";
 import { understandJobSearch } from "./work/jobSearch";
 import { estimatePay } from "./work/payRates";
 import { parseResume } from "./work/resumes";
 import { scoreFit } from "./work/scoring";
+import { writeTemplate } from "./work/templates";
 
 /*
  * A made-up example for each kind of work, so that someone can see what a model
@@ -117,6 +119,29 @@ const EXAMPLES: Record<FeatureKey, { question: string; run: (userId: string) => 
       const wish = "Invite her to a first call this week";
       const { subject, text } = await writeEmail(userId, "Asha Rao", wish, RECORD);
       return [line("Subject", subject), line("Text", text)];
+    },
+  },
+  interviews: {
+    question: `What should we ask in this interview?\n\n${JOB}`,
+    run: async (userId) => {
+      const candidate = RESUME.split("\n").slice(2).join("\n");
+      const questions = await suggestQuestions(userId, { job: JOB, candidate, kind: "technical", asked: [] });
+      return questions.slice(0, 5).map((question, index) => line(`Question ${index + 1}`, question));
+    },
+  },
+  templates: {
+    question: "An email that invites a candidate to an interview",
+    run: async (userId) => {
+      const { title, parts } = await writeTemplate(userId, {
+        kind: "email",
+        wish: "Invite a candidate to an interview, and ask for three times that suit them",
+        details: [
+          { path: "candidate.first_name", label: "Candidate: First name" },
+          { path: "job.title", label: "Job: Title" },
+        ],
+      });
+      const words = parts.flatMap((part) => ("text" in part ? [part.text] : []));
+      return [line("Subject", title), line("Text", words.join("\n\n"))];
     },
   },
   agents: {

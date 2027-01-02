@@ -278,12 +278,13 @@ test("a ticket stays in the company, and those of candidates go to whoever runs 
   assert.deepEqual(await seen(north.token), []);
   assert.ok((await seen(recruiter)).includes("Candidate") && !(await seen(recruiter)).includes("South"));
   assert.match(await refusal(north.token, `/tickets/${ofSouth.id}`, put({ status: "closed" })), /^404/);
+  assert.match(await refusal(north.token, `/tickets/${ofSouth.id}`), /^404/);
   assert.match(await refusal(south.token, `/tickets/${ofCandidate.id}`, put({ status: "closed" })), /^404/);
 });
 
 /** What the updates after "separate companies" add to tables that were there before. */
 const ADDED_LATER = {
-  companies: "industry size website phone country state city address postal_code tax_id",
+  companies: "industry size website phone country state city address postal_code tax_id placement_types",
   recruiters: "company_details",
   ai_settings: "default_model default_backup",
   jobs: "client_job_id salary_period tax_terms payment_terms expenses_paid spoken_languages documents_required",

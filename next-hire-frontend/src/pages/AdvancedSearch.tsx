@@ -14,6 +14,7 @@ import {
   type SearchRequest,
 } from "@/components/search/searchFilters";
 import { useSearchPage } from "@/components/search/useSearchPage";
+import { Banner } from "@/components/shared/Banner";
 import { Field } from "@/components/shared/Field";
 import { OptionSelect } from "@/components/shared/OptionSelect";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -97,7 +98,7 @@ const loadCandidates = async (request: SearchRequest<CandidateFilters>) => {
       page,
       limit: DEFAULT_PAGE_SIZE,
     });
-    return { candidates: data.candidates, pagination: data.pagination, job: undefined };
+    return { candidates: data.candidates, pagination: data.pagination, job: undefined, notice: null };
   }
   const { data } =
     request.kind === "ai"
@@ -108,7 +109,7 @@ const loadCandidates = async (request: SearchRequest<CandidateFilters>) => {
       `Left out: ${formatCount(data.skipped_count, "candidate")} whose profile is empty or still being prepared`,
     );
   }
-  return { candidates: data.candidates, pagination: undefined, job: data.job };
+  return { candidates: data.candidates, pagination: undefined, job: data.job, notice: data.notice ?? null };
 };
 
 const AdvancedSearch = () => {
@@ -197,8 +198,8 @@ const AdvancedSearch = () => {
         filters={filters}
         onFiltersChange={setFilters}
         chips={describeCandidateFilters(filters)}
-        keywordsPlaceholder="Name or bio keywords..."
-        skillsHint='Exact skill names, separated by commas, e.g. "React, Node.js"'
+        keywordsPlaceholder="Name, skill or bio keywords..."
+        skillsHint='Skill names, separated by commas, e.g. "React, Node.js"'
         salaryLabel={seesPay ? "Expected salary ($)" : undefined}
         searching={searching && !usesAi}
         onSearch={searchFilters}
@@ -229,6 +230,13 @@ const AdvancedSearch = () => {
           />
         </Field>
       </SearchPanel>
+
+      {results?.notice && !searching && (
+        <Banner title="These candidates were found without AI">
+          {results.notice.title}. {results.notice.advice} Until then the results only share words and skills with what
+          you asked for.
+        </Banner>
+      )}
 
       <SearchResults
         icon={Users}
