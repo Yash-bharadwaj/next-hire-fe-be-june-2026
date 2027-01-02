@@ -510,9 +510,10 @@ export const getSubmissionById = asyncHandler(async (req: AuthRequest, res: Resp
   });
 });
 
-// Withdraw application (candidates only)
+// Withdraw application (candidates, and vendors for whom they sent)
 export const withdrawSubmission = asyncHandler(async (req: AuthRequest, res: Response) => {
-  await withdraw(req.params.id, { userId: req.user!.userId });
+  const { userId, role } = req.user!;
+  await withdraw(req.params.id, role === "vendor" ? "vendor" : "candidate", { userId });
 
   res.json({
     success: true,

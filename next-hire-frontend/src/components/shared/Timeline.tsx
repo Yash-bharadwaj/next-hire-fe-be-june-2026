@@ -9,6 +9,7 @@ const TONES = {
   yellow: "from-yellow-500 to-orange-500",
   orange: "from-orange-400 to-orange-500",
   red: "from-red-400 to-red-500",
+  gray: "from-gray-400 to-gray-500",
 };
 
 export interface TimelineEvent {

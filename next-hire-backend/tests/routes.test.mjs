@@ -409,9 +409,9 @@ const EXPECTED = [
      PUT /experience/:id
      DELETE /experience/:id
      PUT /skills/:id
-     DELETE /skills/:id
-     DELETE /submissions/:id/withdraw`,
+     DELETE /skills/:id`,
   ],
+  ["candidate vendor", "DELETE /submissions/:id/withdraw"],
   [
     VENDORS,
     `GET /vendor/profile

@@ -18,9 +18,9 @@ import { type Viewer } from "../access/viewer";
 import { sequelize } from "../config/database";
 import { createError, asyncHandler } from "../middleware/errorHandler";
 import { AuthRequest } from "../middleware/auth";
+import { CLOSED_SUBMISSION_STATUSES } from "../models/Submission";
 import {
   awaitingReviewScope,
-  CLOSED_SUBMISSION_STATUSES,
   interviewScope,
   jobStaffScope,
   quietJobScope,
@@ -403,6 +403,7 @@ const STAGES: Partial<Record<Submission["status"], string>> = {
   offered: "offer made",
   hired: "hired",
   rejected: "rejected",
+  withdrawn: "withdrawn",
 };
 
 // Get recent activity feed

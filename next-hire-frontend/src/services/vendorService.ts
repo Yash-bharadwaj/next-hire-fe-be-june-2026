@@ -158,7 +158,8 @@ export type SubmissionStatus =
   | "interviewed"
   | "offered"
   | "hired"
-  | "rejected";
+  | "rejected"
+  | "withdrawn";
 
 export interface Submission {
   id: string;

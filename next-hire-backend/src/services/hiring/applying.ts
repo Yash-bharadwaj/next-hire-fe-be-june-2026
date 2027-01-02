@@ -1,9 +1,13 @@
+import { Op } from "sequelize";
 import { type Candidate, Job, sequelize, Submission } from "../../models";
 import type { Viewer } from "../../access/viewer";
 import { createError } from "../../utils/appError";
 import { isPastDeadline, knowsJob } from "../../utils/jobPermissions";
 
 type Details = Partial<Pick<Submission, "cover_letter" | "expected_salary" | "availability_date" | "notes">>;
+
+/** Applications that count towards the most that a job takes. One that was withdrawn makes room again. */
+export const takesPlaceScope = () => ({ status: { [Op.ne]: "withdrawn" } });
 
 /**
  * Puts a candidate forward for a job: the candidate, or the vendor who knows
@@ -30,7 +34,7 @@ export const applyFor = (
     if (existing) return { submission: existing, isNew: false };
 
     const most = job.max_submissions_allowed;
-    if (most && (await Submission.count({ where: { job_id: job.id }, transaction })) >= most) {
+    if (most && (await Submission.count({ where: { job_id: job.id, ...takesPlaceScope() }, transaction })) >= most) {
       throw createError("This job has all the applications it takes", 403);
     }
     const submission = await Submission.create(

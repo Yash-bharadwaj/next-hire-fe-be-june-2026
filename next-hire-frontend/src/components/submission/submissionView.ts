@@ -13,6 +13,7 @@ export const DECISION_STATUSES: SubmissionStatus[] = [
   "offered",
   "hired",
   "rejected",
+  "withdrawn",
 ];
 
 export const getCandidateName = ({ candidate }: Submission) =>

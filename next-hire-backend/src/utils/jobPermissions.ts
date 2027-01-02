@@ -2,6 +2,7 @@ import { literal, Op, type WhereOptions } from "sequelize";
 import { sequelize } from "../config/database";
 import { coveredBy, covers, knownTo, type Viewer } from "../access/viewer";
 import { createError } from "../middleware/errorHandler";
+import { CLOSED_SUBMISSION_STATUSES } from "../models/Submission";
 
 /** The people on a job, all of whom may manage it. */
 export const JOB_STAFF_FIELDS = ["created_by", "assigned_to", "primary_recruiter_id", "account_manager_id"] as const;
@@ -121,8 +122,6 @@ export const quietJobScope = () => {
     id: { [Op.notIn]: literal(`(SELECT job_id FROM submissions WHERE updated_at >= ${sequelize.escape(since)})`) },
   };
 };
-
-export const CLOSED_SUBMISSION_STATUSES = ["hired", "rejected"];
 
 /** Applications nobody has looked at yet. */
 export const awaitingReviewScope = () => ({

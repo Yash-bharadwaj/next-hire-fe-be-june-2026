@@ -12,6 +12,7 @@ import {
   Ticket,
   type AutomationEvent,
 } from "../models";
+import { CLOSED_SUBMISSION_STATUSES } from "../models/Submission";
 import type { RuleName } from "../access/rules";
 import { findCandidateEmail, findRecruiter } from "./people";
 import type { FieldType, Timing } from "./types";
@@ -409,6 +410,13 @@ export const EVENTS: EventDefinition[] = [
     phrase: "a submission is rejected",
     ...becomes("status", "rejected"),
   },
+  {
+    type: "submission.withdrawn",
+    module: "submission",
+    label: "Submission Withdrawn",
+    phrase: "a submission is withdrawn",
+    ...becomes("status", "withdrawn"),
+  },
 
   {
     type: "interview.scheduled",
@@ -555,7 +563,7 @@ export const EVENTS: EventDefinition[] = [
       units: DAYS,
       usual: { amount: 3, unit: "days", direction: "after" },
       since: "status_changed_at",
-      statuses: typeOf(Submission, "status").options!.filter((status) => !["hired", "rejected"].includes(status)),
+      statuses: typeOf(Submission, "status").options!.filter((status) => !CLOSED_SUBMISSION_STATUSES.includes(status)),
     },
   },
   {

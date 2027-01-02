@@ -18,6 +18,7 @@ import {
   getOnboardingTasks,
 } from "../controllers/candidateController";
 import { validate } from "../middleware/validation";
+import { SUBMISSION_STATUSES } from "../models/Submission";
 import { currencyValidation, phoneValidation } from "../validators/phoneValidator";
 import { documentUpload } from "../middleware/upload";
 
@@ -85,19 +86,7 @@ const applyToJobValidation = [
 const getSubmissionsValidation = [
   query("page").optional().isInt({ min: 1 }).withMessage("Page must be a positive integer"),
   query("limit").optional().isInt({ min: 1, max: 100 }).withMessage("Limit must be between 1 and 100"),
-  query("status")
-    .optional()
-    .isIn([
-      "submitted",
-      "under_review",
-      "shortlisted",
-      "interview_scheduled",
-      "interviewed",
-      "offered",
-      "hired",
-      "rejected",
-    ])
-    .withMessage("Invalid status"),
+  query("status").optional().isIn(SUBMISSION_STATUSES).withMessage("Invalid status"),
 ];
 
 const uploadResumeValidation = [body("resume_url").isURL().withMessage("Valid resume URL is required")];

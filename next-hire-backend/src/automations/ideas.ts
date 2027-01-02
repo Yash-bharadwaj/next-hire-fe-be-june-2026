@@ -111,6 +111,22 @@ export const IDEAS: Idea[] = [
     ],
   },
   {
+    key: "candidate-withdrew",
+    problem: "A candidate withdraws and nobody looks for another",
+    name: "Tell me when a candidate withdraws",
+    event_type: "submission.withdrawn",
+    actions: [
+      {
+        kind: "task",
+        to: "recruiter",
+        title: "Find another candidate for {{job.title}}",
+        text: `${CANDIDATE} withdrew. Ask why, and tell the client if they were waiting for an interview or an answer.`,
+        priority: "high",
+        due_in_days: 0,
+      },
+    ],
+  },
+  {
     key: "thank-applicant",
     problem: "Applicants hear nothing after they apply",
     name: "Thank candidates for applying",

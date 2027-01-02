@@ -9,7 +9,15 @@ import type { Report } from "@/services/reportService";
 import type { Template } from "@/services/templateService";
 import { buildCsv } from "@/utils/csv";
 
-const bar = { day: "2026-12-01", applications: 3, interviews: 1, placements: 1, revenue: { INR: 180000 } };
+const bar = {
+  day: "2026-12-01",
+  applications: 3,
+  rejected: 1,
+  withdrawn: 1,
+  interviews: 1,
+  placements: 1,
+  revenue: { INR: 180000 },
+};
 const client = { id: "c1", name: "Harbor", industry: "Logistics", active_jobs: 2, applications: 3, placements: 1 };
 const report = {
   from: "2026-12-01",
@@ -47,8 +55,8 @@ describe("reports", () => {
       return buildCsv(fetchRows() as never[], columns).split("\n");
     };
     expect(csvOf("performance")).toEqual([
-      "Period,Applications,Interviews,Placements,Revenue (INR),Revenue (USD)",
-      '"Week from Dec 1, 2026",3,1,1,180000,0',
+      "Period,Applications,Of These Rejected,Of These Withdrawn,Interviews,Placements,Revenue (INR),Revenue (USD)",
+      '"Week from Dec 1, 2026",3,1,1,1,1,180000,0',
     ]);
     expect(csvOf("clients")[1]).toBe("Harbor,Logistics,2,3,1,180000,0");
     expect(csvOf("industries")[1]).toBe("Logistics,1,2,3,1,0,0");

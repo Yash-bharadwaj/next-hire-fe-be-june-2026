@@ -5,7 +5,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { FindById } from "@/components/shared/FindById";
 import { DetailHeader } from "@/components/shared/DetailHeader";
 import { RecordError } from "@/components/shared/States";
-import { getStatusLabel } from "@/lib/status";
+import { FINISHED_STATUSES, getStatusLabel } from "@/lib/status";
 import { StatusBadge, ConfidentialBadge } from "@/components/shared/StatusBadge";
 import { useEffect, useMemo, useState } from "react";
 import { BulkUpdateDialog } from "@/components/BulkUpdateDialog";
@@ -230,8 +230,9 @@ const JobDetail = () => {
 
   const hiredCandidates = submissions.filter((submission) => submission.status === "hired").length;
   const rejectedCandidates = submissions.filter((submission) => submission.status === "rejected").length;
+  const withdrawnCandidates = submissions.filter((submission) => submission.status === "withdrawn").length;
   const totalCandidates = submissions.length || job?.submission_count || 0;
-  const sourcingFunnelCandidates = submissions.length - hiredCandidates - rejectedCandidates;
+  const sourcingFunnelCandidates = submissions.filter(({ status }) => !FINISHED_STATUSES.includes(status)).length;
 
   if (loading) {
     return <DetailSkeleton label="Loading job details" />;
@@ -328,6 +329,7 @@ const JobDetail = () => {
           { label: "Sourcing Funnel", value: sourcingFunnelCandidates },
           { label: "Hired", value: hiredCandidates },
           { label: "Rejected", value: rejectedCandidates },
+          { label: "Withdrawn", value: withdrawnCandidates },
           ...(seesFigures
             ? [
                 {

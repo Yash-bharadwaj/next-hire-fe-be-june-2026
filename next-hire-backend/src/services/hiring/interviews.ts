@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "sequelize";
 import { Interview, sequelize, type Submission } from "../../models";
+import { CLOSED_SUBMISSION_STATUSES, ENDED_SUBMISSION_STATUSES } from "../../models/Submission";
 import { createError } from "../../utils/appError";
 import { bookMeeting } from "../calendar/interviews";
 import { emailInterviewLater, isStillPlanned, occasionOf, whenOf } from "../interviewEmails";
@@ -11,7 +12,7 @@ import { followWithTask } from "./interviewTask";
 import { holdSubmission, type ChangedBy } from "./shared";
 
 /** Where an application stays, whatever happens to an interview: decided already, or in a named round. */
-const KEEPS_ITS_STATUS = ["first_round", "technical_round", "final_round", "offered", "hired", "rejected"];
+const KEEPS_ITS_STATUS = ["first_round", "technical_round", "final_round", "offered", ...CLOSED_SUBMISSION_STATUSES];
 
 export interface InterviewDetails {
   interview_type?: Interview["interview_type"];
@@ -71,8 +72,8 @@ export const saveScheduledInterview = async (
   by: ChangedBy,
   { replace }: { replace: boolean },
 ): Promise<{ interview: Interview; isNew: boolean }> => {
-  if (submission.status === "rejected") {
-    throw createError("This application was rejected. Move it to another stage first.", 400);
+  if (ENDED_SUBMISSION_STATUSES.includes(submission.status)) {
+    throw createError(`This application was ${submission.status}. Move it to another stage first.`, 400);
   }
   const { userId, timeZone } = by;
   const refuseSecond = (planned: Interview) => {

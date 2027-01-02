@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Submission } from "@/services/submissionService";
+import { FINISHED_STATUSES } from "@/lib/status";
 import { FUNNEL_STAGES, getFunnelStage, getSubmissionsInStage } from "./stages";
 
 type MoveSubmission = (submissionId: string, stageId: string) => void;
@@ -138,7 +139,7 @@ export const SourcingFunnel = ({ submissions, onMove, onAddCandidates, onScore }
 
   const [scoring, setScoring] = useState(false);
   const unscored = submissions.filter(
-    ({ ai_score, status }) => ai_score == null && !["hired", "rejected"].includes(status),
+    ({ ai_score, status }) => ai_score == null && !FINISHED_STATUSES.includes(status),
   );
   const handleScore = async () => {
     setScoring(true);

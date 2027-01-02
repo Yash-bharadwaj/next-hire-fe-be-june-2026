@@ -129,7 +129,10 @@ export const RULES = {
   "submission.openAsStaff": on(submission, { recruiter: (record, me) => isJobStaff(record.job, me) }),
   "submission.manage": on(submission, { recruiter: (record, me) => isJobStaff(record.job, me) }),
   "submission.listOwn": CANDIDATE,
-  "submission.withdraw": on(submission, { candidate: (record, me) => record.candidate?.user_id === me.userId }),
+  "submission.withdraw": on(submission, {
+    candidate: (record, me) => record.candidate?.user_id === me.userId,
+    vendor: (record, me) => record.submitted_by === me.userId,
+  }),
   "submission.listSent": VENDOR,
 
   "interview.list": ["candidate", "recruiter"],

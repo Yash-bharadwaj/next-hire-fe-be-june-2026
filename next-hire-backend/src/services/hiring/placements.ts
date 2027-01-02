@@ -1,6 +1,7 @@
 import type { CreationAttributes, Transaction } from "sequelize";
 import { acrossCompanies } from "../../config/company";
 import { Candidate, Job, Placement, sequelize, type Submission, User } from "../../models";
+import { CLOSED_SUBMISSION_STATUSES, ENDED_SUBMISSION_STATUSES } from "../../models/Submission";
 import { createError } from "../../utils/appError";
 import { logger } from "../../utils/logger";
 import { todayIn } from "../../utils/timeZone";
@@ -70,7 +71,8 @@ interface Moved {
 
 /**
  * Keeps the placement in step with its application: an offer puts one on hold, a
- * hire starts it, a rejection ends it, and a hire that is taken back puts it on hold.
+ * hire starts it, a rejection or withdrawal ends it, and a hire that is taken back
+ * puts it on hold.
  */
 export const syncPlacement = async (
   { submission, job, wasHired }: Moved,
@@ -88,10 +90,11 @@ export const syncPlacement = async (
       const isAgreed = wasHired || new Date(existing.start_date).toISOString().slice(0, 10) >= today;
       const start_date = isAgreed ? existing.start_date : firstDay(job, today);
       await changePlacement(existing, { status: "active", start_date }, transaction);
-    } else if (status === "rejected" && isOpen) {
-      const reason = isRunning ? "The hire was taken back" : "The offer didn't lead to a hire";
+    } else if (ENDED_SUBMISSION_STATUSES.includes(status) && isOpen) {
+      const decided = isRunning ? "The hire was taken back" : "The offer didn't lead to a hire";
+      const reason = status === "withdrawn" ? "The candidate withdrew" : decided;
       await changePlacement(existing, withPlacementStatus("terminated", reason), transaction);
-    } else if (status !== "hired" && status !== "rejected" && isRunning) {
+    } else if (!CLOSED_SUBMISSION_STATUSES.includes(status) && isRunning) {
       await changePlacement(existing, { status: "on_hold" }, transaction);
     } else if (status === "offered" && existing.status === "terminated") {
       await changePlacement(existing, { status: "on_hold" }, transaction);

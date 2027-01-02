@@ -50,6 +50,8 @@ export const exportOf = (
   return build("Performance report", report.series, [
     time,
     { header: "Applications", accessor: (bar) => bar.applications },
+    { header: "Of These Rejected", accessor: (bar) => bar.rejected },
+    { header: "Of These Withdrawn", accessor: (bar) => bar.withdrawn },
     { header: "Interviews", accessor: (bar) => bar.interviews },
     { header: "Placements", accessor: (bar) => bar.placements },
   ]);

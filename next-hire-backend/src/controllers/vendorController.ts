@@ -1,7 +1,7 @@
 import { Response } from "express";
 import { Op } from "sequelize";
 import { User, Vendor, Job, Submission, Candidate, sequelize } from "../models";
-import { applyFor } from "../services/hiring/applying";
+import { applyFor, takesPlaceScope } from "../services/hiring/applying";
 import { unknownPassword } from "../services/newRecords";
 import { deleteCandidateRecords } from "../services/candidateDeletion";
 import { createError, asyncHandler } from "../middleware/errorHandler";
@@ -127,7 +127,7 @@ export const getVendorJobs = asyncHandler(async (req: AuthenticatedRequest, res:
   const userId = req.user?.userId;
   const jobIds = jobs.map((job) => job.id);
   const [totalByJob, mineByJob] = await Promise.all([
-    countSubmissionsBy("job_id", jobIds),
+    countSubmissionsBy("job_id", jobIds, takesPlaceScope()),
     countSubmissionsBy("job_id", jobIds, { submitted_by: userId }),
   ]);
   const jobsWithSubmissionInfo = jobs.map((job) => ({
@@ -181,7 +181,7 @@ export const getJobDetails = asyncHandler(async (req: AuthenticatedRequest, res:
   });
 
   const totalSubmissions = await Submission.count({
-    where: { job_id: jobId },
+    where: { job_id: jobId, ...takesPlaceScope() },
   });
 
   res.json({

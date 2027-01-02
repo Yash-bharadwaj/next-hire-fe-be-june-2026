@@ -24,6 +24,7 @@ export type Amounts = Record<string, number>;
 
 export interface ReportTotals {
   applications: number;
+  outcomes: ReportOutcomes;
   interviews: number;
   placements: number;
   /** Percent of the applications of this period. Null without applications. */
@@ -32,6 +33,9 @@ export interface ReportTotals {
   days_to_fill: number | null;
   response_hours: number | null;
 }
+
+/** Where the applications of a period stand today. */
+export type ReportOutcomes = Record<"in_progress" | "hired" | "rejected" | "withdrawn", number>;
 
 export interface ReportMoney {
   placements: number;
@@ -66,6 +70,8 @@ export interface ReportIndustry extends ReportRow {
 export interface ReportBar {
   day: string;
   applications: number;
+  rejected: number;
+  withdrawn: number;
   interviews: number;
   placements: number;
   revenue: Amounts;

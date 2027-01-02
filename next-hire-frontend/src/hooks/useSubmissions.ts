@@ -1,12 +1,9 @@
 import { useAction } from "@/hooks/useAction";
+import { useConfirm } from "@/hooks/use-confirm";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { useState } from "react";
-import {
-  submissionService,
-  Submission,
-  SubmissionFilters,
-} from "@/services/submissionService";
+import { submissionService, Submission, SubmissionFilters } from "@/services/submissionService";
 import { useAccess } from "@/hooks/useAccess";
 
 export const useSubmissions = (initialFilters: SubmissionFilters = {}) => {
@@ -48,12 +45,22 @@ export const useSubmission = (submissionId: string | undefined) => {
 
 export const useSubmissionManagement = () => {
   const { busy, runAndConfirm } = useAction();
+  const confirm = useConfirm();
 
-  const withdrawApplication = (submissionId: string) =>
-    runAndConfirm(() => submissionService.withdrawSubmission(submissionId), {
-      success: "Application withdrawn",
-      failure: "Couldn't withdraw application",
+  /** Asks first. True when it was done. */
+  const withdrawApplication = async (submissionId: string): Promise<boolean> => {
+    const isAgreed = await confirm({
+      title: "Withdraw this application?",
+      description: "A planned interview is cancelled. Only the recruiter can open the application again.",
+      confirmText: "Withdraw",
+      variant: "destructive",
     });
+    if (!isAgreed) return false;
+    return runAndConfirm(() => submissionService.withdrawSubmission(submissionId), {
+      success: "Application withdrawn",
+      failure: "Couldn't withdraw the application",
+    });
+  };
 
   return { loading: busy, withdrawApplication };
 };

@@ -7,11 +7,15 @@ import {
   CalendarCheck,
   Clock,
   FileText,
+  Hourglass,
   Percent,
   Repeat,
   Target,
   Timer,
   Trophy,
+  Undo2,
+  UserCheck,
+  UserX,
   Wallet,
 } from "lucide-react";
 import { ReportChart } from "@/components/reports/ReportChart";
@@ -51,9 +55,18 @@ const TABS = [
 const MOST_IN_CHART = 8;
 const DEFAULT_FILTERS = { tab: "performance", ...NO_REPORT_FILTERS };
 
+/** Where the applications of the period stand today. */
+const OUTCOMES = [
+  { key: "in_progress", title: "In Progress", icon: Hourglass, tone: "amber" },
+  { key: "hired", title: "Hired", icon: UserCheck, tone: "green" },
+  { key: "rejected", title: "Rejected", icon: UserX, tone: "red" },
+  { key: "withdrawn", title: "Withdrawn", icon: Undo2, tone: "gray" },
+] as const;
+
 /** Shown while the first numbers load, so that the page keeps its shape. */
 const NO_TOTALS: Report["totals"] = {
   applications: 0,
+  outcomes: { in_progress: 0, hired: 0, rejected: 0, withdrawn: 0 },
   interviews: 0,
   placements: 0,
   interview_rate: null,
@@ -95,6 +108,8 @@ const Reports = () => {
     clients = [],
     industries = [],
   } = report ?? {};
+  // A server from before this number says nothing about it.
+  const outcomes = totals.outcomes ?? NO_TOTALS.outcomes;
   const money = report?.money[currency];
   const revenue = money?.revenue ?? 0;
   const amount = (value?: number | null) => (value ? formatCurrency(value, currency) : "—");
@@ -232,6 +247,16 @@ const Reports = () => {
                     tone: "orange",
                   },
                 ]}
+              />
+              <StatCardGrid
+                loading={loading}
+                cards={OUTCOMES.map(({ key, ...card }) => ({
+                  ...card,
+                  value: outcomes[key],
+                  hint: totals.applications
+                    ? `${formatPercent((outcomes[key] / totals.applications) * 100)} of applications`
+                    : "of applications",
+                }))}
               />
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <ReportChart

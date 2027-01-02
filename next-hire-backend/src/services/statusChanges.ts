@@ -21,9 +21,13 @@ export const withSubmissionStatus = (
 });
 
 /** Nobody of the team decided this, so nobody reviewed it. */
-export const withWithdrawal = (submission: Submission, userId: string): Partial<Submission> => ({
-  status: "rejected",
-  status_history: historyWith(submission, "rejected", userId, "Withdrawn by the candidate"),
+export const withWithdrawal = (
+  submission: Submission,
+  userId: string,
+  who: "candidate" | "vendor",
+): Partial<Submission> => ({
+  status: "withdrawn",
+  status_history: historyWith(submission, "withdrawn", userId, `Withdrawn by the ${who}`),
 });
 
 export const withTaskStatus = (status: Task["status"]) => ({

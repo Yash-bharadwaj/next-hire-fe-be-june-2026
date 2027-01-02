@@ -1,5 +1,6 @@
 import type { WithAccess } from "@/lib/access";
 import { type ApiResponse, apiClient, PaginatedResponse } from "@/lib/api";
+import { FINISHED_STATUSES } from "@/lib/status";
 import { Job } from "./jobService";
 
 export type SubmissionStatus =
@@ -16,7 +17,8 @@ export type SubmissionStatus =
   | "shortlisted"
   | "interview_scheduled"
   | "interviewed"
-  | "offered";
+  | "offered"
+  | "withdrawn";
 
 export type NoteCategory = "technical" | "behavioral" | "feedback" | "general";
 export type DocumentType = "PDF" | "DOC" | "DOCX" | "IMG" | "OTHER";
@@ -184,7 +186,7 @@ export interface SubmissionStats {
   total: number;
   /** How many different jobs those submissions are for. */
   jobCount: number;
-  byStatus: Partial<Record<SubmissionStatus | "withdrawn", number>>;
+  byStatus: Partial<Record<SubmissionStatus, number>>;
   companies: string[];
 }
 
@@ -251,14 +253,14 @@ class SubmissionService {
     return response.data;
   }
 
-  // Withdraw application (candidates)
+  // Withdraw application (candidates, and vendors for whom they sent)
   async withdrawSubmission(id: string): Promise<ApiResponse<unknown>> {
     const response = await apiClient.delete(`${this.baseUrl}/${id}/withdraw`);
     return response.data;
   }
 
   canWithdraw(status: SubmissionStatus): boolean {
-    return !["hired", "rejected"].includes(status);
+    return !FINISHED_STATUSES.includes(status);
   }
 }
 

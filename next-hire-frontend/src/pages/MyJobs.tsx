@@ -28,7 +28,6 @@ import {
 } from "lucide-react";
 import { useSubmissions, useSubmissionManagement } from "@/hooks/useSubmissions";
 import { submissionService, SubmissionStatus } from "@/services/submissionService";
-import { useConfirm } from "@/hooks/use-confirm";
 import { CardListSkeleton } from "@/components/Skeletons";
 
 const DEFAULT_FILTERS = { search: "", status: ALL };
@@ -41,7 +40,6 @@ const toQuery = (filters: typeof DEFAULT_FILTERS) => ({
 export default function MyJobs() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const confirm = useConfirm();
   const { filters: chosen, setFilters, clearFilters } = useUrlFilters(DEFAULT_FILTERS);
 
   // Use submissions hook
@@ -55,27 +53,14 @@ export default function MyJobs() {
   }, [chosen, searchSubmissions]);
 
   const handleWithdraw = async (submissionId: string) => {
-    if (
-      await confirm({
-        title: "Withdraw this application?",
-        description: "You won't be able to undo this action.",
-        confirmText: "Withdraw",
-        variant: "destructive",
-      })
-    ) {
-      const success = await withdrawApplication(submissionId);
-      if (success) {
-        // Refresh the submissions list
-        refresh();
-      }
-    }
+    if (await withdrawApplication(submissionId)) refresh();
   };
 
   const total = submissions.length;
   const countWith = (...statuses: SubmissionStatus[]) =>
     submissions.filter(({ status }) => statuses.includes(status)).length;
   const offers = countWith("offered", "hired");
-  const closed = countWith("rejected");
+  const closed = countWith("rejected", "withdrawn");
 
   if (user?.role !== "candidate") {
     return (

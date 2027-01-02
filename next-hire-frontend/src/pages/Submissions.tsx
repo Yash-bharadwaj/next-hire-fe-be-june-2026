@@ -43,7 +43,6 @@ import { MAX_PAGE_SIZE } from "@/lib/constants";
 import { SoonMenuItem } from "@/components/SoonMenuItem";
 import { ListPagination } from "@/components/ui/list-pagination";
 import { EmptyState, ErrorState } from "@/components/shared/States";
-import { useConfirm } from "@/hooks/use-confirm";
 
 // Recruiters see everything on their jobs, others only what they sent in.
 const LIST_ENDPOINTS: Record<string, string> = {
@@ -63,7 +62,6 @@ const Submissions = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { may } = useAccess();
-  const confirm = useConfirm();
 
   const { filters, setFilters, clearFilters, isFiltered } = useUrlFilters(DEFAULT_FILTERS);
   const isRecruiter = may("submission.list");
@@ -169,13 +167,7 @@ const Submissions = () => {
   ];
 
   const handleWithdraw = async (submission: Submission) => {
-    const confirmed = await confirm({
-      title: "Withdraw this application?",
-      description: "You won't be able to undo this action.",
-      confirmText: "Withdraw",
-      variant: "destructive",
-    });
-    if (confirmed && (await withdrawApplication(submission.id))) refresh();
+    if (await withdrawApplication(submission.id)) refresh();
   };
 
   return (

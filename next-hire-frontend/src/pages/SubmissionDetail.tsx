@@ -48,7 +48,6 @@ import { RecordAgentsCard } from "@/components/automation/reports/RecordAgentsCa
 import { useRecordAgents } from "@/components/automation/reports/useRecordAgents";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isAllowed } from "@/lib/access";
-import { useConfirm } from "@/hooks/use-confirm";
 import { useAction } from "@/hooks/useAction";
 import { useJobProfitability } from "@/hooks/useJobProfitability";
 import { useAccess } from "@/hooks/useAccess";
@@ -129,7 +128,6 @@ const SubmissionDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const goBack = useGoBack(LIST_PATH);
-  const confirm = useConfirm();
   const { submission, loading, error, errorStatus, refresh } = useSubmission(id);
   const [tab, setTab] = useState("overview");
   const agents = useRecordAgents("submission", submission?.id);
@@ -204,13 +202,7 @@ const SubmissionDetail = () => {
   };
 
   const handleWithdraw = async () => {
-    const confirmed = await confirm({
-      title: "Withdraw this application?",
-      description: "You won't be able to undo this action.",
-      confirmText: "Withdraw",
-      variant: "destructive",
-    });
-    if (confirmed && (await withdrawApplication(submission.id))) navigate(LIST_PATH);
+    if (await withdrawApplication(submission.id)) navigate(LIST_PATH);
   };
 
   return (

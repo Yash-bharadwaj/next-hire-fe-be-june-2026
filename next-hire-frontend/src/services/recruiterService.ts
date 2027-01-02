@@ -276,12 +276,13 @@ export type SubmissionStatus =
   | "shortlisted"
   | "interview_scheduled"
   | "interviewed"
-  | "offered";
+  | "offered"
+  | "withdrawn";
 
 export interface UpdateSubmissionStatusRequest {
   status: SubmissionStatus;
   notes?: string;
-  /** Without it, the server refuses to reject someone who has an interview planned. */
+  /** Without it, the server refuses to end an application with an interview planned. */
   cancel_interview?: boolean;
 }
 

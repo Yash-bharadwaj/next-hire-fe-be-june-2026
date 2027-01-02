@@ -23,8 +23,14 @@ export const SUBMISSION_STATUSES = [
   "interview_scheduled",
   "interviewed",
   "offered",
+  "withdrawn",
 ] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
+
+/** Over without a hire: the team decided against it, or the candidate took it back. */
+export const ENDED_SUBMISSION_STATUSES: readonly string[] = ["rejected", "withdrawn"];
+/** Nobody works on these any more. */
+export const CLOSED_SUBMISSION_STATUSES: readonly string[] = ["hired", ...ENDED_SUBMISSION_STATUSES];
 
 export interface SubmissionAttributes {
   id: string;

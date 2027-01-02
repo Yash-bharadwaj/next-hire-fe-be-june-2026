@@ -10,6 +10,7 @@ export const FUNNEL_STAGES = [
   { id: "offered", title: "Offered", color: "bg-emerald-50", border: "border-emerald-300" },
   { id: "hired", title: "Hired", color: "bg-green-50", border: "border-green-400" },
   { id: "rejected", title: "Rejected", color: "bg-red-50", border: "border-red-300" },
+  { id: "withdrawn", title: "Withdrawn", color: "bg-surface", border: "border-gray-300" },
 ];
 
 // Older submissions still carry the statuses used before these stages existed.

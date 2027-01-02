@@ -1,4 +1,5 @@
 import type { Submission, Task, Placement } from "../models";
+import { CLOSED_SUBMISSION_STATUSES, ENDED_SUBMISSION_STATUSES } from "../models/Submission";
 import type { RuleName } from "../access/rules";
 import type { Model } from "sequelize";
 import type { Transaction } from "sequelize";
@@ -29,9 +30,16 @@ export const CHANGEABLE: Changeable[] = [
   {
     field: "submission.status",
     rule: "submission.manage",
-    options: ["initial_scanning", "first_round", "technical_round", "interviewed", "final_round", "rejected"],
-    final: ["rejected"],
-    isOpen: (current) => !["hired", "rejected"].includes(current),
+    options: [
+      "initial_scanning",
+      "first_round",
+      "technical_round",
+      "interviewed",
+      "final_round",
+      ...ENDED_SUBMISSION_STATUSES,
+    ],
+    final: [...ENDED_SUBMISSION_STATUSES],
+    isOpen: (current) => !CLOSED_SUBMISSION_STATUSES.includes(current),
     save: (record, value, userId, transaction) =>
       moveSubmission((record as Submission).id, value as Submission["status"], { userId }, transaction),
   },

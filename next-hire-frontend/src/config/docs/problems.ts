@@ -16,6 +16,10 @@ export const PROBLEMS: Step[] = [
         answer: "It asks first, and then cancels the interview",
       },
       {
+        attempt: "Apply as a candidate, then withdraw in My Applications",
+        answer: "The recruiter sees Withdrawn, not Rejected, and a planned interview is cancelled",
+      },
+      {
         attempt: "Add a second recruiter and sign in as them",
         answer: "They don't see the jobs and submissions of the first one",
       },

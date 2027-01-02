@@ -99,6 +99,7 @@ describe("what happens next with an application", () => {
     expect(getNextStep({ status: "technical_round" })).toMatch(/^The result of the /);
     expect(getNextStep({ status: "hired" })).toBeNull();
     expect(getNextStep({ status: "rejected" })).toBeNull();
+    expect(getNextStep({ status: "withdrawn" })).toBeNull();
   });
 });
 

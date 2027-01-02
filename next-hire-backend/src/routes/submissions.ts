@@ -69,7 +69,7 @@ router.get(
   getBusyTimes,
 );
 
-// Withdraw application (candidates)
+// Withdraw application (candidates and vendors)
 router.delete("/:id/withdraw", "submission.withdraw", submissionIdValidation, validate, withdrawSubmission);
 
 export default router;

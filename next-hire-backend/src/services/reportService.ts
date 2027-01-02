@@ -1,6 +1,7 @@
 import { Op } from "sequelize";
 import { type Viewer } from "../access/viewer";
 import { BusinessPartner, Interview, Job, Placement, Recruiter, Submission } from "../models";
+import { CLOSED_SUBMISSION_STATUSES } from "../models/Submission";
 import { interviewScope, jobStaffScope, placementScope } from "../utils/jobPermissions";
 import { dayIn } from "../utils/timeZone";
 import { addAmount, HIRED_PLACEMENTS, type Amounts } from "./revenue";
@@ -57,6 +58,17 @@ const present = (values: (number | string | null | undefined)[]) =>
 const share = (part: number, all: number) => (all ? (part / all) * 100 : null);
 
 /** What clients and industries are compared by. */
+/** How applications ended, or that they are still open. */
+const outcomesOf = (applied: Submission[]) => {
+  const count = (status: Submission["status"]) => applied.filter((one) => one.status === status).length;
+  return {
+    in_progress: applied.filter(({ status }) => !CLOSED_SUBMISSION_STATUSES.includes(status)).length,
+    hired: count("hired"),
+    rejected: count("rejected"),
+    withdrawn: count("withdrawn"),
+  };
+};
+
 const emptyRow = () => ({ active_jobs: 0, applications: 0, placements: 0, revenue: {} as Amounts });
 type Row = ReturnType<typeof emptyRow>;
 
@@ -208,6 +220,8 @@ export const buildReport = async (
     );
     return {
       applications: applied.length,
+      /** Where the applications that came in stand today. */
+      outcomes: outcomesOf(applied),
       interviews: interviews.filter(({ scheduled_at }) => isIn(scheduled_at)).length,
       placements: placed.length,
       /** Of the applications that came in, how many got an interview or a job. */
@@ -244,8 +258,21 @@ export const buildReport = async (
   );
   const currencies = [...uses].sort(([, a], [, b]) => b - a).map(([currency]) => currency);
 
-  const series = bars.map((day) => ({ day, applications: 0, interviews: 0, placements: 0, revenue: {} as Amounts }));
-  submissions.forEach(({ submitted_at }) => isNow(submitted_at) && series[barOf(submitted_at)].applications++);
+  const series = bars.map((day) => ({
+    day,
+    applications: 0,
+    rejected: 0,
+    withdrawn: 0,
+    interviews: 0,
+    placements: 0,
+    revenue: {} as Amounts,
+  }));
+  submissions.forEach(({ submitted_at, status }) => {
+    if (!isNow(submitted_at)) return;
+    const bar = series[barOf(submitted_at)];
+    bar.applications++;
+    if (status === "rejected" || status === "withdrawn") bar[status]++;
+  });
   interviews.forEach(({ scheduled_at }) => isNow(scheduled_at) && series[barOf(scheduled_at)].interviews++);
   placedNow.forEach(({ created_at, salary_currency, commission_amount }) => {
     const bar = series[barOf(created_at)];

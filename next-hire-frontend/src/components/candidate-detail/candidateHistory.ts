@@ -1,5 +1,5 @@
 import { formatFullName } from "@/lib/format";
-import { AlertCircle, CheckCircle, MessageSquare, Send, User, Video } from "lucide-react";
+import { AlertCircle, CheckCircle, MessageSquare, Send, Undo2, User, Video } from "lucide-react";
 import type { NoteRecord } from "@/components/NotesPanel";
 import { shorten, type TimelineEvent } from "@/components/shared/Timeline";
 import { getStatusLabel } from "@/lib/status";
@@ -51,6 +51,9 @@ export const getCandidateEvents = (
     }
     if (submission.status === "rejected") {
       events.push({ label: "Not Selected", detail: job, at, tone: "red", icon: AlertCircle });
+    }
+    if (submission.status === "withdrawn") {
+      events.push({ label: "Application Withdrawn", detail: job, at, tone: "gray", icon: Undo2 });
     }
   }
 

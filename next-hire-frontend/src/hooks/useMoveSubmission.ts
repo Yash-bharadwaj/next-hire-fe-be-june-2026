@@ -18,7 +18,7 @@ export const useMoveSubmission = () => {
       const isAgreed = await confirm({
         title: "Cancel the planned interview?",
         description: `${getErrorMessage(error, "An interview is planned.")} The candidate and the interviewer will be told that it is cancelled.`,
-        confirmText: "Reject and Cancel",
+        confirmText: data.status === "withdrawn" ? "Withdraw and Cancel" : "Reject and Cancel",
         cancelText: "Keep as It Is",
       });
       if (!isAgreed) return "kept";
